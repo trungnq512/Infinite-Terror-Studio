@@ -51,6 +51,10 @@ export class HostApiService {
   }
 
   async testConnection(profile: ProviderProfile): Promise<any> {
+    if (!profile.apiKey?.trim()) {
+      return { success: false, valid: false, error: 'API key is required.' };
+    }
+
     return firstValueFrom(
       this.http.post('/api/test-connection', {
         providerId: profile.providerId,
@@ -61,11 +65,16 @@ export class HostApiService {
   }
 
   async fetchAvailableModels(profile: ProviderProfile | null, apiKey?: string): Promise<string[]> {
+    const effectiveApiKey = (apiKey ?? profile?.apiKey ?? '').trim();
+    if (!effectiveApiKey) {
+      return [];
+    }
+
     const res: any = await firstValueFrom(
       this.http.post('/api/test-connection', {
         providerId: profile?.providerId || 'google',
         modelId: profile?.modelId,
-        apiKey: apiKey ?? profile?.apiKey,
+        apiKey: effectiveApiKey,
       })
     );
 

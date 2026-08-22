@@ -85,7 +85,16 @@
             <p *ngIf="modelLoadError()" class="text-xs text-amber-400 mt-1">
               {{ modelLoadError() }}
             </p>
-            <p *ngIf="!isLoadingModels() && !modelLoadError()" class="text-xs text-[var(--muted)] mt-1">
+            <p
+              *ngIf="!isLoadingModels() && !modelLoadError() && !inputApiKey && !selectedProfile()?.apiKey"
+              class="text-xs text-amber-400 mt-1"
+            >
+              Không có API key hợp lệ, đang dùng danh sách model fallback cho provider này.
+            </p>
+            <p
+              *ngIf="!isLoadingModels() && !modelLoadError() && (inputApiKey || selectedProfile()?.apiKey)"
+              class="text-xs text-[var(--muted)] mt-1"
+            >
               Danh sách model sẽ được cập nhật từ provider thật khi API key hợp lệ.
             </p>
           </div>
@@ -118,7 +127,7 @@
             <button
               type="button"
               (click)="testConnection()"
-              [disabled]="isTesting()"
+              [disabled]="isTesting() || (!inputApiKey && !selectedProfile()?.apiKey)"
               class="px-4 py-2 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] text-sm font-medium cursor-pointer disabled:opacity-50"
             >
               <span *ngIf="!isTesting()">🔌 Kiểm tra kết nối</span>

@@ -55,6 +55,16 @@ describe('HostPreferencesService', () => {
     expect(service.getActiveProfile()?.profileId).toBe('google-default');
   });
 
+  it('isProviderProfileValid() returns true only for profiles with a key and valid state', () => {
+    const service = createService();
+
+    expect(service.isProviderProfileValid(null)).toBe(false);
+    expect(service.isProviderProfileValid(profile())).toBe(false);
+    expect(service.isProviderProfileValid(profile({ apiKey: 'secret', credentialState: 'stored' }))).toBe(true);
+    expect(service.isProviderProfileValid(profile({ apiKey: 'secret', credentialState: 'valid' }))).toBe(true);
+    expect(service.isProviderProfileValid(profile({ apiKey: 'secret', credentialState: 'invalid' }))).toBe(false);
+  });
+
   it('setActiveProfile(id) updates activeProfileId signal', () => {
     const service = createService();
 

@@ -18,9 +18,15 @@
     </p>
 
     <!-- 4 Primary Actions Grid -->
-    <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+    <div class="w-full grid grid-cols-1 gap-3.5">
       <a
         routerLink="/new-campaign"
+        (click)="handleActionClick($event)"
+        [attr.aria-disabled]="!canUseProviderActions()"
+        [attr.tabindex]="canUseProviderActions() ? 0 : -1"
+        [class.pointer-events-none]="!canUseProviderActions()"
+        [class.opacity-60]="!canUseProviderActions()"
+        [class.cursor-not-allowed]="!canUseProviderActions()"
         class="flex items-center justify-center gap-2.5 px-5 py-4 rounded-xl border border-[var(--accent)] bg-[var(--accent)] text-white hover:opacity-90 font-medium text-base transition-all shadow-sm cursor-pointer"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -31,12 +37,18 @@
 
       <a
         routerLink="/saved-games"
+        (click)="handleActionClick($event)"
+        [attr.aria-disabled]="!canUseProviderActions()"
+        [attr.tabindex]="canUseProviderActions() ? 0 : -1"
+        [class.pointer-events-none]="!canUseProviderActions()"
+        [class.opacity-60]="!canUseProviderActions()"
+        [class.cursor-not-allowed]="!canUseProviderActions()"
         class="flex items-center justify-center gap-2.5 px-5 py-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-hover)] font-medium text-base transition-all cursor-pointer"
       >
         <svg class="w-5 h-5 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
         </svg>
-        <span>Saved Game</span>
+        <span>Trở về thế giới cũ</span>
       </a>
 
       <a

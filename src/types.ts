@@ -2,7 +2,7 @@ export type WritingStyle = 'creative_free' | 'canon_strict';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
 export type ProviderId = 'openai' | 'google' | 'xai';
-export type ProviderCredentialState = 'missing' | 'stored' | 'invalid' | 'unavailable';
+export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
 
 export interface CharacterSetupFormValue {
   name: string;
