@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
-import { ProviderProfile } from '../../../types';
+import { ProviderId, ProviderProfile } from '../../../types';
 
 @Component({
   selector: 'app-settings',
@@ -20,8 +20,17 @@ export class SettingsComponent implements OnInit {
   readonly selectedProfile = signal<ProviderProfile | null>(null);
   readonly statusMessage = signal<string | null>(null);
   readonly isTesting = signal(false);
+  readonly availableModels = signal<string[]>([]);
+  readonly isLoadingModels = signal(false);
+  readonly modelLoadError = signal<string | null>(null);
 
   inputApiKey = '';
+
+  private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
+    google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    openai: ['gpt-4o-mini', 'gpt-4o', 'o1-mini'],
+    xai: ['grok-2', 'grok-2-mini'],
+  };
 
   ngOnInit() {
     this.refreshProfiles();
@@ -31,15 +40,21 @@ export class SettingsComponent implements OnInit {
     const list = this.prefs.profiles();
     this.profiles.set(list);
     const active = this.prefs.getActiveProfile();
-    this.selectedProfile.set(active ? { ...active } : list[0] ? { ...list[0] } : null);
+    const nextProfile = active ? { ...active } : list[0] ? { ...list[0] } : null;
+    this.selectedProfile.set(nextProfile);
+
+    void this.loadAvailableModels(nextProfile);
   }
 
   selectProfile(id: string) {
     this.prefs.setActiveProfile(id);
     const target = this.prefs.profiles().find((p) => p.profileId === id);
     if (target) {
-      this.selectedProfile.set({ ...target });
+      const nextProfile = { ...target };
+      this.selectedProfile.set(nextProfile);
       this.inputApiKey = '';
+      this.modelLoadError.set(null);
+      void this.loadAvailableModels(nextProfile);
     }
   }
 
@@ -92,15 +107,61 @@ export class SettingsComponent implements OnInit {
 
     try {
       const res = await this.api.testConnection(testProfile);
-      if (res && res.success) {
+      if (res && (res.valid || res.success)) {
         this.statusMessage.set(`✅ Kết nối thành công tới ${testProfile.providerId.toUpperCase()} (${testProfile.modelId})!`);
+        await this.loadAvailableModels(testProfile);
       } else {
         this.statusMessage.set(`❌ Kiểm tra thất bại: ${res?.error || 'Không có phản hồi'}`);
+        this.availableModels.set(this.buildModelOptions(testProfile.providerId, testProfile.modelId));
       }
     } catch (err: any) {
       this.statusMessage.set(`❌ Lỗi kết nối: ${err?.message || 'Không thể gọi API'}`);
+      this.availableModels.set(this.buildModelOptions(p.providerId, p.modelId));
     } finally {
       this.isTesting.set(false);
     }
+  }
+
+  private async loadAvailableModels(profile: ProviderProfile | null) {
+    if (!profile) {
+      this.availableModels.set([]);
+      this.modelLoadError.set(null);
+      return;
+    }
+
+    const apiKey = (this.inputApiKey || profile.apiKey || '').trim();
+    const fallbackModels = this.buildModelOptions(profile.providerId, profile.modelId);
+
+    if (!apiKey) {
+      this.availableModels.set(fallbackModels);
+      this.modelLoadError.set(null);
+      return;
+    }
+
+    this.isLoadingModels.set(true);
+    this.modelLoadError.set(null);
+
+    try {
+      const models = await this.api.fetchAvailableModels(profile, apiKey);
+      const nextModels = this.buildModelOptions(profile.providerId, profile.modelId, models);
+      this.availableModels.set(nextModels);
+
+      if (nextModels.length > 0 && !nextModels.includes(profile.modelId)) {
+        const updatedProfile = { ...profile, modelId: nextModels[0] };
+        this.selectedProfile.set(updatedProfile);
+      }
+    } catch (err: any) {
+      this.availableModels.set(fallbackModels);
+      this.modelLoadError.set(err?.message || 'Không thể tải danh sách model từ provider.');
+    } finally {
+      this.isLoadingModels.set(false);
+    }
+  }
+
+  private buildModelOptions(providerId: ProviderId, currentModelId?: string, models: string[] = []): string[] {
+    const availableModels = models.filter((model) => typeof model === 'string' && !!model.trim());
+    const baseModels = availableModels.length > 0 ? availableModels : this.fallbackModelsByProvider[providerId] || [];
+
+    return currentModelId && !baseModels.includes(currentModelId) ? [currentModelId, ...baseModels] : baseModels;
   }
 }

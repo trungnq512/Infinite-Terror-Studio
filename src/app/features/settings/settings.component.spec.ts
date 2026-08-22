@@ -43,6 +43,7 @@ describe('SettingsComponent', () => {
 
     const mockApi = {
       testConnection: vi.fn().mockResolvedValue({ success: true }),
+      fetchAvailableModels: vi.fn().mockResolvedValue(['gemini-2.5-flash', 'gemini-2.5-pro']),
     };
 
     await TestBed.configureTestingModule({
