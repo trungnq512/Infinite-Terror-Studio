@@ -32,12 +32,13 @@
     "lucide-angular": "^1.0.0",
     "rxjs": "^7.8.2",
     "vite": "^6.2.3",
-    "zone.js": "^0.16.2"
+    "zone.js": "~0.15.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
+    "@vercel/node": "^6.0.0",
     "@vitest/coverage-v8": "^3.2.7",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",

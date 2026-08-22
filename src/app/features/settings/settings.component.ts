@@ -45,7 +45,6 @@ export class SettingsComponent implements OnInit {
     const nextProfile = currentSelectionId
       ? (list.find((p) => p.profileId === currentSelectionId) ?? null)
       : null;
-
     this.selectedProfileId.set(nextProfile?.profileId ?? null);
     this.selectedProfile.set(nextProfile ? { ...nextProfile } : null);
 
