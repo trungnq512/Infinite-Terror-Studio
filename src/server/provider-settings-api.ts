@@ -283,6 +283,50 @@ export async function getProviderCatalogEntry(providerId: ProviderId): Promise<P
   }
 }
 
+async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey: string): Promise<ProviderFetchResult> {
+  if (providerId === 'google') {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}?key=${encodeURIComponent(apiKey)}`);
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; models?: Array<{ name?: string; displayName?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizeGoogleModels(parsed.models || []),
+    };
+  }
+
+  if (providerId === 'openai') {
+    const response = await fetch('https://api.openai.com/v1/models', {
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `OpenAI API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizeOpenAiModels(parsed.data || []),
+    };
+  }
+
+  const response = await fetch('https://api.x.ai/v1/models', {
+    headers: {
+      Authorization: 'Bearer ' + apiKey,
+    },
+  });
+  const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+  if (!response.ok) {
+    throw new ProviderApiError(response.status, parsed.error?.message || `xAI API rejected the request (HTTP ${response.status}).`);
+  }
+
+  return {
+    models: normalizeXaiModels(parsed.data || []),
+  };
+}
+
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
   const providers = await Promise.all([
     getProviderCatalogEntry('google'),
