@@ -109,9 +109,19 @@ describe('HostApiService', () => {
     const req = httpMock.expectOne('/api/test-connection');
 
     expect(req.request.method).toBe('POST');
-    req.flush({ success: true });
+    req.flush({ valid: true, availableModels: ['gemini-2.5-flash'] });
 
-    await expect(promise).resolves.toEqual({ success: true });
+    await expect(promise).resolves.toEqual({ valid: true, availableModels: ['gemini-2.5-flash'] });
+  });
+
+  it('fetchAvailableModels() returns the provider model list', async () => {
+    const promise = service.fetchAvailableModels(profile, 'secret');
+    const req = httpMock.expectOne('/api/test-connection');
+
+    expect(req.request.method).toBe('POST');
+    req.flush({ availableModels: ['gemini-2.5-flash', 'gemini-2.5-pro'] });
+
+    await expect(promise).resolves.toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
   });
 
   it('On HTTP error, generateCharacter() throws (no fallback)', async () => {

@@ -6,6 +6,25 @@ import { createServer as createViteServer } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function normalizeGoogleModelId(modelId?: string): string {
+  const trimmed = modelId?.trim();
+  if (trimmed && trimmed.startsWith('gemini-') && /^[a-z0-9.-]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return 'gemini-2.5-flash';
+}
+
+function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
+  switch (normalizeGoogleModelId(modelId)) {
+    case 'gemini-2.5-pro':
+      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
+    case 'gemini-2.0-flash':
+      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    default:
+      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+  }
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
@@ -212,12 +231,7 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
       let jsonResponseText = '';
 
       if (providerId === 'google') {
-        const targetModel =
-          modelId && !modelId.includes('3.5') && !modelId.includes('3.6')
-            ? modelId
-            : 'gemini-2.5-flash';
-
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`;
+        const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
         const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -418,8 +432,8 @@ Hãy viết cảnh mở đầu chiến dịch.`;
 
       let initialNarrative = '';
       if (providerId === 'google') {
-        const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
+        const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
+        const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: `${systemPrompt}\n\n${characterPrompt}` }] }] }),
@@ -434,7 +448,7 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          headers: { 'Content-Type': 'application/json', Authorization: `******` },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -447,7 +461,7 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          headers: { 'Content-Type': 'application/json', Authorization: `******` },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -645,8 +659,8 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
 
       let narrativeText = '';
       if (providerId === 'google') {
-        const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
+        const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
+        const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }] }),
@@ -661,7 +675,7 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          headers: { 'Content-Type': 'application/json', Authorization: `******` },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {
@@ -674,7 +688,7 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          headers: { 'Content-Type': 'application/json', Authorization: `******` },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {

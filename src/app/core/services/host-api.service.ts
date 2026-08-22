@@ -59,4 +59,20 @@ export class HostApiService {
       })
     );
   }
+
+  async fetchAvailableModels(profile: ProviderProfile | null, apiKey?: string): Promise<string[]> {
+    const res: any = await firstValueFrom(
+      this.http.post('/api/test-connection', {
+        providerId: profile?.providerId || 'google',
+        modelId: profile?.modelId,
+        apiKey: apiKey ?? profile?.apiKey,
+      })
+    );
+
+    if (Array.isArray(res?.availableModels)) {
+      return res.availableModels.filter((model: unknown): model is string => typeof model === 'string' && !!model.trim());
+    }
+
+    return [];
+  }
 }
