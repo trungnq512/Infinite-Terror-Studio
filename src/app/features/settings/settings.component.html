@@ -90,17 +90,8 @@
             <p *ngIf="modelLoadError()" class="text-xs text-amber-400 mt-1">
               {{ modelLoadError() }}
             </p>
-            <p
-              *ngIf="!isLoadingModels() && !modelLoadError() && !inputApiKey && !selectedProfile()?.apiKey"
-              class="text-xs text-amber-400 mt-1"
-            >
-              Không có API key hợp lệ, đang dùng danh sách model fallback cho provider này.
-            </p>
-            <p
-              *ngIf="!isLoadingModels() && !modelLoadError() && (inputApiKey || selectedProfile()?.apiKey)"
-              class="text-xs text-[var(--muted)] mt-1"
-            >
-              Danh sách model sẽ được cập nhật từ provider thật khi API key hợp lệ.
+            <p *ngIf="!isLoadingModels() && !modelLoadError()" class="text-xs text-[var(--muted)] mt-1">
+              Danh sách model được làm mới theo provider đã chọn; nếu server chưa tải được catalog thật, app sẽ dùng fallback an toàn.
             </p>
           </div>
         </div>

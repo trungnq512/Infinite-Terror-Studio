@@ -11,7 +11,8 @@ test.describe('Settings page', () => {
     await expect(page.getByText('xAI Grok-2')).toBeVisible();
   });
 
-  test('shows API key input when profile is selected', async ({ page }) => {
+  test('shows API key input after a profile is selected', async ({ page }) => {
+    await page.getByRole('button', { name: /Google Gemini Flash/ }).click();
     await expect(page.locator('input[type="password"]')).toBeVisible();
   });
 
@@ -21,6 +22,7 @@ test.describe('Settings page', () => {
   });
 
   test('shows error when testing connection without API key', async ({ page }) => {
+    await page.getByRole('button', { name: /Google Gemini Flash/ }).click();
     await page.getByRole('button', { name: /Kiểm tra kết nối/ }).click();
     await expect(page.getByText(/Vui lòng nhập API Key/)).toBeVisible();
   });

@@ -23,6 +23,7 @@
   },
   "include": [
     "src/**/*.ts",
-    "api/**/*.ts"
+    "api/**/*.ts",
+    "server.ts"
   ]
 }

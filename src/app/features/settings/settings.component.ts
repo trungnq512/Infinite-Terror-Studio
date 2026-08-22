@@ -59,6 +59,7 @@ export class SettingsComponent implements OnInit {
     this.selectedProfileId.set(nextProfile?.profileId ?? null);
     this.selectedProfile.set(nextProfile);
     this.inputApiKey = '';
+    this.statusMessage.set(null);
     this.modelLoadError.set(null);
     void this.loadAvailableModels(nextProfile);
   }
@@ -114,16 +115,23 @@ export class SettingsComponent implements OnInit {
     try {
       const res = await this.api.testConnection(testProfile);
       if (res && (res.valid || res.success)) {
+        const nextModels = this.buildModelOptions(testProfile.providerId, testProfile.modelId, res?.availableModels);
         const validatedProfile = {
           ...testProfile,
+          modelId: nextModels.includes(testProfile.modelId) ? testProfile.modelId : (nextModels[0] ?? testProfile.modelId),
           credentialState: 'valid' as const,
           credentialLast4: apiKey.slice(-4),
         };
+
+        this.availableModels.set(nextModels);
+        this.modelLoadError.set(null);
         this.selectedProfile.set(validatedProfile);
         this.prefs.saveProfile(validatedProfile);
         this.prefs.setActiveProfile(validatedProfile.profileId);
         this.statusMessage.set(`✅ Kết nối thành công tới ${validatedProfile.providerId.toUpperCase()} (${validatedProfile.modelId})!`);
-        await this.loadAvailableModels(validatedProfile);
+        if (nextModels.length === 0) {
+          await this.loadAvailableModels(validatedProfile);
+        }
       } else {
         const invalidProfile = {
           ...testProfile,
@@ -158,20 +166,13 @@ export class SettingsComponent implements OnInit {
       return;
     }
 
-    const apiKey = (this.inputApiKey || profile.apiKey || '').trim();
     const fallbackModels = this.buildModelOptions(profile.providerId, profile.modelId);
-
-    if (!apiKey) {
-      this.availableModels.set(fallbackModels);
-      this.modelLoadError.set(null);
-      return;
-    }
 
     this.isLoadingModels.set(true);
     this.modelLoadError.set(null);
 
     try {
-      const models = await this.api.fetchAvailableModels(profile, apiKey);
+      const models = await this.api.fetchAvailableModels(profile);
       const nextModels = this.buildModelOptions(profile.providerId, profile.modelId, models);
       this.availableModels.set(nextModels);
 
@@ -191,7 +192,7 @@ export class SettingsComponent implements OnInit {
   private buildModelOptions(providerId: ProviderId, currentModelId?: string, models: string[] = []): string[] {
     const availableModels = models.filter((model) => typeof model === 'string' && !!model.trim());
     const baseModels = availableModels.length > 0 ? availableModels : this.fallbackModelsByProvider[providerId] || [];
-
-    return currentModelId && !baseModels.includes(currentModelId) ? [currentModelId, ...baseModels] : baseModels;
+    const nextModels = currentModelId && !baseModels.includes(currentModelId) ? [currentModelId, ...baseModels] : baseModels;
+    return Array.from(new Set(nextModels));
   }
 }
