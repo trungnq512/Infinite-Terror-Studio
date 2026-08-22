@@ -81,6 +81,14 @@ export class HostPreferencesService {
     return this.profiles().find((p) => p.profileId === id) || this.profiles()[0] || null;
   }
 
+  isProfileReady(profile: ProviderProfile | null): boolean {
+    if (!profile) return false;
+    const hasKey = !!profile.apiKey && profile.apiKey.trim().length > 0;
+    const hasModel = !!profile.modelId && profile.modelId.trim().length > 0;
+    const stateIsValid = profile.credentialState === 'stored' || profile.credentialState === 'valid';
+    return hasKey && hasModel && stateIsValid;
+  }
+
   setActiveProfile(profileId: string) {
     this.activeProfileId.set(profileId);
     try {
