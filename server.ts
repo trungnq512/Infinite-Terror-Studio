@@ -402,65 +402,68 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
       const now = new Date().toISOString();
 
       // Generate rich first scene narrative via AI provider
-      let initialNarrative = '';
-          const cleanKey = apiKey.trim();
-          const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation Contract v1.3 và Narrative Enhancement v1.4.
+      const cleanKey = apiKey.trim();
+      const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation Contract v1.3 và Narrative Enhancement v1.4.
 Hãy mở đầu cảnh 1 khi nhân vật người chơi vừa bấm YES trên màn hình máy tính ("Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?") và tỉnh dậy trong thế giới phim mở đầu (mặc định: Toa tàu điện ngầm ngầm tiến vào The Hive - Resident Evil 1).
 Trong toa tàu có Trương Kiệt (cựu binh dẫn nhập), một nhóm người mới đang bàng hoàng, và các lính đánh thuê Umbrella của Matthew Addison ở toa trước.
 Yêu cầu:
 - Viết văn xuôi tiểu thuyết tiếng Việt hiện đại, sống động, chân thực, hồi hộp, không có menu, không hỏi "Bạn muốn làm gì tiếp theo?".
 - Kết thúc ở một cảnh mở chân thật khi vòng bảo hộ chuẩn bị tắt và Trương Kiệt đang nhìn mọi người với nụ cười lạnh lùng.`;
-
-          const prompt = `Nhân vật: ${character.name}, Tuổi: ${character.age || 26}, Nghề nghiệp: ${character.occupation || 'Tự do'}.
+      const characterPrompt = `Nhân vật: ${character.name}, Tuổi: ${character.age || 26}, Nghề nghiệp: ${character.occupation || 'Tự do'}.
 Bối cảnh: ${character.background}
 Tài lẻ: ${character.humanTalents || 'Không'}
 Vật mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}
 Chế độ nội dung: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_free'}.
 Hãy viết cảnh mở đầu chiến dịch.`;
 
-          if (providerId === 'google') {
-            const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: `${systemPrompt}\n\n${prompt}` }] }],
-              }),
-            });
-            if (response.ok) {
-              const data = (await response.json()) as any;
-              initialNarrative = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            }
-          } else if (providerId === 'openai') {
-            const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
-            const response = await fetch('https://api.openai.com/v1/chat/completions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cleanKey}` },
-              body: JSON.stringify({
-                model: targetModel,
-                messages: [
-                  { role: 'system', content: systemPrompt },
-                  { role: 'user', content: prompt },
-                ],
-              }),
-            });
-            if (response.ok) {
-              const data = (await response.json()) as any;
-              initialNarrative = data?.choices?.[0]?.message?.content || '';
-            }
-          }
-        } catch {
-          // Fallback to canon narrative
+      let initialNarrative = '';
+      if (providerId === 'google') {
+        const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `${systemPrompt}\n\n${characterPrompt}` }] }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
         }
+        const data = (await response.json()) as any;
+        initialNarrative = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      } else if (providerId === 'openai') {
+        const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+        }
+        const data = (await response.json()) as any;
+        initialNarrative = data?.choices?.[0]?.message?.content || '';
+      } else if (providerId === 'xai') {
+        const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
+        const response = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+        }
+        const data = (await response.json()) as any;
+        initialNarrative = data?.choices?.[0]?.message?.content || '';
+      } else {
+        return res.status(400).json({ kind: 'invalid', reason: `Provider "${providerId}" chưa được hỗ trợ.`, correction: 'Chọn provider hợp lệ: google, openai, xai.' });
       }
 
       if (!initialNarrative) {
-        initialNarrative = `Cơn choáng váng ập đến như thể trọng lực vừa bị bẻ gãy. Khi mí mắt nặng trĩu của ${character.name} khẽ mở ra, cảm giác đầu tiên là cái lạnh buốt của sàn kim loại và mùi dầu máy nồng nặc phả vào sống mũi.
-
-Xung quanh là một toa tàu điện ngầm đang lao vun vút trong đường hầm tối tăm. Ánh đèn huỳnh quang trên trần chớp giật liên hồi, hắt bóng những con người đang nằm la liệt trên sàn. Cách đó vài bước chân, một người đàn ông mặt sẹo với điếu thuốc lá đang đỏ lửa chậm rãi nhìn quanh với ánh mắt sắc lạnh.
-
-"Tỉnh rồi à? Kẻ thức dậy sớm nhất lần này tố chất không tồi đâu." Người đàn ông rít một hơi thuốc, giọng khàn đặc đầy giễu cợt. "Chào mừng đến với trò chơi của Chủ Thần... Nơi này là Resident Evil 1. Và các người có đúng sáu mươi giây trước khi tấm chắn bảo vệ biến mất."`;
+        return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về nội dung cảnh mở đầu. Vui lòng thử lại.' });
       }
+
 
       const campaign = {
         id: campaignId,
@@ -603,28 +606,31 @@ Xung quanh là một toa tàu điện ngầm đang lao vun vút trong đường 
         }
       }
 
+      if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+        return res.status(400).json({
+          kind: 'invalid',
+          code: 'MISSING_API_KEY',
+          reason: 'Thiếu API key của provider.',
+          correction: 'Vui lòng cấu hình API key trong Cài đặt chung trước khi gửi lượt hành động.',
+        });
+      }
+
       const nextEventSeq = (campaign.eventSeq || 1) + 1;
       const now = new Date().toISOString();
+      const cleanKey = apiKey.trim();
+      const historyContext = (campaign.narratives || [])
+        .slice(-3)
+        .map((n: any) => `[Sự kiện #${n.eventSeq}]\nHành động: ${n.playerAction}\nDiễn biến: ${n.narrative}`)
+        .join('\n\n');
 
-      let narrativeText = '';
-
-      if (apiKey && typeof apiKey === 'string' && apiKey.trim()) {
-        try {
-          const cleanKey = apiKey.trim();
-          const historyContext = (campaign.narratives || [])
-            .slice(-3)
-            .map((n: any) => `[Sự kiện #${n.eventSeq}]\nHành động: ${n.playerAction}\nDiễn biến: ${n.narrative}`)
-            .join('\n\n');
-
-          const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation & Response QA Contract v1.3 và Narrative Causality Protocol v1.2.
+      const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation & Response QA Contract v1.3 và Narrative Causality Protocol v1.2.
 Quy tắc bắt buộc:
 1. Không plot armor. Hành động liều lĩnh hoặc sai lầm sẽ nhận hậu quả thật sự.
 2. Mô phỏng thế giới sống động, chân thật theo nhân quả vật lý và phản ứng của NPC.
 3. Người chơi chỉ nêu ý định, GM quyết định kết quả cụ thể.
 4. Viết văn xuôi tiểu thuyết tiếng Việt hiện đại, gãy gọn, lôi cuốn, không có bảng menu, không hỏi "Bạn muốn làm gì tiếp theo?".
 5. Kết thúc ở một cảnh mở còn tiếp diễn chân thật.`;
-
-          const userPrompt = `BỐI CẢNH HIỆN TẠI:
+      const userPrompt = `BỐI CẢNH HIỆN TẠI:
 Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Địa điểm: ${campaign.sidebar?.sceneContext?.locationLabel || 'The Hive'}
 Thời gian: ${campaign.sidebar?.sceneContext?.timeLabel || 'Ngày 1'}
@@ -637,48 +643,52 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI TRONG LƯỢT NÀY:
 
 Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp theo của cảnh.`;
 
-          if (providerId === 'google') {
-            const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-              }),
-            });
-            if (response.ok) {
-              const data = (await response.json()) as any;
-              narrativeText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            }
-          } else if (providerId === 'openai') {
-            const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
-            const response = await fetch('https://api.openai.com/v1/chat/completions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cleanKey}` },
-              body: JSON.stringify({
-                model: targetModel,
-                messages: [
-                  { role: 'system', content: systemPrompt },
-                  { role: 'user', content: userPrompt },
-                ],
-              }),
-            });
-            if (response.ok) {
-              const data = (await response.json()) as any;
-              narrativeText = data?.choices?.[0]?.message?.content || '';
-            }
-          }
-        } catch {
-          // Fallback
+      let narrativeText = '';
+      if (providerId === 'google') {
+        const targetModel = modelId && !modelId.includes('3.5') && !modelId.includes('3.6') ? modelId : 'gemini-2.5-flash';
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${cleanKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
         }
+        const data = (await response.json()) as any;
+        narrativeText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      } else if (providerId === 'openai') {
+        const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+        }
+        const data = (await response.json()) as any;
+        narrativeText = data?.choices?.[0]?.message?.content || '';
+      } else if (providerId === 'xai') {
+        const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
+        const response = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `****** },
+          body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
+        });
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          return res.status(400).json({ kind: 'provider_error', publicMessage: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+        }
+        const data = (await response.json()) as any;
+        narrativeText = data?.choices?.[0]?.message?.content || '';
+      } else {
+        return res.status(400).json({ kind: 'invalid', reason: `Provider "${providerId}" chưa được hỗ trợ.`, correction: 'Chọn provider hợp lệ: google, openai, xai.' });
       }
 
       if (!narrativeText) {
-        narrativeText = `Bạn thực hiện hành động: "${trimmedAction}".
-
-Không gian xung quanh lập tức chuyển động. Tiếng bước chân kim loại của nhóm lính đánh thuê vang lên gấp gáp phía trước. Trương Kiệt liếc mắt nhìn bạn một thoáng, ánh mắt hơi nheo lại như đang đánh giá mức độ nhanh nhạy của một tân binh.
-
-Tấm chắn bảo hộ phát ra tiếng rít chói tai rồi tan biến vào không khí. Cánh cửa toa tàu phía trước nặng nề trượt mở, để lộ ra khoảng tối hun hút dẫn vào nhà ga ngầm của The Hive. Mùi thuốc súng và không khí ẩm mốc ùa vào khoang tàu.`;
+        return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về nội dung diễn biến. Vui lòng thử lại.' });
       }
 
       const nextNarrative = {
