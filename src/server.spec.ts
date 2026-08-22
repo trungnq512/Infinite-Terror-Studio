@@ -1,5 +1,7 @@
+// @vitest-environment node
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getProviderCatalogResponse } from './server';
+import { getProviderCatalogResponse } from '../server';
 
 describe('getProviderCatalogResponse', () => {
   beforeEach(() => {
