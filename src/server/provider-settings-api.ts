@@ -285,7 +285,15 @@ export async function getProviderCatalogEntry(providerId: ProviderId): Promise<P
 
 async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey: string): Promise<ProviderFetchResult> {
   if (providerId === 'google') {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}?key=${encodeURIComponent(apiKey)}`);
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}`,
+      {
+        method: 'GET',
+        headers: {
+          'x-goog-api-key': apiKey,
+        },
+      },
+    );
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; models?: Array<{ name?: string; displayName?: string }> };
     if (!response.ok) {
       throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);
@@ -419,7 +427,7 @@ export async function testProviderConnection(body: TestConnectionRequestBody): P
   }
 
   try {
-      const { models } = await fetchProviderModel(providerId, requestedModelId, apiKey);
+    const { models } = await fetchProviderModel(providerId, requestedModelId, apiKey);
     const availableModels = toAvailableModelIds(models);
     if (!matchesRequestedModel(requestedModelId, availableModels)) {
       return {
