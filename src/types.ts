@@ -1,0 +1,131 @@
+export type WritingStyle = 'creative_free' | 'canon_strict';
+export type ContentMode = 'safe' | 'mature_subject_to_policy';
+export type ThemePreference = 'dark' | 'light';
+export type ProviderId = 'openai' | 'google' | 'xai';
+export type ProviderCredentialState = 'missing' | 'stored' | 'invalid' | 'unavailable';
+
+export interface CharacterSetupFormValue {
+  name: string;
+  age: number | null;
+  occupation: string;
+  background: string;
+  humanTalents: string;
+  basicItems: string;
+  clothing?: string;
+  adultConfirmed: boolean;
+  writingStyle: WritingStyle;
+}
+
+export interface SceneContextSnapshot {
+  timeLabel: string;
+  locationLabel: string;
+  locationDetail?: string;
+  updatedEventSeq: number;
+}
+
+export interface AttributePresentation {
+  mode: 'numeric' | 'descriptive';
+  base?: number;
+  current?: number;
+  valueLabel?: string;
+  modifiers: Array<{ source: string; direction: 'up' | 'down' | 'neutral'; description: string }>;
+}
+
+export interface AssetsSummary {
+  rewardPoints: number;
+  sidePlotDetails: Record<'F' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS', number>;
+  lastUpdatedEventSeq: number;
+}
+
+export interface SidebarSnapshot {
+  eventSeq: number;
+  sceneContext: SceneContextSnapshot;
+  character: { name: string; publicIdentity?: string };
+  attributes: {
+    intelligence: AttributePresentation;
+    mentalForce: AttributePresentation;
+    neuralReflex: AttributePresentation;
+    muscleStrength: AttributePresentation;
+    cellVitality: AttributePresentation;
+    immunity: AttributePresentation;
+  };
+  assets: AssetsSummary;
+  skillsSummary: { knownCount: number; lastRefreshedEventSeq?: number };
+  statusSummary: {
+    consciousness?: { label: string; severity: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' };
+    activeIssueCount: number;
+    highestSeverity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical';
+    lastRefreshedEventSeq?: number;
+  };
+  inventorySummary: { carriedCount: number; lastUpdatedEventSeq?: number };
+  codexSummary: { entryCount: number; lastOptimizedAt?: string };
+}
+
+export interface NarrativeEntry {
+  eventSeq: number;
+  playerAction: string;
+  narrative: string;
+  createdAt: string;
+  openSceneRef: string;
+}
+
+export interface ProviderProfile {
+  id?: string;
+  profileId: string;
+  label: string;
+  providerId: ProviderId;
+  modelId: string;
+  latencyMode: 'economy' | 'balanced' | 'low_latency';
+  intelligenceMode: 'auto' | 'low' | 'medium' | 'high';
+  credentialState: ProviderCredentialState;
+  credentialLast4?: string;
+  apiKey?: string;
+  revision?: number;
+  updatedAt: string;
+}
+
+export interface CampaignSnapshot {
+  id: string;
+  name: string;
+  status: 'active' | 'paused' | 'resurrection_intermission' | 'dead' | 'won';
+  eventSeq: number;
+  sidebar: SidebarSnapshot;
+  narratives: NarrativeEntry[];
+  codexEntries: Array<{ id: string; name: string; description: string; kind: string; tags: string[] }>;
+}
+
+export interface CharacterSetupFileV1 {
+  kind: 'it.character-setup.v1';
+  payload: CharacterSetupFormValue;
+}
+
+export interface SavedCampaignFileV1 {
+  kind: 'it.saved-campaign.v1';
+  campaign: CampaignSnapshot;
+}
+
+export interface HostUiPreferencesV1 {
+  version: 1;
+  theme: ThemePreference;
+  activeProviderProfileId: string | null;
+  providerProfiles: ProviderProfile[];
+}
+
+export interface ProviderCatalogEntry {
+  providerId: ProviderId;
+  providerName: string;
+  modelId: string;
+  modelName: string;
+  supportsStreaming: boolean;
+}
+
+export interface InitializeCampaignResult {
+  campaign: CampaignSnapshot;
+}
+
+export interface TurnResponse {
+  campaign: CampaignSnapshot;
+}
+
+export const HOST_UI_PREFERENCES_KEY = 'it.host-ui.v1.preferences';
+export const STORY_MEMORY_KEY = 'it.story-memory.v1';

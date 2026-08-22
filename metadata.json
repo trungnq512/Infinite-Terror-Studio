@@ -1,0 +1,6 @@
+{
+  "name": "Infinity Terror Host",
+  "description": "Infinite Terror Host interactive roleplay narrative shell, character creator, saved campaign manager, and host UI preferences.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

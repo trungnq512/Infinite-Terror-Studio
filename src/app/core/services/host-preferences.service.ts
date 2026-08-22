@@ -1,0 +1,136 @@
+import { Injectable, signal } from '@angular/core';
+import { ProviderProfile } from '../../../types';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class HostPreferencesService {
+  private readonly STORAGE_KEY = 'it.host-provider.v1.profiles';
+  private readonly ACTIVE_KEY = 'it.host-provider.v1.active-profile-id';
+
+  readonly profiles = signal<ProviderProfile[]>([]);
+  readonly activeProfileId = signal<string>('google-default');
+
+  constructor() {
+    this.loadInitial();
+  }
+
+  private loadInitial() {
+    const defaultProfiles: ProviderProfile[] = [
+      {
+        profileId: 'google-default',
+        label: 'Google Gemini Flash (Mặc định)',
+        providerId: 'google',
+        modelId: 'gemini-2.5-flash',
+        latencyMode: 'low_latency',
+        intelligenceMode: 'auto',
+        credentialState: 'missing',
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        profileId: 'openai-default',
+        label: 'OpenAI GPT-4o-mini',
+        providerId: 'openai',
+        modelId: 'gpt-4o-mini',
+        latencyMode: 'balanced',
+        intelligenceMode: 'auto',
+        credentialState: 'missing',
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        profileId: 'xai-default',
+        label: 'xAI Grok-2',
+        providerId: 'xai',
+        modelId: 'grok-2',
+        latencyMode: 'balanced',
+        intelligenceMode: 'auto',
+        credentialState: 'missing',
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          this.profiles.set(parsed);
+        } else {
+          this.profiles.set(defaultProfiles);
+        }
+      } else {
+        this.profiles.set(defaultProfiles);
+      }
+
+      const activeId = localStorage.getItem(this.ACTIVE_KEY);
+      if (activeId && this.profiles().some((p) => p.profileId === activeId)) {
+        this.activeProfileId.set(activeId);
+      } else if (this.profiles().length > 0) {
+        this.activeProfileId.set(this.profiles()[0].profileId);
+      }
+    } catch {
+      this.profiles.set(defaultProfiles);
+    }
+  }
+
+  getActiveProfile(): ProviderProfile | null {
+    const id = this.activeProfileId();
+    return this.profiles().find((p) => p.profileId === id) || this.profiles()[0] || null;
+  }
+
+  setActiveProfile(profileId: string) {
+    this.activeProfileId.set(profileId);
+    try {
+      localStorage.setItem(this.ACTIVE_KEY, profileId);
+    } catch {
+      // ignore
+    }
+  }
+
+  saveProfile(profile: ProviderProfile) {
+    const list = this.profiles();
+    const index = list.findIndex((p) => p.profileId === profile.profileId);
+    let updated: ProviderProfile[];
+
+    if (index >= 0) {
+      updated = [...list];
+      updated[index] = {
+        ...profile,
+        updatedAt: new Date().toISOString(),
+        revision: (profile.revision || 1) + 1,
+      };
+    } else {
+      updated = [
+        ...list,
+        {
+          ...profile,
+          updatedAt: new Date().toISOString(),
+          revision: 1,
+        },
+      ];
+    }
+
+    this.profiles.set(updated);
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+  }
+
+  deleteCredential(profileId: string) {
+    const list = this.profiles();
+    const target = list.find((p) => p.profileId === profileId);
+    if (!target) return;
+
+    this.saveProfile({
+      ...target,
+      apiKey: undefined,
+      credentialState: 'missing',
+      credentialLast4: undefined,
+    });
+  }
+}
