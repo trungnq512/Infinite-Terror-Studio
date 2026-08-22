@@ -407,15 +407,26 @@ export async function testProviderConnection(body: TestConnectionRequestBody): P
     };
   }
 
+  const requestedModelId = body.modelId?.trim();
+  if (!requestedModelId) {
+    return {
+      statusCode: 400,
+      body: {
+        valid: false,
+        error: 'Thiếu model ID. Vui lòng chọn một model để xác thực.',
+      },
+    };
+  }
+
   try {
-    const { models } = await fetchProviderModels(providerId, apiKey);
+      const { models } = await fetchProviderModel(providerId, requestedModelId, apiKey);
     const availableModels = toAvailableModelIds(models);
-    if (!matchesRequestedModel(body.modelId, availableModels)) {
+    if (!matchesRequestedModel(requestedModelId, availableModels)) {
       return {
         statusCode: 422,
         body: {
           valid: false,
-          error: `Model \"${body.modelId}\" không khớp với các model khả dụng cho ${getProviderDisplayName(providerId)}.`,
+          error: `Model "${requestedModelId}" không khớp với các model khả dụng cho ${getProviderDisplayName(providerId)}.`,
           availableModels,
         },
       };
