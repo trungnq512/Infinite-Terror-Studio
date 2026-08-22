@@ -22,7 +22,7 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
     case 'gemini-2.0-flash':
       return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
     default:
-      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      return `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`;
   }
 }
 

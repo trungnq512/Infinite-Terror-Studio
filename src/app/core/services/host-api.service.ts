@@ -103,8 +103,10 @@ export class HostApiService {
 
     try {
       return await firstValueFrom(
-        this.http.post('/api/settings/providers/gemini/verify', {
-          apiKey: profile.apiKey
+        this.http.post('/api/test-connection', {
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
         })
       );
     } catch (error) {
