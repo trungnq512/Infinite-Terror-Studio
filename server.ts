@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import type { ModelCapabilityDescriptor, ProviderCatalogResponseV1, ProviderCatalogEntryV1, ProviderId } from './src/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,11 +26,305 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
   }
 }
 
+function getServerApiKey(providerId: ProviderId): string | undefined {
+  switch (providerId) {
+    case 'google':
+      return process.env.GEMINI_API_KEY?.trim();
+    case 'openai':
+      return process.env.OPENAI_API_KEY?.trim();
+    case 'xai':
+      return process.env.XAI_API_KEY?.trim();
+    default:
+      return undefined;
+  }
+}
+
+function getProviderDisplayName(providerId: ProviderId): string {
+  switch (providerId) {
+    case 'google':
+      return 'Google Gemini';
+    case 'openai':
+      return 'OpenAI';
+    case 'xai':
+      return 'xAI';
+  }
+}
+
+function toRedactedError(error: unknown, fallback: string): string {
+  if (typeof error === 'string' && error.trim()) {
+    return fallback;
+  }
+
+  if (error && typeof error === 'object') {
+    const maybeMessage = (error as { message?: unknown }).message;
+    if (typeof maybeMessage === 'string' && maybeMessage.trim()) {
+      return fallback;
+    }
+  }
+
+  return fallback;
+}
+
+function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boolean {
+  const normalizedModelId = modelId.toLowerCase();
+
+  if (normalizedModelId.includes('embed') || normalizedModelId.includes('embedding')) {
+    return false;
+  }
+  if (normalizedModelId.includes('image') || normalizedModelId.includes('vision')) {
+    return false;
+  }
+  if (normalizedModelId.includes('audio') || normalizedModelId.includes('speech') || normalizedModelId.includes('tts')) {
+    return false;
+  }
+  if (normalizedModelId.includes('video') || normalizedModelId.includes('transcribe')) {
+    return false;
+  }
+
+  switch (providerId) {
+    case 'google':
+      return normalizedModelId.startsWith('gemini-');
+    case 'openai':
+      return normalizedModelId.startsWith('gpt-') || normalizedModelId.startsWith('o1') || normalizedModelId.startsWith('o3') || normalizedModelId.startsWith('o4');
+    case 'xai':
+      return normalizedModelId.startsWith('grok-');
+    default:
+      return false;
+  }
+}
+
+function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>): ModelCapabilityDescriptor[] {
+  return (rawModels || [])
+    .map((model) => {
+      const modelId = (model.name || '').replace(/^models\//, '');
+      const normalizedId = modelId.trim();
+      if (!normalizedId || !isTextGenerationCandidate('google', normalizedId)) {
+        return null;
+      }
+
+      const displayName = model.displayName || normalizedId;
+      const supportsStructuredOutput = true;
+      const supportsSystemInstructions = true;
+
+      return {
+        id: normalizedId,
+        modelId: normalizedId,
+        providerId: 'google',
+        providerName: getProviderDisplayName('google'),
+        label: displayName,
+        name: displayName,
+        displayName,
+        supportsTextGeneration: true,
+        supportsStructuredOutput,
+        supportsSystemInstructions,
+        supportsStreaming: true,
+        source: 'google-models',
+      } satisfies ModelCapabilityDescriptor;
+    })
+    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+}
+
+function normalizeOpenAiModels(rawModels: Array<{ id?: string; name?: string; object?: string }>): ModelCapabilityDescriptor[] {
+  return (rawModels || [])
+    .map((model) => {
+      const candidateId = model.id || model.name || '';
+      const normalizedId = candidateId.trim();
+      if (!normalizedId || !isTextGenerationCandidate('openai', normalizedId)) {
+        return null;
+      }
+
+      const displayName = normalizedId;
+      const supportsStructuredOutput = true;
+      const supportsSystemInstructions = true;
+
+      return {
+        id: normalizedId,
+        modelId: normalizedId,
+        providerId: 'openai',
+        providerName: getProviderDisplayName('openai'),
+        label: displayName,
+        name: displayName,
+        displayName,
+        supportsTextGeneration: true,
+        supportsStructuredOutput,
+        supportsSystemInstructions,
+        supportsStreaming: true,
+        source: 'openai-models',
+      } satisfies ModelCapabilityDescriptor;
+    })
+    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+}
+
+function normalizeXaiModels(rawModels: Array<{ id?: string; name?: string; object?: string }>): ModelCapabilityDescriptor[] {
+  return (rawModels || [])
+    .map((model) => {
+      const candidateId = model.id || model.name || '';
+      const normalizedId = candidateId.trim();
+      if (!normalizedId || !isTextGenerationCandidate('xai', normalizedId)) {
+        return null;
+      }
+
+      const displayName = normalizedId;
+      const supportsStructuredOutput = true;
+      const supportsSystemInstructions = true;
+
+      return {
+        id: normalizedId,
+        modelId: normalizedId,
+        providerId: 'xai',
+        providerName: getProviderDisplayName('xai'),
+        label: displayName,
+        name: displayName,
+        displayName,
+        supportsTextGeneration: true,
+        supportsStructuredOutput,
+        supportsSystemInstructions,
+        supportsStreaming: true,
+        source: 'xai-models',
+      } satisfies ModelCapabilityDescriptor;
+    })
+    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+}
+
+async function fetchProviderCatalog(providerId: ProviderId): Promise<ProviderCatalogEntryV1> {
+  const apiKey = getServerApiKey(providerId);
+  if (!apiKey) {
+    return {
+      providerId,
+      providerName: getProviderDisplayName(providerId),
+      status: 'unavailable',
+      models: [],
+      capabilities: [],
+      error: 'Provider API key is not configured on the server.',
+      technicalError: 'Missing server environment variable.',
+    };
+  }
+
+  try {
+    let response: Response;
+    let parsed: any;
+
+    if (providerId === 'google') {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if (!response.ok) {
+        throw new Error(`Google catalog request failed with status ${response.status}`);
+      }
+      parsed = (await response.json().catch(() => ({}))) as { models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }> };
+      return {
+        providerId,
+        providerName: getProviderDisplayName(providerId),
+        status: 'available',
+        models: normalizeGoogleModels(parsed.models || []),
+        capabilities: normalizeGoogleModels(parsed.models || []),
+      };
+    }
+
+    if (providerId === 'openai') {
+      response = await fetch('https://api.openai.com/v1/models', {
+        headers: {
+          Authorization: 'Bearer ' + apiKey,
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`OpenAI catalog request failed with status ${response.status}`);
+      }
+      parsed = (await response.json().catch(() => ({}))) as { data?: Array<{ id?: string; name?: string; object?: string }> };
+      return {
+        providerId,
+        providerName: getProviderDisplayName(providerId),
+        status: 'available',
+        models: normalizeOpenAiModels(parsed.data || []),
+        capabilities: normalizeOpenAiModels(parsed.data || []),
+      };
+    }
+
+    response = await fetch('https://api.x.ai/v1/models', {
+      headers: {
+          Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`xAI catalog request failed with status ${response.status}`);
+    }
+    parsed = (await response.json().catch(() => ({}))) as { data?: Array<{ id?: string; name?: string; object?: string }> };
+    return {
+      providerId,
+      providerName: getProviderDisplayName(providerId),
+      status: 'available',
+      models: normalizeXaiModels(parsed.data || []),
+      capabilities: normalizeXaiModels(parsed.data || []),
+    };
+  } catch (error: unknown) {
+    return {
+      providerId,
+      providerName: getProviderDisplayName(providerId),
+      status: 'unavailable',
+      models: [],
+      capabilities: [],
+      error: 'Provider catalog is temporarily unavailable. Please verify the server-side API key and provider connectivity.',
+      technicalError: toRedactedError(error, 'Provider catalog request failed.'),
+    };
+  }
+}
+
+export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
+  const providers = await Promise.all([
+    fetchProviderCatalog('google'),
+    fetchProviderCatalog('openai'),
+    fetchProviderCatalog('xai'),
+  ]);
+
+  return {
+    version: 1,
+    providers,
+  };
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
   app.use(express.json());
+
+  app.get('/api/settings/providers/catalog', async (_req, res) => {
+    try {
+      const payload = await getProviderCatalogResponse();
+      return res.status(200).json(payload);
+    } catch (error: unknown) {
+      return res.status(500).json({
+        version: 1,
+        providers: [
+          {
+            providerId: 'google',
+            providerName: 'Google Gemini',
+            status: 'unavailable',
+            models: [],
+            capabilities: [],
+            error: 'Provider catalog is temporarily unavailable.',
+            technicalError: 'Internal server error while building provider catalog.',
+          },
+          {
+            providerId: 'openai',
+            providerName: 'OpenAI',
+            status: 'unavailable',
+            models: [],
+            capabilities: [],
+            error: 'Provider catalog is temporarily unavailable.',
+            technicalError: 'Internal server error while building provider catalog.',
+          },
+          {
+            providerId: 'xai',
+            providerName: 'xAI',
+            status: 'unavailable',
+            models: [],
+            capabilities: [],
+            error: 'Provider catalog is temporarily unavailable.',
+            technicalError: 'Internal server error while building provider catalog.',
+          },
+        ],
+      });
+    }
+  });
 
   // Verify Provider API endpoint
   app.post(['/api/verify-provider', '/api/test-connection'], async (req, res) => {
@@ -448,7 +743,7 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `******` },
+          Authorization: 'Bearer ' + apiKey,
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -461,7 +756,7 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `******` },
+          Authorization: 'Bearer ' + apiKey,
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -675,7 +970,7 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `******` },
+          Authorization: 'Bearer ' + apiKey,
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {
@@ -688,7 +983,7 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `******` },
+          Authorization: 'Bearer ' + apiKey,
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {
@@ -767,4 +1062,6 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
   });
 }
 
-startServer();
+if (process.env.NODE_ENV !== 'test') {
+  startServer();
+}

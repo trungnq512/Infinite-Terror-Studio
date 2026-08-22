@@ -111,12 +111,42 @@ export interface HostUiPreferencesV1 {
   providerProfiles: ProviderProfile[];
 }
 
+export interface ModelCapabilityDescriptor {
+  id?: string;
+  modelId?: string;
+  providerId: ProviderId;
+  providerName: string;
+  label?: string;
+  name?: string;
+  displayName?: string;
+  supportsTextGeneration: boolean;
+  supportsStructuredOutput: boolean;
+  supportsSystemInstructions: boolean;
+  supportsStreaming?: boolean;
+  source?: string;
+}
+
 export interface ProviderCatalogEntry {
   providerId: ProviderId;
   providerName: string;
   modelId: string;
   modelName: string;
   supportsStreaming: boolean;
+}
+
+export interface ProviderCatalogEntryV1 {
+  providerId: ProviderId;
+  providerName: string;
+  status: 'available' | 'unavailable';
+  models: ModelCapabilityDescriptor[];
+  capabilities?: ModelCapabilityDescriptor[];
+  error?: string;
+  technicalError?: string;
+}
+
+export interface ProviderCatalogResponseV1 {
+  version: 1;
+  providers: ProviderCatalogEntryV1[];
 }
 
 export interface InitializeCampaignResult {
