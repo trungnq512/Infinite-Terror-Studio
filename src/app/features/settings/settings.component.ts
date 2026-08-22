@@ -92,12 +92,13 @@ export class SettingsComponent implements OnInit {
     const p = this.selectedProfile();
     if (!p) return;
 
+    const apiKey = (this.inputApiKey || p.apiKey || '').trim();
     const testProfile = {
       ...p,
-      apiKey: this.inputApiKey.trim() || p.apiKey,
+      apiKey,
     };
 
-    if (!testProfile.apiKey) {
+    if (!apiKey) {
       this.statusMessage.set('❌ Vui lòng nhập API Key trước khi kiểm tra kết nối.');
       return;
     }
@@ -108,15 +109,38 @@ export class SettingsComponent implements OnInit {
     try {
       const res = await this.api.testConnection(testProfile);
       if (res && (res.valid || res.success)) {
-        this.statusMessage.set(`✅ Kết nối thành công tới ${testProfile.providerId.toUpperCase()} (${testProfile.modelId})!`);
-        await this.loadAvailableModels(testProfile);
+        const validatedProfile = {
+          ...testProfile,
+          credentialState: 'valid' as const,
+          credentialLast4: apiKey.slice(-4),
+        };
+        this.selectedProfile.set(validatedProfile);
+        this.prefs.saveProfile(validatedProfile);
+        this.prefs.setActiveProfile(validatedProfile.profileId);
+        this.statusMessage.set(`✅ Kết nối thành công tới ${validatedProfile.providerId.toUpperCase()} (${validatedProfile.modelId})!`);
+        await this.loadAvailableModels(validatedProfile);
       } else {
+        const invalidProfile = {
+          ...testProfile,
+          credentialState: 'invalid' as const,
+          credentialLast4: apiKey.slice(-4),
+        };
+        this.selectedProfile.set(invalidProfile);
+        this.prefs.saveProfile(invalidProfile);
         this.statusMessage.set(`❌ Kiểm tra thất bại: ${res?.error || 'Không có phản hồi'}`);
-        this.availableModels.set(this.buildModelOptions(testProfile.providerId, testProfile.modelId));
+        this.availableModels.set(this.buildModelOptions(invalidProfile.providerId, invalidProfile.modelId));
       }
     } catch (err: any) {
+      const invalidProfile = {
+        ...p,
+        apiKey,
+        credentialState: 'invalid' as const,
+        credentialLast4: apiKey.slice(-4),
+      };
+      this.selectedProfile.set(invalidProfile);
+      this.prefs.saveProfile(invalidProfile);
       this.statusMessage.set(`❌ Lỗi kết nối: ${err?.message || 'Không thể gọi API'}`);
-      this.availableModels.set(this.buildModelOptions(p.providerId, p.modelId));
+      this.availableModels.set(this.buildModelOptions(invalidProfile.providerId, invalidProfile.modelId));
     } finally {
       this.isTesting.set(false);
     }
@@ -146,8 +170,9 @@ export class SettingsComponent implements OnInit {
       const nextModels = this.buildModelOptions(profile.providerId, profile.modelId, models);
       this.availableModels.set(nextModels);
 
-      if (nextModels.length > 0 && !nextModels.includes(profile.modelId)) {
-        const updatedProfile = { ...profile, modelId: nextModels[0] };
+      if (nextModels.length > 0) {
+        const nextModelId = nextModels.includes(profile.modelId) ? profile.modelId : nextModels[0];
+        const updatedProfile = { ...profile, modelId: nextModelId };
         this.selectedProfile.set(updatedProfile);
       }
     } catch (err: any) {
