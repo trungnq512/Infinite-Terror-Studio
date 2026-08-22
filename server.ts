@@ -94,96 +94,93 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
 }
 
 function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>): ModelCapabilityDescriptor[] {
-  return (rawModels || [])
-    .map((model) => {
-      const modelId = (model.name || '').replace(/^models\//, '');
-      const normalizedId = modelId.trim();
-      if (!normalizedId || !isTextGenerationCandidate('google', normalizedId)) {
-        return null;
-      }
+  const descriptors: ModelCapabilityDescriptor[] = [];
 
-      const displayName = model.displayName || normalizedId;
-      const supportsStructuredOutput = true;
-      const supportsSystemInstructions = true;
+  for (const model of rawModels || []) {
+    const modelId = (model.name || '').replace(/^models\//, '');
+    const normalizedId = modelId.trim();
+    if (!normalizedId || !isTextGenerationCandidate('google', normalizedId)) {
+      continue;
+    }
 
-      return {
-        id: normalizedId,
-        modelId: normalizedId,
-        providerId: 'google',
-        providerName: getProviderDisplayName('google'),
-        label: displayName,
-        name: displayName,
-        displayName,
-        supportsTextGeneration: true,
-        supportsStructuredOutput,
-        supportsSystemInstructions,
-        supportsStreaming: true,
-        source: 'google-models',
-      } satisfies ModelCapabilityDescriptor;
-    })
-    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+    const displayName = model.displayName || normalizedId;
+    descriptors.push({
+      id: normalizedId,
+      modelId: normalizedId,
+      providerId: 'google',
+      providerName: getProviderDisplayName('google'),
+      label: displayName,
+      name: displayName,
+      displayName,
+      supportsTextGeneration: true,
+      supportsStructuredOutput: true,
+      supportsSystemInstructions: true,
+      supportsStreaming: true,
+      source: 'google-models',
+    });
+  }
+
+  return descriptors;
 }
 
 function normalizeOpenAiModels(rawModels: Array<{ id?: string; name?: string; object?: string }>): ModelCapabilityDescriptor[] {
-  return (rawModels || [])
-    .map((model) => {
-      const candidateId = model.id || model.name || '';
-      const normalizedId = candidateId.trim();
-      if (!normalizedId || !isTextGenerationCandidate('openai', normalizedId)) {
-        return null;
-      }
+  const descriptors: ModelCapabilityDescriptor[] = [];
 
-      const displayName = normalizedId;
-      const supportsStructuredOutput = true;
-      const supportsSystemInstructions = true;
+  for (const model of rawModels || []) {
+    const candidateId = model.id || model.name || '';
+    const normalizedId = candidateId.trim();
+    if (!normalizedId || !isTextGenerationCandidate('openai', normalizedId)) {
+      continue;
+    }
 
-      return {
-        id: normalizedId,
-        modelId: normalizedId,
-        providerId: 'openai',
-        providerName: getProviderDisplayName('openai'),
-        label: displayName,
-        name: displayName,
-        displayName,
-        supportsTextGeneration: true,
-        supportsStructuredOutput,
-        supportsSystemInstructions,
-        supportsStreaming: true,
-        source: 'openai-models',
-      } satisfies ModelCapabilityDescriptor;
-    })
-    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+    const displayName = normalizedId;
+    descriptors.push({
+      id: normalizedId,
+      modelId: normalizedId,
+      providerId: 'openai',
+      providerName: getProviderDisplayName('openai'),
+      label: displayName,
+      name: displayName,
+      displayName,
+      supportsTextGeneration: true,
+      supportsStructuredOutput: true,
+      supportsSystemInstructions: true,
+      supportsStreaming: true,
+      source: 'openai-models',
+    });
+  }
+
+  return descriptors;
 }
 
 function normalizeXaiModels(rawModels: Array<{ id?: string; name?: string; object?: string }>): ModelCapabilityDescriptor[] {
-  return (rawModels || [])
-    .map((model) => {
-      const candidateId = model.id || model.name || '';
-      const normalizedId = candidateId.trim();
-      if (!normalizedId || !isTextGenerationCandidate('xai', normalizedId)) {
-        return null;
-      }
+  const descriptors: ModelCapabilityDescriptor[] = [];
 
-      const displayName = normalizedId;
-      const supportsStructuredOutput = true;
-      const supportsSystemInstructions = true;
+  for (const model of rawModels || []) {
+    const candidateId = model.id || model.name || '';
+    const normalizedId = candidateId.trim();
+    if (!normalizedId || !isTextGenerationCandidate('xai', normalizedId)) {
+      continue;
+    }
 
-      return {
-        id: normalizedId,
-        modelId: normalizedId,
-        providerId: 'xai',
-        providerName: getProviderDisplayName('xai'),
-        label: displayName,
-        name: displayName,
-        displayName,
-        supportsTextGeneration: true,
-        supportsStructuredOutput,
-        supportsSystemInstructions,
-        supportsStreaming: true,
-        source: 'xai-models',
-      } satisfies ModelCapabilityDescriptor;
-    })
-    .filter((item): item is ModelCapabilityDescriptor => Boolean(item));
+    const displayName = normalizedId;
+    descriptors.push({
+      id: normalizedId,
+      modelId: normalizedId,
+      providerId: 'xai',
+      providerName: getProviderDisplayName('xai'),
+      label: displayName,
+      name: displayName,
+      displayName,
+      supportsTextGeneration: true,
+      supportsStructuredOutput: true,
+      supportsSystemInstructions: true,
+      supportsStreaming: true,
+      source: 'xai-models',
+    });
+  }
+
+  return descriptors;
 }
 
 async function fetchProviderCatalog(providerId: ProviderId): Promise<ProviderCatalogEntryV1> {
@@ -743,7 +740,10 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          Authorization: 'Bearer ' + apiKey,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + apiKey,
+          },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -756,7 +756,10 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          Authorization: 'Bearer ' + apiKey,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + apiKey,
+          },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: characterPrompt }] }),
         });
         if (!response.ok) {
@@ -970,7 +973,10 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          Authorization: 'Bearer ' + apiKey,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + apiKey,
+          },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {
@@ -983,7 +989,10 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
         const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
         const response = await fetch('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
-          Authorization: 'Bearer ' + apiKey,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + apiKey,
+          },
           body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
         });
         if (!response.ok) {
@@ -1062,6 +1071,6 @@ Hãy mô phỏng phản ứng của thế giới, NPC và diễn biến tiếp t
   });
 }
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
   startServer();
 }
