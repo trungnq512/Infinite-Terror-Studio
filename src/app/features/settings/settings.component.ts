@@ -17,6 +17,7 @@ export class SettingsComponent implements OnInit {
   private api = inject(HostApiService);
 
   readonly profiles = signal<ProviderProfile[]>([]);
+  readonly selectedProfileId = signal<string | null>(null);
   readonly selectedProfile = signal<ProviderProfile | null>(null);
   readonly statusMessage = signal<string | null>(null);
   readonly isTesting = signal(false);
@@ -39,23 +40,28 @@ export class SettingsComponent implements OnInit {
   refreshProfiles() {
     const list = this.prefs.profiles();
     this.profiles.set(list);
-    const active = this.prefs.getActiveProfile();
-    const nextProfile = active ? { ...active } : list[0] ? { ...list[0] } : null;
-    this.selectedProfile.set(nextProfile);
 
-    void this.loadAvailableModels(nextProfile);
+    const active = this.prefs.getActiveProfile();
+    const currentSelectionId = this.selectedProfileId();
+    const nextProfileId = active?.profileId ?? currentSelectionId ?? list[0]?.profileId ?? null;
+    const nextProfile = list.find((p) => p.profileId === nextProfileId) ?? list[0] ?? null;
+
+    this.selectedProfileId.set(nextProfile?.profileId ?? null);
+    this.selectedProfile.set(nextProfile ? { ...nextProfile } : null);
+
+    void this.loadAvailableModels(nextProfile ? { ...nextProfile } : null);
   }
 
   selectProfile(id: string) {
     this.prefs.setActiveProfile(id);
     const target = this.prefs.profiles().find((p) => p.profileId === id);
-    if (target) {
-      const nextProfile = { ...target };
-      this.selectedProfile.set(nextProfile);
-      this.inputApiKey = '';
-      this.modelLoadError.set(null);
-      void this.loadAvailableModels(nextProfile);
-    }
+    const nextProfile = target ? { ...target } : null;
+
+    this.selectedProfileId.set(nextProfile?.profileId ?? null);
+    this.selectedProfile.set(nextProfile);
+    this.inputApiKey = '';
+    this.modelLoadError.set(null);
+    void this.loadAvailableModels(nextProfile);
   }
 
   getMaskedKey(key?: string): string {
