@@ -389,13 +389,20 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
         }
       }
 
+      if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+        return res.status(400).json({
+          kind: 'invalid',
+          code: 'MISSING_API_KEY',
+          reason: 'Thiếu API key của provider.',
+          correction: 'Vui lòng cấu hình API key trong Cài đặt chung trước khi khởi tạo chiến dịch.',
+        });
+      }
+
       const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
       const now = new Date().toISOString();
 
-      // If AI key is provided, generate rich first scene narrative
+      // Generate rich first scene narrative via AI provider
       let initialNarrative = '';
-      if (apiKey && typeof apiKey === 'string' && apiKey.trim()) {
-        try {
           const cleanKey = apiKey.trim();
           const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation Contract v1.3 và Narrative Enhancement v1.4.
 Hãy mở đầu cảnh 1 khi nhân vật người chơi vừa bấm YES trên màn hình máy tính ("Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?") và tỉnh dậy trong thế giới phim mở đầu (mặc định: Toa tàu điện ngầm ngầm tiến vào The Hive - Resident Evil 1).
