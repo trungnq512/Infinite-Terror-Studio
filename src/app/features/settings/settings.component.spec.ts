@@ -65,8 +65,19 @@ describe('SettingsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('xAI Grok-2');
   });
 
-  it('selects a profile by default and renders the profile form', () => {
+  it('does not select a profile by default on page load', () => {
     const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedProfile()).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Tên Profile');
+  });
+
+  it('renders the profile form after manually selecting a profile', () => {
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectProfile('google-default');
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedProfile()).not.toBeNull();
@@ -81,6 +92,7 @@ describe('SettingsComponent', () => {
     const prefs = TestBed.inject(HostPreferencesService);
     fixture.detectChanges();
 
+    fixture.componentInstance.selectProfile('google-default');
     fixture.componentInstance.saveCurrentProfile();
 
     expect(prefs.saveProfile).toHaveBeenCalled();
@@ -90,6 +102,8 @@ describe('SettingsComponent', () => {
     const fixture = TestBed.createComponent(SettingsComponent);
     const api = TestBed.inject(HostApiService);
     fixture.detectChanges();
+
+    fixture.componentInstance.selectProfile('google-default');
     fixture.componentInstance.inputApiKey = 'secret-key';
 
     await fixture.componentInstance.testConnection();
