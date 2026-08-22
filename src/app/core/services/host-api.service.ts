@@ -112,8 +112,7 @@ export class HostApiService {
         return {
           success: false,
           valid: false,
-          error: this.extractErrorMessage(error, 'Không thể kiểm tra kết nối tới provider.'),
-          availableModels: this.extractAvailableModels(error.error),
+          error: this.extractErrorMessage(error, 'Không thể kiểm tra kết nối tới provider.')
         };
       }
 
