@@ -65,6 +65,17 @@ describe('SettingsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('xAI Grok-2');
   });
 
+  it('selects a profile by default and renders the profile form', () => {
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedProfile()).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Tên Profile');
+    expect(fixture.nativeElement.textContent).toContain('Model ID');
+    expect(fixture.nativeElement.textContent).toContain('API Key');
+    expect(fixture.nativeElement.textContent).toContain('Kiểm tra kết nối');
+  });
+
   it('saveCurrentProfile() calls prefs.saveProfile', () => {
     const fixture = TestBed.createComponent(SettingsComponent);
     const prefs = TestBed.inject(HostPreferencesService);
