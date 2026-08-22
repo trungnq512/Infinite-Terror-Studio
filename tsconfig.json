@@ -22,6 +22,8 @@
     "noEmit": false
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "api/**/*.ts",
+    "server.ts"
   ]
 }

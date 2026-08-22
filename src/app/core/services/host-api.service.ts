@@ -1,13 +1,59 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { CharacterSetupFormValue, ProviderProfile, CampaignSnapshot } from '../../../types';
+import { CampaignSnapshot, CharacterSetupFormValue, ModelCapabilityDescriptor, ProviderCatalogEntryV1, ProviderProfile } from '../../../types';
 
 @Injectable({
   providedIn: 'root',
 })
 export class HostApiService {
   private http = inject(HttpClient);
+
+  private getProviderModelsRoute(profile: ProviderProfile): string {
+    const providerSegment = profile.providerId === 'google' ? 'gemini' : profile.providerId;
+    return `/api/settings/providers/${providerSegment}/models`;
+  }
+
+  private extractAvailableModels(payload: unknown): string[] {
+    const normalizedModels = Array.isArray((payload as { availableModels?: unknown[] } | null)?.availableModels)
+      ? (payload as { availableModels: unknown[] }).availableModels
+      : Array.isArray((payload as ProviderCatalogEntryV1 | null)?.models)
+        ? (payload as ProviderCatalogEntryV1).models
+        : [];
+
+    return normalizedModels
+      .map((model) => {
+        if (typeof model === 'string') {
+          return model;
+        }
+
+        const descriptor = model as ModelCapabilityDescriptor;
+        return descriptor.modelId || descriptor.id || descriptor.name || '';
+      })
+      .filter((modelId): modelId is string => typeof modelId === 'string' && !!modelId.trim());
+  }
+
+  private extractErrorMessage(error: HttpErrorResponse, fallback: string): string {
+    const responseError = error.error;
+
+    if (typeof responseError === 'string' && responseError.trim()) {
+      return responseError;
+    }
+
+    if (responseError && typeof responseError === 'object') {
+      const maybeError = (responseError as { error?: unknown; message?: unknown }).error;
+      if (typeof maybeError === 'string' && maybeError.trim()) {
+        return maybeError;
+      }
+
+      const maybeMessage = (responseError as { message?: unknown }).message;
+      if (typeof maybeMessage === 'string' && maybeMessage.trim()) {
+        return maybeMessage;
+      }
+    }
+
+    return fallback;
+  }
 
   async generateCharacter(profile: ProviderProfile | null): Promise<Partial<CharacterSetupFormValue>> {
     const res: any = await firstValueFrom(
@@ -55,33 +101,47 @@ export class HostApiService {
       return { success: false, valid: false, error: 'API key is required.' };
     }
 
-    return firstValueFrom(
-      this.http.post('/api/test-connection', {
-        providerId: profile.providerId,
-        modelId: profile.modelId,
-        apiKey: profile.apiKey,
-      })
-    );
+    try {
+      return await firstValueFrom(
+        this.http.post('/api/test-connection', {
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        })
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        return {
+          success: false,
+          valid: false,
+          error: this.extractErrorMessage(error, 'Không thể kiểm tra kết nối tới provider.'),
+          availableModels: this.extractAvailableModels(error.error),
+        };
+      }
+
+      throw error;
+    }
   }
 
-  async fetchAvailableModels(profile: ProviderProfile | null, apiKey?: string): Promise<string[]> {
-    const effectiveApiKey = (apiKey ?? profile?.apiKey ?? '').trim();
-    if (!effectiveApiKey) {
+  async fetchAvailableModels(profile: ProviderProfile | null): Promise<string[]> {
+    if (!profile) {
       return [];
     }
 
-    const res: any = await firstValueFrom(
-      this.http.post('/api/test-connection', {
-        providerId: profile?.providerId || 'google',
-        modelId: profile?.modelId,
-        apiKey: effectiveApiKey,
-      })
-    );
+    try {
+      const res = await firstValueFrom(this.http.get<ProviderCatalogEntryV1>(this.getProviderModelsRoute(profile)));
+      const availableModels = this.extractAvailableModels(res);
+      if (availableModels.length > 0) {
+        return availableModels;
+      }
 
-    if (Array.isArray(res?.availableModels)) {
-      return res.availableModels.filter((model: unknown): model is string => typeof model === 'string' && !!model.trim());
+      throw new Error(res?.error || 'Không thể tải danh sách model từ provider.');
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        throw new Error(this.extractErrorMessage(error, 'Không thể tải danh sách model từ provider.'));
+      }
+
+      throw error;
     }
-
-    return [];
   }
 }

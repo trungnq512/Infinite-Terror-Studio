@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getProviderCatalogResponse } from '../server';
+import { getProviderCatalogResponse, getProviderModelsResponse, testProviderConnection } from './server/provider-settings-api';
 
 describe('getProviderCatalogResponse', () => {
   beforeEach(() => {
@@ -66,5 +66,39 @@ describe('getProviderCatalogResponse', () => {
     expect(response.providers[0].models.map((model) => model.modelId)).toEqual(['gemini-2.5-flash']);
     expect(response.providers[1].models.map((model) => model.modelId)).toEqual(['gpt-4o-mini', 'gpt-4o']);
     expect(response.providers[2].models.map((model) => model.modelId)).toEqual(['grok-2', 'grok-2-mini']);
+  });
+
+  it('returns a clear unavailable response when the server model route has no Gemini env key', async () => {
+    const response = await getProviderModelsResponse('gemini');
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toMatchObject({
+      providerId: 'google',
+      status: 'unavailable',
+    });
+  });
+
+  it('validates provider credentials and returns available models', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        models: [{ name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' }],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock as typeof fetch);
+
+    const response = await testProviderConnection({
+      providerId: 'google',
+      modelId: 'gemini-2.5-flash',
+      apiKey: 'user-entered-key',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toEqual({
+      valid: true,
+      success: true,
+      message: 'Kết nối Google Gemini thành công.',
+      availableModels: ['gemini-2.5-flash'],
+    });
   });
 });

@@ -114,12 +114,34 @@ describe('HostApiService', () => {
     await expect(promise).resolves.toEqual({ valid: true, availableModels: ['gemini-2.5-flash'] });
   });
 
-  it('fetchAvailableModels() returns the provider model list', async () => {
-    const promise = service.fetchAvailableModels(profile, 'secret');
+  it('testConnection() returns the API error payload on invalid credentials', async () => {
+    const promise = service.testConnection(profile);
     const req = httpMock.expectOne('/api/test-connection');
 
-    expect(req.request.method).toBe('POST');
-    req.flush({ availableModels: ['gemini-2.5-flash', 'gemini-2.5-pro'] });
+    req.flush(
+      { valid: false, error: 'API key Google Gemini không hợp lệ.' },
+      { status: 401, statusText: 'Unauthorized' }
+    );
+
+    await expect(promise).resolves.toEqual({
+      success: false,
+      valid: false,
+      error: 'API key Google Gemini không hợp lệ.',
+      availableModels: [],
+    });
+  });
+
+  it('fetchAvailableModels() returns the provider model list', async () => {
+    const promise = service.fetchAvailableModels(profile);
+    const req = httpMock.expectOne('/api/settings/providers/gemini/models');
+
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      providerId: 'google',
+      providerName: 'Google Gemini',
+      status: 'available',
+      models: [{ modelId: 'gemini-2.5-flash' }, { modelId: 'gemini-2.5-pro' }],
+    });
 
     await expect(promise).resolves.toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
   });
