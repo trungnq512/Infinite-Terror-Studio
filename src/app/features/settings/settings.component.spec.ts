@@ -12,6 +12,8 @@ describe('SettingsComponent', () => {
     makeProfile('openai-default', 'OpenAI GPT-4o-mini', 'openai', 'gpt-4o-mini'),
     makeProfile('xai-default', 'xAI Grok-2', 'xai', 'grok-2'),
   ];
+  let mockPrefs: any;
+  let mockApi: any;
 
   function makeProfile(
     profileId: string,
@@ -32,7 +34,7 @@ describe('SettingsComponent', () => {
   }
 
   beforeEach(async () => {
-    const mockPrefs = {
+    mockPrefs = {
       profiles: signal(profiles),
       activeProfileId: signal('google-default'),
       getActiveProfile: vi.fn(() => profiles[0]),
@@ -41,7 +43,7 @@ describe('SettingsComponent', () => {
       deleteCredential: vi.fn(),
     };
 
-    const mockApi = {
+    mockApi = {
       testConnection: vi.fn().mockResolvedValue({ success: true }),
       fetchAvailableModels: vi.fn().mockResolvedValue(['gemini-2.5-flash', 'gemini-2.5-pro']),
     };
@@ -70,21 +72,42 @@ describe('SettingsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedProfile()).toBeNull();
+    expect(mockApi.fetchAvailableModels).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain('Tên Profile');
   });
 
-  it('renders the profile form after manually selecting a profile', () => {
+  it('renders the profile form after manually selecting a profile', async () => {
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.selectProfile('google-default');
+    await Promise.resolve();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedProfile()).not.toBeNull();
+    expect(mockApi.fetchAvailableModels).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'google-default' }));
     expect(fixture.nativeElement.textContent).toContain('Tên Profile');
     expect(fixture.nativeElement.textContent).toContain('Model ID');
     expect(fixture.nativeElement.textContent).toContain('API Key');
     expect(fixture.nativeElement.textContent).toContain('Kiểm tra kết nối');
+  });
+
+  it('refreshes the model list for the newly selected profile', async () => {
+    mockApi.fetchAvailableModels
+      .mockResolvedValueOnce(['gemini-2.5-flash', 'gemini-2.5-pro'])
+      .mockResolvedValueOnce(['gpt-4o-mini', 'gpt-4o']);
+
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectProfile('google-default');
+    await Promise.resolve();
+    fixture.componentInstance.selectProfile('openai-default');
+    await Promise.resolve();
+
+    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(1, expect.objectContaining({ profileId: 'google-default' }));
+    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(2, expect.objectContaining({ profileId: 'openai-default', providerId: 'openai' }));
+    expect(fixture.componentInstance.availableModels()).toEqual(['gpt-4o-mini', 'gpt-4o']);
   });
 
   it('saveCurrentProfile() calls prefs.saveProfile', () => {
