@@ -22,18 +22,6 @@
       </div>
     </div>
 
-    <!-- Status Message Banner -->
-    <div
-      *ngIf="statusMessage()"
-      class="p-4 rounded-xl text-xs sm:text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse"
-    >
-      <svg class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
-      <span>{{ statusMessage() }}</span>
-    </div>
-
     <!-- Floating Popup Notification -->
     <div
       *ngIf="popupMessage()"
@@ -85,19 +73,24 @@
         </div>
 
         <!-- Narrative Text Body -->
-        <div class="text-[var(--foreground)] font-serif leading-relaxed text-sm sm:text-base whitespace-pre-line">
+        <div class="text-[var(--foreground)] font-serif leading-relaxed text-sm sm:text-base whitespace-pre-wrap">
           <ng-container *ngFor="let part of item.parsedText">
             <span *ngIf="part.type === 'text'">{{ part.content }}</span>
             <span *ngIf="part.type === 'codex'" 
-                  class="text-[var(--accent)] font-semibold cursor-pointer hover:underline transition-colors" 
+                  class="codex-highlight transition-all" 
                   (click)="openCodexEntry(part.entry)">{{ part.content }}</span>
           </ng-container>
         </div>
       </div>
     </div>
 
+    <!-- Processing Progress Bar -->
+    <div *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] mb-4">
+      <div class="h-full bg-[var(--accent)] animate-[progress_2s_ease-in-out_infinite]"></div>
+    </div>
+
     <!-- Action Composer -->
-    <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+    <div *ngIf="campaign()?.status !== 'dead'" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
       <div class="flex items-center justify-between text-xs text-[var(--muted)]">
         <span>Hành động / Lời thoại / Quan sát:</span>
         <span>{{ actionText.length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
@@ -107,8 +100,9 @@
         rows="3"
         [(ngModel)]="actionText"
         (keydown)="onKeyDown($event)"
+        [disabled]="isSubmitting()"
         placeholder="Viết nhân vật của bạn làm, nói, nghĩ hoặc quan sát điều gì..."
-        class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] resize-y"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] resize-y disabled:opacity-50 disabled:cursor-not-allowed"
       ></textarea>
 
       <div class="flex items-center justify-between pt-1">
@@ -126,6 +120,18 @@
           <span *ngIf="isSubmitting()">⏳ Đang xử lý...</span>
         </button>
       </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div *ngIf="campaign()?.status === 'dead'" class="bg-red-950/40 border border-red-900/50 rounded-2xl p-8 flex flex-col items-center justify-center gap-4 text-center backdrop-blur-sm">
+      <div class="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center text-3xl">💀</div>
+      <div>
+        <h3 class="text-xl font-bold text-red-100 font-serif mb-1">TRÒ CHƠI KẾT THÚC</h3>
+        <p class="text-red-300/80 text-sm max-w-md">Nhân vật của bạn đã không thể vượt qua những thử thách khắc nghiệt của Vô Hạn Khủng Bố. Thể lực đã cạn kiệt, và sự tồn tại của bạn đã bị xóa sổ khỏi không gian này.</p>
+      </div>
+      <button (click)="openDialog('save_exit')" class="px-6 py-2 bg-red-800 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all">
+        Quay lại sảnh chờ
+      </button>
     </div>
   </main>
 
@@ -158,6 +164,26 @@
           <span class="text-xs text-[var(--muted)]">
             {{ campaign()?.sidebar?.character?.publicIdentity || 'Người mới' }}
           </span>
+        </div>
+      </div>
+
+      <!-- Fatigue Bar -->
+      <div class="space-y-1.5 px-1 pb-1">
+        <div class="flex justify-between text-[10px] uppercase text-[var(--muted)] font-mono">
+          <span>Thể Lực (Fatigue)</span>
+          <span [class.text-red-500]="(campaign()?.sidebar?.character?.fatigue?.current || 0) < 30">
+            {{ campaign()?.sidebar?.character?.fatigue?.current || 0 }}/{{ campaign()?.sidebar?.character?.fatigue?.max || 100 }}
+          </span>
+        </div>
+        <div class="h-1.5 w-full bg-[var(--background)] rounded-full overflow-hidden border border-[var(--border)]">
+          <div 
+            class="h-full bg-emerald-500 transition-all duration-700" 
+            [style.width.%]="(campaign()?.sidebar?.character?.fatigue?.current || 0)"
+            [ngClass]="{
+              'bg-orange-500': (campaign()?.sidebar?.character?.fatigue?.current || 0) < 50,
+              'bg-red-600': (campaign()?.sidebar?.character?.fatigue?.current || 0) < 20
+            }"
+          ></div>
         </div>
       </div>
 
@@ -267,6 +293,15 @@
       <div *ngIf="activeDialog() === 'skills'" class="flex flex-col h-[60vh] min-h-[300px]">
         <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Kỹ năng</strong>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 overflow-y-auto pr-2 pb-2 flex-1 content-start">
+          <!-- Actual Skills -->
+          <div *ngFor="let skill of actualSkills()" class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl hover:border-[var(--accent)] transition-colors flex flex-col gap-1 min-h-[5rem]">
+            <span class="font-bold text-sm text-[var(--foreground)] flex items-center gap-1.5">
+              ⚡ {{ skill.name }}
+            </span>
+            <span class="text-xs text-[var(--muted)] leading-relaxed">
+              {{ skill.description }}
+            </span>
+          </div>
           <!-- Skill Cards (Placeholder) -->
           <div *ngFor="let placeholder of skillPlaceholders()" class="p-3 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[5rem]">
             <span class="text-xs text-[var(--muted)]">Ô kỹ năng trống</span>
@@ -305,6 +340,18 @@
             <div class="p-3 bg-emerald-950/20 border border-emerald-900/50 rounded-xl flex flex-col gap-1">
               <strong class="text-sm text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Vòng bảo hộ tân binh</strong>
               <p class="text-xs text-emerald-500/70">Miễn nhiễm sát thương (sắp hết hạn).</p>
+            </div>
+            <!-- Actual Statuses -->
+            <div *ngFor="let status of actualStatuses()" class="p-3 border rounded-xl flex flex-col gap-1"
+                 [ngClass]="{
+                   'bg-slate-900/20 border-slate-700/50 text-slate-300': status.tags?.includes('innate-status'),
+                   'bg-red-950/20 border-red-900/50 text-red-300': !status.tags?.includes('innate-status')
+                 }">
+              <strong class="text-sm flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full" [ngClass]="status.tags?.includes('innate-status') ? 'bg-slate-400' : 'bg-red-400'"></span>
+                {{ status.name }}
+              </strong>
+              <p class="text-xs opacity-70">{{ status.description }}</p>
             </div>
           </div>
         </div>

@@ -294,7 +294,6 @@ export class NewCampaignComponent implements OnInit {
       });
 
       this.statusMessage.set(null);
-      this.showPopup('✨ Đã sinh hồ sơ nhân vật hợp lệ.');
     } catch (err: any) {
       console.error('Lỗi kỹ thuật khi sinh nhân vật bằng AI:', err);
       this.statusMessage.set(null);
@@ -342,8 +341,6 @@ export class NewCampaignComponent implements OnInit {
           adultConfirmed: pref.contentMode === 'mature_subject_to_policy',
           writingStyle: pref.writingStyle || 'creative_free',
         });
-
-        this.showPopup('📥 Đã nhập Character Setup JSON thành công.');
       } catch (err: any) {
         console.error('Lỗi khi phân tích cú pháp Character Setup JSON:', err);
         this.showPopup('❌ Không thể đọc file JSON.');
@@ -384,7 +381,6 @@ export class NewCampaignComponent implements OnInit {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    this.showPopup('📤 Đã xuất Character Setup JSON thành công.');
   }
 
   async onSubmit() {

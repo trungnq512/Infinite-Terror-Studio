@@ -434,6 +434,9 @@ Hãy khởi tạo một chiến dịch mới cho người chơi.
 YÊU CẦU 1: Tạo THẾ GIỚI PHIM (Horror/Action/Thriller nổi tiếng như Resident Evil, Silent Hill, Cube, Saw, Alien, v.v.).
 YÊU CẦU 2: Tạo NGƯỜI DẪN NHẬP (GUIDE). Phải là cựu binh Việt Nam sống sót qua ít nhất 3 thế giới. Tên người Việt, có nghề nghiệp và tính cách thực dụng.
 YÊU CẦU 3: Viết CẢNH MỞ ĐẦU (NARRATIVE) khi nhân vật tỉnh dậy. Tuân thủ Narrative Enhancement v1.4.
+YÊU CẦU 4: Phân tích "Tài năng", "Nghề nghiệp" và "Bối cảnh" để trích xuất các KỸ NĂNG (Skills), TRẠNG THÁI (Statuses) và bộ 7 TỐ CHẤT khởi đầu (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity, Fatigue).
+- Thể lực (Fatigue) và Tố chất phải phản ánh đúng thực tế nhân vật (vd: Quân nhân sẽ có Thể lực, Sức mạnh cao hơn Lập trình viên; nhưng một Lập trình viên tập gym 10 năm sẽ khỏe hơn Lập trình viên thường).
+- Chỉ số Tố chất cơ bản của người thường là 100. Hãy điều chỉnh trong khoảng 70-150 tùy bối cảnh thực tế.
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
@@ -448,7 +451,22 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     "guideName": "Tên Guide",
     "guideDesc": "Mô tả Guide"
   },
-  "initialNarrative": "Văn xuôi tiểu thuyết lôi cuốn về khoảnh khắc tỉnh dậy và đối diện với Guide..."
+  "initialNarrative": "Văn xuôi tiểu thuyết lôi cuốn về khoảnh khắc tỉnh dậy và đối diện với Guide...",
+  "extractedSkills": [
+    { "name": "Tên kỹ năng", "description": "Mô tả kỹ năng dựa trên tài năng" }
+  ],
+  "extractedStatuses": [
+    { "label": "Tên trạng thái", "severity": "neutral" }
+  ],
+  "initialStats": {
+    "fatigue": 100,
+    "intelligence": 100,
+    "mentalForce": 100,
+    "neuralReflex": 100,
+    "muscleStrength": 100,
+    "cellVitality": 100,
+    "immunity": 100
+  }
 }
 
 THÔNG TIN NHÂN VẬT:
@@ -527,6 +545,17 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
     const genesisData = JSON.parse(cleaned);
     const scenario = genesisData.scenario;
     const initialNarrative = genesisData.initialNarrative;
+    const extractedSkills = genesisData.extractedSkills || [];
+    const extractedStatuses = genesisData.extractedStatuses || [];
+    const iStats = genesisData.initialStats || {
+      fatigue: 100,
+      intelligence: 100,
+      mentalForce: 100,
+      neuralReflex: 100,
+      muscleStrength: 100,
+      cellVitality: 100,
+      immunity: 100
+    };
 
     const parsedItems = character.basicItems
       ? character.basicItems.split(',').map((item: string) => {
@@ -552,28 +581,29 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
         character: {
           name: character.name,
           publicIdentity: character.occupation || 'Người mới nhập cảnh',
+          fatigue: { current: iStats.fatigue, max: 100 },
         },
         attributes: {
-          intelligence: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Trạng thái ban đầu', direction: 'neutral', description: 'Tỉnh táo' }] },
-          mentalForce: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Căng thẳng nhập cảnh', direction: 'neutral', description: 'Tập trung sinh tồn' }] },
-          neuralReflex: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Thể trạng người thường', direction: 'neutral', description: 'Bình thường' }] },
-          muscleStrength: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Thể lực ban đầu', direction: 'neutral', description: 'Bình thường' }] },
-          cellVitality: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Chưa có thương tích', direction: 'neutral', description: 'Khỏe mạnh' }] },
-          immunity: { mode: 'numeric', base: 100, current: 100, modifiers: [{ source: 'Kháng sinh tự nhiên', direction: 'neutral', description: 'Bình thường' }] },
+          intelligence: { mode: 'numeric', base: iStats.intelligence, current: iStats.intelligence, modifiers: [{ source: 'Trạng thái ban đầu', direction: 'neutral', description: 'Tỉnh táo' }] },
+          mentalForce: { mode: 'numeric', base: iStats.mentalForce, current: iStats.mentalForce, modifiers: [{ source: 'Căng thẳng nhập cảnh', direction: 'neutral', description: 'Tập trung sinh tồn' }] },
+          neuralReflex: { mode: 'numeric', base: iStats.neuralReflex, current: iStats.neuralReflex, modifiers: [{ source: 'Thể trạng người thường', direction: 'neutral', description: 'Bình thường' }] },
+          muscleStrength: { mode: 'numeric', base: iStats.muscleStrength, current: iStats.muscleStrength, modifiers: [{ source: 'Thể lực ban đầu', direction: 'neutral', description: 'Bình thường' }] },
+          cellVitality: { mode: 'numeric', base: iStats.cellVitality, current: iStats.cellVitality, modifiers: [{ source: 'Chưa có thương tích', direction: 'neutral', description: 'Khỏe mạnh' }] },
+          immunity: { mode: 'numeric', base: iStats.immunity, current: iStats.immunity, modifiers: [{ source: 'Kháng sinh tự nhiên', direction: 'neutral', description: 'Bình thường' }] },
         },
         assets: {
           rewardPoints: 0,
           sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
           lastUpdatedEventSeq: 1,
         },
-        skillsSummary: { knownCount: 1, lastRefreshedEventSeq: 1 },
+        skillsSummary: { knownCount: extractedSkills.length, lastRefreshedEventSeq: 1 },
         statusSummary: {
-          consciousness: { label: 'Tỉnh táo', severity: 'neutral' },
-          activeIssueCount: 0,
+          consciousness: extractedStatuses[0] || { label: 'Tỉnh táo', severity: 'neutral' },
+          activeIssueCount: extractedStatuses.filter((s: any) => s.severity !== 'neutral').length,
           lastRefreshedEventSeq: 1,
         },
         inventorySummary: { carriedCount: parsedItems.length, lastUpdatedEventSeq: 1 },
-        codexSummary: { entryCount: 2 + parsedItems.length },
+        codexSummary: { entryCount: 2 + parsedItems.length + extractedSkills.length },
       },
       narratives: [
         {
@@ -588,6 +618,7 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
         {
           id: `world-${scenario.worldId}`,
           name: scenario.worldName,
+          shortName: scenario.worldName.split(':')[0].trim(),
           description: `Thế giới phim: ${scenario.worldName}.`,
           kind: 'location',
           tags: [scenario.worldId, 'world-entry'],
@@ -595,6 +626,8 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
         {
           id: `npc-${scenario.guideId}`,
           name: scenario.guideName,
+          shortName: 'Guide',
+          title: 'Người Dẫn Đường',
           description: scenario.guideDesc,
           kind: 'character',
           tags: ['veteran', 'reincarnator', 'guide'],
@@ -605,6 +638,20 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
           description: 'Vật dụng mang theo từ thế giới thực.',
           kind: 'item',
           tags: ['personal']
+        })),
+        ...extractedSkills.map((skill: any, i: number) => ({
+          id: `skill-start-${i}`,
+          name: skill.name,
+          description: skill.description,
+          kind: 'skill',
+          tags: ['innate-talent', 'starting-capability']
+        })),
+        ...extractedStatuses.map((status: any, i: number) => ({
+          id: `status-start-${i}`,
+          name: status.label,
+          description: `Trạng thái khởi đầu: ${status.label} (${status.severity}).`,
+          kind: 'status',
+          tags: ['innate-status', 'starting-condition']
         }))
       ],
     };
@@ -702,11 +749,34 @@ app.post('/api/submit-turn', async (req, res) => {
     const systemPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
 Quy tắc phản hồi:
 1. NHÂN QUẢ KHẮC NGHIỆT: Mọi hành động đều có hậu quả. Không có plot armor.
-2. TRUNG THỰC VỚI BỐI CẢNH: NPC phản ứng theo tính cách và lợi ích riêng, không phải theo ý muốn của người chơi.
-3. KẾT QUẢ GM QUYẾT ĐỊNH: Người chơi chỉ nêu nỗ lực. Bạn là người quyết định đòn đó có trúng không, vết thương sâu đến đâu, hay NPC có tin lời nói đó không.
-4. TIẾNG VIỆT TIỂU THUYẾT: Viết văn xuôi lôi cuốn, gãy gọn, giàu hình ảnh.
-5. CẢNH MỞ: Dừng lại ở một khoảnh khắc buộc người chơi phải phản ứng. KHÔNG dùng menu, KHÔNG gợi ý hành động.
-6. THÔNG BÁO CHỦ THẦN: Nếu có (thưởng điểm, nhiệm vụ mới), đặt trong [ ] và viết cực kỳ ngắn gọn, lạnh lùng.`;
+2. TRUNG THỰC VỚI BỐI CẢNH: NPC phản ứng theo tính cách và lợi ích riêng.
+3. KẾT QUẢ GM QUYẾT ĐỊNH: Người chơi chỉ nêu nỗ lực.
+4. TIẾNG VIỆT TIỂU THUYẾT: Viết văn xuôi lôi cuốn, gãy gọn.
+5. CẢNH MỞ: Dừng lại ở khoảnh khắc buộc người chơi phải phản ứng.
+6. AGENTIC EXTRACTION: Phân tích diễn biến để cập nhật Sidebar và Codex.
+
+CƠ CHẾ THỂ LỰC (FATIGUE):
+- Thể lực hiện tại (fatigue.current) khởi đầu là 100.
+- Mọi hành động gắng sức (chiến đấu, chạy trốn, leo trèo) đều tốn thể lực (trừ 5-20 điểm tùy độ nặng).
+- Nghỉ ngơi hoặc sử dụng vật phẩm hồi phục sẽ cộng thể lực (tối đa 100).
+- NẾU FATIGUE VỀ 0 -> NHÂN VẬT KIỆT SỨC VÀ CHẾT (GAME OVER).
+- 6 Tố chất (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) ảnh hưởng đến hiệu quả tiêu thụ: Tố chất càng cao, thể lực mất càng ít.
+
+TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ:
+{
+  "narrative": "Văn bản diễn biến truyện...",
+  "codexDelta": {
+    "add": [
+      { "name": "Tên", "shortName": "Tên ngắn", "title": "Danh hiệu", "kind": "character|item|location|lore", "description": "Mô tả" }
+    ]
+  },
+  "sidebarDelta": {
+    "fatigueChange": -10,
+    "rewardPointsChange": 0,
+    "newStatuses": [],
+    "removedStatusLabels": []
+  }
+}`;
     const userPrompt = `DỮ LIỆU HIỆN TẠI:
 Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Địa điểm: ${campaign.sidebar?.sceneContext?.locationLabel} (${campaign.sidebar?.sceneContext?.locationDetail})
@@ -718,22 +788,25 @@ ${historyContext}
 HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 "${trimmedAction}"
 
-Hãy viết diễn biến tiếp theo bám sát nhân quả và bối cảnh phim.`;
+Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
 
-    let narrativeText = '';
+    let jsonResponseText = '';
     if (providerId === 'google') {
       const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
       const response = await fetch(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }] }),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.8 }
+        }),
       });
       if (!response.ok) {
         const errData = (await response.json().catch(() => ({}))) as any;
         return res.status(400).json({ kind: 'provider_error', publicMessage: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
       }
       const data = (await response.json()) as any;
-      narrativeText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      jsonResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else if (providerId === 'openai') {
       const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -742,14 +815,19 @@ Hãy viết diễn biến tiếp theo bám sát nhân quả và bối cảnh phi
           'Content-Type': 'application/json',
           Authorization: 'Bearer ' + apiKey,
         },
-        body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
+        body: JSON.stringify({
+          model: targetModel,
+          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+          response_format: { type: 'json_object' },
+          temperature: 0.8
+        }),
       });
       if (!response.ok) {
         const errData = (await response.json().catch(() => ({}))) as any;
         return res.status(400).json({ kind: 'provider_error', publicMessage: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
       }
       const data = (await response.json()) as any;
-      narrativeText = data?.choices?.[0]?.message?.content || '';
+      jsonResponseText = data?.choices?.[0]?.message?.content || '';
     } else if (providerId === 'xai') {
       const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
       const response = await fetch('https://api.x.ai/v1/chat/completions', {
@@ -758,19 +836,40 @@ Hãy viết diễn biến tiếp theo bám sát nhân quả và bối cảnh phi
           'Content-Type': 'application/json',
           Authorization: 'Bearer ' + apiKey,
         },
-        body: JSON.stringify({ model: targetModel, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
+        body: JSON.stringify({
+          model: targetModel,
+          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+          temperature: 0.8
+        }),
       });
       if (!response.ok) {
         const errData = (await response.json().catch(() => ({}))) as any;
         return res.status(400).json({ kind: 'provider_error', publicMessage: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
       }
       const data = (await response.json()) as any;
-      narrativeText = data?.choices?.[0]?.message?.content || '';
+      jsonResponseText = data?.choices?.[0]?.message?.content || '';
     }
 
-    if (!narrativeText) {
+    if (!jsonResponseText) {
       return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về nội dung diễn biến. Vui lòng thử lại.' });
     }
+
+    const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+    const turnResult = JSON.parse(cleaned);
+    const narrativeText = turnResult.narrative;
+    const codexDelta = turnResult.codexDelta || { add: [] };
+    const sidebarDelta = turnResult.sidebarDelta || {};
+
+    const newCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
+      id: `codex-${nextEventSeq}-${i}`,
+      name: entry.name,
+      shortName: entry.shortName,
+      title: entry.title,
+      description: entry.description,
+      kind: entry.kind,
+      tags: ['extracted-agentic'],
+      sourceEventSeq: nextEventSeq
+    }));
 
     const nextNarrative = {
       eventSeq: nextEventSeq,
@@ -781,6 +880,14 @@ Hãy viết diễn biến tiếp theo bám sát nhân quả và bối cảnh phi
     };
 
     const prevSidebar = campaign.sidebar || {};
+    const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
+    const nextFatigueCurrent = Math.min(prevFatigue.max, Math.max(0, prevFatigue.current + (sidebarDelta.fatigueChange || 0)));
+    
+    let nextStatus = campaign.status || 'active';
+    if (nextFatigueCurrent <= 0) {
+      nextStatus = 'dead';
+    }
+
     const nextSidebar = {
       ...prevSidebar,
       eventSeq: nextEventSeq,
@@ -789,17 +896,27 @@ Hãy viết diễn biến tiếp theo bám sát nhân quả và bối cảnh phi
         timeLabel: `Ngày 1 - 00:${nextEventSeq < 10 ? '0' + (nextEventSeq * 3) : nextEventSeq * 3}`,
         updatedEventSeq: nextEventSeq,
       },
+      character: {
+        ...(prevSidebar.character || { name: campaign.name }),
+        fatigue: { ...prevFatigue, current: nextFatigueCurrent },
+      },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
+        rewardPoints: (prevSidebar.assets?.rewardPoints || 0) + (sidebarDelta.rewardPointsChange || 0),
         lastUpdatedEventSeq: nextEventSeq,
       },
+      codexSummary: {
+        entryCount: (prevSidebar.codexSummary?.entryCount || 0) + newCodexEntries.length,
+      }
     };
 
     const nextCampaign = {
       ...campaign,
+      status: nextStatus,
       eventSeq: nextEventSeq,
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
+      codexEntries: [...(campaign.codexEntries || []), ...newCodexEntries],
     };
 
     return res.status(200).json({

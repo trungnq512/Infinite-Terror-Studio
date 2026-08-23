@@ -43,7 +43,11 @@ export interface AssetsSummary {
 export interface SidebarSnapshot {
   eventSeq: number;
   sceneContext: SceneContextSnapshot;
-  character: { name: string; publicIdentity?: string };
+  character: {
+    name: string;
+    publicIdentity?: string;
+    fatigue?: { current: number; max: number };
+  };
   attributes: {
     intelligence: AttributePresentation;
     mentalForce: AttributePresentation;
@@ -94,7 +98,7 @@ export interface CampaignSnapshot {
   eventSeq: number;
   sidebar: SidebarSnapshot;
   narratives: NarrativeEntry[];
-  codexEntries: Array<{ id: string; name: string; description: string; kind: string; tags: string[] }>;
+  codexEntries: Array<{ id: string; name: string; shortName?: string; title?: string; description: string; kind: string; tags: string[] }>;
 }
 
 export interface CharacterSetupFileV1 {

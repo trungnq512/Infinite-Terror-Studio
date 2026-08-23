@@ -42,7 +42,6 @@ export class SavedGamesComponent implements OnInit {
   exportSave(campaign: CampaignSnapshot) {
     this.storyMemory.exportCampaignJson(campaign);
     this.statusMessage.set(null);
-    this.showPopup('Đã xuất file Saved Campaign JSON thành công.');
   }
 
   deleteSave(id: string) {
@@ -50,7 +49,6 @@ export class SavedGamesComponent implements OnInit {
       this.storyMemory.deleteCampaign(id);
       this.refresh();
       this.statusMessage.set(null);
-      this.showPopup('Đã xóa chiến dịch thành công.');
     }
   }
 
@@ -85,7 +83,6 @@ export class SavedGamesComponent implements OnInit {
         this.storyMemory.saveCampaign(restoredCampaign);
         this.refresh();
         this.statusMessage.set(null);
-        this.showPopup(`✅ Đã nhập chiến dịch "${restoredCampaign.name}" thành công.`);
         this.router.navigate(['/play', restoredCampaign.id]);
       } catch (err: any) {
         console.error('Lỗi đọc hoặc phân tích file JSON lưu game:', err);

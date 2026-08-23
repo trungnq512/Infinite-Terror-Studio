@@ -507,14 +507,48 @@ Một host tương thích cần có các hành động:
 
 Không thêm nút “sửa state” dành cho người chơi ở runtime. Nếu có debug/admin mode, nó phải tách rõ với campaign chính và ghi audit event.
 
-## 10. Pseudocode vòng chạy
+## 11. Agentic Extraction và GraphRAG Projection
 
-```text
-onUserAction(campaignId, action):
-  manifest = loadManifest(campaignId)
-  formatValidator.assertValidCommittedState(manifest)
-  if manifest.status in [dead, won]: return terminalStateWithoutSimulation()
-  if manifest.status == resurrection_intermission: return resumeIntermissionOrShowPendingState()
+Để tối ưu hóa tính nhất quán và khả năng truy xuất, hệ thống áp dụng cơ chế **Agentic Extraction** (Trích xuất chủ động) ở mỗi lượt phản hồi. Thay vì chỉ trả về văn bản mô tả, AI sẽ đồng thời phân tích và xuất ra các thành phần dữ liệu cấu trúc để cập nhật vào Đồ thị tri thức (GraphRAG) của Campaign.
+
+### 11.1. Quy trình phân tích và trích xuất (Extraction Loop)
+
+Mỗi phản hồi từ AI (Response) phải đi kèm với một `codexDelta` chứa các thực thể mới hoặc được cập nhật:
+
+1. **Entity Identification**: Nhận diện các Nhân vật (Full name, Short name, Title), Vật phẩm (Item), Địa điểm (Location) và Lore-fact mới xuất hiện trong Narrative.
+2. **Relationship Linking**: Thiết lập các mối quan hệ (Edges) giữa các thực thể (ví dụ: Nhân vật A đang sở hữu Vật phẩm B, Địa điểm C thuộc World D).
+3. **Canonical Resolution**: Kiểm tra xem thực thể mới có trùng lặp với thực thể đã có trong Codex hay không (dựa trên Alias/ID) để thực hiện `update` thay vì `add`.
+
+### 11.2. GraphRAG và Liên kết thực thể (Entity Linking)
+
+Hệ thống sử dụng các thực thể này để tạo ra một mạng lưới liên kết trong giao diện người dùng:
+
+- **Linking in Narrative**: Trong văn bản Narrative, các từ khóa khớp với `entity.name` hoặc `entity.aliases` sẽ được tự động chuyển đổi thành các liên kết (Links) dẫn tới Codex entry tương ứng.
+- **Agentic RAG Retrieval**: Khi người chơi thực hiện hành động, Query Planner sẽ sử dụng GraphRAG để tìm kiếm không chỉ các fact trực tiếp mà còn các fact liên quan thông qua các mối liên hệ (ví dụ: "Tìm thông tin về sếp của NPC A" sẽ truy xuất dữ liệu từ NPC A -> Faction -> Leader).
+
+### 11.3. Cấu trúc Codex Delta mở rộng
+
+```json
+{
+  "codexDelta": {
+    "add": [
+      {
+        "id": "entity-unique-id",
+        "name": "Tên đầy đủ",
+        "shortName": "Tên ngắn/Alias",
+        "title": "Danh hiệu/Chức vụ",
+        "kind": "character|item|location|lore",
+        "description": "Mô tả chi tiết",
+        "relatedEntities": ["id-1", "id-2"]
+      }
+    ],
+    "update": [],
+    "archive": []
+  }
+}
+```
+
+Việc áp dụng cơ chế này biến Codex từ một "từ điển tĩnh" thành một "bộ não động" (Dynamic Memory), giúp simulation luôn bám sát diễn biến thực tế của câu chuyện.esumeIntermissionOrShowPendingState()
   ledger = loadCurrentLedger(campaignId)              // host-only authority, không dump raw vào prompt
   memory = loadAuthoritativeMemoryStores(campaignId)  // entities/facts/relations/knowledge/roster/groups
   plan = queryPlanner.resolve(action, manifest, ledger, memory)

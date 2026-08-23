@@ -39,10 +39,23 @@ export class PlayComponent implements OnInit {
     const count = Math.max(0, 6 - items.length);
     return Array.from({ length: count }).map((_, i) => i);
   });
+  
+  readonly actualSkills = computed(() => {
+    const camp = this.campaign();
+    if (!camp || !camp.codexEntries) return [];
+    return camp.codexEntries.filter((e: any) => e.kind === 'skill');
+  });
 
   readonly skillPlaceholders = computed(() => {
-    // Currently no real skills are stored, just placeholders
-    return Array.from({ length: 6 }).map((_, i) => i);
+    const skills = this.actualSkills();
+    const count = Math.max(0, 6 - skills.length);
+    return Array.from({ length: count }).map((_, i) => i);
+  });
+
+  readonly actualStatuses = computed(() => {
+    const camp = this.campaign();
+    if (!camp || !camp.codexEntries) return [];
+    return camp.codexEntries.filter((e: any) => e.kind === 'status');
   });
 
   searchCodexText = signal('');
@@ -65,13 +78,36 @@ export class PlayComponent implements OnInit {
     
     const entries: any[] = camp.codexEntries || [];
     let regex: RegExp | null = null;
-    let sortedEntries: any[] = [];
+    let sortedAliases: { name: string, entry: any }[] = [];
     
     if (entries.length > 0) {
-      sortedEntries = [...entries].sort((a: any, b: any) => b.name.length - a.name.length);
-      const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const namesRegex = sortedEntries.map(e => escapeRegExp(e.name)).join('|');
-      regex = new RegExp(`(${namesRegex})`, 'gi');
+      // Create a flat list of all names, shortNames, and titles linked to their entries
+      entries.forEach(e => {
+        if (e.name) sortedAliases.push({ name: e.name.trim(), entry: e });
+        if (e.shortName) sortedAliases.push({ name: e.shortName.trim(), entry: e });
+        if (e.title) sortedAliases.push({ name: e.title.trim(), entry: e });
+      });
+
+      // Deduplicate by name (case-insensitive)
+      const seen = new Set<string>();
+      sortedAliases = sortedAliases.filter(a => {
+        const lower = a.name.toLowerCase();
+        if (seen.has(lower)) return false;
+        seen.add(lower);
+        return true;
+      });
+
+      // Filter out empty or extremely short names that might cause issues
+      sortedAliases = sortedAliases.filter(a => a.name.length >= 2);
+
+      // Sort by length descending to match longest possible string first
+      sortedAliases.sort((a, b) => b.name.length - a.name.length);
+      
+      if (sortedAliases.length > 0) {
+        const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const namesRegex = sortedAliases.map(a => escapeRegExp(a.name)).join('|');
+        regex = new RegExp(`(${namesRegex})`, 'gi');
+      }
     }
 
     return camp.narratives.map(item => {
@@ -81,11 +117,13 @@ export class PlayComponent implements OnInit {
 
       const parts = item.narrative.split(regex);
       const parsedText: { type: 'text' | 'codex', content: string, entry?: any }[] = [];
+      
       parts.forEach(part => {
         if (!part) return;
-        const foundEntry = sortedEntries.find(e => e.name.toLowerCase() === part.toLowerCase());
-        if (foundEntry) {
-          parsedText.push({ type: 'codex', content: part, entry: foundEntry });
+        const partLower = part.toLowerCase();
+        const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
+        if (found) {
+          parsedText.push({ type: 'codex', content: part, entry: found.entry });
         } else {
           parsedText.push({ type: 'text', content: part });
         }
@@ -137,8 +175,13 @@ export class PlayComponent implements OnInit {
     const camp = this.campaign();
     if (!act || !camp || this.isSubmitting()) return;
 
+    if (camp.status === 'dead') {
+      this.showPopup('💀 Nhân vật đã kiệt sức hoặc tử vong. Bạn không thể thực hiện thêm hành động trong chiến dịch này.');
+      return;
+    }
+
     this.isSubmitting.set(true);
-    this.statusMessage.set('⏳ Đang mô phỏng diễn biến...');
+    this.statusMessage.set(null);
 
     const profile = this.prefs.getActiveProfile();
 
@@ -157,7 +200,6 @@ export class PlayComponent implements OnInit {
         this.campaign.set(res.campaign);
         this.actionText = '';
         this.statusMessage.set(null);
-        this.showPopup('✅ Đã ghi nhận lượt hành động.');
       }
     } catch (err: any) {
       console.error('Lỗi kỹ thuật khi thực thi lượt:', err);
