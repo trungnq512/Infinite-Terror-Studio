@@ -1,13 +1,15 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
+import { ContextEngineService } from '../../core/ai/context-engine.service';
+import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot } from '../../../types';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit' | 'context_inspector';
 
 @Component({
   selector: 'app-play',
@@ -19,14 +21,17 @@ export class PlayComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private storyMemory = inject(StoryMemoryService);
-  private prefs = inject(HostPreferencesService);
+  readonly prefs = inject(HostPreferencesService);
   private api = inject(HostApiService);
+  readonly contextEngine = inject(ContextEngineService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
   readonly isSubmitting = signal(false);
   readonly activeDialog = signal<ActiveDialog>('none');
+  readonly inspectedContext = signal<AssembledContext | null>(null);
+  readonly copyStatus = signal<string | null>(null);
 
   readonly inventoryItems = computed(() => {
     const camp = this.campaign();
@@ -208,7 +213,11 @@ export class PlayComponent implements OnInit {
     const profile = this.prefs.getActiveProfile();
 
     try {
-      const res = await this.api.submitTurn(camp, act, profile);
+      // Assemble compact 5-layer context
+      const assembledContext = this.contextEngine.assembleContext(camp, act, profile?.modelId);
+      this.inspectedContext.set(assembledContext);
+
+      const res = await this.api.submitTurn(camp, act, profile, assembledContext);
 
       if (res.kind === 'prompt_invalid') {
         this.statusMessage.set(null);
@@ -222,6 +231,11 @@ export class PlayComponent implements OnInit {
         this.campaign.set(res.campaign);
         this.actionText = '';
         this.statusMessage.set(null);
+
+        // Background memory summarization if threshold met
+        if (this.storyMemory.shouldSummarize(res.campaign)) {
+          this.storyMemory.summarizeTurnsLocally(res.campaign);
+        }
       }
     } catch (err: any) {
       console.error('Lỗi kỹ thuật khi thực thi lượt:', err);
@@ -243,6 +257,30 @@ export class PlayComponent implements OnInit {
       this.showPopup(`❌ Lỗi thực thi lượt:\n\n${errorMsg}`);
     } finally {
       this.isSubmitting.set(false);
+    }
+  }
+
+  openContextInspector() {
+    const camp = this.campaign();
+    if (!camp) return;
+    const act = this.actionText.trim() || 'Tôi quan sát xung quanh và kiểm tra tình hình hiện tại.';
+    const profile = this.prefs.getActiveProfile();
+    const assembled = this.contextEngine.assembleContext(camp, act, profile?.modelId);
+    this.inspectedContext.set(assembled);
+    this.openDialog('context_inspector');
+  }
+
+  async copyAssembledContext() {
+    const inspected = this.inspectedContext();
+    if (!inspected) return;
+
+    try {
+      await navigator.clipboard.writeText(inspected.fullAssembledText);
+      this.copyStatus.set('✅ Đã sao chép prompt!');
+      setTimeout(() => this.copyStatus.set(null), 3000);
+    } catch {
+      this.copyStatus.set('❌ Không thể sao chép');
+      setTimeout(() => this.copyStatus.set(null), 3000);
     }
   }
 

@@ -9,7 +9,9 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     const mockThemeService = {
       currentTheme: signal<'dark' | 'light'>('dark'),
+      currentAccent: signal<'orange' | 'green' | 'blue' | 'purple'>('green'),
       toggleTheme: vi.fn(),
+      cycleAccent: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -18,11 +20,11 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
-  it('Renders the "Gunter" wordmark', () => {
+  it('Renders the version tag', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Gunter');
+    expect(fixture.nativeElement.textContent).toContain('v2.0');
   });
 
   it('Has a theme toggle button', () => {
@@ -37,7 +39,7 @@ describe('AppComponent', () => {
     const themeService = TestBed.inject(ThemeService);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('button').click();
+    fixture.nativeElement.querySelector('button[aria-label*="giao diện"]').click();
 
     expect(themeService.toggleTheme).toHaveBeenCalled();
   });

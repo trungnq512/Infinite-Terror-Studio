@@ -20,15 +20,14 @@
       <button
         type="button"
         (click)="themeService.cycleAccent()"
-        aria-label="Đổi màu chủ đạo"
+        aria-label="Đổi màu chủ đạo (Cam / Lục / Lam / Tím)"
+        title="Đổi màu chủ đạo (Cam, Xanh lá/Lục gradient, Xanh dương, Tím)"
         class="p-2 rounded-xl text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center border border-[var(--border)]"
       >
-        <span [ngClass]="{
-          'text-[#e76f51]': themeService.currentAccent() === 'orange',
-          'text-[#10b981]': themeService.currentAccent() === 'green',
-          'text-[#3b82f6]': themeService.currentAccent() === 'blue',
-          'text-[#a855f7]': themeService.currentAccent() === 'purple'
-        }">◈</span>
+        <span [class.text-[#e76f51]]="themeService.currentAccent() === 'orange'"
+              [class.text-[#10b981]]="themeService.currentAccent() === 'green'"
+              [class.text-[#3b82f6]]="themeService.currentAccent() === 'blue'"
+              [class.text-[#a855f7]]="themeService.currentAccent() === 'purple'">◈</span>
       </button>
 
       <!-- Theme Toggle Button -->
@@ -36,10 +35,14 @@
         type="button"
         (click)="themeService.toggleTheme()"
         [attr.aria-label]="themeService.currentTheme() === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
+        title="Chuyển đổi giao diện Sáng / Tối"
         class="p-2 rounded-xl text-[var(--foreground)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center border border-[var(--border)]"
       >
-        <span *ngIf="themeService.currentTheme() === 'dark'">☀</span>
-        <span *ngIf="themeService.currentTheme() === 'light'">☾</span>
+        @if (themeService.currentTheme() === 'dark') {
+          <span>☀</span>
+        } @else {
+          <span>☾</span>
+        }
       </button>
     </div>
   </header>

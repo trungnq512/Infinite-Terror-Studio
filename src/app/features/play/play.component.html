@@ -5,11 +5,11 @@
   </button>
 </div>
 
-<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[90vh]">
+<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[calc(100vh-4.5rem)] lg:min-h-[650px]">
   <!-- LEFT COLUMN: Narrative Reader & Action Composer -->
-  <main class="lg:col-span-8 flex flex-col space-y-4">
+  <main class="lg:col-span-8 flex flex-col h-full min-h-0 space-y-3">
     <!-- Top bar -->
-    <div class="flex items-center justify-between p-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
+    <div class="flex items-center justify-between p-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-2xl shrink-0">
       <div class="flex items-center gap-3">
         <h1 class="font-bold text-base text-[var(--foreground)] font-serif truncate max-w-xs sm:max-w-md">
           {{ campaign()?.name }}
@@ -62,7 +62,7 @@
     </div>
 
     <!-- Narrative Reader Timeline -->
-    <div class="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 overflow-y-auto min-h-[500px] h-[70vh] space-y-6">
+    <div class="flex-1 min-h-0 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-6">
       <div
         *ngFor="let item of parsedNarratives(); let i = index"
         class="space-y-3 pb-6 border-b border-[var(--border)] last:border-b-0 last:pb-0"
@@ -83,7 +83,7 @@
                   class="codex-highlight transition-all" 
                   (click)="openCodexEntry(part.entry)">{{ part.content }}</span>
             <div *ngIf="part.type === 'notification'" 
-                 class="my-4 p-3 bg-slate-900/40 border-l-2 border-slate-500 font-mono text-xs text-slate-300 leading-relaxed tracking-tight">
+                 class="my-4 p-3 bg-slate-900/60 border-l-2 border-emerald-500 rounded-r-lg font-mono text-xs text-emerald-300 leading-relaxed tracking-tight shadow-sm">
               {{ part.content }}
             </div>
           </ng-container>
@@ -92,12 +92,12 @@
     </div>
 
     <!-- Processing Progress Bar -->
-    <div *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] mb-4">
+    <div *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] shrink-0">
       <div class="h-full bg-[var(--accent)] animate-[progress_2s_ease-in-out_infinite]"></div>
     </div>
 
     <!-- Action Composer -->
-    <div *ngIf="campaign()?.status !== 'dead'" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+    <div *ngIf="campaign()?.status !== 'dead'" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shrink-0">
       <div class="flex items-center justify-between text-xs text-[var(--muted)]">
         <span>Hành động / Lời thoại / Quan sát:</span>
         <span>{{ actionText.length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
@@ -130,7 +130,7 @@
     </div>
 
     <!-- Game Over Overlay -->
-    <div *ngIf="campaign()?.status === 'dead'" class="bg-red-950/40 border border-red-900/50 rounded-2xl p-8 flex flex-col items-center justify-center gap-4 text-center backdrop-blur-sm">
+    <div *ngIf="campaign()?.status === 'dead'" class="bg-red-950/40 border border-red-900/50 rounded-2xl p-8 flex flex-col items-center justify-center gap-4 text-center backdrop-blur-sm shrink-0">
       <div class="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center text-3xl">💀</div>
       <div>
         <h3 class="text-xl font-bold text-red-100 font-serif mb-1">TRÒ CHƠI KẾT THÚC</h3>
@@ -143,7 +143,7 @@
   </main>
 
   <!-- RIGHT COLUMN: Sidebar Snapshot & Panel Drawer Triggers -->
-  <aside class="lg:col-span-4 space-y-4">
+  <aside class="lg:col-span-4 flex flex-col h-full min-h-0 space-y-3 overflow-y-auto custom-scrollbar pr-1">
     <!-- 1. Thời gian & địa điểm -->
     <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
       <div class="flex items-center justify-between">
@@ -279,7 +279,7 @@
 >
   <div 
     class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden transition-all"
-    [ngClass]="activeDialog() === 'codex' ? 'max-w-4xl' : 'max-w-xl'"
+    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector') ? 'max-w-4xl' : 'max-w-xl'"
   >
     <!-- Dialog Header -->
     <div class="p-4 border-b border-[var(--border)] flex items-center justify-between">
@@ -290,6 +290,7 @@
           <span *ngSwitchCase="'inventory'">🎒 Túi đồ mang theo</span>
           <span *ngSwitchCase="'codex'">📖 Từ điển Codex</span>
           <span *ngSwitchCase="'missions'">🎯 Nhiệm vụ hiện tại</span>
+          <span *ngSwitchCase="'context_inspector'">🔍 Context Engine Inspector (AI Pipeline)</span>
           <span *ngSwitchCase="'save_exit'">💾 Lưu &amp; Thoát Chiến Dịch</span>
         </ng-container>
       </h3>
@@ -404,48 +405,66 @@
       </div>
 
       <!-- Status Content -->
-      <div *ngIf="activeDialog() === 'status'" class="flex flex-col h-[60vh] min-h-[300px] overflow-y-auto pr-2 space-y-6">
+      <div *ngIf="activeDialog() === 'status'" class="flex flex-col h-[60vh] min-h-[300px] overflow-y-auto custom-scrollbar pr-2 space-y-6">
         <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">1. Thể trạng</strong>
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">1. Thể trạng &amp; Tinh thần</strong>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Mind & Mental State -->
             <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
-              <strong class="text-sm text-[var(--foreground)]">Ý thức & Tinh thần</strong>
-              <p class="text-xs text-[var(--muted)]">Tỉnh táo, độ tập trung cao.</p>
+              <span class="text-xs font-mono uppercase text-[var(--muted)]">Ý thức &amp; Tinh thần</span>
+              <strong class="text-sm text-[var(--foreground)] flex items-center gap-1.5">
+                🧠 {{ campaign()?.sidebar?.statusSummary?.mentalState?.label || campaign()?.sidebar?.statusSummary?.consciousness?.label || 'Tỉnh táo' }}
+              </strong>
+              <p class="text-xs text-[var(--muted)] leading-relaxed">
+                {{ campaign()?.sidebar?.statusSummary?.mentalState?.description || 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.' }}
+              </p>
             </div>
+            <!-- Physical Body State -->
             <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
-              <strong class="text-sm text-[var(--foreground)]">Sức khỏe Vật lý</strong>
-              <p class="text-xs text-[var(--muted)]">Bình thường, chưa ghi nhận vết thương nặng.</p>
+              <span class="text-xs font-mono uppercase text-[var(--muted)]">Thể trạng &amp; Cơ thể</span>
+              <strong class="text-sm text-[var(--foreground)] flex items-center gap-1.5">
+                🩺 {{ campaign()?.sidebar?.statusSummary?.bodyState?.label || 'Khỏe mạnh' }}
+              </strong>
+              <p class="text-xs text-[var(--muted)] leading-relaxed">
+                {{ campaign()?.sidebar?.statusSummary?.bodyState?.description || 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.' }}
+              </p>
             </div>
           </div>
         </div>
 
         <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">2. Cường hóa &amp; Nền tảng</strong>
-          <div class="grid grid-cols-1 gap-3">
-            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1 items-center justify-center text-center opacity-60 border-dashed min-h-[4rem]">
-              <p class="text-xs text-[var(--muted)]">Chưa có huyết thống hoặc cải tạo cơ thể đặc thù.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">3. Hiệu ứng đang tác động</strong>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="p-3 bg-emerald-950/20 border border-emerald-900/50 rounded-xl flex flex-col gap-1">
-              <strong class="text-sm text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Vòng bảo hộ tân binh</strong>
-              <p class="text-xs text-emerald-500/70">Miễn nhiễm sát thương (sắp hết hạn).</p>
-            </div>
-            <!-- Actual Statuses -->
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">2. Hiệu ứng đang tác động (Buffs / Debuffs)</strong>
+          <div *ngIf="actualStatuses().length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Dynamic Active Statuses -->
             <div *ngFor="let status of actualStatuses()" class="p-3 border rounded-xl flex flex-col gap-1"
                  [ngClass]="{
-                   'bg-slate-900/20 border-slate-700/50 text-slate-300': status.tags?.includes('innate-status'),
-                   'bg-red-950/20 border-red-900/50 text-red-300': !status.tags?.includes('innate-status')
+                   'bg-emerald-950/20 border-emerald-900/50 text-emerald-300': status.severity === 'positive',
+                   'bg-rose-950/20 border-rose-900/50 text-rose-300': status.severity === 'negative',
+                   'bg-slate-900/20 border-slate-700/50 text-slate-300': !status.severity || status.severity === 'neutral'
                  }">
               <strong class="text-sm flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full" [ngClass]="status.tags?.includes('innate-status') ? 'bg-slate-400' : 'bg-red-400'"></span>
+                <span class="w-2 h-2 rounded-full"
+                      [ngClass]="{
+                        'bg-emerald-400': status.severity === 'positive',
+                        'bg-rose-400': status.severity === 'negative',
+                        'bg-slate-400': !status.severity || status.severity === 'neutral'
+                      }"></span>
                 {{ status.name }}
               </strong>
-              <p class="text-xs opacity-70">{{ status.description }}</p>
+              <p class="text-xs opacity-80 leading-relaxed">{{ status.description }}</p>
+            </div>
+          </div>
+
+          <div *ngIf="actualStatuses().length === 0" class="p-4 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl text-center text-xs text-[var(--muted)]">
+            Không có hiệu ứng bất thường nào đang tác động.
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">3. Cường hóa &amp; Nền tảng</strong>
+          <div class="grid grid-cols-1 gap-3">
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1 items-center justify-center text-center opacity-60 border-dashed min-h-[4rem]">
+              <p class="text-xs text-[var(--muted)]">Chưa mở khóa huyết thống siêu phàm hoặc cải tạo sinh học tại Chủ Thần.</p>
             </div>
           </div>
         </div>
@@ -525,6 +544,128 @@
           </div>
 
         </div>
+      </div>
+
+      <!-- Context Inspector Content -->
+      <div *ngIf="activeDialog() === 'context_inspector'" class="space-y-6">
+        <ng-container *ngIf="inspectedContext() as ctx">
+          <!-- Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
+              <span class="text-[var(--muted)] block text-[10px] uppercase">Tổng Token ước tính</span>
+              <strong class="text-base text-blue-400">
+                {{ ctx.tokenReport.estimatedTotalTokens }}
+              </strong>
+              <span class="text-[10px] text-[var(--muted)] block">/ {{ ctx.tokenReport.maxInputBudget }} max</span>
+            </div>
+
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
+              <span class="text-[var(--muted)] block text-[10px] uppercase">Cache Eligibility</span>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <span class="w-2 h-2 rounded-full" [ngClass]="ctx.debugMetadata.isCacheEligible ? 'bg-emerald-400' : 'bg-amber-400'"></span>
+                <strong class="text-xs" [ngClass]="ctx.debugMetadata.isCacheEligible ? 'text-emerald-300' : 'text-amber-300'">
+                  {{ ctx.debugMetadata.isCacheEligible ? 'Eligible (Stable Prefix)' : 'Dynamic Only' }}
+                </strong>
+              </div>
+              <span class="text-[9px] text-[var(--muted)] font-mono block truncate" title="{{ ctx.debugMetadata.stablePrefixHash }}">
+                Hash: {{ ctx.debugMetadata.stablePrefixHash }}
+              </span>
+            </div>
+
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
+              <span class="text-[var(--muted)] block text-[10px] uppercase">Model &amp; Max Output</span>
+              <strong class="text-xs text-[var(--foreground)] block truncate">{{ ctx.debugMetadata.modelId }}</strong>
+              <span class="text-[10px] text-emerald-400 font-mono">max {{ ctx.tokenReport.maxOutputTokens }} output tk</span>
+            </div>
+          </div>
+
+          <!-- Layer Token Breakdown -->
+          <div class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-3">
+            <div class="flex items-center justify-between">
+              <strong class="text-xs font-mono uppercase text-[var(--foreground)]">5 Lớp Bối Cảnh (Context Layers)</strong>
+              <span class="text-[10px] font-mono text-[var(--muted)]">v{{ ctx.debugMetadata.corePromptVersion }}</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+              <div *ngFor="let sec of ctx.tokenReport.sections" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+                <span class="text-[10px] text-[var(--muted)] uppercase block">{{ sec.name }}</span>
+                <strong class="text-xs text-[var(--foreground)]">{{ sec.estimatedTokens }} tk</strong>
+                <span class="text-[9px] text-[var(--muted)] block">/ budget {{ sec.budgetTokens }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Retrieved Lore & Excluded Chunks -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Selected Lore Chunks -->
+            <div class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-2">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs text-[var(--foreground)]">📚 Tri thức RAG đã chọn ({{ ctx.debugMetadata.selectedChunks.length }})</strong>
+              </div>
+              <div *ngIf="ctx.debugMetadata.selectedChunks.length === 0" class="text-xs text-[var(--muted)] italic py-2">
+                Không có chunk nào được chọn.
+              </div>
+              <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                <div *ngFor="let ch of ctx.debugMetadata.selectedChunks" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-xs font-mono">
+                  <div class="flex items-center justify-between text-[10px]">
+                    <strong class="text-blue-300 truncate">{{ ch.title }}</strong>
+                    <span class="text-emerald-400 shrink-0">Điểm: {{ ch.score }}</span>
+                  </div>
+                  <span class="text-[9px] text-[var(--muted)] block">{{ ch.id }} • ~{{ ch.tokens }} tk</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Excluded Chunks -->
+            <div class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-2">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs text-[var(--foreground)]">🚫 Tri thức bị loại / Truncated</strong>
+              </div>
+              <div *ngIf="ctx.debugMetadata.excludedChunks.length === 0" class="text-xs text-[var(--muted)] italic py-2">
+                Không có chunk nào bị loại.
+              </div>
+              <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                <div *ngFor="let ex of ctx.debugMetadata.excludedChunks" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-xs font-mono opacity-80">
+                  <div class="flex items-center justify-between text-[10px]">
+                    <span class="text-[var(--foreground)] truncate">{{ ex.title }}</span>
+                  </div>
+                  <span class="text-[9px] text-amber-400 block">{{ ex.reason }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Memory Records -->
+          <div *ngIf="ctx.debugMetadata.selectedMemories.length > 0" class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-2">
+            <strong class="text-xs text-[var(--foreground)]">🧠 Ký ức có cấu trúc được chọn ({{ ctx.debugMetadata.selectedMemories.length }})</strong>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
+              <div *ngFor="let mem of ctx.debugMetadata.selectedMemories" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+                <strong class="text-xs text-purple-300 block truncate">{{ mem.title }}</strong>
+                <span class="text-[10px] text-[var(--muted)] block">Loại: {{ mem.type }} • Độ tin cậy: {{ mem.certainty }} • ~{{ mem.tokens }} tk</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Raw Context Preview & Copy -->
+          <div class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-2">
+            <div class="flex items-center justify-between">
+              <strong class="text-xs text-[var(--foreground)] font-mono">Raw Assembled Prompt</strong>
+              <div class="flex items-center gap-2">
+                <span *ngIf="copyStatus()" class="text-xs font-mono text-emerald-400 animate-pulse">
+                  {{ copyStatus() }}
+                </span>
+                <button
+                  type="button"
+                  (click)="copyAssembledContext()"
+                  class="px-3 py-1 bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] rounded-lg text-xs font-mono cursor-pointer transition-all"
+                >
+                  📋 Sao chép Raw Prompt
+                </button>
+              </div>
+            </div>
+            <pre class="p-3 bg-[var(--background)] border border-[var(--border)] rounded-xl text-[11px] font-mono text-[var(--muted)] whitespace-pre-wrap max-h-60 overflow-y-auto leading-relaxed">{{ ctx.fullAssembledText }}</pre>
+          </div>
+        </ng-container>
       </div>
 
       <!-- Save & Exit Content -->

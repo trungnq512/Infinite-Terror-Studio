@@ -252,9 +252,56 @@ export class SettingsComponent implements OnInit {
   }
 
   private buildModelOptions(providerId: ProviderId, currentModelId?: string, models: string[] = []): string[] {
-    const availableModels = models.filter((model) => typeof model === 'string' && !!model.trim());
+    const availableModels = models.filter((model) => typeof model === 'string' && !!model.trim() && this.isTextGenerationCandidate(providerId, model));
     const baseModels = availableModels.length > 0 ? availableModels : this.fallbackModelsByProvider[providerId] || [];
-    const nextModels = currentModelId && !baseModels.includes(currentModelId) ? [currentModelId, ...baseModels] : baseModels;
+    const nextModels = currentModelId && !baseModels.includes(currentModelId) && this.isTextGenerationCandidate(providerId, currentModelId)
+      ? [currentModelId, ...baseModels]
+      : baseModels;
     return Array.from(new Set(nextModels));
+  }
+
+  private isTextGenerationCandidate(providerId: ProviderId, modelId: string): boolean {
+    if (!modelId || typeof modelId !== 'string') return false;
+    const lower = modelId.trim().toLowerCase();
+
+    if (
+      lower.includes('embed') ||
+      lower.includes('embedding') ||
+      lower.includes('audio') ||
+      lower.includes('speech') ||
+      lower.includes('tts') ||
+      lower.includes('whisper') ||
+      lower.includes('video') ||
+      lower.includes('transcribe') ||
+      lower.includes('image') ||
+      lower.includes('imagen') ||
+      lower.includes('dall-e') ||
+      lower.includes('moderation') ||
+      lower.includes('aqa') ||
+      lower.includes('realtime')
+    ) {
+      return false;
+    }
+
+    switch (providerId) {
+      case 'google':
+        return (
+          lower.startsWith('gemini-') ||
+          lower.startsWith('learnlm-') ||
+          lower.startsWith('gemma-') ||
+          lower.startsWith('text-') ||
+          lower.startsWith('chat-')
+        );
+      case 'openai':
+        return (
+          lower.startsWith('gpt-') ||
+          lower.startsWith('o1') ||
+          lower.startsWith('o3') ||
+          lower.startsWith('o4') ||
+          lower.startsWith('chatgpt-')
+        );
+      case 'xai':
+        return lower.startsWith('grok-');
+    }
   }
 }

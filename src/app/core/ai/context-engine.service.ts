@@ -1,0 +1,456 @@
+import { Injectable, inject } from '@angular/core';
+import { CampaignSnapshot } from '../../../types';
+import { TokenBudgetService } from './token-budget.service';
+import { RagRetrievalService } from './rag-retrieval.service';
+import { StoryMemoryService } from '../services/story-memory.service';
+import { GeminiContextCacheAdapter } from './gemini-context-cache.adapter';
+import {
+  AssembledContext,
+  AuthoritativeStateSnapshot,
+  CORE_SYSTEM_PROMPT_VERSION,
+  ContextDebugMetadata,
+  SectionTokenCount,
+  TokenReport,
+} from '../models/story-context.models';
+import { ScoredRagChunk } from '../models/rag.models';
+import { StructuredMemoryRecord } from '../models/story-memory.models';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class ContextEngineService {
+  private tokenBudgetService = inject(TokenBudgetService);
+  private ragRetrievalService = inject(RagRetrievalService);
+  private storyMemoryService = inject(StoryMemoryService);
+  private cacheAdapter = inject(GeminiContextCacheAdapter);
+
+  /**
+   * Layer 1: Compact, versioned system prompt.
+   * Kept stable and byte-for-byte identical across turns to maximize implicit cache hits.
+   */
+  readonly STABLE_SYSTEM_PROMPT = `[HỆ THỐNG MÔ PHỎNG VÔ HẠN KHỦNG BỐ / INFINITE TERROR GAME MASTER - VERSION: ${CORE_SYSTEM_PROMPT_VERSION}]
+Bạn là Game Master và Đại Văn Hào mô phỏng thế giới Vô Hạn Khủng Bố.
+Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
+1. HIỆN THỰC SINH TỒN & VẬT LÝ: Mọi hành động đều tuân theo giới hạn vật lý, độ giật súng đạn, số lượng đạn có hạn, và thể lực nhân vật.
+2. TÔN TRỌNG TÚI ĐỒ: Người chơi chỉ có thể sử dụng các vật phẩm thực sự đang mang theo trong Túi đồ hoặc nhặt được trong cảnh.
+3. KHÔNG CÓ NĂNG LỰC NGOÀI ĐĂNG KÝ: Người chơi chưa mở khóa gen hoặc kỹ năng đặc biệt không thể thi triển siêu năng lực.
+4. KHÔNG SỬ DỤNG TỪ NGỮ META: Tuyệt đối không nhắc đến "Game Master", "Người chơi", "UI", "Hệ thống game", "Chế độ game" trong văn phong tự sự.
+5. CẢNH MỞ (OPEN SCENE): Kết thúc mỗi lượt dẫn truyện bằng một tình thế căng thẳng, thúc ép nhân vật phải phản ứng ngay.
+6. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
+{
+  "narrative": "Đoạn văn xuôi tiểu thuyết tiếng Việt sống động, ngôi thứ ba, miêu tả chi tiết cảm giác và diễn biến...",
+  "statePatch": {
+    "fatigueChange": 0, // số nguyên từ -15 đến +15
+    "rewardPointsChange": 0, // điểm thưởng nhận được (nếu có)
+    "mentalState": { "label": "Tỉnh táo", "description": "Tình trạng tinh thần..." },
+    "bodyState": { "label": "Khỏe mạnh", "description": "Tình trạng thể chất..." },
+    "newStatuses": [], // hiệu ứng mới: [{ "name": "...", "severity": "neutral"|"minor"|"moderate"|"severe"|"critical" }]
+    "removedStatusNames": [], // tên trạng thái hết hạn / được chữa lành
+    "removedItems": [], // tên vật phẩm đã dùng hết hoặc đánh mất
+    "missionUpdates": [], // cập nhật nhiệm vụ: [{ "id": "...", "status": "active"|"completed"|"failed" }]
+    "newMissions": [], // nhiệm vụ phụ tuyến mới: [{ "title": "...", "goal": "...", "reward": "... điểm + Chi tiết phụ tuyến cấp X" }]
+    "discoveredCodex": [] // tri thức/đối tượng mới phát hiện: [{ "name": "...", "description": "...", "kind": "lore"|"item" }]
+  },
+  "lordGodAnnouncement": null // chuỗi thông báo máy móc nếu có thưởng/phạt hoặc null
+}`;
+
+  /**
+   * Builds the compact 5-layer context for AI execution.
+   */
+  assembleContext(
+    campaign: CampaignSnapshot,
+    playerAction: string,
+    modelId?: string
+  ): AssembledContext {
+    const startContext = Date.now();
+    const trimmedAction = (playerAction || '').trim();
+    const budgetConfig = this.tokenBudgetService.getModelBudget(modelId);
+
+    // Layer 1: Stable System Prompt
+    const stableSystemInstruction = this.STABLE_SYSTEM_PROMPT;
+    const systemTokens = this.tokenBudgetService.estimateTokens(stableSystemInstruction);
+    const actionTokens = this.tokenBudgetService.estimateTokens(trimmedAction);
+
+    // Calculate dynamic layer allocations
+    const allocations = this.tokenBudgetService.calculateAllocations(
+      budgetConfig.maxInputBudget,
+      systemTokens,
+      actionTokens
+    );
+
+    // Layer 2: Authoritative State Snapshot
+    const sidebar = campaign.sidebar || ({} as any);
+    const carriedItems = (campaign.codexEntries || [])
+      .filter((e) => e.kind === 'item')
+      .map((item) => ({ name: item.name, description: item.description }));
+
+    const activeStatuses = (campaign.codexEntries || [])
+      .filter((e) => e.kind === 'status')
+      .map((st) => ({
+        name: st.name,
+        severity: (st as any).severity || 'neutral',
+        description: st.description,
+      }));
+
+    const activeMissions = (campaign.missions || [])
+      .filter((m) => m.status === 'active')
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        goal: m.goal,
+        reward: m.reward,
+        status: m.status,
+      }));
+
+    const rawSnapshot: AuthoritativeStateSnapshot = {
+      player: {
+        name: sidebar.character?.name || campaign.name,
+        publicIdentity: sidebar.character?.publicIdentity,
+        fatigue: sidebar.character?.fatigue || { current: 100, max: 100 },
+      },
+      scene: {
+        worldId: 'the-hive',
+        locationLabel: sidebar.sceneContext?.locationLabel || 'The Hive',
+        locationDetail: sidebar.sceneContext?.locationDetail,
+        timeLabel: sidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:00',
+      },
+      activeMissions,
+      carriedInventory: carriedItems,
+      activeStatuses,
+      assets: {
+        rewardPoints: sidebar.assets?.rewardPoints || 0,
+        sidePlotDetails: sidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
+      },
+    };
+
+    const trimmedState = this.tokenBudgetService.trimStateSnapshot(rawSnapshot, allocations.stateBudget);
+    const stateTokens = trimmedState.usedTokens;
+
+    // Layer 3: Relevant Retrieved Lore (Local RAG)
+    const entityList = [
+      rawSnapshot.player.name,
+      rawSnapshot.scene.locationLabel,
+      ...carriedItems.map((i) => i.name),
+      ...activeStatuses.map((s) => s.name),
+    ];
+
+    const ragResult = this.ragRetrievalService.retrieve({
+      actionText: trimmedAction,
+      entities: entityList,
+      worldId: 'the-hive',
+      location: rawSnapshot.scene.locationLabel,
+      tokenBudget: allocations.loreBudget,
+      maxChunks: 8,
+    });
+
+    const loreTrimResult = this.tokenBudgetService.trimLoreChunks(ragResult.selectedChunks, allocations.loreBudget);
+    const selectedLoreChunks = loreTrimResult.included;
+    const excludedLoreChunks = [
+      ...loreTrimResult.excluded,
+      ...ragResult.allEvaluated.filter((c) => !c.included && !loreTrimResult.excluded.some((e) => e.chunk.id === c.chunk.id)),
+    ];
+
+    const retrievedLoreText = selectedLoreChunks.length > 0
+      ? selectedLoreChunks
+          .map((item, idx) => `[Tri thức #${idx + 1}: ${item.chunk.title} (Loại: ${item.chunk.type})]\n${item.chunk.text}`)
+          .join('\n\n')
+      : '(Không có tri thức bổ sung cho cảnh này)';
+    const loreTokens = loreTrimResult.usedTokens;
+
+    // Layer 4: Memory Summaries & Recent Conversation Window
+    const retrievedMemories = this.storyMemoryService.queryMemories({
+      actionText: trimmedAction,
+      entities: entityList,
+      missionIds: activeMissions.map((m) => m.id),
+      location: rawSnapshot.scene.locationLabel,
+      worldId: campaign.id,
+      tokenBudget: allocations.memoryBudget,
+      maxRecords: 4,
+    });
+
+    const memoryTrimResult = this.tokenBudgetService.trimMemories(retrievedMemories, allocations.memoryBudget);
+    const selectedMemories = memoryTrimResult.included;
+    const memorySummariesText = selectedMemories.length > 0
+      ? selectedMemories
+          .map((m, idx) => `[Ký ức #${idx + 1} (${m.type} - Độ xác thực: ${m.certainty})]: ${m.title} - ${m.content}`)
+          .join('\n')
+      : '(Chưa có ký ức hoặc tóm tắt trước đó)';
+    const memoryTokens = memoryTrimResult.usedTokens;
+
+    const recentTurnsTrim = this.tokenBudgetService.trimRecentTurns(
+      campaign.narratives || [],
+      allocations.recentTurnsBudget,
+      3
+    );
+    const recentTurnWindowText = recentTurnsTrim.included.length > 0
+      ? recentTurnsTrim.included
+          .map((n) => `[Sự kiện #${n.eventSeq}]\nHành động: ${n.playerAction}\nDiễn biến: ${n.narrative}`)
+          .join('\n\n')
+      : '(Bắt đầu câu chuyện)';
+    const recentTurnsTokens = recentTurnsTrim.usedTokens;
+
+    // Assembled Full Context (Deterministic Prompt)
+    const fullAssembledText = `=== [LAYER 1: SYSTEM INSTRUCTIONS] ===
+${stableSystemInstruction}
+
+=== [LAYER 2: AUTHORITATIVE STATE SNAPSHOT] ===
+${trimmedState.trimmedJson}
+
+=== [LAYER 3: RETRIEVED LORE] ===
+${retrievedLoreText}
+
+=== [LAYER 4: MEMORY SUMMARIES & RECENT TURNS] ===
+--- KÝ ỨC & SỰ KIỆN QUÁ KHỨ ---
+${memorySummariesText}
+
+--- DIỄN BIẾN GẦN NHẤT ---
+${recentTurnWindowText}
+
+=== [LAYER 5: CURRENT PLAYER ACTION] ===
+"${trimmedAction}"`;
+
+    const totalEstimatedTokens =
+      systemTokens + stateTokens + loreTokens + memoryTokens + recentTurnsTokens + actionTokens;
+
+    // Sections token breakdown
+    const sections: SectionTokenCount[] = [
+      { name: 'system', estimatedTokens: systemTokens, budgetTokens: budgetConfig.systemFixedTokens },
+      { name: 'state', estimatedTokens: stateTokens, budgetTokens: allocations.stateBudget },
+      { name: 'lore', estimatedTokens: loreTokens, budgetTokens: allocations.loreBudget },
+      { name: 'memory', estimatedTokens: memoryTokens, budgetTokens: allocations.memoryBudget },
+      { name: 'recent_turns', estimatedTokens: recentTurnsTokens, budgetTokens: allocations.recentTurnsBudget },
+      { name: 'player_action', estimatedTokens: actionTokens, budgetTokens: 200 },
+    ];
+
+    const trimmedItems: string[] = [
+      ...trimmedState.trimmedFields.map((f) => `State field: ${f}`),
+      ...excludedLoreChunks.map((c) => `Lore: ${c.chunk.title} (${c.exclusionReason || 'Excluded'})`),
+      ...memoryTrimResult.excluded.map((m) => `Memory: ${m.title}`),
+    ];
+
+    const tokenReport: TokenReport = {
+      estimatedTotalTokens: totalEstimatedTokens,
+      maxInputBudget: budgetConfig.maxInputBudget,
+      maxOutputTokens: budgetConfig.maxOutputTokens,
+      sections,
+      trimmedItems,
+    };
+
+    // Cache Eligibility & Prefix Hash
+    const cacheReport = this.cacheAdapter.evaluateCacheEligibility(stableSystemInstruction);
+
+    const debugMetadata: ContextDebugMetadata = {
+      corePromptVersion: CORE_SYSTEM_PROMPT_VERSION,
+      stablePrefixHash: cacheReport.prefixHash,
+      isCacheEligible: cacheReport.isEligible,
+      modelId: modelId || 'default-gemini',
+      maxOutputTokens: budgetConfig.maxOutputTokens,
+      selectedChunks: selectedLoreChunks.map((c) => ({
+        id: c.chunk.id,
+        title: c.chunk.title,
+        score: c.score,
+        tokens: c.chunk.tokenEstimate,
+      })),
+      excludedChunks: excludedLoreChunks.map((c) => ({
+        id: c.chunk.id,
+        title: c.chunk.title,
+        reason: c.exclusionReason || 'Low score / Over budget',
+      })),
+      selectedMemories: selectedMemories.map((m) => ({
+        id: m.id,
+        title: m.title,
+        type: m.type,
+        certainty: m.certainty,
+        tokens: m.tokenEstimate,
+      })),
+      trimmedSections: trimmedItems,
+      assembledAt: new Date().toISOString(),
+    };
+
+    // Run Graph traversal explicitly for story packet assembly
+    const graphStart = Date.now();
+    const graphResult = this.ragRetrievalService.traverseGraph(entityList, 2, 150);
+    const graphMs = Date.now() - graphStart;
+
+    const resolvedStoryPacket = this.assembleResolvedStoryPacketLocally(
+      campaign,
+      trimmedAction,
+      selectedLoreChunks,
+      graphResult
+    );
+
+    const contextAssemblyMs = Date.now() - startContext;
+
+    return {
+      stableSystemInstruction,
+      authoritativeStateSnapshotJson: trimmedState.trimmedJson,
+      retrievedLoreText,
+      memorySummariesText,
+      recentTurnWindowText,
+      currentPlayerAction: trimmedAction,
+      fullAssembledText,
+      tokenReport,
+      debugMetadata,
+      resolvedStoryPacket,
+      ragMs: ragResult.graphMs ? (Date.now() - startContext) - ragResult.graphMs : 15, // estimated normal RAG ms
+      graphMs: graphResult.timeMs || graphMs,
+      contextAssemblyMs,
+    };
+  }
+
+  private assembleResolvedStoryPacketLocally(
+    campaign: CampaignSnapshot,
+    playerAction: string,
+    selectedLoreChunks: ScoredRagChunk[],
+    graphResult: { traversedChunks: any[] }
+  ): any {
+    const trimmedAction = playerAction.trim();
+    const actionLower = trimmedAction.toLowerCase();
+    const charName = campaign.sidebar?.character?.name || campaign.name || 'Nhân vật';
+    const location = campaign.sidebar?.sceneContext?.locationLabel || 'The Hive';
+
+    // 1. Fatigue Change determination
+    let fatigueChange = 0;
+    if (
+      actionLower.includes('nghi') ||
+      actionLower.includes('ngoi') ||
+      actionLower.includes('uong') ||
+      actionLower.includes('thuoc') ||
+      actionLower.includes('bang bo') ||
+      actionLower.includes('tri thuong') ||
+      actionLower.includes('hoi phuc') ||
+      actionLower.includes('cuu thuong')
+    ) {
+      fatigueChange = 4;
+    } else if (
+      actionLower.includes('danh') ||
+      actionLower.includes('chem') ||
+      actionLower.includes('ban') ||
+      actionLower.includes('chien dau') ||
+      actionLower.includes('can chien') ||
+      actionLower.includes('vat lon') ||
+      actionLower.includes('vat can') ||
+      actionLower.includes('dam') ||
+      actionLower.includes('lieu mang')
+    ) {
+      fatigueChange = -5;
+    } else if (
+      actionLower.includes('chay') ||
+      actionLower.includes('leo') ||
+      actionLower.includes('luc') ||
+      actionLower.includes('tim') ||
+      actionLower.includes('nhay') ||
+      actionLower.includes('tron') ||
+      actionLower.includes('di chuyen nhanh')
+    ) {
+      fatigueChange = -2;
+    } else {
+      fatigueChange = 0;
+    }
+
+    // 2. sceneIntent
+    const sceneIntent = `Phản hồi trực tiếp hành động "${trimmedAction}" của ${charName} tại ${location}.`;
+
+    // 3. knownFacts
+    const knownFacts: string[] = [
+      `Nhân vật chính là ${charName}, vai trò: ${campaign.sidebar?.character?.publicIdentity || 'Thành viên'}.`,
+      `Địa điểm: ${location}.`,
+      `Thời gian sự kiện: ${campaign.sidebar?.sceneContext?.timeLabel || 'Ngày 1'}.`,
+      `Hành động thực hiện: "${trimmedAction}".`
+    ];
+
+    // Add facts from selected lore
+    for (const chunk of selectedLoreChunks) {
+      knownFacts.push(`[Tri thức: ${chunk.chunk.title}] ${chunk.chunk.text}`);
+    }
+
+    // Add facts from graph traversal
+    for (const chunk of graphResult.traversedChunks) {
+      knownFacts.push(`[Sự kiện liên quan: ${chunk.title}] ${chunk.text}`);
+    }
+
+    // 4. hardConstraints
+    const hardConstraints: string[] = [
+      `Phải tôn trọng túi đồ hiện tại của người chơi.`,
+      `Mất mát thể lực ước tính là ${fatigueChange} điểm.`,
+      `Không được tự ý dùng các kỹ năng siêu nhiên ngoài Ledger.`
+    ];
+
+    // 5. allowedDevelopments
+    const allowedDevelopments: string[] = [
+      `Nhân vật nỗ lực thực hiện hành động: "${trimmedAction}".`,
+      `Cơ thể phản ứng mệt mỏi hoặc hồi phục tương ứng với thể lực thực tế.`,
+      `Miêu tả tiếng súng nổ vang, mùi lưu huỳnh hoặc hơi ẩm của không khí ngầm.`
+    ];
+
+    // 6. forbiddenDevelopments
+    const forbiddenDevelopments: string[] = [
+      `KHÔNG ĐƯỢC nhắc đến các thuật ngữ hệ thống như Game Master, Chế độ game, Người chơi, UI.`,
+      `KHÔNG ĐƯỢC tự ý cho người chơi chiến thắng tuyệt đối hoặc giải quyết mọi hiểm họa ngay lập tức.`
+    ];
+
+    // 7. characterVoices
+    const characterVoices: string[] = [
+      `${charName}: Lo lắng nhưng kiên định, cảnh giác cao độ trong không gian ngột ngạt.`
+    ];
+
+    // 8. sceneBeats
+    const sceneBeats: string[] = [
+      `Khởi đầu bằng sự tập trung thực hiện: "${trimmedAction}".`,
+      `Tiếp diễn với phản hồi trực tiếp từ môi trường xung quanh (âm thanh bẫy rập, tiếng động của quái vật hoặc phản ứng của NPC).`,
+      `Kết thúc bằng sự bế tắc hoặc hiểm nguy dồn dập mới.`
+    ];
+
+    // 9. sensoryAnchors
+    const sensoryAnchors: string[] = [
+      `Mùi rỉ sét đặc trưng, nhịp tim dồn dập bên màng nhĩ, tiếng kim loại va chạm lạnh ngắt.`
+    ];
+
+    // 10. emotionalArc
+    const emotionalArc: string[] = [
+      `Căng thẳng tích tụ -> Bộc phát qua hành động -> Nghi hoặc hoang mang.`
+    ];
+
+    // 11. pacing
+    let pacing = 'tense';
+    if (fatigueChange === -5) {
+      pacing = 'fast';
+    } else if (actionLower.includes('nghi')) {
+      pacing = 'slow';
+    }
+
+    // 12. State Patch Draft
+    const statePatchDraft = {
+      fatigueChange,
+      rewardPointsChange: 0,
+      mentalState: fatigueChange === 4 
+        ? { label: 'Bình tĩnh', description: 'Được nghỉ ngơi hoặc phục hồi nhẹ, tinh thần bớt căng thẳng.' }
+        : { label: 'Tập trung', description: 'Cảnh giác cao độ trước mọi động tĩnh xung quanh.' },
+      bodyState: fatigueChange === -5
+        ? { label: 'Mệt mỏi', description: 'Cơ thể vừa qua hoạt động mạnh, cơ bắp nhức mỏi.' }
+        : { label: 'Bình thường', description: 'Cơ thể trong trạng thái vận động ổn định.' },
+      newStatuses: [],
+      removedStatusNames: [],
+      removedItems: [],
+      missionUpdates: [],
+      newMissions: [],
+      discoveredCodex: []
+    };
+
+    return {
+      sceneIntent,
+      playerAction: trimmedAction,
+      knownFacts,
+      hardConstraints,
+      allowedDevelopments,
+      forbiddenDevelopments,
+      characterVoices,
+      sceneBeats,
+      sensoryAnchors,
+      emotionalArc,
+      pacing,
+      endingHook: 'Hãy lựa chọn hướng xử lý tiếp theo trước áp lực cận kề...',
+      statePatchDraft
+    };
+  }
+}

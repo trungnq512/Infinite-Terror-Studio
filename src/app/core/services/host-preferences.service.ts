@@ -8,14 +8,28 @@ export class HostPreferencesService {
   private readonly STORAGE_KEY = 'it.host-provider.v1.profiles';
   private readonly ACTIVE_KEY = 'it.host-provider.v1.active-profile-id';
 
+  private readonly DEV_MODE_KEY = 'it.host-provider.v1.dev-mode';
+
   readonly profiles = signal<ProviderProfile[]>([]);
   readonly activeProfileId = signal<string>('google-default');
+  readonly devModeEnabled = signal<boolean>(true);
 
   constructor() {
     this.loadInitial();
   }
 
   private loadInitial() {
+    try {
+      const devRaw = localStorage.getItem(this.DEV_MODE_KEY);
+      if (devRaw !== null) {
+        this.devModeEnabled.set(devRaw === 'true');
+      } else {
+        this.devModeEnabled.set(true);
+      }
+    } catch {
+      this.devModeEnabled.set(true);
+    }
+
     const defaultProfiles: ProviderProfile[] = [
       {
         profileId: 'google-default',
@@ -154,5 +168,18 @@ export class HostPreferencesService {
       credentialState: 'missing',
       credentialLast4: undefined,
     });
+  }
+
+  setDevMode(enabled: boolean) {
+    this.devModeEnabled.set(enabled);
+    try {
+      localStorage.setItem(this.DEV_MODE_KEY, String(enabled));
+    } catch {
+      // ignore
+    }
+  }
+
+  toggleDevMode() {
+    this.setDevMode(!this.devModeEnabled());
   }
 }

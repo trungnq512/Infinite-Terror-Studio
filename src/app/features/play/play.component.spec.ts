@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { convertToParamMap, provideRouter, Router, ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
@@ -5,6 +6,7 @@ import { CampaignSnapshot, ProviderProfile } from '../../../types';
 import { HostApiService } from '../../core/services/host-api.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
+import { ContextEngineService } from '../../core/ai/context-engine.service';
 import { PlayComponent } from './play.component';
 
 describe('PlayComponent', () => {
@@ -75,9 +77,41 @@ describe('PlayComponent', () => {
     };
     const mockPrefs = {
       getActiveProfile: vi.fn(() => profile),
+      devModeEnabled: signal(false),
+      toggleDevMode: vi.fn(),
     };
     const mockApi = {
       submitTurn: vi.fn().mockResolvedValue({ kind: 'success', campaign: foundCampaign ?? makeCampaign() }),
+    };
+    const mockContextEngine = {
+      assembleContext: vi.fn(() => ({
+        stableSystemInstruction: 'Mock stable prompt',
+        authoritativeStateSnapshotJson: '{}',
+        retrievedLoreText: '',
+        memorySummariesText: '',
+        recentTurnWindowText: '',
+        currentPlayerAction: '',
+        fullAssembledText: 'Mock assembled prompt',
+        tokenReport: {
+          estimatedTotalTokens: 100,
+          maxInputBudget: 6000,
+          maxOutputTokens: 1500,
+          sections: [],
+          trimmedItems: [],
+        },
+        debugMetadata: {
+          corePromptVersion: 'mock',
+          stablePrefixHash: 'mock-hash',
+          isCacheEligible: true,
+          modelId: 'mock-model',
+          maxOutputTokens: 1500,
+          selectedChunks: [],
+          excludedChunks: [],
+          selectedMemories: [],
+          trimmedSections: [],
+          assembledAt: new Date().toISOString(),
+        },
+      })),
     };
 
     await TestBed.configureTestingModule({
@@ -93,6 +127,7 @@ describe('PlayComponent', () => {
         { provide: StoryMemoryService, useValue: mockStoryMemory },
         { provide: HostPreferencesService, useValue: mockPrefs },
         { provide: HostApiService, useValue: mockApi },
+        { provide: ContextEngineService, useValue: mockContextEngine },
       ],
     }).compileComponents();
 

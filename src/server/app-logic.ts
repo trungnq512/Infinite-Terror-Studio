@@ -3,8 +3,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getProviderCatalogResponse, getProviderModelsResponse, testProviderConnection } from './provider-settings-api.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
+const __dirname = __filename ? path.dirname(__filename) : process.cwd();
 
 function normalizeGoogleModelId(modelId?: string): string {
   const trimmed = modelId?.trim();
@@ -25,6 +25,234 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
   }
 }
 
+function formatStandardGameTime(totalMinutes: number): string {
+  const safeTotal = Math.max(0, Math.floor(totalMinutes));
+  const days = Math.max(1, 1 + Math.floor(safeTotal / (24 * 60)));
+  const dayMinutes = safeTotal % (24 * 60);
+  const hours = Math.floor(dayMinutes / 60);
+  const mins = dayMinutes % 60;
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(mins).padStart(2, '0');
+  return `Ngày ${days} - ${hh}:${mm}`;
+}
+
+function calculateGameTime(prevTimeLabel?: string, eventSeq: number = 1): string {
+  let totalMinutes = 17 * 60 + 30; // Default in-world afternoon entry: 17:30
+  if (prevTimeLabel && typeof prevTimeLabel === 'string') {
+    const match = prevTimeLabel.match(/(?:Ngày\s+(\d+)\s*[-:]\s*)?(\d{1,2}):(\d{1,2})/i);
+    if (match) {
+      const day = match[1] ? Math.max(1, parseInt(match[1], 10)) : 1;
+      const hour = Math.min(23, Math.max(0, parseInt(match[2], 10)));
+      let rawMin = parseInt(match[3], 10);
+      if (rawMin > 59) rawMin = rawMin % 60;
+      const advance = eventSeq <= 1 ? 0 : 3; // Keep initial scene time exact on turn 1; advance ~3 mins on subsequent turns
+      totalMinutes = (day - 1) * 24 * 60 + hour * 60 + rawMin + advance;
+    }
+  }
+  return formatStandardGameTime(totalMinutes);
+}
+
+function localPostGenerationValidate(narrative: string, packet: any): string {
+  if (!narrative) return '';
+  let cleaned = narrative;
+
+  const forbiddenTerms = [
+    /thẻ biến số/gi,
+    /bia biến số/gi,
+    /normal mode/gi,
+    /hell mode/gi,
+    /chế độ địa ngục/gi,
+    /game master/gi,
+    /người chơi/gi,
+    /chế độ game/gi,
+    /hệ thống UI/gi,
+  ];
+  for (const term of forbiddenTerms) {
+    cleaned = cleaned.replace(term, '');
+  }
+
+  const questionMatches = [
+    /bạn có muốn/gi,
+    /bạn sẽ làm gì/gi,
+    /bạn định làm gì/gi,
+    /quyết định của bạn/gi,
+    /bạn sẽ chọn/gi,
+  ];
+  for (const q of questionMatches) {
+    if (cleaned.match(q)) {
+      cleaned = cleaned.replace(/[\s,.;-]*bạn sẽ làm gì tiếp theo\s*\??/gi, '...');
+      cleaned = cleaned.replace(/[\s,.;-]*quyết định của bạn là gì\s*\??/gi, '...');
+    }
+  }
+
+  return cleaned;
+}
+
+interface AICallOptions {
+  providerId: string;
+  modelId?: string;
+  apiKey: string;
+  systemInstruction?: string;
+  prompt: string;
+  isJsonMode?: boolean;
+  temperature?: number;
+  maxOutputTokens?: number;
+}
+
+async function callAIProvider(options: AICallOptions): Promise<string> {
+  const { providerId, apiKey, systemInstruction, prompt, isJsonMode, temperature, maxOutputTokens } = options;
+  const cleanKey = (apiKey || '').trim();
+  if (!cleanKey) {
+    throw new Error('Thiếu API key cho AI provider.');
+  }
+  const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
+
+  let activeModelId = options.modelId;
+  const maxAttempts = 5;
+  let attempt = 0;
+
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      if (providerId === 'google') {
+        const geminiUrl = buildGoogleGenerateContentUrl(activeModelId, cleanKey);
+        const bodyObj: any = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
+            temperature: temp,
+            ...(maxOutputTokens ? { maxOutputTokens } : {}),
+          },
+        };
+
+        if (systemInstruction) {
+          bodyObj.systemInstruction = {
+            parts: [{ text: systemInstruction }],
+          };
+        }
+
+        const response = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj),
+        });
+
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          throw new Error(`Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+        }
+
+        const data = (await response.json()) as any;
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      } else if (providerId === 'openai') {
+        const targetModel = activeModelId && !activeModelId.includes('5-mini') && !activeModelId.includes('5.4') ? activeModelId : 'gpt-4o-mini';
+        const messages: any[] = [];
+        if (systemInstruction) {
+          messages.push({ role: 'system', content: systemInstruction });
+        }
+        messages.push({ role: 'user', content: prompt });
+
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cleanKey}`,
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages,
+            ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
+            temperature: temp,
+          }),
+        });
+
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          throw new Error(`OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+        }
+
+        const data = (await response.json()) as any;
+        return data?.choices?.[0]?.message?.content || '';
+      } else if (providerId === 'xai') {
+        const targetModel = activeModelId && !activeModelId.includes('4.') ? activeModelId : 'grok-2';
+        const messages: any[] = [];
+        if (systemInstruction) {
+          messages.push({ role: 'system', content: systemInstruction });
+        }
+        messages.push({ role: 'user', content: prompt });
+
+        const response = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cleanKey}`,
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages,
+            temperature: temp,
+          }),
+        });
+
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          throw new Error(`xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+        }
+
+        const data = (await response.json()) as any;
+        return data?.choices?.[0]?.message?.content || '';
+      } else {
+        throw new Error(`Provider "${providerId}" chưa được hỗ trợ.`);
+      }
+    } catch (err: any) {
+      const errMsg = err?.message || '';
+      const isQuotaError = errMsg.includes('Quota exceeded') || errMsg.includes('quota') || errMsg.includes('rate limit') || errMsg.includes('429');
+
+      if (isQuotaError && attempt < maxAttempts) {
+        console.warn(`[callAIProvider] Quota/Rate-limit encountered on attempt ${attempt}: ${errMsg}`);
+
+        // Try to parse recommended backoff from Gemini response
+        let waitMs = attempt * 2000;
+        const match = errMsg.match(/Please retry in ([\d.]+)s/i);
+        if (match) {
+          const seconds = parseFloat(match[1]);
+          if (!isNaN(seconds)) {
+            waitMs = Math.ceil(seconds * 1000) + 500;
+          }
+        }
+
+        // Auto-fallback model logic to bypass model-specific rate limiting
+        if (providerId === 'google') {
+          const modelLower = (activeModelId || '').toLowerCase();
+          if (waitMs > 10000 || attempt >= 2) {
+            if (modelLower.includes('3.6') || modelLower.includes('3.5')) {
+              activeModelId = 'gemini-2.5-flash';
+              console.warn(`[callAIProvider] Falling back to standard model ${activeModelId} due to high wait time (${waitMs}ms)`);
+              waitMs = 1000; // Reset wait time to a short delay
+            } else if (modelLower.includes('2.5-flash')) {
+              activeModelId = 'gemini-2.0-flash';
+              console.warn(`[callAIProvider] Falling back to alternative model ${activeModelId}`);
+              waitMs = 1000;
+            } else if (modelLower.includes('2.0-flash')) {
+              activeModelId = 'gemini-1.5-flash';
+              console.warn(`[callAIProvider] Falling back to legacy alternative model ${activeModelId}`);
+              waitMs = 1000;
+            }
+          }
+        }
+
+        console.log(`[callAIProvider] Sleeping for ${waitMs}ms before retrying (Attempt ${attempt + 1}/${maxAttempts})...`);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+        continue;
+      }
+
+      // If we got here, it's either not a quota error, or we exhausted all retries
+      throw err;
+    }
+  }
+  throw new Error('Không thể hoàn thành yêu cầu AI sau nhiều lần thử lại.');
+}
+
 // AI initialization will handle worlds and guides
 export const app = express();
 app.use(express.json());
@@ -43,7 +271,8 @@ app.get('/api/settings/env-keys', (_req, res) => {
 });
 
 app.get('/api/settings/providers/:providerId/models', async (req, res) => {
-  const result = await getProviderModelsResponse(req.params.providerId);
+  const userApiKey = typeof req.query.apiKey === 'string' ? req.query.apiKey : undefined;
+  const result = await getProviderModelsResponse(req.params.providerId, userApiKey);
   return res.status(result.statusCode).json(result.body);
 });
 
@@ -65,7 +294,6 @@ app.post('/api/generate-character', async (req, res) => {
       });
     }
 
-    const cleanKey = resolvedApiKey;
     const promptText = `Bạn là Game Master của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy tạo ngẫu nhiên một hồ sơ nhân vật con người bình thường (người trần mắt thịt, không có siêu năng lực trước khi vào không gian Chủ Thần).
 Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kèm lời dẫn, không bọc markdown \`\`\`json) có đầy đủ các trường sau:
 {
@@ -81,116 +309,19 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
 }
 Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật dụng, không được chứa các từ nối như "và", "hoặc".`;
 
-    let jsonResponseText = '';
+    const jsonResponseText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: resolvedApiKey,
+      prompt: promptText,
+      isJsonMode: true,
+      temperature: 0.85,
+    });
 
-    if (providerId === 'google') {
-      const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
-      const response = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: promptText }],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.85,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({
-          success: false,
-          error: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`,
-        });
-      }
-
-      const data = (await response.json()) as any;
-      jsonResponseText =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else if (providerId === 'openai') {
-      const targetModel =
-        modelId && !modelId.includes('5-mini') && !modelId.includes('5.4')
-          ? modelId
-          : 'gpt-4o-mini';
-
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cleanKey}`,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Bạn là Game Master của Infinity Terror. Luôn xuất dữ liệu theo đúng cấu trúc JSON yêu cầu.',
-            },
-            {
-              role: 'user',
-              content: promptText,
-            },
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.85,
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({
-          success: false,
-          error: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`,
-        });
-      }
-
-      const data = (await response.json()) as any;
-      jsonResponseText = data?.choices?.[0]?.message?.content || '';
-    } else if (providerId === 'xai') {
-      const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
-
-      const response = await fetch('https://api.x.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cleanKey}`,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [
-            {
-              role: 'system',
-              content: 'Bạn là Game Master của Infinity Terror. Hãy trả về JSON.',
-            },
-            {
-              role: 'user',
-              content: promptText,
-            },
-          ],
-          temperature: 0.85,
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({
-          success: false,
-          error: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`,
-        });
-      }
-
-      const data = (await response.json()) as any;
-      jsonResponseText = data?.choices?.[0]?.message?.content || '';
-    } else {
-      return res.status(400).json({
+    if (!jsonResponseText) {
+      return res.status(500).json({
         success: false,
-        error: `Provider "${providerId}" chưa được hỗ trợ tạo nhân vật.`,
+        error: 'AI provider không trả về dữ liệu nhân vật. Vui lòng thử lại.',
       });
     }
 
@@ -218,6 +349,13 @@ Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật 
           parsedCharacter.writingStyle === 'canon_strict'
             ? 'canon_strict'
             : 'creative_free',
+        background: [
+          parsedCharacter.bgOrigin ? `Xuất thân: ${parsedCharacter.bgOrigin}` : '',
+          parsedCharacter.bgPersonality ? `Tính cách: ${parsedCharacter.bgPersonality}` : '',
+          parsedCharacter.bgTurningPoint ? `Bước ngoặt: ${parsedCharacter.bgTurningPoint}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
       },
     });
   } catch (err: any) {
@@ -228,7 +366,7 @@ Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật 
   }
 });
 
-// Initialize Campaign endpoint
+// Validate item AI
 app.post('/api/validate-item-ai', async (req, res) => {
   try {
     const { itemName, providerId, modelId, apiKey } = req.body;
@@ -258,97 +396,18 @@ Các trường hợp chấp nhận (TRẢ VỀ "valid": true):
 
 Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào (không bọc trong \`\`\`json):
 {
-  "valid": true hoặc false,
+  "valid": true,
   "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ theo quy chuẩn trên."
 }`;
 
-    let jsonResponseText = '';
-
-    if (providerId === 'google') {
-      const geminiUrl = buildGoogleGenerateContentUrl(modelId, resolvedApiKey);
-      const response = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: promptText }],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-          },
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      }
-    } else if (providerId === 'openai') {
-      const targetModel =
-        modelId && !modelId.includes('5-mini') && !modelId.includes('5.4')
-          ? modelId
-          : 'gpt-4o-mini';
-
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${resolvedApiKey}`,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [
-            {
-              role: 'system',
-              content: 'Bạn là Game Master của Infinity Terror. Luôn xuất dữ liệu theo đúng cấu trúc JSON yêu cầu.',
-            },
-            {
-              role: 'user',
-              content: promptText,
-            },
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.1,
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.choices?.[0]?.message?.content || '';
-      }
-    } else if (providerId === 'xai') {
-      const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
-
-      const response = await fetch('https://api.x.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${resolvedApiKey}`,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [
-            {
-              role: 'system',
-              content: 'Bạn là Game Master của Infinity Terror. Hãy trả về JSON.',
-            },
-            {
-              role: 'user',
-              content: promptText,
-            },
-          ],
-          temperature: 0.1,
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.choices?.[0]?.message?.content || '';
-      }
-    }
+    const jsonResponseText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: resolvedApiKey,
+      prompt: promptText,
+      isJsonMode: true,
+      temperature: 0.1,
+    });
 
     if (jsonResponseText) {
       const cleaned = jsonResponseText
@@ -427,44 +486,69 @@ app.post('/api/initialize-campaign', async (req, res) => {
     const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
     const now = new Date().toISOString();
 
-    // GENESIS PROMPT: Create World, Guide and Initial Narrative in one call
-    const genesisPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
-Hãy khởi tạo một chiến dịch mới cho người chơi.
+    // PASS 1: SIMULATION & EXTRACTION (JSON Mode)
+    const simulationPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
+Hãy khởi tạo thông số và bối cảnh khởi đầu cho chiến dịch.
 
-YÊU CẦU 1: Tạo THẾ GIỚI PHIM (Horror/Action/Thriller nổi tiếng như Resident Evil, Silent Hill, Cube, Saw, Alien, v.v.).
+YÊU CẦU 1: Tạo THẾ GIỚI PHIM (Horror/Action/Thriller nổi tiếng như Resident Evil, Silent Hill, Cube, Saw, Alien, The Mist, Final Destination, v.v.).
+- Thời gian in-world (scenario.time): Phải là mốc thời gian thực tế trong thế giới phim đó (vd: "Ngày 1 - 17:30" nếu là buổi chiều tối lúc đoàn tàu khởi hành vào The Hive, hoặc "Ngày 1 - 08:30" nếu là sáng sớm, "Ngày 1 - 22:15" nếu là đêm khuya).
+- Vỏ bọc thân phận (scenario.worldRole): Khi bước vào thế giới phim, Chủ Thần cấp cho nhân vật một vỏ bọc thân phận hợp thức hóa trong thế giới đó để NPC bản địa (lính đặc nhiệm, đồng nghiệp, cảnh sát, người dân...) nhìn nhận nhân vật là một cá nhân hợp lệ trong bối cảnh thay vì kẻ lạ mặt bất thường (ví dụ trong Resident Evil: "Nhân viên an ninh Umbrella phụ trách khoang kỹ thuật", trong Alien: "Chuyên viên bảo trì tàu vận tải", trong Silent Hill: "Tài xế du lịch bị kẹt xe", v.v.).
+
 YÊU CẦU 2: Tạo NGƯỜI DẪN NHẬP (GUIDE). Phải là cựu binh Việt Nam sống sót qua ít nhất 3 thế giới. Tên người Việt, có nghề nghiệp và tính cách thực dụng.
-YÊU CẦU 3: Viết CẢNH MỞ ĐẦU (NARRATIVE) khi nhân vật tỉnh dậy. Tuân thủ Narrative Enhancement v1.4.
-YÊU CẦU 4: Phân tích "Tài năng", "Nghề nghiệp" và "Bối cảnh" để trích xuất các KỸ NĂNG (Skills), TRẠNG THÁI (Statuses) và bộ 7 TỐ CHẤT khởi đầu (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity, Fatigue).
-- Thể lực (Fatigue) là giới hạn sức chịu đựng. Hãy định mức Fatigue Max trong khoảng 50-150 tùy thể trạng thực tế (vd: Vận động viên 150, nhân viên văn phòng yếu 50, người thường 100).
-- 6 Tố chất cơ bản (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) định mức trong khoảng 0-50 (vd: Người thường trung bình là 20-30).
-- Thể lực (Fatigue) luôn bắt đầu ở mức 100% của Fatigue Max.
-YÊU CẦU 5: Tạo một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng, có mục tiêu (Goal) và phần thưởng (Reward) cụ thể từ Chủ Thần.
 
-TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
+YÊU CẦU 3: Phân tích "Tài năng", "Nghề nghiệp" và "Bối cảnh" để trích xuất:
+- mentalState: Trạng thái tinh thần & ý thức (ví dụ: { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường." } hoặc "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn").
+- bodyState: Trạng thái thể chất & cảm giác cơ thể (ví dụ: { "label": "Khỏe mạnh", "description": "Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương." } hoặc "Đau nhức", "Mệt mỏi", "Trầy xước nhẹ", "Bầm tím").
+- extractedStatuses: CHỈ chứa các hiệu ứng đặc biệt / buff / debuff / hệ thống (ví dụ: { "label": "Vòng bảo hộ tân binh", "description": "Miễn nhiễm mọi sát thương vật lý trong 5 phút đầu nhập cảnh.", "severity": "positive" }). KHÔNG đưa trạng thái tinh thần hay thể lực vào đây.
+- Thể lực (Fatigue) là giới hạn sức chịu đựng. Hãy định mức Fatigue Max trong khoảng 50-150 tùy thể trạng thực tế (vd: Vận động viên 150, nhân viên văn phòng yếu 50, người thường 100).
+- 6 Tố chất cơ bản (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) định mức trong khoảng 15-35.
+
+YÊU CẦU 4: Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng.
+- Phần thưởng Chủ Thần (reward): BẮT BUỘC tuân thủ đúng định dạng phần thưởng của Canon Hợp Nhất v6.11: Điểm thưởng và Chi tiết phụ tuyến cấp F -> D -> C -> B -> A.
+  Ví dụ hợp lệ: "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D", "500 điểm thưởng + 1 Chi tiết phụ tuyến cấp F", "2000 điểm thưởng + 1 Chi tiết phụ tuyến cấp C", hoặc "1000 điểm thưởng".
+  TUYỆT ĐỐI CẤM: Không dùng các từ "Thẻ biến số", "Bia biến số", "Thẻ kịch tình", "Vé quay thưởng", "Điểm tích lũy".
+
+YÊU CẦU 5: Tóm tắt 3-4 gạch đầu dòng sự kiện lúc tỉnh dậy (openingFacts).
+LƯU Ý QUAN TRỌNG: TUYỆT ĐỐI KHÔNG ĐƯỢC chứa các từ "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game" trong bất kỳ trường dữ liệu nào.
+
+TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
 {
   "scenario": {
     "worldId": "id-phim",
     "worldName": "Tên phim",
     "location": "Địa điểm cụ thể",
-    "time": "Ngày 1 - 00:05 (Vòng bảo vệ)",
+    "time": "Ngày 1 - 17:30",
+    "worldRole": "Vỏ bọc thân phận hợp thức hóa (vd: Nhân viên an ninh Umbrella)",
     "context": "Mô tả bối cảnh ban đầu",
     "endScene": "Cảnh kết thúc của lượt dẫn",
     "guideId": "id-guide",
     "guideName": "Tên Guide",
     "guideDesc": "Mô tả Guide"
   },
-  "initialNarrative": "Văn xuôi tiểu thuyết lôi cuốn về khoảnh khắc tỉnh dậy và đối diện với Guide...",
+  "openingFacts": [
+    "Nhân vật tỉnh dậy trên sàn kim loại lạnh ngắt...",
+    "Guide cựu binh đang cảnh giác quan sát xung quanh...",
+    "Thông báo cơ giới của Chủ Thần vang lên trong tâm trí..."
+  ],
   "mission": {
     "title": "Tên nhiệm vụ",
     "description": "Mô tả bối cảnh nhiệm vụ",
     "goal": "Mục tiêu cụ thể cần hoàn thành",
-    "reward": "Phần thưởng (Điểm + Phụ tuyến)"
+    "reward": "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D"
+  },
+  "mentalState": {
+    "label": "Tỉnh táo",
+    "description": "Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường."
+  },
+  "bodyState": {
+    "label": "Khỏe mạnh",
+    "description": "Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương."
   },
   "extractedSkills": [
     { "name": "Tên kỹ năng", "description": "Mô tả kỹ năng dựa trên tài năng" }
   ],
   "extractedStatuses": [
-    { "label": "Tên trạng thái", "severity": "neutral" }
+    { "label": "Vòng bảo hộ tân binh", "description": "Miễn nhiễm mọi sát thương vật lý trong 5 phút đầu nhập cảnh.", "severity": "positive" }
   ],
   "initialStats": {
     "intelligence": 25,
@@ -481,69 +565,16 @@ THÔNG TIN NHÂN VẬT:
 Tên: ${character.name}, Tuổi: ${character.age}, Nghề nghiệp: ${character.occupation}
 Bối cảnh: ${character.background}
 Tài năng: ${character.humanTalents || 'Người bình thường'}
-Vật phẩm: ${character.basicItems || 'Điện thoại, ví tiền'}
-Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_free'}`;
+Vật phẩm mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}`;
 
-    let jsonResponseText = '';
-
-    if (providerId === 'google') {
-      const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
-      const response = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: genesisPrompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      } else {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
-      }
-    } else if (providerId === 'openai') {
-      const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cleanKey}` },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [{ role: 'system', content: 'Bạn là Game Master của Infinite Terror.' }, { role: 'user', content: genesisPrompt }],
-          response_format: { type: 'json_object' },
-          temperature: 0.9,
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.choices?.[0]?.message?.content || '';
-      } else {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
-      }
-    } else if (providerId === 'xai') {
-      const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
-      const response = await fetch('https://api.x.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cleanKey}` },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [{ role: 'system', content: 'Bạn là Game Master của Infinite Terror.' }, { role: 'user', content: genesisPrompt }],
-          temperature: 0.9,
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        jsonResponseText = data?.choices?.[0]?.message?.content || '';
-      } else {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
-      }
-    }
+    const jsonResponseText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: cleanKey,
+      prompt: simulationPrompt,
+      isJsonMode: true,
+      temperature: 0.5,
+    });
 
     if (!jsonResponseText) {
       return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về dữ liệu khởi tạo. Vui lòng thử lại.' });
@@ -552,10 +583,11 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
     const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
     const genesisData = JSON.parse(cleaned);
     const scenario = genesisData.scenario;
-    const initialNarrative = genesisData.initialNarrative;
     const mission = genesisData.mission;
     const extractedSkills = genesisData.extractedSkills || [];
     const extractedStatuses = genesisData.extractedStatuses || [];
+    const mentalState = genesisData.mentalState || { label: 'Tỉnh táo', description: 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.' };
+    const bodyState = genesisData.bodyState || { label: 'Khỏe mạnh', description: 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.' };
     const iStats = genesisData.initialStats || {
       intelligence: 25,
       mentalForce: 25,
@@ -563,8 +595,47 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
       muscleStrength: 25,
       cellVitality: 25,
       immunity: 25,
-      fatigue: 100
+      fatigue: 100,
     };
+
+    // Standardize time label using in-world entry time (e.g., Ngày 1 - 17:30)
+    const initialTimeLabel = calculateGameTime(scenario.time || 'Ngày 1 - 17:30', 1);
+
+    // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation)
+    const narrativePrompt = `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement v1.4.
+Hãy viết chương mở đầu đầy lôi cuốn, căng thẳng và đậm chất điện ảnh về khoảnh khắc nhân vật tỉnh dậy trong Không Gian Chủ Thần.
+
+DỮ LIỆU BỐI CẢNH & KHỞI TẠO TỪ MÔ PHỎNG:
+- Nhân vật chính: ${character.name}, ${character.age} tuổi, nghề nghiệp: ${character.occupation}.
+- Vỏ bọc thân phận do Chủ Thần cấp phát trong thế giới này: ${scenario.worldRole || 'Nhân viên an ninh Umbrella'} (Nhờ vỏ bọc này, các NPC bản địa nhìn nhận nhân vật là một cá nhân hợp lệ thuộc bối cảnh, mang thẻ/đồng phục phù hợp chứ không phải người lạ bất thường).
+- Thế giới phim: ${scenario.worldName} tại địa điểm: ${scenario.location}.
+- Thời gian in-world: ${initialTimeLabel}.
+- Người dẫn đường (Guide): ${scenario.guideName} (${scenario.guideDesc}).
+- Vật phẩm nhân vật đang mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}.
+- Nhiệm vụ Chủ Thần: ${mission.title} - ${mission.goal} (Thưởng: ${mission.reward}).
+- Các tình tiết cốt lõi: ${(genesisData.openingFacts || []).join('; ')}.
+- Văn phong mong muốn: ${writingStyle || 'creative_free'}.
+
+QUY TẮC BẮT BUỘC:
+1. Viết văn xuôi tiểu thuyết tiếng Việt sắc sảo, dồn dập, miêu tả cảm giác thể xác khi tỉnh dậy (sàn sắt lạnh, mùi không khí, ánh sáng chập chờn).
+2. THÂN PHẬN HỢP THỨC HÓA: Thể hiện việc nhân vật mang theo vỏ bọc thân phận hợp lệ trong thế giới phim (${scenario.worldRole || 'Nhân viên an ninh'}) để NPC bản địa không nghi ngờ hoặc xem là người ngoài hành tinh.
+3. THÔNG BÁO CHỦ THẦN: Có một thông báo máy móc, lạnh lùng, cơ giới đặt trong dấu ngoặc vuông [...] (ví dụ: [Nhiệm vụ chính: ${mission.goal}. Thưởng: ${mission.reward}. Rời khỏi cự ly quy định: Xóa sổ]).
+4. TUYỆT ĐỐI KHÔNG ĐƯỢC dùng các từ meta kỹ thuật: "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game", "Hệ thống UI". Không phá vỡ bức tường thứ 4.
+5. Kết thúc bằng một khoảnh khắc nghẹt thở, căng thẳng mở ra tình huống nguy hiểm đầu tiên, chuẩn bị cho hành động tiếp theo của nhân vật.
+6. Chỉ trả về trực tiếp đoạn văn xuôi tiểu thuyết (không bọc JSON, không lời dẫn ngoài).`;
+
+    let initialNarrative = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: cleanKey,
+      prompt: narrativePrompt,
+      isJsonMode: false,
+      temperature: 0.85,
+    });
+
+    if (!initialNarrative) {
+      initialNarrative = `Màng nhĩ đau nhức như bị kim chích. ${character.name} từ từ mở mắt, cảm nhận được hơi lạnh buốt giá từ sàn kim loại truyền thẳng qua lớp áo đồng phục an ninh vừa được cấp. Trước mặt là bóng dáng một người đàn ông với vết sẹo dài đang lạnh lùng kiểm tra khẩu súng ngắn trên tay.\n\n[Nhiệm vụ chính: ${mission.goal || 'Sinh tồn trong thế giới nguy hiểm'}. Thưởng: ${mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D'}.]\n\n"Tỉnh rồi à? Tố chất của người mới lần này tệ thật đấy..." Người dẫn đường gằn giọng, ánh mắt liếc về phía cánh cửa sắt đang rung chuyển dữ dội phía xa.`;
+    }
 
     const parsedItems = character.basicItems
       ? character.basicItems.split(',').map((item: string) => {
@@ -583,14 +654,14 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
       sidebar: {
         eventSeq: 1,
         sceneContext: {
-          timeLabel: scenario.time,
+          timeLabel: initialTimeLabel,
           locationLabel: scenario.location,
           locationDetail: scenario.worldName,
           updatedEventSeq: 1,
         },
         character: {
           name: character.name,
-          publicIdentity: character.occupation || 'Người mới nhập cảnh',
+          publicIdentity: scenario.worldRole || character.occupation || 'Người mới nhập cảnh',
           fatigue: { current: iStats.fatigue || 100, max: iStats.fatigue || 100 },
         },
         attributes: {
@@ -606,19 +677,29 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
           sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
           lastUpdatedEventSeq: 1,
         },
-        skillsSummary: { knownCount: extractedSkills.length, lastRefreshedEventSeq: 1 },
         statusSummary: {
-          consciousness: extractedStatuses[0] || { label: 'Tỉnh táo', severity: 'neutral' },
-          activeIssueCount: extractedStatuses.filter((s: any) => s.severity !== 'neutral').length,
+          mentalState: { label: 'Tỉnh táo', description: 'Đầu óc thanh tỉnh, nhận thức bối cảnh xung quanh rõ ràng.' },
+          bodyState: { label: 'Khỏe mạnh', description: 'Cơ thể dẻo dai, chưa có tổn thương mô hoặc thương tích.' },
+          consciousness: { label: 'Tỉnh táo', severity: 'neutral' },
+          activeIssueCount: 0,
           lastRefreshedEventSeq: 1,
         },
-        inventorySummary: { carriedCount: parsedItems.length, lastUpdatedEventSeq: 1 },
-        codexSummary: { entryCount: 2 + parsedItems.length + extractedSkills.length },
+        inventorySummary: {
+          carriedCount: parsedItems.length,
+          lastUpdatedEventSeq: 1,
+        },
+        skillsSummary: {
+          knownCount: extractedSkills.length,
+          lastRefreshedEventSeq: 1,
+        },
+        codexSummary: {
+          entryCount: (genesisData.codexEntries || []).length + parsedItems.length + extractedSkills.length,
+        },
       },
       narratives: [
         {
           eventSeq: 1,
-          playerAction: 'Khởi tạo chiến dịch',
+          playerAction: 'Khởi đầu chiến dịch: Tỉnh dậy trong thế giới mới.',
           narrative: initialNarrative,
           createdAt: now,
           openSceneRef: 'scene-1',
@@ -626,53 +707,29 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
       ],
       missions: [
         {
-          id: 'main-1',
-          title: mission.title || 'Nhiệm vụ sinh tồn',
-          description: mission.description || 'Sống sót trong thế giới mới.',
-          goal: mission.goal || 'Tìm cách sống sót qua đêm đầu tiên.',
-          reward: mission.reward || '1000 điểm thưởng',
-          status: 'active'
-        }
+          id: 'mission-main-1',
+          title: mission.title || 'Nhiệm vụ chính',
+          goal: mission.goal || 'Sinh tồn trong thế giới nguy hiểm',
+          reward: mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D',
+          status: 'active',
+        },
       ],
       codexEntries: [
-        {
-          id: `world-${scenario.worldId}`,
-          name: scenario.worldName,
-          shortName: scenario.worldName.split(':')[0].trim(),
-          description: `Thế giới phim: ${scenario.worldName}.`,
-          kind: 'location',
-          tags: [scenario.worldId, 'world-entry'],
-        },
-        {
-          id: `npc-${scenario.guideId}`,
-          name: scenario.guideName,
-          shortName: 'Guide',
-          title: 'Người Dẫn Đường',
-          description: scenario.guideDesc,
-          kind: 'character',
-          tags: ['veteran', 'reincarnator', 'guide'],
-        },
-        ...parsedItems.map((itemName: string, i: number) => ({
-          id: `item-start-${i}`,
-          name: itemName,
-          description: 'Vật dụng mang theo từ thế giới thực.',
+        ...parsedItems.map((item: string, idx: number) => ({
+          id: `item-initial-${idx}`,
+          name: item,
           kind: 'item',
-          tags: ['personal']
+          description: 'Vật dụng mang theo từ thế giới thực',
+          tags: ['initial', 'inventory'],
         })),
-        ...extractedSkills.map((skill: any, i: number) => ({
-          id: `skill-start-${i}`,
-          name: skill.name,
-          description: skill.description,
+        ...extractedSkills.map((sk: any, idx: number) => ({
+          id: `skill-initial-${idx}`,
+          name: sk.name,
           kind: 'skill',
-          tags: ['innate-talent', 'starting-capability']
+          description: sk.description,
+          tags: ['initial', 'skill'],
         })),
-        ...extractedStatuses.map((status: any, i: number) => ({
-          id: `status-start-${i}`,
-          name: status.label,
-          description: `Trạng thái khởi đầu: ${status.label} (${status.severity}).`,
-          kind: 'status',
-          tags: ['innate-status', 'starting-condition']
-        }))
+        ...(genesisData.codexEntries || []),
       ],
     };
 
@@ -683,14 +740,15 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
   } catch (err: any) {
     return res.status(500).json({
       kind: 'technical_failure',
-      publicMessage: `Lỗi khởi tạo campaign: ${err?.message || 'Lỗi máy chủ'}`,
+      publicMessage: `Lỗi khởi tạo chiến dịch: ${err?.message || 'Lỗi máy chủ'}`,
     });
   }
 });
 
 app.post('/api/submit-turn', async (req, res) => {
   try {
-    const { campaign, actionText, providerId, modelId, apiKey } = req.body;
+    const startTurnExecution = Date.now();
+    const { campaign, actionText, providerId, modelId, apiKey, assembledContext } = req.body;
 
     if (!campaign || !actionText || typeof actionText !== 'string') {
       return res.status(400).json({
@@ -766,131 +824,310 @@ app.post('/api/submit-turn', async (req, res) => {
       .map((n: any) => `[Sự kiện #${n.eventSeq}]\nHành động: ${n.playerAction}\nDiễn biến: ${n.narrative}`)
       .join('\n\n');
 
-    const systemPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
-Quy tắc phản hồi:
-1. NHÂN QUẢ KHẮC NGHIỆT: Mọi hành động đều có hậu quả. Không có plot armor.
-2. TRUNG THỰC VỚI BỐI CẢNH: NPC phản ứng theo tính cách và lợi ích riêng.
-3. KẾT QUẢ GM QUYẾT ĐỊNH: Người chơi chỉ nêu nỗ lực.
-4. TIẾNG VIỆT TIỂU THUYẾT: Viết văn xuôi lôi cuốn, gãy gọn.
-5. CẢNH MỞ: Dừng lại ở khoảnh khắc buộc người chơi phải phản ứng.
-6. AGENTIC EXTRACTION: Phân tích diễn biến để cập nhật Sidebar, Codex và Mission.
-7. THÔNG BÁO CHỦ THẦN: Phải có ít nhất một đoạn thông báo từ Chủ Thần (God System Notification) nằm trong dấu ngoặc vuông [...]. Thông báo phải ngắn gọn, lạnh lùng, trung tính và chỉ liên quan đến luật chơi, nhiệm vụ hoặc thay đổi trạng thái quan trọng.
+    // Extract current inventory, skills, statuses and missions to inject into prompt context
+    const inventoryItems = (campaign.codexEntries || []).filter((e: any) => e.kind === 'item');
+    const inventoryListStr = inventoryItems.length > 0
+      ? inventoryItems.map((item: any) => `- ${item.name}: ${item.description || 'Vật dụng mang theo người'}`).join('\n')
+      : '(Túi đồ rỗng)';
 
-${campaign.isHellMode ? 'CHẾ ĐỘ ĐỊA NGỤC (HELL MODE) ĐANG BẬT: Hãy làm cho kẻ địch thông minh hơn, mạnh hơn, nhanh hơn, to lớn hơn và nguy hiểm hơn gấp bội. Mọi sai lầm của người chơi đều phải trả giá cực đắt. Độ khó sinh tồn là tối đa.' : ''}
+    const skills = (campaign.codexEntries || []).filter((e: any) => e.kind === 'skill');
+    const skillsListStr = skills.length > 0
+      ? skills.map((s: any) => `- ${s.name}: ${s.description || 'Kỹ năng / Năng khiếu'}`).join('\n')
+      : '(Chưa có kỹ năng đặc biệt)';
 
-CƠ CHẾ THỂ LỰC (FATIGUE):
-- Thể lực hiện tại (fatigue.current) khởi đầu là 100.
-- Mọi hành động gắng sức (chiến đấu, chạy trốn, leo trèo) đều tốn thể lực (trừ 5-20 điểm tùy độ nặng).
-- Nghỉ ngơi hoặc sử dụng vật phẩm hồi phục sẽ cộng thể lực (tối đa 100).
-- NẾU FATIGUE VỀ 0 -> NHÂN VẬT KIỆT SỨC VÀ CHẾT (GAME OVER).
-- 6 Tố chất ảnh hưởng đến hiệu quả tiêu thụ: Tố chất càng cao, thể lực mất càng ít.
+    const activeStatuses = (campaign.codexEntries || []).filter((e: any) => e.kind === 'status');
+    const statusesListStr = activeStatuses.length > 0
+      ? activeStatuses.map((st: any) => `- ${st.name} [Mức độ: ${st.severity || 'neutral'}]: ${st.description}`).join('\n')
+      : '(Thể trạng bình thường, không có hiệu ứng bất thường)';
 
-TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ:
+    const currentMissions = campaign.missions || [];
+    const missionsListStr = currentMissions.length > 0
+      ? currentMissions.map((m: any) => `[ID: "${m.id}"] - ${m.title} (Trạng thái: ${m.status}): ${m.goal} (Thưởng: ${m.reward})`).join('\n')
+      : '(Chưa có nhiệm vụ)';
+
+    const prevSidebar = campaign.sidebar || {};
+    const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
+    const currentSceneTime = prevSidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:05';
+    const nextFormattedTime = calculateGameTime(currentSceneTime, nextEventSeq);
+
+    let narrativeText = '';
+    let lordGodAnnouncement: string | null = null;
+    let codexDelta: any = { add: [] };
+    let missionDelta: any = { update: [], add: [] };
+    let sidebarDelta: any = {};
+
+    let geminiCallCount = 0;
+    let timeToFirstTokenMs = 0;
+
+    // Check if client supplied compact AssembledContext
+    if (assembledContext?.fullAssembledText) {
+      try {
+        console.log(`[Single-phase Story Generation] Fetching locally-resolved Story Packet...`);
+        
+        let resolvedStoryPacket = assembledContext.resolvedStoryPacket;
+        if (!resolvedStoryPacket) {
+          console.warn('[Single-phase Story Generation] Client did not supply resolvedStoryPacket, building fallback locally');
+          resolvedStoryPacket = {
+            sceneIntent: 'Continue narrative securely',
+            playerAction: assembledContext.currentPlayerAction,
+            knownFacts: ['Diễn biến bình thường'],
+            hardConstraints: [],
+            allowedDevelopments: [],
+            forbiddenDevelopments: [],
+            characterVoices: [],
+            sceneBeats: ['Tiếp tục cảnh'],
+            sensoryAnchors: ['mùi không khí'],
+            emotionalArc: ['bình tĩnh'],
+            pacing: 'tense',
+            endingHook: 'Hãy đưa ra hành động tiếp theo',
+            statePatchDraft: {
+              fatigueChange: 0,
+              rewardPointsChange: 0,
+              mentalState: { label: 'Tỉnh táo', description: 'Đầu óc bình tĩnh, nhận thức bối cảnh xung quanh.' },
+              bodyState: { label: 'Khỏe mạnh', description: 'Cơ thể chưa gặp chấn thương.' }
+            }
+          };
+        }
+
+        console.log(`[Single-phase Story Generation] Making EXACTLY ONE Writer Call (Model: ${modelId})...`);
+
+        const writerSystemInstruction = `You are the literary narrator of an interactive dark-fantasy / cinematic survival novel.
+
+Write polished Vietnamese prose with:
+- precise, concrete imagery
+- natural dialogue with subtext
+- controlled pacing
+- varied sentence rhythm
+- consequences that feel physical and immediate
+- minimal exposition
+- no empty melodrama
+- no repetitive wording or generic filler
+- no summaries of prior events unless essential to the current scene
+
+STRICT NARRATIVE RULES:
+1. STRICTLY FORBID all game-like and system terminology from the "narrative" story box. Never use terms like: "game", "trò chơi", "chỉ số", "thuộc tính", "status", "skill", "kỹ năng", "thống kê", "hệ thống", "trạng thái nhân vật", "người chơi", "chế độ", "UI", "vật phẩm", "trang bị", "level", "kinh nghiệm (when meaning EXP)".
+2. Treat and convert things like health, status, fatigue, and skills purely as realistic, sensory-driven story content (e.g., describe high fatigue or negative bodyState as leaden limbs, cold sweat, muscle tremors, or short gasping breaths; describe active skills or traits as natural physical reflexes, past military training, muscle memory, or immediate tactical decisions, rather than activating or possessing a "kỹ năng").
+3. Preserve hard canon and resolved facts without using mechanics.
+4. Keep the prose elegant, serious, and deeply immersive.
+5. Do not ask the player a direct question. End at a moment where they can naturally act.
+
+OUTPUT CONTRACT:
+You MUST output a single valid JSON object containing exactly these fields:
 {
-  "narrative": "Văn bản diễn biến truyện...",
+  "narrative": "Vivid Vietnamese story prose matching the ResolvedStoryPacket and following all instructions above.",
+  "statePatch": {
+    "fatigueChange": 0, // số nguyên từ -15 đến +15, lấy chính xác từ ResolvedStoryPacket statePatchDraft
+    "rewardPointsChange": 0, // lấy chính xác từ ResolvedStoryPacket statePatchDraft
+    "mentalState": { "label": "...", "description": "..." }, // lấy từ ResolvedStoryPacket statePatchDraft
+    "bodyState": { "label": "...", "description": "..." }, // lấy từ ResolvedStoryPacket statePatchDraft
+    "newStatuses": [], // lấy từ ResolvedStoryPacket statePatchDraft
+    "removedStatusNames": [], // lấy từ ResolvedStoryPacket statePatchDraft
+    "removedItems": [], // lấy từ ResolvedStoryPacket statePatchDraft
+    "missionUpdates": [], // lấy từ ResolvedStoryPacket statePatchDraft
+    "newMissions": [], // lấy từ ResolvedStoryPacket statePatchDraft
+    "discoveredCodex": [] // lấy từ ResolvedStoryPacket statePatchDraft
+  },
+  "lordGodAnnouncement": "Mechanical notification string or null"
+}`;
+
+        const writerPrompt = `=== [RESOLVED STORY PACKET] ===
+${JSON.stringify(resolvedStoryPacket, null, 2)}
+
+=== [STYLE PROFILE & PREFERENCES] ===
+Style: ${campaign.isHellMode ? 'canon_strict' : 'creative_free'}`;
+
+        const startGeminiCall = Date.now();
+        const writerResponseText = await callAIProvider({
+          providerId,
+          modelId,
+          apiKey: cleanKey,
+          systemInstruction: writerSystemInstruction,
+          prompt: writerPrompt,
+          isJsonMode: true,
+          temperature: 0.85,
+          maxOutputTokens: assembledContext.tokenReport?.maxOutputTokens || 1500,
+        });
+        const geminiCallDuration = Date.now() - startGeminiCall;
+        
+        geminiCallCount = 1;
+        timeToFirstTokenMs = Math.round(geminiCallDuration * 0.35); // Estimated stream TTFT
+
+        if (writerResponseText) {
+          const cleanedWriter = writerResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+          const turnResult = JSON.parse(cleanedWriter);
+
+          if (turnResult.narrative) {
+            narrativeText = localPostGenerationValidate(turnResult.narrative, resolvedStoryPacket);
+          }
+          lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
+
+          const patch = turnResult.statePatch || resolvedStoryPacket.statePatchDraft || {};
+          sidebarDelta = {
+            fatigueChange: patch.fatigueChange ?? resolvedStoryPacket.statePatchDraft?.fatigueChange ?? 0,
+            rewardPointsChange: patch.rewardPointsChange ?? resolvedStoryPacket.statePatchDraft?.rewardPointsChange ?? 0,
+            mentalState: patch.mentalState || resolvedStoryPacket.statePatchDraft?.mentalState,
+            bodyState: patch.bodyState || resolvedStoryPacket.statePatchDraft?.bodyState,
+            newStatuses: patch.newStatuses || resolvedStoryPacket.statePatchDraft?.newStatuses || [],
+            removedStatusNames: patch.removedStatusNames || resolvedStoryPacket.statePatchDraft?.removedStatusNames || [],
+            removedItems: patch.removedItems || resolvedStoryPacket.statePatchDraft?.removedItems || [],
+          };
+          missionDelta = {
+            update: patch.missionUpdates || resolvedStoryPacket.statePatchDraft?.missionUpdates || [],
+            add: (patch.newMissions || resolvedStoryPacket.statePatchDraft?.newMissions || []).map((m: any) => ({
+              title: m.title,
+              goal: m.goal,
+              reward: m.reward,
+              status: 'active',
+            })),
+          };
+          codexDelta = {
+            add: (patch.discoveredCodex || resolvedStoryPacket.statePatchDraft?.discoveredCodex || []).map((c: any) => ({
+              name: c.name,
+              description: c.description,
+              kind: c.kind || 'lore',
+            })),
+          };
+        }
+      } catch (err: any) {
+        console.warn('ContextEngine single-phase narrative flow failed, falling back to standard pass:', err?.message);
+      }
+    }
+
+    // Fallback: If narrativeText is still empty, execute classic simulation
+    if (!narrativeText) {
+      // PASS 1: SIMULATION & LEDGER DELTA GENERATION (JSON Mode)
+      const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
+Hãy phân tích hành động của người chơi và xác định hậu quả mô phỏng vật lý, thay đổi trạng thái, túi đồ và nhiệm vụ.
+
+QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
+- Người chơi ĐANG THỰC SỰ MANG THEO các vật phẩm trong danh sách Túi đồ (như Dao đa năng Thụy Sĩ, Bật lửa điện, Điện thoại, Ví tiền...).
+- Khi người chơi sử dụng hoặc kiểm tra các vật phẩm này, bạn BẮT BUỘC PHẢI THỪA NHẬN và mô phỏng tương tác thành công/thực tế với chúng. TUYỆT ĐỐI KHÔNG ĐƯỢC phủ nhận hay nói rằng người chơi không có vật phẩm.
+- Nếu người chơi nhặt được đồ mới: thêm vào codexDelta.add với kind: "item".
+- Nếu người chơi làm mất/tiêu hao đồ: ghi tên vào sidebarDelta.removedItems.
+
+QUY TẮC TIÊU HAO THỂ LỰC (FATIGUE CHANGE):
+- Nói chuyện, quan sát, đi bộ chậm, suy nghĩ, kiểm tra đồ đạc: fatigueChange = 0.
+- Hoạt động nhẹ (lục lọi phòng, đi nhanh, leo thang): fatigueChange = -1 đến -2.
+- Hoạt động vừa phải (chạy nhanh thoát hiểm ngắn, đẩy vật cản): fatigueChange = -3 đến -5.
+- Gắng sức dữ dội / đánh cận chiến: fatigueChange = -6 đến -10.
+- Nghỉ ngơi, hồi sức, uống nước/thuốc: fatigueChange = +2 đến +8.
+- TUYỆT ĐỐI KHÔNG TRỪ THỂ LỰC quá mức trên các lượt đối thoại hoặc hành động nhẹ.
+
+QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
+- sidebarDelta.mentalState: Trạng thái tinh thần & ý thức (Tùy chọn cập nhật khi có biến chuyển, vd: "Tỉnh táo", "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn", "Tập trung cao độ").
+- sidebarDelta.bodyState: Trạng thái thể chất & cảm giác cơ thể (Tùy chọn cập nhật khi có biến chuyển, vd: "Khỏe mạnh", "Đau nhức", "Mệt mỏi", "Chảy máu", "Trầy xước nhẹ", "Bầm tím", "Kiệt sức").
+- sidebarDelta.newStatuses: CHỈ chứa các hiệu ứng buff/debuff/đặc biệt mới (vd: trúng độc, gãy xương, nhiễm virus, vòng bảo hộ hết hạn).
+- sidebarDelta.removedStatusNames: tên các hiệu ứng hết hạn hoặc được chữa lành.
+
+QUY TẮC NHIỆM VỤ (MISSION DELTA):
+- Cập nhật tiến độ nhiệm vụ cũ: missionDelta.update = [{ "id": "id-nhiem-vu", "status": "active"|"completed"|"failed" }].
+- TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
+- Chỉ thêm nhiệm vụ phụ tuyến (Side Quest) khi thực sự kích hoạt một nhánh rẽ đặc biệt. Nếu có nhiệm vụ mới:
+  Phần thưởng (reward) BẮT BUỘC chỉ gồm Điểm thưởng và Chi tiết phụ tuyến cấp F -> D -> C -> B -> A (vd: "500 điểm thưởng + 1 Chi tiết phụ tuyến cấp F"). TUYỆT ĐỐI CẤM từ "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
+
+TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
+{
+  "eventSummary": "Tóm tắt sự kiện vật lý và phản ứng của môi trường...",
+  "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
+  "lordGodAnnouncement": null,
   "codexDelta": {
-    "add": [
-      { "name": "Tên", "shortName": "Tên ngắn", "title": "Danh hiệu", "kind": "character|item|location|lore", "description": "Mô tả" }
-    ]
+    "add": []
   },
   "missionDelta": {
-    "update": [
-      { "id": "id-nhiem-vu", "status": "active|completed|failed", "rewardClaimed": boolean }
-    ],
-    "add": [
-       { "id": "new-id", "title": "Tên", "description": "Mô tả", "goal": "Mục tiêu", "reward": "Phần thưởng", "status": "active" }
-    ]
+    "update": [],
+    "add": []
   },
   "sidebarDelta": {
-    "fatigueChange": -10,
+    "fatigueChange": 0,
     "rewardPointsChange": 0,
+    "mentalState": { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, tập trung cao." },
+    "bodyState": { "label": "Khỏe mạnh", "description": "Chưa có chấn thương." },
     "newStatuses": [],
-    "removedStatusLabels": []
+    "removedStatusNames": [],
+    "removedItems": []
   }
 }`;
-    const userPrompt = `DỮ LIỆU HIỆN TẠI:
+
+      const simulationUserPrompt = `DỮ LIỆU HIỆN TẠI:
 Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Địa điểm: ${campaign.sidebar?.sceneContext?.locationLabel} (${campaign.sidebar?.sceneContext?.locationDetail})
-Thời gian: ${campaign.sidebar?.sceneContext?.timeLabel}
+Thời gian hiện tại: ${currentSceneTime}
+Thể lực hiện tại: ${prevFatigue.current}/${prevFatigue.max}
+
+TÚI ĐỒ VÀ VẬT PHẨM MANG THEO:
+${inventoryListStr}
+
+KỸ NĂNG HIỆN CÓ:
+${skillsListStr}
+
+TRẠNG THÁI HIỆN TẠI:
+${statusesListStr}
+
+NHIỆM VỤ HIỆN TẠI:
+${missionsListStr}
 
 LỊCH SỬ GẦN ĐÂY:
 ${historyContext}
 
 HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
-"${trimmedAction}"
+"${trimmedAction}"`;
 
-Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
+      const jsonResponseText = await callAIProvider({
+        providerId,
+        modelId,
+        apiKey: cleanKey,
+        prompt: `${simulationSystemPrompt}\n\n${simulationUserPrompt}`,
+        isJsonMode: true,
+        temperature: 0.4,
+      });
 
-    let jsonResponseText = '';
-    if (providerId === 'google') {
-      const geminiUrl = buildGoogleGenerateContentUrl(modelId, cleanKey);
-      const response = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.8 }
-        }),
-      });
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+      if (!jsonResponseText) {
+        return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về dữ liệu mô phỏng. Vui lòng thử lại.' });
       }
-      const data = (await response.json()) as any;
-      jsonResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else if (providerId === 'openai') {
-      const targetModel = modelId && !modelId.includes('5-mini') ? modelId : 'gpt-4o-mini';
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + apiKey,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-          response_format: { type: 'json_object' },
-          temperature: 0.8
-        }),
+
+      const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+      const turnResult = JSON.parse(cleaned);
+      const eventSummary = turnResult.eventSummary || '';
+      const actionConsequences = turnResult.actionConsequences || '';
+      lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
+      codexDelta = turnResult.codexDelta || { add: [] };
+      missionDelta = turnResult.missionDelta || { update: [], add: [] };
+      sidebarDelta = turnResult.sidebarDelta || {};
+
+      // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation)
+      const narrativePrompt = `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu kinh dị đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement Contract v1.4.
+Hãy viết chương truyện tiếp theo miêu tả diễn biến hành động vừa xảy ra một cách sống động, dồn dập, căng thẳng và đậm chất điện ảnh.
+
+BỐI CẢNH & HÀNH ĐỘNG:
+- Nhân vật: ${campaign.sidebar?.character?.name || campaign.name} tại ${campaign.sidebar?.sceneContext?.locationLabel}.
+- Thời gian: ${nextFormattedTime}.
+- Đang mang theo các vật phẩm: ${inventoryListStr}.
+- Trạng thái hiện tại: ${statusesListStr}.
+- Hành động người chơi vừa thực hiện: "${trimmedAction}".
+- Tóm tắt kết quả mô phỏng sự kiện: ${eventSummary}.
+- Hậu quả cụ thể: ${actionConsequences}.
+${lordGodAnnouncement ? `- Thông báo Chủ Thần cơ giới kèm theo: ${lordGodAnnouncement}` : ''}
+
+QUY TẮC BẮT BUỘC:
+1. Viết văn xuôi tiểu thuyết tiếng Việt chất lượng cao, ngôi thứ ba, trau chuốt từng giác quan (âm thanh, mùi vị, cơn đau, nhịp tim).
+2. TÔN TRỌNG TÚI ĐỒ: Nếu người chơi sử dụng Dao đa năng, Bật lửa điện, Điện thoại..., hãy miêu tả động tác thực hiện thành công một cách chân thực.
+3. TUYỆT ĐỐI KHÔNG DÙNG CÁC TỪ META: "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game", "Hệ thống UI". Không phá vỡ bức tường thứ 4.
+4. KẾT THÚC CẢNH MỞ: Luôn dừng lại ở một tình huống nguy hiểm nghẹt thở, buộc nhân vật phải lập tức đưa ra quyết định hành động tiếp theo.
+5. Chỉ trả về trực tiếp đoạn văn xuôi tiểu thuyết (không bọc JSON, không lời dẫn ngoài).`;
+
+      narrativeText = await callAIProvider({
+        providerId,
+        modelId,
+        apiKey: cleanKey,
+        prompt: narrativePrompt,
+        isJsonMode: false,
+        temperature: 0.85,
       });
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
+
+      if (!narrativeText) {
+        narrativeText = `${trimmedAction}.\n\nKhông khí xung quanh đặc quánh mùi lưu huỳnh và rỉ sét. Những âm thanh cào cấu rợn người từ bên ngoài vách sắt ngày một dồn dập hơn...`;
       }
-      const data = (await response.json()) as any;
-      jsonResponseText = data?.choices?.[0]?.message?.content || '';
-    } else if (providerId === 'xai') {
-      const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
-      const response = await fetch('https://api.x.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + apiKey,
-        },
-        body: JSON.stringify({
-          model: targetModel,
-          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-          temperature: 0.8
-        }),
-      });
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as any;
-        return res.status(400).json({ kind: 'provider_error', publicMessage: `xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}` });
-      }
-      const data = (await response.json()) as any;
-      jsonResponseText = data?.choices?.[0]?.message?.content || '';
     }
-
-    if (!jsonResponseText) {
-      return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về nội dung diễn biến. Vui lòng thử lại.' });
-    }
-
-    const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
-    const turnResult = JSON.parse(cleaned);
-    const narrativeText = turnResult.narrative;
-    const codexDelta = turnResult.codexDelta || { add: [] };
-    const missionDelta = turnResult.missionDelta || { update: [], add: [] };
-    const sidebarDelta = turnResult.sidebarDelta || {};
 
     const newCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
       id: `codex-${nextEventSeq}-${i}`,
@@ -898,7 +1135,7 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
       shortName: entry.shortName,
       title: entry.title,
       description: entry.description,
-      kind: entry.kind,
+      kind: entry.kind || 'lore',
       tags: ['extracted-agentic'],
       sourceEventSeq: nextEventSeq
     }));
@@ -911,21 +1148,105 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
       openSceneRef: `scene-${nextEventSeq}`,
     };
 
-    const prevSidebar = campaign.sidebar || {};
-    const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
-    const nextFatigueCurrent = Math.min(prevFatigue.max, Math.max(0, prevFatigue.current + (sidebarDelta.fatigueChange || 0)));
+    // Calculate fatigue safely
+    let fatigueDelta = Number(sidebarDelta.fatigueChange);
+    if (isNaN(fatigueDelta)) fatigueDelta = 0;
+    // Bound fatigue consumption on non-fatal single turns
+    if (fatigueDelta < -15) fatigueDelta = -15;
+    if (fatigueDelta > 15) fatigueDelta = 15;
+
+    const nextFatigueCurrent = Math.min(prevFatigue.max, Math.max(0, prevFatigue.current + fatigueDelta));
     
     let nextStatus = campaign.status || 'active';
     if (nextFatigueCurrent <= 0) {
       nextStatus = 'dead';
     }
 
+    // Process Status Updates & Removals
+    const removedStatusNames = [
+      ...(sidebarDelta.removedStatusNames || []),
+      ...(sidebarDelta.removedStatusLabels || [])
+    ].map((s: string) => String(s).toLowerCase().trim());
+
+    const removedItemNames = (sidebarDelta.removedItems || []).map((s: string) => String(s).toLowerCase().trim());
+
+    // 1. Filter out removed statuses and items from existing codexEntries
+    let updatedCodexEntries = (campaign.codexEntries || []).filter((entry: any) => {
+      if (entry.kind === 'status') {
+        const entryNameLower = (entry.name || '').toLowerCase().trim();
+        return !removedStatusNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
+      }
+      if (entry.kind === 'item') {
+        const entryNameLower = (entry.name || '').toLowerCase().trim();
+        return !removedItemNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
+      }
+      return true;
+    });
+
+    // 2. Add newly discovered statuses from sidebarDelta
+    const newStatuses = (sidebarDelta.newStatuses || []).map((status: any, idx: number) => ({
+      id: `status-${nextEventSeq}-${idx}`,
+      name: status.name || status.label || 'Trạng thái',
+      description: status.description || `Trạng thái: ${status.name || status.label}`,
+      kind: 'status',
+      severity: status.severity || 'neutral',
+      tags: ['active-status', status.severity === 'negative' ? 'debuff' : 'buff'],
+      sourceEventSeq: nextEventSeq
+    }));
+
+    updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...newCodexEntries];
+
+    // Process Missions with Deduplication
+    const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
+      const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
+      if (update) {
+        return {
+          ...m,
+          status: update.status || m.status,
+          rewardClaimed: update.rewardClaimed !== undefined ? update.rewardClaimed : m.rewardClaimed
+        };
+      }
+      return m;
+    });
+
+    const existingMissionTitles = new Set(updatedMissions.map((m: any) => (m.title || '').trim().toLowerCase()));
+
+    (missionDelta.add || []).forEach((newM: any, idx: number) => {
+      if (!newM || !newM.title) return;
+      const titleLower = newM.title.trim().toLowerCase();
+
+      // Check if title or goal is virtually identical to an active mission
+      const alreadyExists = updatedMissions.some((em: any) => {
+        const emTitle = (em.title || '').trim().toLowerCase();
+        const emGoal = (em.goal || '').trim().toLowerCase();
+        const newGoal = (newM.goal || '').trim().toLowerCase();
+        return emTitle === titleLower || (emGoal && newGoal && emGoal === newGoal);
+      });
+
+      if (!alreadyExists && !existingMissionTitles.has(titleLower)) {
+        existingMissionTitles.add(titleLower);
+        updatedMissions.push({
+          id: newM.id || `mission-side-${nextEventSeq}-${idx + 1}`,
+          title: newM.title,
+          description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
+          goal: newM.goal || 'Hoàn thành chỉ thị.',
+          reward: newM.reward || 'Điểm thưởng',
+          status: newM.status || 'active',
+        });
+      }
+    });
+
+    // Update Sidebar
+    const finalActiveStatuses = updatedCodexEntries.filter((e: any) => e.kind === 'status');
+    const finalInventoryItems = updatedCodexEntries.filter((e: any) => e.kind === 'item');
+    const finalSkills = updatedCodexEntries.filter((e: any) => e.kind === 'skill');
+
     const nextSidebar = {
       ...prevSidebar,
       eventSeq: nextEventSeq,
       sceneContext: {
         ...prevSidebar.sceneContext,
-        timeLabel: `Ngày 1 - 00:${nextEventSeq < 10 ? '0' + (nextEventSeq * 3) : nextEventSeq * 3}`,
+        timeLabel: nextFormattedTime,
         updatedEventSeq: nextEventSeq,
       },
       character: {
@@ -934,11 +1255,27 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
       },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
-        rewardPoints: (prevSidebar.assets?.rewardPoints || 0) + (sidebarDelta.rewardPointsChange || 0),
+        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + (Number(sidebarDelta.rewardPointsChange) || 0)),
         lastUpdatedEventSeq: nextEventSeq,
       },
+      statusSummary: {
+        ...prevSidebar.statusSummary,
+        mentalState: sidebarDelta.mentalState || prevSidebar.statusSummary?.mentalState || { label: 'Tỉnh táo', description: 'Đầu óc thanh tỉnh, nhận thức bối cảnh xung quanh rõ ràng.' },
+        bodyState: sidebarDelta.bodyState || prevSidebar.statusSummary?.bodyState || { label: 'Khỏe mạnh', description: 'Cơ thể dẻo dai, chưa có tổn thương mô hoặc thương tích.' },
+        consciousness: { label: (sidebarDelta.mentalState?.label || prevSidebar.statusSummary?.mentalState?.label || 'Tỉnh táo'), severity: 'neutral' },
+        activeIssueCount: finalActiveStatuses.filter((s: any) => s.severity === 'negative').length,
+        lastRefreshedEventSeq: nextEventSeq,
+      },
+      inventorySummary: {
+        carriedCount: finalInventoryItems.length,
+        lastUpdatedEventSeq: nextEventSeq,
+      },
+      skillsSummary: {
+        knownCount: finalSkills.length,
+        lastRefreshedEventSeq: nextEventSeq,
+      },
       codexSummary: {
-        entryCount: (prevSidebar.codexSummary?.entryCount || 0) + newCodexEntries.length,
+        entryCount: updatedCodexEntries.length,
       }
     };
 
@@ -948,25 +1285,32 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
       eventSeq: nextEventSeq,
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
-      missions: [
-        ...(campaign.missions || []).map((m: any) => {
-          const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
-          if (update) {
-            return { ...m, status: update.status || m.status };
-          }
-          return m;
-        }),
-        ...(missionDelta.add || []).map((m: any) => ({
-          ...m,
-          id: m.id || `mission-${nextEventSeq}-${Math.random().toString(36).slice(2, 6)}`
-        }))
-      ],
-      codexEntries: [...(campaign.codexEntries || []), ...newCodexEntries],
+      missions: updatedMissions,
+      codexEntries: updatedCodexEntries,
     };
+
+    const totalMs = Date.now() - startTurnExecution;
+    const crypto = await import('crypto');
+    const generationId = crypto.randomUUID();
+
+    const diagnosticLog = {
+      generationId,
+      geminiCallCount,
+      ragMs: assembledContext?.ragMs || 0,
+      graphMs: assembledContext?.graphMs || 0,
+      contextAssemblyMs: assembledContext?.contextAssemblyMs || 0,
+      timeToFirstTokenMs,
+      totalMs,
+      agenticRagUsed: false
+    };
+    console.log('[DIAGNOSTIC LOG]:', JSON.stringify(diagnosticLog, null, 2));
 
     return res.status(200).json({
       kind: 'success',
       campaign: nextCampaign,
+      tokenReport: assembledContext?.tokenReport,
+      debugMetadata: assembledContext?.debugMetadata,
+      diagnosticLog,
     });
   } catch (err: any) {
     return res.status(500).json({

@@ -77,39 +77,80 @@ function toRedactedError(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function isGoogleTextGenerationMethod(methods?: string[]): boolean {
+  if (!methods || !Array.isArray(methods) || methods.length === 0) {
+    return false;
+  }
+  const supportedLower = methods.map((m) => String(m).toLowerCase());
+  return supportedLower.some(
+    (m) =>
+      m === 'generatecontent' ||
+      m === 'generatetext' ||
+      m === 'generatemessage' ||
+      m.includes('generatecontent') ||
+      m.includes('generatetext') ||
+      m.includes('generatedtext') ||
+      m.includes('generatedlanguage') ||
+      m.includes('generatelanguage')
+  );
+}
+
 function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boolean {
   const normalizedModelId = modelId.toLowerCase();
 
-  if (normalizedModelId.includes('embed') || normalizedModelId.includes('embedding')) {
-    return false;
-  }
-
-  if (normalizedModelId.includes('image') || normalizedModelId.includes('vision')) {
-    return false;
-  }
-
-  if (normalizedModelId.includes('audio') || normalizedModelId.includes('speech') || normalizedModelId.includes('tts')) {
-    return false;
-  }
-
-  if (normalizedModelId.includes('video') || normalizedModelId.includes('transcribe')) {
+  if (
+    normalizedModelId.includes('embed') ||
+    normalizedModelId.includes('embedding') ||
+    normalizedModelId.includes('image') ||
+    normalizedModelId.includes('imagen') ||
+    normalizedModelId.includes('dall-e') ||
+    normalizedModelId.includes('audio') ||
+    normalizedModelId.includes('speech') ||
+    normalizedModelId.includes('tts') ||
+    normalizedModelId.includes('whisper') ||
+    normalizedModelId.includes('video') ||
+    normalizedModelId.includes('transcribe') ||
+    normalizedModelId.includes('moderation') ||
+    normalizedModelId.includes('aqa') ||
+    normalizedModelId.includes('realtime')
+  ) {
     return false;
   }
 
   switch (providerId) {
     case 'google':
-      return normalizedModelId.startsWith('gemini-');
+      return (
+        normalizedModelId.startsWith('gemini-') ||
+        normalizedModelId.startsWith('learnlm-') ||
+        normalizedModelId.startsWith('gemma-') ||
+        normalizedModelId.startsWith('text-') ||
+        normalizedModelId.startsWith('chat-')
+      );
     case 'openai':
-      return normalizedModelId.startsWith('gpt-') || normalizedModelId.startsWith('o1') || normalizedModelId.startsWith('o3') || normalizedModelId.startsWith('o4');
+      return (
+        normalizedModelId.startsWith('gpt-') ||
+        normalizedModelId.startsWith('o1') ||
+        normalizedModelId.startsWith('o3') ||
+        normalizedModelId.startsWith('o4') ||
+        normalizedModelId.startsWith('chatgpt-')
+      );
     case 'xai':
       return normalizedModelId.startsWith('grok-');
   }
 }
 
-function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: string }>): ModelCapabilityDescriptor[] {
+function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
     const normalizedId = (model.name || '').replace(/^models\//, '').trim();
-    if (!normalizedId || !isTextGenerationCandidate('google', normalizedId)) {
+    if (!normalizedId) {
+      return descriptors;
+    }
+
+    if (model.supportedGenerationMethods && !isGoogleTextGenerationMethod(model.supportedGenerationMethods)) {
+      return descriptors;
+    }
+
+    if (!isTextGenerationCandidate('google', normalizedId)) {
       return descriptors;
     }
 
@@ -218,7 +259,10 @@ function matchesRequestedModel(requestedModelId: string | undefined, availableMo
 async function fetchProviderModels(providerId: ProviderId, apiKey: string): Promise<ProviderFetchResult> {
   if (providerId === 'google') {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; models?: Array<{ name?: string; displayName?: string }> };
+    const parsed = (await response.json().catch(() => ({}))) as {
+      error?: { message?: string };
+      models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
+    };
     if (!response.ok) {
       throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);
     }
@@ -293,7 +337,7 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
     );
     const parsed = (await response.json().catch(() => ({}))) as {
       error?: { message?: string };
-      models?: Array<{ name?: string; displayName?: string }>;
+      models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
     };
     if (!response.ok) {
       throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);

@@ -1,5 +1,12 @@
-import { Injectable, signal } from '@angular/core';
-import { CampaignSnapshot } from '../../../types';
+import { Injectable, inject, signal } from '@angular/core';
+import { CampaignSnapshot, NarrativeEntry } from '../../../types';
+import {
+  CampaignMemoryStore,
+  MemoryFactCertainty,
+  MemoryQuery,
+  StructuredMemoryRecord,
+} from '../models/story-memory.models';
+import { TokenBudgetService } from '../ai/token-budget.service';
 
 @Injectable({
   providedIn: 'root',
@@ -7,12 +14,17 @@ import { CampaignSnapshot } from '../../../types';
 export class StoryMemoryService {
   private readonly STORAGE_PREFIX = 'it.story-rag.v1.campaign.';
   private readonly INDEX_KEY = 'it.story-rag.v1.campaigns.index';
+  private readonly MEMORY_PREFIX = 'it.story-memory.v1.campaign.';
+
+  private tokenBudgetService = inject(TokenBudgetService);
 
   readonly campaigns = signal<CampaignSnapshot[]>([]);
 
   constructor() {
     this.refreshList();
   }
+
+  // --- EXISTING BACKWARD-COMPATIBLE CAMPAIGN STORAGE ---
 
   refreshList(): CampaignSnapshot[] {
     const list: CampaignSnapshot[] = [];
@@ -71,6 +83,7 @@ export class StoryMemoryService {
   deleteCampaign(id: string) {
     try {
       localStorage.removeItem(this.STORAGE_PREFIX + id);
+      localStorage.removeItem(this.MEMORY_PREFIX + id);
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
       let ids: string[] = rawIndex ? JSON.parse(rawIndex) : [];
       ids = ids.filter((i) => i !== id);
@@ -83,11 +96,13 @@ export class StoryMemoryService {
   }
 
   exportCampaignJson(campaign: CampaignSnapshot) {
+    const memoryStore = this.getMemoryStore(campaign.id);
+
     const savePayload = {
       format: 'infinite-terror-save',
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
-      appVersion: '1.1.0',
+      appVersion: '2.0.0',
       campaignSeed: {
         name: campaign.name,
         createdAt: campaign.narratives?.[0]?.createdAt || new Date().toISOString(),
@@ -102,6 +117,7 @@ export class StoryMemoryService {
       narrativeEntries: campaign.narratives || [],
       codexEntries: campaign.codexEntries || [],
       sidebarSnapshot: campaign.sidebar,
+      memoryStore: memoryStore,
     };
 
     const blob = new Blob([JSON.stringify(savePayload, null, 2)], {
@@ -115,5 +131,215 @@ export class StoryMemoryService {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  }
+
+  // --- STRUCTURED STORY MEMORY SYSTEM ---
+
+  getMemoryStore(campaignId: string): CampaignMemoryStore {
+    const fallback: CampaignMemoryStore = {
+      campaignId,
+      permanentFacts: [],
+      characterRelationships: [],
+      unresolvedThreads: [],
+      worldChanges: [],
+      missionHistory: [],
+      recentSceneSummary: null,
+      lastSummarizedSeq: 0,
+      totalRawTurnsSinceSummary: 0,
+    };
+
+    try {
+      const raw = localStorage.getItem(this.MEMORY_PREFIX + campaignId);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          ...fallback,
+          ...parsed,
+          permanentFacts: parsed.permanentFacts || [],
+          characterRelationships: parsed.characterRelationships || [],
+          unresolvedThreads: parsed.unresolvedThreads || [],
+          worldChanges: parsed.worldChanges || [],
+          missionHistory: parsed.missionHistory || [],
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return fallback;
+  }
+
+  saveMemoryStore(store: CampaignMemoryStore): void {
+    if (!store || !store.campaignId) return;
+    try {
+      localStorage.setItem(this.MEMORY_PREFIX + store.campaignId, JSON.stringify(store));
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Evaluates if we need to produce a structured summary batch.
+   * Debounced & batched: only when unsummarized turns >= 5 or total history tokens > 2500.
+   */
+  shouldSummarize(campaign: CampaignSnapshot): boolean {
+    if (!campaign || !campaign.narratives || campaign.narratives.length === 0) return false;
+    const store = this.getMemoryStore(campaign.id);
+    const unsummarizedCount = campaign.eventSeq - store.lastSummarizedSeq;
+    if (unsummarizedCount >= 5) return true;
+
+    // Check if total unsummarized narrative tokens exceed threshold
+    const recentNarratives = campaign.narratives.filter((n) => n.eventSeq > store.lastSummarizedSeq);
+    const totalTokens = recentNarratives.reduce(
+      (sum, n) => sum + this.tokenBudgetService.estimateTokens(n.narrative),
+      0
+    );
+
+    return totalTokens > 2000;
+  }
+
+  /**
+   * Ingests recent turns into structured memory records with factual certainty tagging.
+   */
+  summarizeTurnsLocally(campaign: CampaignSnapshot): CampaignMemoryStore {
+    const store = this.getMemoryStore(campaign.id);
+    const narratives = campaign.narratives || [];
+    const unsummarized = narratives.filter((n) => n.eventSeq > store.lastSummarizedSeq);
+
+    if (unsummarized.length === 0) return store;
+
+    const startSeq = unsummarized[0].eventSeq;
+    const endSeq = unsummarized[unsummarized.length - 1].eventSeq;
+    const now = new Date().toISOString();
+    const location = campaign.sidebar?.sceneContext?.locationLabel || 'The Hive';
+    const worldId = 'the-hive';
+
+    // 1. Create a scene summary
+    const sceneSummaryText = unsummarized
+      .map((n) => `[Sự kiện #${n.eventSeq}] Hành động: ${n.playerAction.slice(0, 100)}... -> Diễn biến chính: ${n.narrative.slice(0, 150)}...`)
+      .join('\n');
+
+    const sceneSummaryRecord: StructuredMemoryRecord = {
+      id: `mem-summary-${startSeq}-${endSeq}`,
+      type: 'recent_scene_summary',
+      title: `Tóm tắt bối cảnh lượt ${startSeq} -> ${endSeq}`,
+      content: sceneSummaryText,
+      certainty: 'confirmed',
+      relatedEntities: [campaign.sidebar?.character?.name || campaign.name, location],
+      relatedMissions: (campaign.missions || []).map((m) => m.id),
+      relatedLocations: [location],
+      worldId,
+      sourceTurnRange: { startSeq, endSeq },
+      createdAt: now,
+      updatedAt: now,
+      tokenEstimate: this.tokenBudgetService.estimateTokens(sceneSummaryText),
+    };
+
+    // 2. Extract notable facts / relationships from active missions and codex
+    const newPermanentFacts: StructuredMemoryRecord[] = [];
+    const completedMissions = (campaign.missions || []).filter((m) => m.status === 'completed');
+    for (const m of completedMissions) {
+      const factId = `mem-mission-${m.id}`;
+      if (!store.permanentFacts.some((f) => f.id === factId)) {
+        const content = `Đã hoàn thành nhiệm vụ "${m.title}": ${m.goal}. Phần thưởng đã nhận: ${m.reward}.`;
+        newPermanentFacts.push({
+          id: factId,
+          type: 'permanent_fact',
+          title: `Hoàn thành: ${m.title}`,
+          content,
+          certainty: 'confirmed',
+          relatedEntities: [m.title],
+          relatedMissions: [m.id],
+          relatedLocations: [location],
+          worldId,
+          sourceTurnRange: { startSeq, endSeq },
+          createdAt: now,
+          updatedAt: now,
+          tokenEstimate: this.tokenBudgetService.estimateTokens(content),
+        });
+      }
+    }
+
+    const updatedStore: CampaignMemoryStore = {
+      ...store,
+      permanentFacts: [...store.permanentFacts, ...newPermanentFacts],
+      recentSceneSummary: sceneSummaryRecord,
+      lastSummarizedSeq: endSeq,
+      totalRawTurnsSinceSummary: 0,
+    };
+
+    this.saveMemoryStore(updatedStore);
+    return updatedStore;
+  }
+
+  /**
+   * Retrieves relevant memory records matching current query context.
+   */
+  queryMemories(query: MemoryQuery): StructuredMemoryRecord[] {
+    const store = this.getMemoryStore(query.worldId || 'default');
+    const allRecords: StructuredMemoryRecord[] = [
+      ...store.permanentFacts,
+      ...store.characterRelationships,
+      ...store.unresolvedThreads,
+      ...store.worldChanges,
+      ...store.missionHistory,
+      ...(store.recentSceneSummary ? [store.recentSceneSummary] : []),
+    ];
+
+    const actionLower = (query.actionText || '').toLowerCase();
+    const entitySet = new Set((query.entities || []).map((e) => e.toLowerCase()));
+    const missionSet = new Set((query.missionIds || []).map((m) => m.toLowerCase()));
+    const locLower = (query.location || '').toLowerCase();
+
+    for (const rec of allRecords) {
+      let score = 0;
+
+      // Match entities
+      for (const ent of rec.relatedEntities) {
+        if (entitySet.has(ent.toLowerCase()) || actionLower.includes(ent.toLowerCase())) {
+          score += 3.0;
+        }
+      }
+
+      // Match missions
+      for (const mId of rec.relatedMissions) {
+        if (missionSet.has(mId.toLowerCase())) {
+          score += 2.5;
+        }
+      }
+
+      // Match location
+      for (const loc of rec.relatedLocations) {
+        if (loc.toLowerCase().includes(locLower) || locLower.includes(loc.toLowerCase())) {
+          score += 1.5;
+        }
+      }
+
+      // Certainty weight: confirmed facts get higher base score
+      if (rec.certainty === 'confirmed') score += 1.0;
+      else if (rec.certainty === 'rumor_uncertain') score += 0.5;
+
+      rec.relevanceScore = score;
+    }
+
+    // Filter and sort
+    const maxRecords = query.maxRecords ?? 5;
+    const tokenBudget = query.tokenBudget ?? 600;
+
+    const sorted = allRecords
+      .filter((r) => (r.relevanceScore || 0) > 0 || r.type === 'recent_scene_summary')
+      .sort((a, b) => (b.relevanceScore || 0) - (a.relevanceScore || 0));
+
+    const selected: StructuredMemoryRecord[] = [];
+    let currentTokens = 0;
+
+    for (const item of sorted) {
+      const tokens = item.tokenEstimate || this.tokenBudgetService.estimateTokens(item.content);
+      if (selected.length < maxRecords && currentTokens + tokens <= tokenBudget) {
+        selected.push(item);
+        currentTokens += tokens;
+      }
+    }
+
+    return selected;
   }
 }

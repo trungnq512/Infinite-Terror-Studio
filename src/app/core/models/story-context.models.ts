@@ -1,0 +1,119 @@
+import { RagChunk, ScoredRagChunk } from './rag.models';
+import { StructuredMemoryRecord } from './story-memory.models';
+
+export const CORE_SYSTEM_PROMPT_VERSION = 'v1.0.0-infinite-terror-compact';
+
+export interface AuthoritativeStateSnapshot {
+  player: {
+    name: string;
+    publicIdentity?: string;
+    fatigue: { current: number; max: number };
+  };
+  scene: {
+    worldId: string;
+    locationLabel: string;
+    locationDetail?: string;
+    timeLabel: string;
+    currentPressure?: string;
+  };
+  activeMissions: Array<{
+    id: string;
+    title: string;
+    goal: string;
+    reward: string;
+    status: string;
+  }>;
+  carriedInventory: Array<{
+    name: string;
+    description?: string;
+  }>;
+  activeStatuses: Array<{
+    name: string;
+    severity?: string;
+    description?: string;
+  }>;
+  assets: {
+    rewardPoints: number;
+    sidePlotDetails: Record<string, number>;
+  };
+  unresolvedConsequences?: string[];
+}
+
+export interface SectionTokenCount {
+  name: 'system' | 'state' | 'lore' | 'memory' | 'recent_turns' | 'player_action';
+  estimatedTokens: number;
+  budgetTokens: number;
+  trimmedCount?: number;
+}
+
+export interface TokenReport {
+  estimatedTotalTokens: number;
+  maxInputBudget: number;
+  maxOutputTokens: number;
+  sections: SectionTokenCount[];
+  trimmedItems: string[];
+}
+
+export interface ContextDebugMetadata {
+  corePromptVersion: string;
+  stablePrefixHash: string;
+  isCacheEligible: boolean;
+  modelId: string;
+  maxOutputTokens: number;
+  selectedChunks: Array<{
+    id: string;
+    title: string;
+    score: number;
+    tokens: number;
+  }>;
+  excludedChunks: Array<{
+    id: string;
+    title: string;
+    reason: string;
+  }>;
+  selectedMemories: Array<{
+    id: string;
+    title: string;
+    type: string;
+    certainty: string;
+    tokens: number;
+  }>;
+  trimmedSections: string[];
+  assembledAt: string;
+}
+
+export interface AssembledContext {
+  stableSystemInstruction: string;
+  authoritativeStateSnapshotJson: string;
+  retrievedLoreText: string;
+  memorySummariesText: string;
+  recentTurnWindowText: string;
+  currentPlayerAction: string;
+  fullAssembledText: string;
+  tokenReport: TokenReport;
+  debugMetadata: ContextDebugMetadata;
+  resolvedStoryPacket?: any;
+  ragMs?: number;
+  graphMs?: number;
+  contextAssemblyMs?: number;
+}
+
+export interface StatePatch {
+  fatigueChange: number;
+  rewardPointsChange: number;
+  mentalState?: { label: string; description: string };
+  bodyState?: { label: string; description: string };
+  newStatuses?: Array<{ name: string; description?: string; severity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' }>;
+  removedStatusNames?: string[];
+  removedItems?: string[];
+  missionUpdates?: Array<{ id: string; status: 'active' | 'completed' | 'failed'; rewardClaimed?: boolean }>;
+  newMissions?: Array<{ id?: string; title: string; goal: string; reward: string; description?: string }>;
+  discoveredCodex?: Array<{ name: string; description: string; kind?: string }>;
+}
+
+export interface TurnExecutionResponse {
+  narrative: string;
+  statePatch: StatePatch;
+  lordGodAnnouncement?: string | null;
+  metadata?: Record<string, unknown>;
+}

@@ -84,7 +84,12 @@ export class HostApiService {
     return res;
   }
 
-  async submitTurn(campaign: CampaignSnapshot, actionText: string, profile: ProviderProfile | null): Promise<any> {
+  async submitTurn(
+    campaign: CampaignSnapshot,
+    actionText: string,
+    profile: ProviderProfile | null,
+    assembledContext?: any
+  ): Promise<any> {
     const res: any = await firstValueFrom(
       this.http.post('/api/submit-turn', {
         campaign,
@@ -92,6 +97,7 @@ export class HostApiService {
         providerId: profile?.providerId,
         modelId: profile?.modelId,
         apiKey: profile?.apiKey,
+        assembledContext,
       })
     );
     return res;

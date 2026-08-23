@@ -122,6 +122,9 @@
             <p *ngIf="modelLoadError()" class="text-xs text-amber-400 mt-1">
               {{ modelLoadError() }}
             </p>
+            <p *ngIf="!modelLoadError()" class="text-[11px] text-[var(--muted)] mt-1">
+              Chỉ hiển thị các model hỗ trợ sinh ngôn ngữ &amp; văn bản (generatedLanguage / generatedText).
+            </p>
 
           </div>
         </div>

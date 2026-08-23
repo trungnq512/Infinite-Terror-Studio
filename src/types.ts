@@ -60,7 +60,9 @@ export interface SidebarSnapshot {
   assets: AssetsSummary;
   skillsSummary: { knownCount: number; lastRefreshedEventSeq?: number };
   statusSummary: {
-    consciousness?: { label: string; severity: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' };
+    consciousness?: { label: string; severity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' };
+    mentalState?: { label: string; description?: string };
+    bodyState?: { label: string; description?: string };
     activeIssueCount: number;
     highestSeverity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical';
     lastRefreshedEventSeq?: number;
