@@ -1,41 +1,64 @@
 @import "tailwindcss";
 
 :root {
-  --background: #121212;
-  --foreground: #f3f1ec;
-  --surface: #1a1a1a;
-  --surface-hover: #242424;
-  --surface-strong: #222222;
-  --muted: #9e9b94;
-  --border: rgba(255, 255, 255, 0.1);
+  --background: #0a0a0c;
+  --foreground: #e0e0e6;
+  --surface: #121215;
+  --surface-hover: #1c1c22;
+  --surface-strong: #18181e;
+  --muted: #888891;
+  --border: rgba(255, 255, 255, 0.08);
   --accent: #e76f51;
   --accent-hover: #f4a261;
-  --bg: #121212;
-  --text: #f3f1ec;
-  --panel: #1a1a1a;
+  --bg: #0a0a0c;
+  --text: #e0e0e6;
+  --panel: #121215;
   --brand: #f4a261;
   --brand-strong: #e76f51;
-  --brand-green: #2c7a5f;
-  --shadow: rgba(0, 0, 0, 0.28);
+  --shadow: rgba(0, 0, 0, 0.4);
+}
+
+/* Accent Color Variations */
+:root[data-accent='orange'] {
+  --accent: #e76f51;
+  --accent-hover: #f4a261;
+  --brand: #f4a261;
+  --brand-strong: #e76f51;
+}
+
+:root[data-accent='green'] {
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --brand: #34d399;
+  --brand-strong: #10b981;
+}
+
+:root[data-accent='blue'] {
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --brand: #60a5fa;
+  --brand-strong: #3b82f6;
+}
+
+:root[data-accent='purple'] {
+  --accent: #a855f7;
+  --accent-hover: #c084fc;
+  --brand: #c084fc;
+  --brand-strong: #a855f7;
 }
 
 :root[data-theme='light'] {
-  --background: #f7f6f2;
-  --foreground: #141414;
+  --background: #fbfaf8;
+  --foreground: #1c1c1e;
   --surface: #ffffff;
-  --surface-hover: #f0eee9;
-  --surface-strong: #ebe9e3;
-  --muted: #66635d;
-  --border: #e0ded8;
-  --accent: #d9532f;
-  --accent-hover: #e76f51;
-  --bg: #f7f6f2;
-  --text: #141414;
+  --surface-hover: #f2f1ee;
+  --surface-strong: #eceae4;
+  --muted: #6b6b70;
+  --border: #e2e1dc;
+  --bg: #fbfaf8;
+  --text: #1c1c1e;
   --panel: #ffffff;
-  --brand: #f4a261;
-  --brand-strong: #e76f51;
-  --brand-green: #2c7a5f;
-  --shadow: rgba(0, 0, 0, 0.08);
+  --shadow: rgba(0, 0, 0, 0.06);
 }
 
 * {
@@ -85,7 +108,7 @@ img {
 }
 
 .codex-highlight {
-  color: #e76f51 !important;
+  color: var(--accent) !important;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -112,10 +135,10 @@ img {
   justify-content: space-between;
   min-height: 80px;
   padding: 0 1.5rem;
-  background: #ffffff;
-  color: #111111;
-  border-bottom: 1px solid rgba(17, 17, 17, 0.08);
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04);
+  background: var(--surface);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--shadow);
 }
 
 .brand-group {
@@ -139,9 +162,9 @@ img {
   justify-content: center;
   min-height: 56px;
   padding: 0.75rem 1rem;
-  background: #ffffff;
-  color: #111111;
-  border-top: 1px solid rgba(17, 17, 17, 0.08);
+  background: var(--surface);
+  color: var(--muted);
+  border-top: 1px solid var(--border);
   font-size: 0.9rem;
   text-align: center;
 }

@@ -9,22 +9,39 @@
         class="h-9 w-auto object-contain dark:invert transition-all"
         referrerpolicy="no-referrer"
       />
-      <span class="sr-only">Gunter</span>
       <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
-        v1.1
+        v2.0
       </span>
     </div>
 
-    <!-- Right: Theme Toggle Button -->
-    <button
-      type="button"
-      (click)="themeService.toggleTheme()"
-      [attr.aria-label]="themeService.currentTheme() === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
-      class="p-2 rounded-xl text-[var(--foreground)] hover:text-[var(--accent)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center"
-    >
-      <span *ngIf="themeService.currentTheme() === 'dark'">☀</span>
-      <span *ngIf="themeService.currentTheme() === 'light'">☾</span>
-    </button>
+    <!-- Right: Theme & Accent Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Accent Color Toggle -->
+      <button
+        type="button"
+        (click)="themeService.cycleAccent()"
+        aria-label="Đổi màu chủ đạo"
+        class="p-2 rounded-xl text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center border border-[var(--border)]"
+      >
+        <span [ngClass]="{
+          'text-[#e76f51]': themeService.currentAccent() === 'orange',
+          'text-[#10b981]': themeService.currentAccent() === 'green',
+          'text-[#3b82f6]': themeService.currentAccent() === 'blue',
+          'text-[#a855f7]': themeService.currentAccent() === 'purple'
+        }">◈</span>
+      </button>
+
+      <!-- Theme Toggle Button -->
+      <button
+        type="button"
+        (click)="themeService.toggleTheme()"
+        [attr.aria-label]="themeService.currentTheme() === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
+        class="p-2 rounded-xl text-[var(--foreground)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center border border-[var(--border)]"
+      >
+        <span *ngIf="themeService.currentTheme() === 'dark'">☀</span>
+        <span *ngIf="themeService.currentTheme() === 'light'">☾</span>
+      </button>
+    </div>
   </header>
 
   <!-- Main Router Outlet Container -->
