@@ -34,6 +34,7 @@ describe('SavedGamesComponent', () => {
         codexSummary: { entryCount: 0 },
       },
       narratives: [],
+      missions: [],
       codexEntries: [],
     };
   }

@@ -78,6 +78,7 @@ export class HostApiService {
         apiKey: profile?.apiKey,
         contentMode: form.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
         writingStyle: form.writingStyle,
+        isHellMode: form.isHellMode,
       })
     );
     return res;

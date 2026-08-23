@@ -287,19 +287,37 @@
     </div>
 
     <!-- 18+ Switch Control -->
-    <div class="flex items-center justify-between p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-      <div>
-        <label for="adultConfirmed" class="font-medium text-sm text-[var(--foreground)] block cursor-pointer">
-          Có yếu tố 18+
+    <div class="flex flex-col gap-4">
+      <div class="flex items-center justify-between p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
+        <div>
+          <label for="adultConfirmed" class="font-medium text-sm text-[var(--foreground)] block cursor-pointer">
+            Có yếu tố 18+
+          </label>
+          <span class="text-xs text-[var(--muted)]">
+            Cho phép miêu tả máu me và nội dung trưởng thành theo chính sách model.
+          </span>
+        </div>
+        <label class="switch-control" for="adultConfirmed">
+          <input id="adultConfirmed" type="checkbox" formControlName="adultConfirmed" />
+          <span class="switch-slider"></span>
         </label>
-        <span class="text-xs text-[var(--muted)]">
-          Cho phép miêu tả máu me và nội dung trưởng thành theo chính sách model.
-        </span>
       </div>
-      <label class="switch-control" for="adultConfirmed">
-        <input id="adultConfirmed" type="checkbox" formControlName="adultConfirmed" />
-        <span class="switch-slider"></span>
-      </label>
+
+      <!-- Hell Mode Switch Control -->
+      <div class="flex items-center justify-between p-4 bg-red-950/20 border border-red-900/30 rounded-xl">
+        <div>
+          <label for="isHellMode" class="font-medium text-sm text-red-200 block cursor-pointer">
+            Chế độ Địa ngục (Hell Mode)
+          </label>
+          <span class="text-xs text-red-400/80">
+            Kẻ địch thông minh hơn, mạnh hơn, nhanh hơn và nguy hiểm hơn gấp bội.
+          </span>
+        </div>
+        <label class="switch-control" for="isHellMode">
+          <input id="isHellMode" type="checkbox" formControlName="isHellMode" />
+          <span class="switch-slider bg-red-900"></span>
+        </label>
+      </div>
     </div>
 
     <!-- Văn phong -->

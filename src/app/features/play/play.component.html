@@ -16,6 +16,9 @@
         </h1>
       </div>
       <div class="flex items-center gap-2">
+        <span *ngIf="campaign()?.isHellMode" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-950/60 text-red-400 border border-red-800/50 animate-pulse">
+          HELL MODE
+        </span>
         <span class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
           Lượt #{{ campaign()?.eventSeq || 1 }}
         </span>
@@ -59,7 +62,7 @@
     </div>
 
     <!-- Narrative Reader Timeline -->
-    <div class="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 overflow-y-auto max-h-[60vh] space-y-6">
+    <div class="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 overflow-y-auto min-h-[500px] h-[70vh] space-y-6">
       <div
         *ngFor="let item of parsedNarratives(); let i = index"
         class="space-y-3 pb-6 border-b border-[var(--border)] last:border-b-0 last:pb-0"
@@ -79,6 +82,10 @@
             <span *ngIf="part.type === 'codex'" 
                   class="codex-highlight transition-all" 
                   (click)="openCodexEntry(part.entry)">{{ part.content }}</span>
+            <div *ngIf="part.type === 'notification'" 
+                 class="my-4 p-3 bg-slate-900/40 border-l-2 border-slate-500 font-mono text-xs text-slate-300 leading-relaxed tracking-tight">
+              {{ part.content }}
+            </div>
           </ng-container>
         </div>
       </div>
@@ -178,10 +185,10 @@
         <div class="h-1.5 w-full bg-[var(--background)] rounded-full overflow-hidden border border-[var(--border)]">
           <div 
             class="h-full bg-emerald-500 transition-all duration-700" 
-            [style.width.%]="(campaign()?.sidebar?.character?.fatigue?.current || 0)"
+            [style.width.%]="((campaign()?.sidebar?.character?.fatigue?.current || 0) / (campaign()?.sidebar?.character?.fatigue?.max || 100)) * 100"
             [ngClass]="{
-              'bg-orange-500': (campaign()?.sidebar?.character?.fatigue?.current || 0) < 50,
-              'bg-red-600': (campaign()?.sidebar?.character?.fatigue?.current || 0) < 20
+              'bg-orange-500': ((campaign()?.sidebar?.character?.fatigue?.current || 0) / (campaign()?.sidebar?.character?.fatigue?.max || 100)) < 0.5,
+              'bg-red-600': ((campaign()?.sidebar?.character?.fatigue?.current || 0) / (campaign()?.sidebar?.character?.fatigue?.max || 100)) < 0.2
             }"
           ></div>
         </div>
@@ -190,27 +197,27 @@
       <div class="grid grid-cols-2 gap-2 text-xs">
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Trí lực</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.intelligence?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.intelligence?.current || 25 }}</strong>
         </div>
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Tinh thần lực</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.mentalForce?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.mentalForce?.current || 25 }}</strong>
         </div>
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Phản xạ thần kinh</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.neuralReflex?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.neuralReflex?.current || 25 }}</strong>
         </div>
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Sức mạnh cơ bắp</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.muscleStrength?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.muscleStrength?.current || 25 }}</strong>
         </div>
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Tế bào hoạt lực</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.cellVitality?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.cellVitality?.current || 25 }}</strong>
         </div>
         <div class="p-2 bg-[var(--surface-hover)] rounded-lg">
           <span class="text-[var(--muted)] block">Miễn dịch lực</span>
-          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.immunity?.current || 100 }}</strong>
+          <strong class="text-[var(--foreground)] text-sm">{{ campaign()?.sidebar?.attributes?.immunity?.current || 25 }}</strong>
         </div>
       </div>
     </div>
@@ -237,7 +244,13 @@
     </div>
 
     <!-- 4. Quick Panel Buttons -->
-    <div class="grid grid-cols-2 gap-2">
+    <div class="flex flex-col gap-2">
+      <button (click)="openDialog('missions')" class="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer">
+        <span>🎯 Nhiệm vụ</span>
+      </button>
+      <button (click)="openDialog('codex')" class="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer">
+        <span>📖 Từ điển Codex</span>
+      </button>
       <button (click)="openDialog('skills')" class="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer">
         <span>⚡ Kỹ năng</span>
       </button>
@@ -246,9 +259,6 @@
       </button>
       <button (click)="openDialog('inventory')" class="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer">
         <span>🎒 Túi đồ</span>
-      </button>
-      <button (click)="openDialog('codex')" class="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer">
-        <span>📖 Từ điển Codex</span>
       </button>
     </div>
 
@@ -279,6 +289,7 @@
           <span *ngSwitchCase="'status'">❤️ Tình trạng &amp; Thể trạng</span>
           <span *ngSwitchCase="'inventory'">🎒 Túi đồ mang theo</span>
           <span *ngSwitchCase="'codex'">📖 Từ điển Codex</span>
+          <span *ngSwitchCase="'missions'">🎯 Nhiệm vụ hiện tại</span>
           <span *ngSwitchCase="'save_exit'">💾 Lưu &amp; Thoát Chiến Dịch</span>
         </ng-container>
       </h3>
@@ -289,6 +300,89 @@
 
     <!-- Dialog Body -->
     <div class="p-5 overflow-y-auto flex-1 text-sm space-y-4">
+      <!-- Missions Content -->
+      <div *ngIf="activeDialog() === 'missions'" class="flex flex-col h-[70vh] min-h-[400px]">
+        <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
+          <!-- Left Pane: List -->
+          <div class="md:col-span-5 lg:col-span-4 overflow-y-auto pr-2 space-y-3 content-start">
+            <div *ngIf="activeMissions().length === 0" class="p-6 text-center text-[var(--muted)] text-sm border border-dashed border-[var(--border)] rounded-xl">
+              Chưa có nhiệm vụ nào.
+            </div>
+            <div 
+              *ngFor="let mission of activeMissions()" 
+              (click)="selectedMission.set(mission)"
+              class="p-4 bg-[var(--surface)] border rounded-xl cursor-pointer transition-all hover:bg-[var(--surface-hover)] relative"
+              [ngClass]="selectedMission()?.id === mission.id ? 'border-[var(--accent)] shadow-sm' : 'border-[var(--border)]'"
+            >
+              <div class="flex items-center justify-between mb-1">
+                <strong class="text-sm text-[var(--foreground)] truncate pr-2">{{ mission.title }}</strong>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]"
+                      [ngClass]="{
+                        'text-emerald-400 border-emerald-900/50': mission.status === 'completed',
+                        'text-red-400 border-red-900/50': mission.status === 'failed',
+                        'text-blue-400 border-blue-900/50': mission.status === 'active'
+                      }">
+                  <ng-container [ngSwitch]="mission.status">
+                    <span *ngSwitchCase="'active'">In Progress</span>
+                    <span *ngSwitchCase="'completed'">Done</span>
+                    <span *ngSwitchCase="'failed'">Failed</span>
+                  </ng-container>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Pane: Details -->
+          <div class="md:col-span-7 lg:col-span-8 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-6 flex flex-col overflow-y-auto">
+            <ng-container *ngIf="selectedMission(); else noMissionSelection">
+              <div class="mb-4">
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]"
+                      [ngClass]="{
+                        'text-emerald-400 border-emerald-900/50': selectedMission().status === 'completed',
+                        'text-red-400 border-red-900/50': selectedMission().status === 'failed',
+                        'text-blue-400 border-blue-900/50': selectedMission().status === 'active'
+                      }">
+                  <ng-container [ngSwitch]="selectedMission().status">
+                    <span *ngSwitchCase="'active'">In Progress</span>
+                    <span *ngSwitchCase="'completed'">Done</span>
+                    <span *ngSwitchCase="'failed'">Failed</span>
+                  </ng-container>
+                </span>
+              </div>
+              <h4 class="font-bold text-xl text-[var(--foreground)] mb-4 font-serif">{{ selectedMission().title }}</h4>
+              
+              <div class="space-y-6">
+                <div>
+                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-2">Mô tả bối cảnh</strong>
+                  <p class="text-sm text-[var(--foreground)] leading-relaxed">{{ selectedMission().description }}</p>
+                </div>
+                
+                <div>
+                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-2">Mục tiêu cụ thể</strong>
+                  <div class="p-4 bg-[var(--background)] border border-[var(--border)] rounded-xl text-emerald-300 font-mono text-xs">
+                    {{ selectedMission().goal }}
+                  </div>
+                </div>
+
+                <div>
+                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-2">Phần thưởng Chủ Thần</strong>
+                  <div class="flex items-center gap-2 text-[var(--accent)] font-bold italic">
+                    <span>{{ selectedMission().reward }}</span>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+            <ng-template #noMissionSelection>
+              <div class="flex flex-col items-center justify-center h-full text-center opacity-50 space-y-3">
+                <span class="text-4xl">🎯</span>
+                <p class="text-sm text-[var(--muted)]">Chọn một nhiệm vụ bên trái<br/>để xem chi tiết</p>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
       <!-- Skills Content -->
       <div *ngIf="activeDialog() === 'skills'" class="flex flex-col h-[60vh] min-h-[300px]">
         <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Kỹ năng</strong>

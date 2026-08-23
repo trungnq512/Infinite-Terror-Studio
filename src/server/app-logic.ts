@@ -371,7 +371,7 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
 
 app.post('/api/initialize-campaign', async (req, res) => {
   try {
-    const { character, providerId, modelId, apiKey, contentMode, writingStyle } = req.body;
+    const { character, providerId, modelId, apiKey, contentMode, writingStyle, isHellMode } = req.body;
 
     if (!character || !character.name || !character.occupation || !character.background) {
       return res.status(400).json({
@@ -435,8 +435,10 @@ YÊU CẦU 1: Tạo THẾ GIỚI PHIM (Horror/Action/Thriller nổi tiếng như
 YÊU CẦU 2: Tạo NGƯỜI DẪN NHẬP (GUIDE). Phải là cựu binh Việt Nam sống sót qua ít nhất 3 thế giới. Tên người Việt, có nghề nghiệp và tính cách thực dụng.
 YÊU CẦU 3: Viết CẢNH MỞ ĐẦU (NARRATIVE) khi nhân vật tỉnh dậy. Tuân thủ Narrative Enhancement v1.4.
 YÊU CẦU 4: Phân tích "Tài năng", "Nghề nghiệp" và "Bối cảnh" để trích xuất các KỸ NĂNG (Skills), TRẠNG THÁI (Statuses) và bộ 7 TỐ CHẤT khởi đầu (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity, Fatigue).
-- Thể lực (Fatigue) và Tố chất phải phản ánh đúng thực tế nhân vật (vd: Quân nhân sẽ có Thể lực, Sức mạnh cao hơn Lập trình viên; nhưng một Lập trình viên tập gym 10 năm sẽ khỏe hơn Lập trình viên thường).
-- Chỉ số Tố chất cơ bản của người thường là 100. Hãy điều chỉnh trong khoảng 70-150 tùy bối cảnh thực tế.
+- Thể lực (Fatigue) là giới hạn sức chịu đựng. Hãy định mức Fatigue Max trong khoảng 50-150 tùy thể trạng thực tế (vd: Vận động viên 150, nhân viên văn phòng yếu 50, người thường 100).
+- 6 Tố chất cơ bản (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) định mức trong khoảng 0-50 (vd: Người thường trung bình là 20-30).
+- Thể lực (Fatigue) luôn bắt đầu ở mức 100% của Fatigue Max.
+YÊU CẦU 5: Tạo một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng, có mục tiêu (Goal) và phần thưởng (Reward) cụ thể từ Chủ Thần.
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
@@ -452,6 +454,12 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     "guideDesc": "Mô tả Guide"
   },
   "initialNarrative": "Văn xuôi tiểu thuyết lôi cuốn về khoảnh khắc tỉnh dậy và đối diện với Guide...",
+  "mission": {
+    "title": "Tên nhiệm vụ",
+    "description": "Mô tả bối cảnh nhiệm vụ",
+    "goal": "Mục tiêu cụ thể cần hoàn thành",
+    "reward": "Phần thưởng (Điểm + Phụ tuyến)"
+  },
   "extractedSkills": [
     { "name": "Tên kỹ năng", "description": "Mô tả kỹ năng dựa trên tài năng" }
   ],
@@ -459,13 +467,13 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     { "label": "Tên trạng thái", "severity": "neutral" }
   ],
   "initialStats": {
-    "fatigue": 100,
-    "intelligence": 100,
-    "mentalForce": 100,
-    "neuralReflex": 100,
-    "muscleStrength": 100,
-    "cellVitality": 100,
-    "immunity": 100
+    "intelligence": 25,
+    "mentalForce": 25,
+    "neuralReflex": 25,
+    "muscleStrength": 25,
+    "cellVitality": 25,
+    "immunity": 25,
+    "fatigue": 100
   }
 }
 
@@ -545,16 +553,17 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
     const genesisData = JSON.parse(cleaned);
     const scenario = genesisData.scenario;
     const initialNarrative = genesisData.initialNarrative;
+    const mission = genesisData.mission;
     const extractedSkills = genesisData.extractedSkills || [];
     const extractedStatuses = genesisData.extractedStatuses || [];
     const iStats = genesisData.initialStats || {
-      fatigue: 100,
-      intelligence: 100,
-      mentalForce: 100,
-      neuralReflex: 100,
-      muscleStrength: 100,
-      cellVitality: 100,
-      immunity: 100
+      intelligence: 25,
+      mentalForce: 25,
+      neuralReflex: 25,
+      muscleStrength: 25,
+      cellVitality: 25,
+      immunity: 25,
+      fatigue: 100
     };
 
     const parsedItems = character.basicItems
@@ -569,6 +578,7 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
       id: campaignId,
       name: character.name,
       status: 'active',
+      isHellMode: !!isHellMode,
       eventSeq: 1,
       sidebar: {
         eventSeq: 1,
@@ -581,7 +591,7 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
         character: {
           name: character.name,
           publicIdentity: character.occupation || 'Người mới nhập cảnh',
-          fatigue: { current: iStats.fatigue, max: 100 },
+          fatigue: { current: iStats.fatigue || 100, max: iStats.fatigue || 100 },
         },
         attributes: {
           intelligence: { mode: 'numeric', base: iStats.intelligence, current: iStats.intelligence, modifiers: [{ source: 'Trạng thái ban đầu', direction: 'neutral', description: 'Tỉnh táo' }] },
@@ -613,6 +623,16 @@ Chế độ: ${contentMode || 'safe'}, Văn phong: ${writingStyle || 'creative_f
           createdAt: now,
           openSceneRef: 'scene-1',
         },
+      ],
+      missions: [
+        {
+          id: 'main-1',
+          title: mission.title || 'Nhiệm vụ sinh tồn',
+          description: mission.description || 'Sống sót trong thế giới mới.',
+          goal: mission.goal || 'Tìm cách sống sót qua đêm đầu tiên.',
+          reward: mission.reward || '1000 điểm thưởng',
+          status: 'active'
+        }
       ],
       codexEntries: [
         {
@@ -753,14 +773,17 @@ Quy tắc phản hồi:
 3. KẾT QUẢ GM QUYẾT ĐỊNH: Người chơi chỉ nêu nỗ lực.
 4. TIẾNG VIỆT TIỂU THUYẾT: Viết văn xuôi lôi cuốn, gãy gọn.
 5. CẢNH MỞ: Dừng lại ở khoảnh khắc buộc người chơi phải phản ứng.
-6. AGENTIC EXTRACTION: Phân tích diễn biến để cập nhật Sidebar và Codex.
+6. AGENTIC EXTRACTION: Phân tích diễn biến để cập nhật Sidebar, Codex và Mission.
+7. THÔNG BÁO CHỦ THẦN: Phải có ít nhất một đoạn thông báo từ Chủ Thần (God System Notification) nằm trong dấu ngoặc vuông [...]. Thông báo phải ngắn gọn, lạnh lùng, trung tính và chỉ liên quan đến luật chơi, nhiệm vụ hoặc thay đổi trạng thái quan trọng.
+
+${campaign.isHellMode ? 'CHẾ ĐỘ ĐỊA NGỤC (HELL MODE) ĐANG BẬT: Hãy làm cho kẻ địch thông minh hơn, mạnh hơn, nhanh hơn, to lớn hơn và nguy hiểm hơn gấp bội. Mọi sai lầm của người chơi đều phải trả giá cực đắt. Độ khó sinh tồn là tối đa.' : ''}
 
 CƠ CHẾ THỂ LỰC (FATIGUE):
 - Thể lực hiện tại (fatigue.current) khởi đầu là 100.
 - Mọi hành động gắng sức (chiến đấu, chạy trốn, leo trèo) đều tốn thể lực (trừ 5-20 điểm tùy độ nặng).
 - Nghỉ ngơi hoặc sử dụng vật phẩm hồi phục sẽ cộng thể lực (tối đa 100).
 - NẾU FATIGUE VỀ 0 -> NHÂN VẬT KIỆT SỨC VÀ CHẾT (GAME OVER).
-- 6 Tố chất (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) ảnh hưởng đến hiệu quả tiêu thụ: Tố chất càng cao, thể lực mất càng ít.
+- 6 Tố chất ảnh hưởng đến hiệu quả tiêu thụ: Tố chất càng cao, thể lực mất càng ít.
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ:
 {
@@ -768,6 +791,14 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ:
   "codexDelta": {
     "add": [
       { "name": "Tên", "shortName": "Tên ngắn", "title": "Danh hiệu", "kind": "character|item|location|lore", "description": "Mô tả" }
+    ]
+  },
+  "missionDelta": {
+    "update": [
+      { "id": "id-nhiem-vu", "status": "active|completed|failed", "rewardClaimed": boolean }
+    ],
+    "add": [
+       { "id": "new-id", "title": "Tên", "description": "Mô tả", "goal": "Mục tiêu", "reward": "Phần thưởng", "status": "active" }
     ]
   },
   "sidebarDelta": {
@@ -858,6 +889,7 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
     const turnResult = JSON.parse(cleaned);
     const narrativeText = turnResult.narrative;
     const codexDelta = turnResult.codexDelta || { add: [] };
+    const missionDelta = turnResult.missionDelta || { update: [], add: [] };
     const sidebarDelta = turnResult.sidebarDelta || {};
 
     const newCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
@@ -916,6 +948,19 @@ Hãy viết diễn biến tiếp theo và trích xuất Codex delta.`;
       eventSeq: nextEventSeq,
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
+      missions: [
+        ...(campaign.missions || []).map((m: any) => {
+          const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
+          if (update) {
+            return { ...m, status: update.status || m.status };
+          }
+          return m;
+        }),
+        ...(missionDelta.add || []).map((m: any) => ({
+          ...m,
+          id: m.id || `mission-${nextEventSeq}-${Math.random().toString(36).slice(2, 6)}`
+        }))
+      ],
       codexEntries: [...(campaign.codexEntries || []), ...newCodexEntries],
     };
 

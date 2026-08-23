@@ -61,6 +61,7 @@ describe('HostApiService', () => {
       codexSummary: { entryCount: 0 },
     },
     narratives: [],
+    missions: [],
     codexEntries: [],
   };
 

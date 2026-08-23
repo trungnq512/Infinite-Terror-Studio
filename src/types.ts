@@ -17,6 +17,7 @@ export interface CharacterSetupFormValue {
   clothing?: string;
   adultConfirmed: boolean;
   writingStyle: WritingStyle;
+  isHellMode?: boolean;
 }
 
 export interface SceneContextSnapshot {
@@ -91,13 +92,25 @@ export interface ProviderProfile {
   updatedAt: string;
 }
 
+export interface MissionCard {
+  id: string;
+  title: string;
+  description: string;
+  goal: string;
+  reward: string;
+  status: 'active' | 'completed' | 'failed' | 'hidden';
+  deadline?: string;
+}
+
 export interface CampaignSnapshot {
   id: string;
   name: string;
   status: 'active' | 'paused' | 'resurrection_intermission' | 'dead' | 'won';
+  isHellMode?: boolean;
   eventSeq: number;
   sidebar: SidebarSnapshot;
   narratives: NarrativeEntry[];
+  missions: MissionCard[];
   codexEntries: Array<{ id: string; name: string; shortName?: string; title?: string; description: string; kind: string; tags: string[] }>;
 }
 

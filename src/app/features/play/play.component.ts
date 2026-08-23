@@ -7,7 +7,7 @@ import { HostPreferencesService } from '../../core/services/host-preferences.ser
 import { HostApiService } from '../../core/services/host-api.service';
 import { CampaignSnapshot } from '../../../types';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'save_exit';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit';
 
 @Component({
   selector: 'app-play',
@@ -60,6 +60,7 @@ export class PlayComponent implements OnInit {
 
   searchCodexText = signal('');
   selectedCodexEntry = signal<any | null>(null);
+  selectedMission = signal<any | null>(null);
 
   readonly filteredCodexEntries = computed(() => {
     const camp = this.campaign();
@@ -111,26 +112,47 @@ export class PlayComponent implements OnInit {
     }
 
     return camp.narratives.map(item => {
-      if (!regex || !item.narrative) {
-        return { ...item, parsedText: [{ type: 'text', content: item.narrative || '' }] };
+      if (!item.narrative) {
+        return { ...item, parsedText: [{ type: 'text', content: '' }] };
       }
 
-      const parts = item.narrative.split(regex);
-      const parsedText: { type: 'text' | 'codex', content: string, entry?: any }[] = [];
-      
-      parts.forEach(part => {
-        if (!part) return;
-        const partLower = part.toLowerCase();
-        const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
-        if (found) {
-          parsedText.push({ type: 'codex', content: part, entry: found.entry });
+      // Step 1: Detect [...] and separate into parts
+      const bracketRegex = /(\[[^\]]+\])/g;
+      const narrativeParts = item.narrative.split(bracketRegex);
+
+      const finalParsedParts: { type: 'text' | 'codex' | 'notification', content: string, entry?: any }[] = [];
+
+      narrativeParts.forEach(narrativePart => {
+        if (!narrativePart) return;
+
+        if (narrativePart.startsWith('[') && narrativePart.endsWith(']')) {
+          finalParsedParts.push({ type: 'notification', content: narrativePart });
         } else {
-          parsedText.push({ type: 'text', content: part });
+          // Step 2: In non-notification text, parse codex highlights
+          if (!regex) {
+            finalParsedParts.push({ type: 'text', content: narrativePart });
+          } else {
+            const codexParts = narrativePart.split(regex);
+            codexParts.forEach(codexPart => {
+              if (!codexPart) return;
+              const partLower = codexPart.toLowerCase();
+              const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
+              if (found) {
+                finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
+              } else {
+                finalParsedParts.push({ type: 'text', content: codexPart });
+              }
+            });
+          }
         }
       });
 
-      return { ...item, parsedText };
+      return { ...item, parsedText: finalParsedParts };
     });
+  });
+
+  readonly activeMissions = computed(() => {
+    return this.campaign()?.missions || [];
   });
 
   actionText = '';
@@ -229,6 +251,9 @@ export class PlayComponent implements OnInit {
     if (d === 'codex') {
       this.searchCodexText.set('');
       this.selectedCodexEntry.set(null);
+    } else if (d === 'missions') {
+      const missions = this.activeMissions();
+      this.selectedMission.set(missions.length > 0 ? missions[0] : null);
     }
   }
 

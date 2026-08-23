@@ -62,6 +62,7 @@ describe('PlayComponent', () => {
           openSceneRef: 'scene-1',
         },
       ],
+      missions: [],
       codexEntries: [{ id: 'world-1', name: 'The Hive', description: 'Mô tả', kind: 'location', tags: [] }],
     };
   }

@@ -74,9 +74,11 @@ export class SavedGamesComponent implements OnInit {
           id: campaignId,
           name: parsed.campaign?.name || 'Chiến dịch phục hồi',
           status: parsed.campaign?.status || 'active',
+          isHellMode: parsed.campaign?.isHellMode || false,
           eventSeq: parsed.campaign?.eventSeq || 1,
           sidebar: parsed.sidebarSnapshot || parsed.runtimeState,
           narratives: parsed.narrativeEntries || [],
+          missions: parsed.missions || [],
           codexEntries: parsed.codexEntries || [],
         };
 

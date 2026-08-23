@@ -41,6 +41,7 @@ export class NewCampaignComponent implements OnInit {
     humanTalents: [''],
     basicItems: [''],
     adultConfirmed: [false],
+    isHellMode: [false],
     writingStyle: ['creative_free', Validators.required],
   });
 
@@ -339,6 +340,7 @@ export class NewCampaignComponent implements OnInit {
           humanTalents: char.humanTalents || '',
           basicItems: char.basicItems || '',
           adultConfirmed: pref.contentMode === 'mature_subject_to_policy',
+          isHellMode: pref.isHellMode || false,
           writingStyle: pref.writingStyle || 'creative_free',
         });
       } catch (err: any) {
@@ -369,6 +371,7 @@ export class NewCampaignComponent implements OnInit {
         contentMode: raw.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
         writingStyle: raw.writingStyle || 'creative_free',
         adultConfirmed: raw.adultConfirmed,
+        isHellMode: raw.isHellMode || false,
       },
     };
 
