@@ -114,7 +114,8 @@ export class HostApiService {
         return {
           success: false,
           valid: false,
-          error: this.extractErrorMessage(error, 'Không thể kiểm tra kết nối tới provider.')
+          error: this.extractErrorMessage(error, 'Không thể kiểm tra kết nối tới provider.'),
+          availableModels: [],
         };
       }
 
@@ -128,7 +129,11 @@ export class HostApiService {
     }
 
     try {
-      const res = await firstValueFrom(this.http.get<ProviderCatalogEntryV1>(this.getProviderModelsRoute(profile)));
+      const baseRoute = this.getProviderModelsRoute(profile);
+      const url = profile.apiKey?.trim()
+        ? `${baseRoute}?apiKey=${encodeURIComponent(profile.apiKey.trim())}`
+        : baseRoute;
+      const res = await firstValueFrom(this.http.get<ProviderCatalogEntryV1>(url));
       const availableModels = this.extractAvailableModels(res);
       if (availableModels.length > 0) {
         return availableModels;

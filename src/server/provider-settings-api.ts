@@ -286,21 +286,24 @@ export async function getProviderCatalogEntry(providerId: ProviderId): Promise<P
 async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey: string): Promise<ProviderFetchResult> {
   if (providerId === 'google') {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'GET',
-        headers: {
-          'x-goog-api-key': apiKey,
-        },
       },
     );
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; models?: Array<{ name?: string; displayName?: string }> };
+    const parsed = (await response.json().catch(() => ({}))) as {
+      error?: { message?: string };
+      name?: string;
+      displayName?: string;
+      models?: Array<{ name?: string; displayName?: string }>;
+    };
     if (!response.ok) {
       throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);
     }
 
+    const rawModels = parsed.models || (parsed.name ? [parsed] : []);
     return {
-      models: normalizeGoogleModels(parsed.models || []),
+      models: normalizeGoogleModels(rawModels),
     };
   }
 
@@ -348,7 +351,10 @@ export async function getProviderCatalogResponse(): Promise<ProviderCatalogRespo
   };
 }
 
-export async function getProviderModelsResponse(providerRouteId: string | undefined): Promise<ApiHandlerResult<ProviderCatalogEntryV1 | { error: string }>> {
+export async function getProviderModelsResponse(
+  providerRouteId: string | undefined,
+  userApiKey?: string,
+): Promise<ApiHandlerResult<ProviderCatalogEntryV1 | { error: string }>> {
   const providerId = normalizeProviderId(providerRouteId);
   if (!providerId) {
     return {
@@ -359,7 +365,7 @@ export async function getProviderModelsResponse(providerRouteId: string | undefi
     };
   }
 
-  const apiKey = getProviderApiKey(providerId);
+  const apiKey = userApiKey?.trim() || getProviderApiKey(providerId);
   if (!apiKey) {
     return {
       statusCode: 503,

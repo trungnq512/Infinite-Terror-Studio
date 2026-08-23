@@ -133,7 +133,7 @@ describe('HostApiService', () => {
 
   it('fetchAvailableModels() returns the provider model list', async () => {
     const promise = service.fetchAvailableModels(profile);
-    const req = httpMock.expectOne('/api/settings/providers/gemini/models');
+    const req = httpMock.expectOne('/api/settings/providers/gemini/models?apiKey=secret');
 
     expect(req.request.method).toBe('GET');
     req.flush({

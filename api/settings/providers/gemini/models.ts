@@ -26,12 +26,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: { code: 'METHOD_NOT_ALLOWED', message: 'Only GET is allowed.' } });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const userApiKey = Array.isArray(req.query?.apiKey) ? req.query.apiKey[0] : req.query?.apiKey;
+  const apiKey = userApiKey?.trim() || process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return res.status(503).json({
       error: {
         code: 'PROVIDER_NOT_CONFIGURED',
-        message: 'Gemini is not configured.',
+        message: 'Gemini is not configured. Vui lòng kiểm tra API key.',
       },
     });
   }

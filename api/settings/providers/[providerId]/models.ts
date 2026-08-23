@@ -7,6 +7,7 @@ export default async function handler(req: any, res: any) {
   }
 
   const providerId = Array.isArray(req.query?.providerId) ? req.query.providerId[0] : req.query?.providerId;
-  const result = await getProviderModelsResponse(providerId);
+  const apiKey = Array.isArray(req.query?.apiKey) ? req.query.apiKey[0] : req.query?.apiKey;
+  const result = await getProviderModelsResponse(providerId, apiKey);
   return res.status(result.statusCode).json(result.body);
 }
