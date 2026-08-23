@@ -1,4 +1,4 @@
-import type { ModelCapabilityDescriptor, ProviderCatalogEntryV1, ProviderCatalogResponseV1, ProviderId } from '../types';
+import type { ModelCapabilityDescriptor, ProviderCatalogEntryV1, ProviderCatalogResponseV1, ProviderId } from '../types.js';
 
 interface ProviderFetchResult {
   models: ModelCapabilityDescriptor[];
