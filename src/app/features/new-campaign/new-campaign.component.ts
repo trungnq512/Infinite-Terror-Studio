@@ -233,7 +233,9 @@ export class NewCampaignComponent implements OnInit {
           return;
         }
       } catch (err) {
-        // Fallback silently to rule-based success if the API fails or times out
+        this.showPopup("❌ Lỗi kiểm tra vật phẩm bằng AI. Vui lòng thử lại sau.");
+        this.isValidatingItem.set(false);
+        return;
       } finally {
         this.isValidatingItem.set(false);
       }

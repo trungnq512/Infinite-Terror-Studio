@@ -63,12 +63,12 @@ export class PlayComponent implements OnInit {
     const camp = this.campaign();
     if (!camp || !camp.narratives) return [];
     
-    const entries = camp.codexEntries || [];
+    const entries: any[] = camp.codexEntries || [];
     let regex: RegExp | null = null;
     let sortedEntries: any[] = [];
     
     if (entries.length > 0) {
-      sortedEntries = [...entries].sort((a, b) => b.name.length - a.length);
+      sortedEntries = [...entries].sort((a: any, b: any) => b.name.length - a.name.length);
       const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const namesRegex = sortedEntries.map(e => escapeRegExp(e.name)).join('|');
       regex = new RegExp(`(${namesRegex})`, 'gi');

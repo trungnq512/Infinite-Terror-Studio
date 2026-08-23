@@ -31,6 +31,90 @@ app.use(express.json());
 
 export { app };
 
+const STARTING_WORLDS = [
+  {
+    worldId: 're1',
+    worldName: 'Resident Evil 1',
+    location: 'Toa tàu điện ngầm ngầm tiến vào The Hive',
+    time: 'Ngày 1 - 00:05 (Vòng bảo vệ)',
+    context: 'Trong toa tàu có cựu binh phục chế, một nhóm người mới đang bàng hoàng, và các lính đánh thuê Umbrella ở toa trước.',
+    endScene: 'khi vòng bảo hộ chuẩn bị tắt và người dẫn nhập đang nhìn mọi người với ánh mắt cảnh giác.'
+  },
+  {
+    worldId: 'cube1997',
+    worldName: 'Cube (Lập Phương Mê Cung)',
+    location: 'Căn phòng lập phương kim loại màu xám với 6 cửa sập',
+    time: 'Giờ thứ 1 trong Mê Cung',
+    context: 'Toàn đội tỉnh dậy bên trong một ô lập phương kín kẽ, xung quanh là các bẫy chết người và các con số mã hóa.',
+    endScene: 'khi tiếng cạch cơ khí vang lên và một ô cửa sập bắt đầu chuyển động.'
+  },
+  {
+    worldId: 'silenthill',
+    worldName: 'Silent Hill (Thị Trấn Sương Mù)',
+    location: 'Đường quốc lộ phủ sương mù dày đặc trước cổng chào thị trấn',
+    time: 'Đêm muộn - 23:45',
+    context: 'Chiếc xe chở nhóm người vừa dừng lại giữa làn sương xám ngắt và tro tàn rơi lả tả từ trên trời.',
+    endScene: 'khi còi báo động hú vang và thế giới chuyển sang màu gỉ sắt đẫm máu.'
+  },
+  {
+    worldId: 'dawnofthedead',
+    worldName: 'Dawn of the Dead (Bình Minh Người Chết)',
+    location: 'Tầng hầm trung tâm thương mại West Edmonton Mall',
+    time: 'Ngày đầu bùng phát - 03:20 sáng',
+    context: 'Xung quanh là các cửa hàng đóng kín, tiếng đập cửa dồn dập từ bên ngoài và một cựu binh đang giữ chốt.',
+    endScene: 'khi tiếng kính vỡ vang lên từ khu vực bãi đậu xe tầng trệt.'
+  },
+  {
+    worldId: 'matrix1',
+    worldName: 'The Matrix (Thế Giới Ma Trận - Biến dị)',
+    location: 'Căn phòng khách sạn bỏ hoang ở khu ổ chuột',
+    time: '02:00 sáng',
+    context: 'Mưa rả rích ngoài cửa sổ, màn hình máy tính nhấp nháy dòng code xanh và đặc vụ đang bao vây.',
+    endScene: 'khi tiếng bước chân nặng nề đạp tung cửa phòng từ hành lang.'
+  },
+  {
+    worldId: 'jurassicpark',
+    worldName: 'Jurassic Park (Công Viên Kỷ Jura)',
+    location: 'Trạm kiểm soát trung tâm Isla Nublar trong mưa bão',
+    time: 'Đêm - Mất điện toàn khu vực',
+    context: 'Hệ thống điện tê liệt, hàng rào điện ngắt kết nối và tiếng gầm rú vang lên từ khu rừng nhiệt đới.',
+    endScene: 'khi ánh chớp loé lên chiếu rọi bóng một con khủng long ngay ngoài cửa kính.'
+  }
+];
+
+const GUIDES_POOL = [
+  {
+    guideId: 'guide-pham-quoc-dung',
+    name: 'Phạm Quốc Dũng',
+    guideDesc: 'Kỹ sư cơ khí Việt Nam, lão luyện, thực tế, sống sót qua 4 thế giới kinh hoàng và luôn mang theo chiếc bật lửa zippo khắc chữ.'
+  },
+  {
+    guideId: 'guide-nguyen-thanh-tung',
+    name: 'Nguyễn Thanh Tùng',
+    guideDesc: 'Cựu trinh sát đặc nhiệm Việt Nam, trầm tính, sắc sảo, có cái nhìn lạnh lùng về quy luật sinh tử của Chủ Thần.'
+  },
+  {
+    guideId: 'guide-le-hoang-nam',
+    name: 'Lê Hoàng Nam',
+    guideDesc: 'Cựu bác sĩ ngoại khoa quân y Việt Nam, bình tĩnh, tay không run trước thương tích hiểm nghèo và tính toán cực kỳ thực dụng.'
+  },
+  {
+    guideId: 'guide-tran-minh-duc',
+    name: 'Trần Minh Đức',
+    guideDesc: 'Cựu võ sư Vovinam kiêm vận động viên bắn súng thực chiến, có năng lực cận chiến đáng sợ và tinh thần thép.'
+  },
+  {
+    guideId: 'guide-hoang-hai-yen',
+    name: 'Hoàng Hải Yến',
+    guideDesc: 'Nữ hacker kiêm cựu kỹ sư điện tử Việt Nam, sống sót nhờ tư duy logic, phân tích hệ thống và thông tin sơ hở của chủ thần.'
+  },
+  {
+    guideId: 'guide-vu-quang-huy',
+    name: 'Vũ Quang Huy',
+    guideDesc: 'Cựu thợ lặn cứu hộ giàn khoan dầu, thể lực phi thường, phản xạ trong môi trường áp lực cao cực tốt.'
+  }
+];
+
 async function startServer() {
   const PORT = 3000;
 
@@ -374,7 +458,6 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
     }
   });
 
-  // Initialize Campaign endpoint
   app.post('/api/initialize-campaign', async (req, res) => {
     try {
       const { character, providerId, modelId, apiKey, contentMode, writingStyle } = req.body;
@@ -418,19 +501,6 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
         }
       }
 
-      // Check for illegal conjunctions in basicItems to prevent cheating item slots
-      const cheatKeywords = [' và ', ' hoặc ', ' & ', ' / '];
-      for (const kw of cheatKeywords) {
-        if (itemsLower.includes(kw)) {
-          return res.status(200).json({
-            kind: 'invalid',
-            code: 'IV-INVALID-ITEM-FORMAT',
-            reason: `Phát hiện từ khóa nối "${kw.trim()}" trong danh sách vật dụng mang theo. Điều này lách luật giới hạn số lượng vật dụng.`,
-            correction: 'Mỗi vật dụng phải được ngăn cách rõ ràng bằng dấu phẩy (,). Không gộp nhiều vật dụng bằng chữ "và" hoặc "hoặc".',
-          });
-        }
-      }
-
       const resolvedApiKey = apiKey?.trim();
 
       if (!resolvedApiKey) {
@@ -445,14 +515,29 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
       const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
       const now = new Date().toISOString();
 
+      const randomWorld = STARTING_WORLDS[Math.floor(Math.random() * STARTING_WORLDS.length)];
+      const randomGuide = GUIDES_POOL[Math.floor(Math.random() * GUIDES_POOL.length)];
+
+      const scenario = {
+        worldId: randomWorld.worldId,
+        worldName: randomWorld.worldName,
+        location: randomWorld.location,
+        time: randomWorld.time,
+        guideId: randomGuide.guideId,
+        guide: randomGuide.name,
+        guideDesc: randomGuide.guideDesc,
+        context: randomWorld.context,
+        endScene: randomWorld.endScene
+      };
+
       // Generate rich first scene narrative via AI provider
       const cleanKey = resolvedApiKey;
       const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation Contract v1.3 và Narrative Enhancement v1.4.
-Hãy mở đầu cảnh 1 khi nhân vật người chơi vừa bấm YES trên màn hình máy tính ("Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?") và tỉnh dậy trong thế giới phim mở đầu (mặc định: Toa tàu điện ngầm ngầm tiến vào The Hive - Resident Evil 1).
-Trong toa tàu có Trương Kiệt (cựu binh dẫn nhập), một nhóm người mới đang bàng hoàng, và các lính đánh thuê Umbrella của Matthew Addison ở toa trước.
+Hãy mở đầu cảnh 1 khi nhân vật người chơi vừa bấm YES trên màn hình máy tính ("Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?") và tỉnh dậy trong thế giới phim mở đầu: ${scenario.worldName} - ${scenario.location}.
+${scenario.context}
 Yêu cầu:
 - Viết văn xuôi tiểu thuyết tiếng Việt hiện đại, sống động, chân thực, hồi hộp, không có menu, không hỏi "Bạn muốn làm gì tiếp theo?".
-- Kết thúc ở một cảnh mở chân thật khi vòng bảo hộ chuẩn bị tắt và Trương Kiệt đang nhìn mọi người với nụ cười lạnh lùng.`;
+- Kết thúc ở một cảnh mở chân thật ${scenario.endScene}`;
       const characterPrompt = `Nhân vật: ${character.name}, Tuổi: ${character.age || 26}, Nghề nghiệp: ${character.occupation || 'Tự do'}.
 Bối cảnh: ${character.background}
 Tài lẻ: ${character.humanTalents || 'Không'}
@@ -514,7 +599,6 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về nội dung cảnh mở đầu. Vui lòng thử lại.' });
       }
 
-
       const parsedItems = character.basicItems
         ? character.basicItems.split(',').map((item: string) => {
             const trimmed = item.trim();
@@ -531,9 +615,9 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         sidebar: {
           eventSeq: 1,
           sceneContext: {
-            timeLabel: 'Ngày 1 - 00:05 (Vòng bảo vệ)',
-            locationLabel: 'Toa tàu điện ngầm ngầm nối Raccoon City & The Hive',
-            locationDetail: 'Resident Evil 1 - Toa số 3',
+            timeLabel: scenario.time,
+            locationLabel: scenario.location,
+            locationDetail: scenario.worldName,
             updatedEventSeq: 1,
           },
           character: {
@@ -573,18 +657,18 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         ],
         codexEntries: [
           {
-            id: 'world-re1',
-            name: 'The Hive (Tổ Ong)',
-            description: 'Phòng thí nghiệm ngầm của tập đoàn Umbrella dưới lòng thành phố Raccoon.',
+            id: `world-${scenario.worldId}`,
+            name: scenario.worldName,
+            description: `Thế giới phim: ${scenario.worldName}.`,
             kind: 'location',
-            tags: ['resident-evil', 'world-entry'],
+            tags: [scenario.worldId, 'world-entry'],
           },
           {
-            id: 'npc-jie',
-            name: 'Trương Kiệt',
-            description: 'Cựu binh dày dạn kinh nghiệm, người sống sót qua nhiều thế giới phim.',
+            id: `npc-${scenario.guideId}`,
+            name: scenario.guide,
+            description: scenario.guideDesc,
             kind: 'character',
-            tags: ['veteran', 'reincarnator'],
+            tags: ['veteran', 'reincarnator', 'guide'],
           },
           ...parsedItems.map((itemName: string, i: number) => ({
             id: `item-start-${i}`,
@@ -607,7 +691,6 @@ Hãy viết cảnh mở đầu chiến dịch.`;
       });
     }
   });
-
   // Submit Turn endpoint with Preflight Validator
   app.post('/api/submit-turn', async (req, res) => {
     try {

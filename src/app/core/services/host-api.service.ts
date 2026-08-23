@@ -170,7 +170,7 @@ export class HostApiService {
         })
       );
     } catch {
-      return { valid: true }; // fallback to local rule checking on server errors
+      throw new Error("Lỗi xác thực vật phẩm từ AI provider.");
     }
   }
 }
