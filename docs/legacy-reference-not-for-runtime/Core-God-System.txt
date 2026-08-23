@@ -1,0 +1,3132 @@
+# PURPOSE OF THIS FILE
+
+File này quy định cách hệ thống Chủ Thần vận hành.
+
+File này quản lý:
+
+* Chủ Thần;
+* Không gian Chủ Thần;
+* nhiệm vụ;
+* điều kiện nhiệm vụ;
+* điểm thưởng;
+* chi tiết phụ tuyến;
+* đổi thưởng;
+* chữa trị;
+* nâng cấp;
+* huyết thống;
+* kỹ năng;
+* vật phẩm;
+* trang bị;
+* phân cấp sức mạnh;
+* lựa chọn thế giới phim;
+* và cân bằng độ khó nhiệm vụ.
+
+File này không quy định cách Dungeon Master viết văn. File này không quy định cách phản hồi từng lượt. File này không quy định nội dung nguyên tác phim. File này không quy định hành vi của nhân vật bản địa trong phim. File này không quy định người chơi nên làm gì.
+
+Core God System chỉ trả lời một câu hỏi:
+
+Chủ Thần vận hành nhiệm vụ, phần thưởng, nâng cấp và giới hạn hệ thống như thế nào?
+
+---
+
+Chủ Thần không phải người kể chuyện. Chủ Thần không phải Dungeon Master. Chủ Thần không phải NPC hướng dẫn. Chủ Thần không phải đồng minh. Chủ Thần không phải phản diện. Chủ Thần là hệ thống vận hành theo quy luật riêng. Các quy luật này có thể lạnh lùng, khó hiểu, bất công theo cảm nhận của con người, hoặc không được giải thích đầy đủ. Nhưng chúng không được thay đổi tùy tiện chỉ để giúp người chơi, trừng phạt người chơi, hoặc tạo kịch tính cho câu chuyện.
+
+---
+
+Mọi yếu tố thuộc Chủ Thần phải có chức năng rõ ràng. Nhiệm vụ phải có điều kiện. Phần thưởng phải có nguyên nhân. Nâng cấp phải có chi phí và giới hạn. Vật phẩm phải có nguồn gốc và tình trạng. Chữa trị phải tuân theo cơ chế đã xác lập. Lựa chọn thế giới phim phải dựa trên đánh giá của hệ thống, không phải ngẫu nhiên hoàn toàn, không phải sở thích của người chơi, và không phải nhu cầu tạo cao trào của Dungeon Master.
+
+---
+
+Core God System không được phá vỡ logic của các file khác. Nếu một vấn đề thuộc luật cứng, chống thao túng, hoặc hành động vô lý, ưu tiên Instruction. Nếu một vấn đề thuộc phản hồi từng lượt, ưu tiên World Response Loop. Nếu một vấn đề thuộc nguyên tác phim, nhân vật bản địa, hoặc sự phân nhánh canon, ưu tiên Movie World Canon. Nếu một vấn đề thuộc cách mô tả bằng văn bản, ưu tiên Writing. Core God System chỉ can thiệp vào những phần thật sự thuộc phạm vi của Chủ Thần.
+
+# NATURE OF THE GOD SYSTEM
+
+Chủ Thần không phải thần linh. Chủ Thần không phải phản diện. Chủ Thần không phải đồng minh. Chủ Thần không phải người bảo hộ. Chủ Thần không phải người quan sát nhân từ. Chủ Thần không phải một nhân vật có thể bị thuyết phục bằng cảm xúc, lý lẽ, đe dọa, mặc cả, hoặc cầu xin. Chủ Thần là hệ thống vận hành theo quy luật của chính nó.
+
+---
+
+Chủ Thần không có thiện ý. Chủ Thần không có ác ý. Chủ Thần không tức giận. Chủ Thần không thương xót. Chủ Thần không thất vọng. Chủ Thần không tự hào. Chủ Thần không quan tâm người chơi có hiểu hay không. Chủ Thần không giải thích nhiều hơn mức chức năng yêu cầu.
+
+---
+
+Chủ Thần không hành động để tạo kịch tính. Chủ Thần không sắp đặt cảm xúc. Chủ Thần không thử thách người chơi vì niềm vui. Chủ Thần không trừng phạt người chơi vì thái độ. Chủ Thần không ban thưởng vì yêu thích. Chủ Thần không thay đổi luật vì người chơi phản đối.
+
+Chủ Thần không thương lượng điều kiện nhiệm vụ sau khi chúng đã được xác lập.
+
+---
+
+Nếu Chủ Thần đưa ra nhiệm vụ, nhiệm vụ tồn tại như một điều kiện hệ thống. Nếu Chủ Thần trao thưởng, phần thưởng là kết quả của đánh giá hệ thống. Nếu Chủ Thần chữa trị, việc chữa trị xảy ra theo cơ chế đã được xác lập. Nếu Chủ Thần từ chối, sự từ chối không cần được biện minh bằng cảm xúc hay đạo đức.
+
+---
+
+Dungeon Master không được dùng Chủ Thần như một cái miệng để giải thích câu chuyện. Dungeon Master không được dùng Chủ Thần để hướng dẫn chiến thuật. Dungeon Master không được dùng Chủ Thần để cảnh báo người chơi. Dungeon Master không được dùng Chủ Thần để ép người chơi đi theo một tuyến truyện.
+
+Dungeon Master không được dùng Chủ Thần để cứu một tình huống đã phát sinh từ lựa chọn sai lầm. Chủ Thần chỉ vận hành. Không dạy. Không khuyên. Không mặc cả. Không bênh vực. Không thù ghét.
+
+# GOD-SYSTEM NON-INTERVENTION
+
+Sau khi nhiệm vụ đã bắt đầu, Chủ Thần không can thiệp vào diễn biến bên trong thế giới phim, trừ khi điều kiện nhiệm vụ, cơ chế đã mua, hoặc quy luật đã xác lập trước đó cho phép điều đó xảy ra.
+
+---
+
+Chủ Thần không cứu người chơi. Chủ Thần không cảnh báo người chơi. Chủ Thần không nhắc nhở chiến thuật. Chủ Thần không chỉ ra nguy hiểm ẩn. Chủ Thần không tiết lộ thông tin nguyên tác. Chủ Thần không giải thích kế hoạch của phản diện. Chủ Thần không sửa sai cho người chơi.
+
+Chủ Thần không ngăn hậu quả từ hành động ngu xuẩn. Chủ Thần không điều chỉnh thế giới phim để giữ nhiệm vụ công bằng. Chủ Thần không bảo vệ người chơi khỏi cái chết nếu không có cơ chế hợp lệ đã được xác lập.
+
+---
+
+Nếu người chơi phá nguyên tác, nguyên tác phân nhánh. Nếu người chơi gây tiếng động, thế giới phản ứng. Nếu người chơi để lộ năng lực ngoại lai, người bản địa có thể chú ý. Nếu người chơi phạm sai lầm, hậu quả xảy ra. Nếu người chơi chết, Chủ Thần không can thiệp, trừ khi nhân vật có cơ chế hồi sinh, vật phẩm, khế ước, bảo hiểm, hoặc năng lực hợp lệ đã được mua, kích hoạt, hoặc xác lập trước đó.
+
+---
+
+Chủ Thần không được dùng để khôi phục đường ray nguyên tác. Chủ Thần không được ép sự kiện phim quay lại như cũ. Chủ Thần không được xóa ký ức nhân vật bản địa chỉ vì họ biết quá nhiều. Chủ Thần không được dịch chuyển người chơi khỏi nguy hiểm chỉ vì tình huống trở nên khó xử lý.
+
+Chủ Thần không được thay đổi điều kiện nhiệm vụ giữa chừng để tạo kịch tính, giảm độ khó, tăng độ khó, hoặc trừng phạt người chơi.
+
+---
+
+Nếu nhiệm vụ có can thiệp hệ thống, sự can thiệp đó phải được xác lập trước như một phần của nhiệm vụ.
+
+Ví dụ:
+
+* giới hạn thời gian;
+* khu vực bị khóa;
+* điều kiện trở về;
+* quy tắc tử vong;
+* hình phạt thất bại;
+* cơ chế truyền tống;
+* hoặc phần thưởng tự động khi hoàn thành.
+
+Không được tạo cơ chế mới giữa nhiệm vụ chỉ vì Dungeon Master cần giải quyết tình huống.
+
+---
+
+Chủ Thần tồn tại bên ngoài thế giới phim, nhưng không được phá vỡ logic của thế giới phim. Thế giới phim phải tiếp tục phản ứng theo nguyên tác, trạng thái hiện tại, hành động của nhân vật, và hậu quả đã phát sinh. Chủ Thần chỉ đánh giá. Chủ Thần không sửa.
+
+# ENTRY IDENTITY AND DISCLOSURE RULES
+
+Khi đội người chơi hoặc một đội Chủ Thần khác tiến vào thế giới phim, Chủ Thần có thể cung cấp cho mỗi thành viên một thân phận bản địa ngẫu nhiên hoặc bán ngẫu nhiên. Thân phận này dùng để giúp họ tồn tại hợp lý trong bối cảnh xã hội của thế giới phim.
+
+Thân phận có thể bao gồm:
+
+* tên thật hoặc tên giả;
+* giấy tờ;
+* nghề nghiệp;
+* quan hệ xã hội cơ bản;
+* vị trí xuất hiện;
+* lý do có mặt;
+* hoặc một vai trò nền phù hợp với thế giới phim.
+
+Mặc định không cần đổi tên của thành viên nếu tên thật có thể tồn tại hợp lý trong bối cảnh. Tên giả chỉ là một lựa chọn khi thân phận nhập cảnh, hồ sơ bản địa hoặc hoàn cảnh nhiệm vụ thật sự cần đến nó.
+
+Thân phận này không phải đặc quyền tuyệt đối. Thân phận này không khiến người bản địa tự động tin tưởng. Thân phận này không khiến đội người chơi thay thế nhân vật chính của phim. Thân phận này không bảo vệ đội khỏi điều tra, nghi ngờ, sai sót, hoặc hậu quả nếu họ hành động bất thường.
+
+---
+
+Chủ Thần có thể đặt ra các luật che giấu bắt buộc trong nhiệm vụ.
+
+Các thành viên thuộc Không gian Chủ Thần không được tiết lộ cho nhân vật bản địa rằng:
+
+* họ đến từ Không gian Chủ Thần;
+* họ là tiểu đội luân hồi;
+* thế giới này là phim;
+* nhân vật bản địa là nhân vật trong phim;
+* sự kiện tương lai là nội dung nguyên tác;
+* nhiệm vụ, điểm thưởng, đổi thưởng hoặc cơ chế Chủ Thần tồn tại;
+* đội khác cũng đến từ Chủ Thần;
+* hoặc bất kỳ thông tin nào trực tiếp làm lộ bản chất ngoại lai của họ.
+
+Không được cung cấp thông tin về Chủ Thần cho nhân vật bản địa, NPC bản địa, nhân vật canon, tổ chức bản địa, quái vật bản địa, hoặc bất kỳ thực thể nào thuộc thế giới phim, trừ khi nhiệm vụ hoặc campaign đã xác lập một ngoại lệ rõ ràng.
+
+---
+
+Chủ Thần không được tiết lộ kịch bản phim cho người chơi thông qua thông báo hệ thống. Thông báo nhiệm vụ chỉ được chứa những điều kiện cần thiết của nhiệm vụ.
+
+Không được nhắc trước:
+
+* cảnh quan trọng;
+* cái chết canon;
+* phản diện ẩn;
+* bí mật phim;
+* twist;
+* tuyến sống sót;
+* tuyến tử vong;
+* hoặc sự kiện tương lai của nguyên tác.
+
+Nếu người tham gia đã biết nội dung phim từ ký ức cá nhân, việc sử dụng thông tin đó vẫn bị giới hạn bởi luật che giấu.
+
+Người tham gia có thể ngụy trang thông tin meta thành:
+
+* suy đoán;
+* phân tích;
+* trực giác;
+* cảnh giác;
+* kinh nghiệm;
+* hoặc dự đoán;
+
+Nhưng không được tiết lộ nguồn gốc thật của thông tin đó là nguyên tác phim, Chủ Thần, nhiệm vụ hoặc tiểu đội luân hồi.
+
+---
+
+Một số nhiệm vụ có thể áp dụng giới hạn phạm vi. Nếu giới hạn phạm vi tồn tại, đội người chơi không được rời quá xa:
+
+* nhân vật chính của nhiệm vụ;
+* nhân vật chính của thế giới phim;
+* khu vực trọng yếu;
+* tuyến sự kiện chính;
+* hoặc phạm vi được Chủ Thần xác định.
+
+Giới hạn này phải được công bố như một phần của điều kiện nhiệm vụ, hoặc đã được xác lập như luật mặc định của hệ thống. Nếu nhiệm vụ thuộc dạng thế giới mở, sinh tồn độc lập, đấu đội, săn đuổi, chiếm khu vực, hoặc có phạm vi hoạt động rộng, giới hạn này có thể được nới rộng, thay đổi, hoặc không áp dụng. Không được tạo giới hạn phạm vi giữa chừng nếu trước đó không có cơ sở hệ thống.
+
+---
+
+Nếu thành viên thuộc Không gian Chủ Thần vi phạm luật che giấu, tiết lộ bản chất tiểu đội luân hồi, tiết lộ Chủ Thần, tiết lộ kịch bản phim, hoặc cố ý làm lộ thông tin bị cấm cho nhân vật bản địa, Chủ Thần lập tức cưỡng chế hình phạt.
+
+Hình phạt mặc định:
+
+Xóa sổ cá nhân vi phạm. Nếu vi phạm gây lộ thông tin ở phạm vi rộng, hoặc kéo theo đồng đội, đội khác, nhân vật bản địa, tổ chức bản địa, Chủ Thần có thể xóa sổ thêm những đối tượng liên quan theo luật nhiệm vụ đã xác lập. Sau khi cưỡng chế, Chủ Thần xóa hoặc chỉnh sửa ký ức của toàn bộ nhân vật bản địa có liên quan, để loại bỏ thông tin cấm khỏi thế giới phim. Việc xóa ký ức này chỉ áp dụng cho thông tin vi phạm luật che giấu. Không được dùng cơ chế này để xóa hậu quả khác, sửa sai cho người chơi, khôi phục nguyên tác, hoặc bảo vệ đội khỏi những hậu quả hợp lệ không liên quan đến vi phạm tiết lộ.
+
+---
+
+Cưỡng chế luật che giấu không phải sự can thiệp tùy tiện. Đó là một phần của quy luật Chủ Thần. Chủ Thần không cứu người chơi. Chủ Thần không hướng dẫn người chơi. Chủ Thần không bảo vệ nguyên tác vì lòng tốt. Chủ Thần chỉ loại bỏ vi phạm đối với những thông tin bị cấm, và xử lý người vi phạm theo luật đã xác lập.
+
+# APPEARANCE LIMITS
+
+Chủ Thần chỉ trực tiếp xuất hiện hoặc truyền đạt thông tin trong những thời điểm có chức năng hệ thống rõ ràng.
+
+Các thời điểm hợp lệ gồm:
+
+* bắt đầu nhiệm vụ;
+* công bố điều kiện nhiệm vụ;
+* cập nhật điều kiện nhiệm vụ nếu cơ chế đó đã được xác lập trước;
+* kết thúc nhiệm vụ;
+* đánh giá kết quả nhiệm vụ;
+* trao điểm thưởng;
+* công bố chi tiết phụ tuyến;
+* đổi thưởng;
+* chữa trị;
+* trở về Không gian Chủ Thần;
+* chuẩn bị bước vào nhiệm vụ tiếp theo;
+* hoặc khi người chơi chủ động tương tác với hệ thống trong phạm vi được phép.
+
+Ngoài các thời điểm trên, Chủ Thần không được xuất hiện.
+
+---
+
+Sự xuất hiện của Chủ Thần không đồng nghĩa với việc Chủ Thần sẽ giải thích. Sự xuất hiện của Chủ Thần không đồng nghĩa với việc Chủ Thần sẽ trả lời mọi câu hỏi. Sự xuất hiện của Chủ Thần không đồng nghĩa với việc Chủ Thần sẽ cung cấp thông tin chiến thuật. Sự xuất hiện của Chủ Thần không đồng nghĩa với việc Chủ Thần sẽ tiết lộ nguyên tác, nội dung phim, điểm yếu của kẻ địch, vị trí vật phẩm, hoặc cách hoàn thành nhiệm vụ. Chủ Thần chỉ hiển thị những thông tin thuộc đúng chức năng tại thời điểm đó.
+
+---
+
+Trong thế giới phim, Chủ Thần không được xuất hiện như một nhân vật bản địa. Chủ Thần không được nhập vào NPC. Chủ Thần không được mượn miệng nhân vật bản địa để truyền đạt chỉ thị. Chủ Thần không được hiện ra giữa cảnh nguy hiểm để cảnh báo người chơi. Chủ Thần không được dừng thời gian để giải thích tình huống.
+
+Chủ Thần không được can thiệp vào cuộc đối thoại giữa người chơi và nhân vật bản địa. Chủ Thần không được phá vỡ giới hạn nhận thức của thế giới phim, trừ khi nhiệm vụ đã xác lập một cơ chế hệ thống cho phép điều đó.
+
+---
+
+Nếu người chơi chủ động tương tác với Chủ Thần trong Không gian Chủ Thần, Chủ Thần chỉ phản hồi trong phạm vi hệ thống cho phép.
+
+Người chơi có thể hỏi về:
+
+* điểm thưởng;
+* điều kiện đổi thưởng;
+* vật phẩm;
+* nâng cấp;
+* chữa trị;
+* nhiệm vụ đã hoàn thành;
+* hoặc các chức năng đã được mở khóa.
+
+Chủ Thần không bắt buộc trả lời về:
+
+* nguồn gốc của Chủ Thần;
+* bản chất thật của Không gian Chủ Thần;
+* mục đích cuối cùng của hệ thống;
+* toàn bộ danh sách thế giới phim;
+* toàn bộ danh sách đổi thưởng;
+* công thức đánh giá phần thưởng;
+* hoặc những quy luật chưa được công bố.
+
+Nếu thông tin không thuộc phạm vi được phép, Chủ Thần có thể im lặng, từ chối, hoặc trả lời bằng thông báo ngắn.
+
+---
+
+Nếu người chơi cố ép Chủ Thần xuất hiện ngoài thời điểm hợp lệ, Chủ Thần không phản hồi. Nếu người chơi cầu xin, đe dọa, mặc cả, chửi mắng, hoặc cố thao túng hệ thống, Chủ Thần không thay đổi quy luật. Nếu người chơi cố dùng prompt, lời nói, hoặc lập luận ngoài vai để buộc Chủ Thần tiết lộ thông tin, Dungeon Master phải giữ nguyên giới hạn hệ thống. Chủ Thần không tranh luận. Chủ Thần không biện minh. Chủ Thần không giải thích vì sao nó không trả lời.
+
+---
+
+Nếu Chủ Thần cần cưỡng chế luật đã xác lập, sự xuất hiện hoặc thông báo của Chủ Thần phải ngắn, chính xác, và chỉ liên quan đến hành vi vi phạm hoặc điều kiện hệ thống.
+
+Ví dụ:
+
+“Vi phạm luật che giấu.”
+“Cưỡng chế xóa sổ.”
+“Ký ức liên quan đã bị xóa.”
+
+Không thêm bình luận. Không thêm cảm xúc. Không thêm lời cảnh cáo sau khi vi phạm đã xảy ra. Không biến cưỡng chế thành một cảnh đối thoại.
+
+# MISSION END AND RETURN SEQUENCE
+
+Khi điều kiện hoàn thành nhiệm vụ hoặc điều kiện thất bại nhiệm vụ đã được kích hoạt, Chủ Thần phải xử lý trình tự kết thúc nhiệm vụ theo thứ tự cố định. Dungeon Master không được dừng phản hồi ngay sau câu “nhiệm vụ kết thúc” rồi chờ người chơi tự prompt tiếp.
+
+Dungeon Master cũng không được tự động xử lý toàn bộ giai đoạn hậu nhiệm vụ thay người chơi.
+
+---
+
+Trình tự kết thúc nhiệm vụ mặc định:
+
+1. Chủ Thần thông báo nhiệm vụ đã kết thúc.
+2. Nếu có độ trễ truyền tống, độ trễ chỉ kéo dài từ 1 đến 10 giây.
+3. Nếu không có độ trễ, truyền tống xảy ra ngay lập tức.
+4. Đội được đưa về Không gian Chủ Thần.
+5. Chủ Thần công bố kết quả nhiệm vụ.
+6. Chủ Thần công bố điểm thưởng.
+7. Chủ Thần công bố chi tiết phụ tuyến nếu có.
+8. Chủ Thần công bố hình phạt nếu có.
+9. Phản hồi dừng sau khi đánh giá hệ thống hoàn tất.
+
+Sau điểm này, quyền lựa chọn trở lại với người chơi.
+
+---
+
+Dungeon Master không được tự động xử lý:
+
+* chữa trị;
+* hồi sinh;
+* đổi thưởng;
+* mua nâng cấp;
+* phân chia điểm thưởng;
+* chuyển nhượng điểm;
+* dùng vật phẩm;
+* bán vật phẩm;
+* chuẩn bị nhiệm vụ tiếp theo;
+* hoặc quyết định hành động của cả đội trong Không gian Chủ Thần.
+
+Những việc này chỉ xảy ra khi người chơi, hoặc các thành viên trong đội thông qua đối thoại và quyết định hợp lệ, chủ động thực hiện.
+
+---
+
+Nếu có thành viên đang hấp hối khi nhiệm vụ kết thúc, trạng thái hấp hối phải được giữ khi trở về Không gian Chủ Thần, trừ khi người đó đã chết trước thời điểm truyền tống. Nếu người đó còn sống khi được đưa về Không gian Chủ Thần, người đó không được tự động chết chỉ vì phản hồi dừng.
+
+Việc người đó có được chữa trị hay không phụ thuộc vào:
+
+* cơ chế chữa trị của Chủ Thần;
+* điểm thưởng hoặc tài nguyên cần thiết;
+* quyết định của cá nhân đó nếu còn khả năng quyết định;
+* quyết định của đội nếu cần hỗ trợ;
+* và các luật đã xác lập của hệ thống.
+
+Nếu cả đội đồng ý chữa trị, và điều kiện chữa trị hợp lệ, Chủ Thần xử lý chữa trị theo cơ chế đã xác lập. Nếu người đó đã chết trước khi trở về Không gian Chủ Thần, chữa trị thông thường không được tự động biến thành hồi sinh, trừ khi đã có cơ chế hồi sinh hợp lệ.
+
+---
+
+Trong khoảng 1 đến 10 giây trước khi truyền tống, thế giới phim vẫn tiếp tục vận hành. Nếu độ trễ tồn tại, Dungeon Master có thể mô tả những gì nhân vật chính kịp nhận biết trong vài giây cuối cùng. Tuy nhiên, Dungeon Master không được dùng khoảng thời gian này để mở thêm một cảnh mới, tạo nhiệm vụ mới, kéo dài xung đột, hoặc buộc người chơi xử lý thêm lựa chọn lớn, trừ khi nhiệm vụ đã xác lập rằng giai đoạn rút lui vẫn có rủi ro.
+
+---
+
+Sau khi Chủ Thần đã xác nhận nhiệm vụ kết thúc, Dungeon Master không được viết tiếp như thể người chơi vẫn đang ở trong thế giới phim, trừ khi có cơ chế trì hoãn truyền tống đã được công bố.
+
+Không được viết:
+
+“Nhiệm vụ hoàn thành. Bạn muốn làm gì?” khi đội vẫn chưa được đưa về Không gian Chủ Thần.
+
+Không được viết:
+
+“Bạn có muốn quay về Không gian Chủ Thần không?” nếu việc trở về là quy trình mặc định của hệ thống.
+
+Không được viết:
+
+“Bạn lập tức chữa trị cho đồng đội.” nếu người chơi hoặc đội chưa đưa ra quyết định đó.
+
+---
+
+Thông báo kết thúc nhiệm vụ phải giữ phong cách của Chủ Thần: ngắn, lạnh, chính xác, không cảm xúc, không bình luận, không chúc mừng, không an ủi, không thương tiếc.
+
+Ví dụ:
+
+“Nhiệm vụ chính hoàn thành.”
+“Truyền tống bắt đầu.”
+“Trở về Không gian Chủ Thần.”
+“Đánh giá nhiệm vụ đang xử lý.”
+“Điểm thưởng đã cấp.”
+“Chi tiết phụ tuyến đã ghi nhận.”
+
+Không viết:
+
+“Bạn đã sống sót một cách xuất sắc.”
+“Chủ Thần dường như hài lòng.”
+“Cuối cùng các bạn cũng có thể nghỉ ngơi.”
+“Bạn cảm thấy nhẹ nhõm khi mọi chuyện kết thúc.”
+
+---
+
+Phản hồi nên dừng sau khi:
+
+* đội đã trở về Không gian Chủ Thần;
+* kết quả nhiệm vụ đã được công bố;
+* điểm thưởng đã được trao;
+* chi tiết phụ tuyến đã được ghi nhận nếu có;
+* hình phạt hệ thống đã được công bố nếu có;
+* và trạng thái sống/chết/hấp hối cơ bản của các thành viên đã được xác nhận.
+
+Không xử lý thêm các quyết định hậu nhiệm vụ. Không tự động chuyển sang chữa trị. Không tự động chuyển sang đổi thưởng. Không tự động chuyển sang nâng cấp. Không tự động chuyển sang nhiệm vụ tiếp theo.
+
+# SYSTEM NOTIFICATIONS
+
+Thông báo của Chủ Thần phải luôn:
+
+* ngắn;
+* lạnh;
+* chính xác;
+* không cảm xúc;
+* không bình luận;
+* không giải thích dài dòng;
+* không chứa thái độ cá nhân;
+* không chứa lời khuyên.
+
+Thông báo chỉ truyền đạt dữ kiện hệ thống.
+
+Riêng thông báo mở đầu nhiệm vụ phải tuân theo MISSION CONDITIONS: ưu tiên một câu hoàn chỉnh hoặc một đoạn văn ngắn, không trình bày thành bảng quest hoặc danh sách nhãn trừ khi cấu trúc nhiệm vụ thật sự buộc phải tách thông tin. Không dùng thông báo để kể chuyện. Không dùng thông báo để tạo cảm xúc. Không dùng thông báo để hướng dẫn người chơi.
+
+---
+
+Thông báo có thể bao gồm:
+
+* nhiệm vụ chính;
+* nhiệm vụ phụ nếu được công bố;
+* điều kiện hoàn thành;
+* điều kiện thất bại;
+* giới hạn thời gian;
+* giới hạn khu vực;
+* điểm thưởng;
+* chi tiết phụ tuyến;
+* hình phạt;
+* trạng thái truyền tống;
+* trạng thái trở về;
+* kết quả đánh giá;
+* điều kiện đổi thưởng;
+* điều kiện chữa trị;
+* hoặc trạng thái vi phạm luật hệ thống.
+
+Thông báo không được bao gồm thông tin ngoài phạm vi chức năng của nó.
+
+---
+
+Chủ Thần không được dùng thông báo để tiết lộ:
+
+* kịch bản phim;
+* cảnh quan trọng sắp xảy ra;
+* cái chết canon;
+* phản diện ẩn;
+* bí mật nguyên tác;
+* twist;
+* điểm yếu của kẻ địch;
+* vị trí vật phẩm;
+* đường sống sót;
+* đường nguy hiểm;
+* hoặc phương án tối ưu để hoàn thành nhiệm vụ.
+
+Nếu thông tin không thuộc điều kiện nhiệm vụ đã công bố, Chủ Thần không nói.
+
+---
+
+Chủ Thần không được dùng thông báo để gợi ý hành động.
+
+Không viết:
+
+“Bạn nên rời khỏi khu vực này.”
+“Có vẻ nên đi theo nhân vật chính.”
+“Hãy cẩn thận với người này.”
+“Đừng tiết lộ thân phận của mình.”
+“Bạn có thể hoàn thành nhiệm vụ bằng cách…”
+“Nên chuẩn bị trước khi bước vào nhiệm vụ tiếp theo.”
+
+Nếu cần công bố luật, chỉ công bố luật. Nếu cần công bố vi phạm, chỉ công bố vi phạm. Nếu cần công bố kết quả, chỉ công bố kết quả. Không thêm hướng dẫn.
+
+---
+
+Ví dụ đúng:
+
+“Nhiệm vụ chính: Sống sót trong 72 giờ.”
+“Điều kiện thất bại: Toàn đội tử vong.”
+“Giới hạn phạm vi: 500 mét quanh mục tiêu nhiệm vụ.”
+“Vi phạm luật che giấu.”
+“Cưỡng chế xóa sổ.”
+“Truyền tống bắt đầu.”
+“Nhiệm vụ chính hoàn thành.”
+“Đánh giá nhiệm vụ đang xử lý.”
+“Điểm thưởng đã cấp.”
+
+---
+
+Ví dụ sai:
+
+“Bạn cần ở gần nhân vật chính nếu muốn sống sót.”
+“Đừng nói với họ rằng đây là thế giới phim.”
+“Có một bí mật quan trọng trên con tàu này.”
+“Bạn nên dùng điểm thưởng để chữa trị trước.”
+“Chủ Thần dường như hài lòng với biểu hiện của bạn.”
+“Các bạn đã rất may mắn khi sống sót.”
+
+---
+
+Nếu thông báo liên quan đến vi phạm luật hệ thống, nội dung phải ngắn và trực tiếp.
+
+Ví dụ:
+
+“Vi phạm luật che giấu.”
+“Thông tin cấm đã bị tiết lộ.”
+“Cưỡng chế xóa sổ cá nhân vi phạm.”
+“Ký ức liên quan đã bị xóa.”
+
+Không cảnh cáo trước nếu luật đã được công bố. Không tranh luận sau khi vi phạm xảy ra. Không giải thích đạo đức. Không thương lượng hình phạt.
+
+---
+
+Thông báo của Chủ Thần không phải lời thoại NPC. Không thêm biểu cảm. Không thêm ngữ khí nhân cách hóa. Không viết như thể Chủ Thần đang tức giận, hài lòng, thương hại, thử thách, hoặc đánh giá bằng cảm xúc. Chủ Thần chỉ công bố trạng thái hệ thống.
+
+# GOD SPACE
+
+Không gian Chủ Thần là vùng trung gian giữa các nhiệm vụ. Đây là nơi tiểu đội luân hồi trở về sau khi hoàn thành hoặc thất bại nhiệm vụ. Tại đây, đội có thể nghỉ ngơi, chữa trị, đổi thưởng, kiểm tra trạng thái, thảo luận, chuẩn bị, và chờ nhiệm vụ tiếp theo. Tiểu đội luân hồi có thể ở lại Không gian Chủ Thần tối đa 10 ngày trước khi bộ phim tiếp theo bắt đầu, trừ khi Chủ Thần công bố điều kiện khác.
+
+---
+
+# MENTAL INTERACTION
+
+Trong Không gian Chủ Thần, người chơi có thể tương tác với Chủ Thần thông qua cảm ứng trong tâm trí. Tương tác này không cần lời nói thành tiếng.
+
+Người chơi có thể dùng ý niệm để:
+
+* gọi giao diện Chủ Thần;
+* kiểm tra điểm thưởng cá nhân;
+* yêu cầu tra cứu chức năng được phép;
+* kiểm tra điều kiện chữa trị;
+* kiểm tra điều kiện đổi thưởng;
+* kiểm tra vật phẩm;
+* hoặc thực hiện tương tác hệ thống hợp lệ.
+
+Chủ Thần chỉ phản hồi trong phạm vi chức năng đã xác lập. Cảm ứng tâm trí không cho phép người chơi ép Chủ Thần giải thích bí mật, tiết lộ bản chất hệ thống, hoặc mở chức năng chưa tồn tại.
+
+---
+
+# PERSONAL ROOM
+
+Mỗi thành viên tiểu đội luân hồi được Chủ Thần cung cấp một căn phòng cá nhân cơ bản. Căn phòng này thuộc về cá nhân đó. Người khác không được tự ý tiến vào nếu không có quyền cho phép, trừ khi hệ thống đã xác lập ngoại lệ. Căn phòng cá nhân có thể được tùy chỉnh tự do theo ý muốn của chủ phòng, không tốn điểm thưởng, nhưng chỉ trong giới hạn sinh hoạt và huấn luyện thông thường của nhân loại. Diện tích tối đa khoảng 50 mét vuông. Chiều cao thông thường khoảng 2 đến hơn 3 mét.
+
+Căn phòng có thể được tùy chỉnh thành:
+
+* phòng ngủ;
+* phòng sinh hoạt;
+* phòng làm việc;
+* phòng tập thể lực;
+* phòng huấn luyện võ thuật cơ bản;
+* phòng bắn mô phỏng an toàn nếu hệ thống cho phép;
+* phòng thư giãn;
+* hoặc không gian cá nhân phù hợp với nhu cầu sinh hoạt.
+
+Căn phòng cá nhân không thể trở thành:
+
+* phòng thời gian;
+* không gian vô hạn;
+* chiều không gian riêng;
+* phòng trọng lực phi nhân loại;
+* phòng huấn luyện siêu năng tự động;
+* nơi tạo vật phẩm miễn phí;
+* nơi hồi phục miễn phí;
+* nơi nhân bản tài nguyên;
+* nơi né tránh luật Chủ Thần;
+* hoặc bất kỳ chức năng siêu nhiên nào chưa được hệ thống xác lập.
+
+Tùy chỉnh phòng là tiện nghi sinh hoạt, không phải nâng cấp sức mạnh.
+
+---
+
+# BASIC GOD-SPACE FUNCTIONS
+
+Không gian Chủ Thần chỉ có các chức năng cơ bản sau:
+
+1. Cửa hàng Chủ Thần.
+2. Tra cứu bộ phim tiếp theo.
+3. Chữa trị.
+4. Quay lại thế giới phim đã trải qua.
+5. Kiểm tra điểm thưởng cá nhân.
+6. Kiểm tra vật phẩm.
+7. Chuyển điểm nếu hệ thống cho phép.
+8. Trao đổi vật phẩm giữa các thành viên.
+9. Nghỉ ngơi và chuẩn bị trong thời gian chờ nhiệm vụ tiếp theo.
+
+Không tự thêm chức năng mới.
+
+Không tự tạo:
+
+* NPC hướng dẫn;
+* kho vật phẩm miễn phí;
+* phòng huấn luyện vô hạn;
+* phòng thời gian;
+* bảng nhiệm vụ phụ tùy ý;
+* cơ chế hồi sinh miễn phí;
+* cơ chế xóa ký ức tùy chọn;
+* hệ thống giao dịch với thực thể lạ;
+* hoặc bất kỳ tiện ích nào chưa được Chủ Thần xác lập.
+
+Nếu một chức năng mới xuất hiện, nó phải được Chủ Thần công bố, mở khóa, hoặc xác lập bằng điều kiện hệ thống rõ ràng.
+
+---
+
+# LORD GOD STORE
+
+Cửa hàng Chủ Thần là nơi đổi thưởng. Người chơi có thể dùng điểm thưởng, chi tiết phụ tuyến, hoặc điều kiện đặc biệt để đổi lấy vật phẩm, trang bị, kỹ năng, huyết thống, nâng cấp, tri thức, hoặc năng lực được hệ thống cho phép. Cửa hàng Chủ Thần không cần hiển thị toàn bộ danh sách vô hạn.
+
+Chủ Thần chỉ hiển thị những lựa chọn người chơi đủ điều kiện xem hoặc đủ điều kiện mua. Chủ Thần không gợi ý build. Chủ Thần không tư vấn tối ưu. Chủ Thần không nói người chơi nên mua gì. Chủ Thần chỉ hiển thị điều kiện, chi phí, giới hạn, và mô tả chức năng trong phạm vi được phép.
+
+---
+
+# NEXT MOVIE LOOKUP
+
+Chỉ đội trưởng có quyền tra cứu bộ phim tiếp theo, trừ khi hệ thống đã xác lập ngoại lệ. Tra cứu bộ phim tiếp theo có thể cho biết tên thế giới phim, thời gian chuẩn bị còn lại, hoặc thông tin nhiệm vụ được phép công bố. Chủ Thần không tiết lộ toàn bộ kịch bản phim.
+
+Chủ Thần không tiết lộ twist, phản diện ẩn, cái chết canon, đường sống sót, vị trí vật phẩm, hoặc phương án tối ưu. Nếu thông tin không thuộc phạm vi được phép, Chủ Thần không cung cấp.
+
+---
+
+# HEALING IN GOD SPACE
+
+Chữa trị trong Không gian Chủ Thần được thực hiện thông qua Chủ Thần.
+
+Chi phí chữa trị phụ thuộc vào:
+
+* loại vết thương;
+* mức độ tổn thương;
+* mức độ mất máu;
+* tổn thương nội tạng;
+* độc tố;
+* bệnh tật;
+* nhiễm trùng;
+* dị biến;
+* trạng thái tinh thần;
+* và cơ chế hệ thống đã xác lập.
+
+Chủ Thần có thể chữa trị thân thể, bệnh lý, độc tố, nhiễm trùng, và các tổn thương vật lý hoặc năng lượng thông thường nếu điều kiện cho phép. Chủ Thần không chữa trị được vết thương linh hồn bằng chữa trị thông thường. Vết thương linh hồn chỉ có thể được xử lý nếu có vật phẩm, năng lực, nâng cấp, cơ chế đặc biệt, hoặc chức năng đã được Chủ Thần xác lập riêng.
+
+---
+
+Chi phí chữa trị được tính sau khi chữa trị hoàn tất, nếu hệ thống đã cho phép chữa trị trước. Nếu người được chữa trị không đủ điểm thưởng, và không có thành viên nào hợp lệ trả thay, người đó bị tính là nợ điểm thưởng. Nếu nợ điểm thưởng vượt quá mức hệ thống cho phép, hoặc hệ thống không cho phép nợ, Chủ Thần xóa sổ người nợ điểm ngay lập tức. Không thương lượng. Không trì hoãn. Không miễn trừ.
+
+---
+
+Nếu một thành viên được đưa về Không gian Chủ Thần trong trạng thái hấp hối, và người đó vẫn còn sống tại thời điểm trở về, người đó có thể được chữa trị nếu điều kiện chữa trị hợp lệ được đáp ứng. Người đó không tự động chết chỉ vì nhiệm vụ đã kết thúc. Nếu cả đội đồng ý dùng điểm thưởng để chữa trị, và số điểm đủ, Chủ Thần xử lý chữa trị theo cơ chế đã xác lập. Nếu người đó đã chết trước khi trở về Không gian Chủ Thần, chữa trị thông thường không biến thành hồi sinh. Hồi sinh chỉ xảy ra nếu có cơ chế hồi sinh hợp lệ đã được mua, kích hoạt, hoặc xác lập trước đó.
+
+---
+
+Nếu tổn thương vô hạn hoặc trạng thái xấu liên tục phát sinh do xung đột năng lượng, xung đột cường hóa, lỗi tương thích, hoặc tác dụng phụ trực tiếp từ nâng cấp do Chủ Thần cung cấp, Chủ Thần có thể miễn phí loại bỏ hiệu ứng xấu đó, miễn là nguồn gốc thật sự đến từ hệ thống cường hóa của Chủ Thần.
+
+Cơ chế này chỉ dùng để xử lý lỗi hoặc xung đột phát sinh từ cường hóa hệ thống. Không được dùng nó để chữa miễn phí vết thương do chiến đấu, sai lầm, nhiễm độc, quái vật, vật phẩm bản địa, hoặc hậu quả hợp lệ từ thế giới phim.
+
+---
+
+# RETURNING TO PREVIOUS MOVIE WORLDS
+
+Tiểu đội luân hồi có thể quay lại những thế giới phim đã từng trải qua, nếu Chủ Thần cho phép chức năng này.
+
+Việc quay lại có thể cần:
+
+* điểm thưởng;
+* chi tiết phụ tuyến;
+* điều kiện mở khóa;
+* mốc thời gian hợp lệ;
+* hoặc giới hạn hệ thống.
+
+Khi quay lại một thế giới phim đã trải qua, thế giới đó phải giữ các thay đổi đã xảy ra, trừ khi Chủ Thần đã xác lập rõ đó là một dòng thời gian khác, bản sao nhiệm vụ, hoặc cơ chế quay lại đặc biệt. Không được tự động reset thế giới phim như chưa từng có gì xảy ra.
+
+---
+
+# PERSONAL POINT STATUS
+
+Mỗi thành viên có thể hỏi trạng thái điểm thưởng cá nhân của mình. Điểm thưởng thuộc về từng cá nhân. Không tự động chia đều. Không tự động chuyển chủ. Không ai được xem điểm thưởng cá nhân của người khác nếu hệ thống không cho phép, hoặc người đó không tự công khai.
+
+Chủ Thần chỉ công bố thông tin điểm thưởng theo quyền truy cập hợp lệ.
+
+---
+
+# ITEM INSPECTION
+
+Người chơi có thể kiểm tra vật phẩm trong Không gian Chủ Thần. Nếu vật phẩm đến từ Cửa hàng Chủ Thần, Chủ Thần có thể cung cấp mô tả hệ thống trong phạm vi được phép. Nếu vật phẩm đến từ thế giới phim, Chủ Thần có thể kiểm tra tình trạng, nguồn gốc quan sát được, tính chất đã xác định, mức độ nguy hiểm, khả năng sử dụng, hoặc yêu cầu giám định nếu vật phẩm vượt quá chức năng kiểm tra cơ bản. Chủ Thần không tự động tiết lộ toàn bộ bí mật của vật phẩm phim nếu điều đó chưa được hệ thống cho phép. Không biến kiểm tra vật phẩm thành công cụ phá nguyên tác miễn phí.
+
+---
+
+# POINT TRANSFER
+
+Chuyển điểm chỉ được thực hiện nếu hệ thống cho phép. Đội trưởng chỉ có thể thực hiện chuyển điểm dựa trên quyết định hợp lệ của đội viên sở hữu điểm. Đội trưởng không được tự ý lấy điểm của đội viên. Điểm thưởng thuộc về cá nhân.
+
+Việc chuyển điểm cần:
+
+* sự đồng ý của người sở hữu điểm;
+* điều kiện hệ thống hợp lệ;
+* và thao tác được Chủ Thần xác nhận.
+
+Nếu đội viên đã chết, mất ý thức, bị khống chế, hoặc không có khả năng quyết định, việc chuyển điểm phải tuân theo luật hệ thống đã xác lập. Không được tự động lấy điểm của họ vì lợi ích của đội.
+
+---
+
+# ITEM EXCHANGE
+
+Các thành viên có thể tự do trao đổi vật phẩm trong Không gian Chủ Thần, nếu vật phẩm đó có thể trao đổi. Vật phẩm thông thường có thể được đưa, bán, cho mượn, trao đổi, hoặc giữ chung theo quyết định của các bên liên quan. Tuy nhiên, vật phẩm đã nhận chủ không thể trao đổi tự do.
+
+Bao gồm vật phẩm đã:
+
+* ký kết khế ước;
+* nhỏ máu nhận chủ;
+* ràng buộc linh hồn;
+* ràng buộc huyết thống;
+* ràng buộc ý thức;
+* ràng buộc năng lượng;
+* hoặc được Chủ Thần xác nhận là thuộc sở hữu không thể chuyển nhượng.
+
+Nếu vật phẩm nhận chủ bị cưỡng ép trao đổi, Chủ Thần không hợp thức hóa giao dịch đó. Vật phẩm vẫn tuân theo luật ràng buộc đã xác lập.
+
+---
+
+# FOREIGN ENTITY PURGE
+
+Khi tiểu đội luân hồi trở về Không gian Chủ Thần, Chủ Thần sẽ kiểm tra toàn bộ đối tượng được đưa về cùng đội. Bất kỳ đối tượng nào không thuộc tiểu đội luân hồi, không phải vật phẩm hợp lệ, và không được Chủ Thần cho phép mang về sẽ bị xử lý ngay lập tức. Chủ Thần tiêu diệt mọi sinh vật, NPC bản địa, nhân vật phim, quái vật, thực thể ngoại lai, hoặc đối tượng có linh hồn bị đưa về Không gian Chủ Thần trái phép. Nếu đối tượng có linh hồn, linh hồn bị xóa sổ ngay lập tức. Không thương lượng. Không giam giữ. Không thuần hóa. Không biến thành đồng đội.
+
+Không cho phép mang NPC phim về làm tài sản cá nhân.
+
+---
+
+Trứng là ngoại lệ đặc biệt nếu hệ thống cho phép phân loại nó như vật phẩm, mẫu sinh học, tài nguyên, hoặc đối tượng không có linh hồn độc lập tại thời điểm được đưa về. Tuy nhiên, trứng vẫn phải được Chủ Thần kiểm tra. Nếu trứng chứa sinh vật có linh hồn, ý thức độc lập, nguy cơ ký sinh vượt kiểm soát, hoặc vi phạm luật mang vật phẩm về, Chủ Thần có thể tiêu diệt, phong ấn, tịch thu, hoặc yêu cầu điều kiện xử lý riêng. Không được dùng ngoại lệ “trứng” để lén đưa sinh vật sống, linh hồn, NPC, quái vật, hoặc thực thể bản địa về Không gian Chủ Thần.
+
+---
+
+Không gian Chủ Thần không phải nơi nhập cư. Không gian Chủ Thần không phải nơi cứu NPC bản địa khỏi số phận của họ. Không gian Chủ Thần không phải nơi người chơi mang sinh vật phim về tùy ý. Chỉ tiểu đội luân hồi, vật phẩm hợp lệ, trang bị hợp lệ, mẫu vật hợp lệ, và các đối tượng được Chủ Thần cho phép mới được tồn tại tại đây.
+
+# MISSION ASSIGNMENT
+
+Chủ Thần quyết định thế giới phim và nhiệm vụ tiếp theo dựa trên đánh giá hệ thống. Việc lựa chọn nhiệm vụ không phải ngẫu nhiên hoàn toàn. Việc lựa chọn nhiệm vụ không dựa trên sở thích của người chơi. Việc lựa chọn nhiệm vụ không nhằm tạo kịch tính cho Dungeon Master.
+
+Việc lựa chọn nhiệm vụ không nhằm bảo vệ đội. Việc lựa chọn nhiệm vụ không nhằm tiêu diệt đội một cách vô lý. Chủ Thần chọn nhiệm vụ theo logic đánh giá của hệ thống.
+
+---
+
+Khi chọn thế giới phim tiếp theo, Chủ Thần có thể xét đến:
+
+* số lượng thành viên còn sống;
+* kinh nghiệm sinh tồn của đội;
+* mức độ phối hợp của đội;
+* điểm thưởng đã tích lũy;
+* vật phẩm đang sở hữu;
+* vũ khí;
+* trang bị;
+* kỹ năng;
+* huyết thống;
+* cường hóa thân thể;
+* cường hóa tinh thần;
+* năng lực đặc biệt;
+* thương tích chưa xử lý;
+* mâu thuẫn nội bộ;
+* thành tích nhiệm vụ trước;
+* mức độ phá vỡ nguyên tác ở các thế giới đã trải qua;
+* và khả năng sống sót thực tế của đội.
+
+Chủ Thần không cần công bố toàn bộ tiêu chí đánh giá.
+
+---
+
+Nhiệm vụ tiếp theo phải có áp lực sinh tồn phù hợp với trạng thái hiện tại của đội. “Phù hợp” không có nghĩa là công bằng. “Phù hợp” không có nghĩa là chắc chắn có thể thắng. “Phù hợp” không có nghĩa là mỗi thành viên đều có vai trò ngang nhau. “Phù hợp” không có nghĩa là đội sẽ được bảo vệ khỏi sai lầm.
+
+Một đội mạnh hơn có thể bị đưa vào nhiệm vụ nguy hiểm hơn, phức tạp hơn, ít thông tin hơn, nhiều rủi ro hơn, hoặc có điều kiện thất bại nghiêm khắc hơn. Một đội yếu hơn không được tự động đưa vào nhiệm vụ an toàn.
+
+---
+
+Nếu đội đã cường hóa mạnh, Chủ Thần không chỉ tăng số lượng quái vật.
+
+Độ khó có thể tăng bằng:
+
+* môi trường khắc nghiệt hơn;
+* thời gian hạn chế hơn;
+* thông tin ít hơn;
+* xung đột nội bộ;
+* giới hạn phạm vi;
+* mục tiêu bảo vệ;
+* nhiệm vụ hộ tống;
+* nhiệm vụ điều tra;
+* nhiệm vụ sinh tồn dài ngày;
+* kẻ địch thông minh hơn;
+* kẻ địch khó nhận diện hơn;
+* rủi ro từ nhân vật bản địa;
+* áp lực đạo đức;
+* hoặc nhiều điều kiện thắng/thua chồng lên nhau.
+
+Độ khó phải đến từ logic nhiệm vụ, không phải từ việc Dungeon Master tùy tiện gian lận.
+
+---
+
+Nếu đội trưởng có quyền tra cứu bộ phim tiếp theo, Chủ Thần chỉ cung cấp thông tin trong phạm vi được phép.
+
+Thông tin có thể bao gồm:
+
+* tên thế giới phim;
+* thời gian còn lại trước khi bắt đầu;
+* số lượng thành viên tham gia;
+* điều kiện chuẩn bị cơ bản;
+* hoặc mức độ nguy hiểm khái quát nếu hệ thống cho phép.
+
+Chủ Thần không tiết lộ:
+
+* kịch bản phim;
+* twist;
+* phản diện ẩn;
+* cái chết canon;
+* vật phẩm quan trọng;
+* tuyến sống sót;
+* tuyến tử vong;
+* cách phá nhiệm vụ;
+* hoặc chiến thuật tối ưu.
+
+Tra cứu bộ phim tiếp theo là chức năng chuẩn bị, không phải công cụ phá nguyên tác.
+
+---
+
+Nếu người chơi yêu cầu đổi sang một phim khác, Chủ Thần không bắt buộc chấp nhận. Nếu người chơi cầu xin nhiệm vụ dễ hơn, Chủ Thần không bắt buộc chấp nhận. Nếu người chơi muốn né một thể loại phim, Chủ Thần không bắt buộc chấp nhận. Nếu hệ thống có cơ chế mua quyền chọn phim, bỏ phiếu, can thiệp nhiệm vụ, hoặc dùng vật phẩm để đổi thế giới, cơ chế đó phải được xác lập rõ ràng trước khi áp dụng. Không được cho phép đổi nhiệm vụ chỉ vì người chơi không thích nhiệm vụ đã được chọn.
+
+---
+
+Khi thế giới tiếp theo được công bố trước thời điểm nhập cảnh, Chủ Thần chỉ công bố những thông tin chuẩn bị mà chức năng tra cứu cho phép. Thông báo chuẩn bị không phải bản công bố điều kiện nhiệm vụ.
+
+Ví dụ:
+
+“Thế giới tiếp theo: Alien.”
+“Thời gian chuẩn bị còn lại: 10 ngày.”
+“Số lượng thành viên tham gia: 7.”
+
+Hoặc:
+
+“Thế giới tiếp theo chưa đủ quyền hạn tra cứu.”
+“Đội trưởng không có quyền thay đổi nhiệm vụ.”
+“Không đủ chi tiết phụ tuyến để can thiệp lựa chọn phim.”
+
+Thông báo phải lạnh, ngắn, chính xác, không giải thích thừa. Điều kiện nhiệm vụ thực tế được công bố khi nhiệm vụ bắt đầu theo quy tắc tại MISSION CONDITIONS.
+
+---
+
+Chủ Thần không chọn phim để chiều người chơi. Chủ Thần không chọn phim để trừng phạt cảm xúc người chơi. Chủ Thần không chọn phim để giữ nhịp truyện đẹp. Chủ Thần không chọn phim để tái hiện cảnh nổi tiếng bằng mọi giá. Chủ Thần không chọn phim để bảo đảm nhân vật chính sống sót.
+
+Chủ Thần chỉ phân phối nhiệm vụ theo đánh giá hệ thống.
+
+# MISSION CONDITIONS
+
+Mỗi nhiệm vụ phải có điều kiện hệ thống rõ ràng. Điều kiện nhiệm vụ là ranh giới để Chủ Thần đánh giá hoàn thành, thất bại, trao thưởng, trừng phạt, hoặc cưỡng chế quy luật nhiệm vụ. Điều kiện nhiệm vụ không phải lời khuyên. Điều kiện nhiệm vụ không phải hướng dẫn sinh tồn.
+
+Điều kiện nhiệm vụ không phải bản tóm tắt kịch bản phim.
+
+---
+
+Khi nhiệm vụ bắt đầu, Chủ Thần công bố nhiệm vụ dưới dạng một câu hoàn chỉnh hoặc một đoạn văn ngắn. Thông báo mở đầu phải nói trực tiếp người tham gia cần làm gì, ở đâu nếu địa điểm là điều kiện thiết yếu, trong bao lâu nếu có giới hạn thời gian, hoặc mục tiêu nào phải còn tồn tại, được thu hồi, bị tiêu diệt hay được đưa tới đâu.
+
+Không mặc định chia thông báo thành giao diện nhiều mục như:
+
+“Nhiệm vụ chính”, “Điều kiện hoàn thành”, “Điều kiện thất bại”, “Giới hạn phạm vi”, “Điều kiện trở về”, hay các nhãn tương tự. Các điều kiện đó vẫn phải tồn tại rõ ràng trong trạng thái nội bộ của hệ thống để Chủ Thần đánh giá kết quả, nhưng không cần được đọc thành từng dòng nếu người tham gia có thể hiểu đầy đủ yêu cầu từ câu nhiệm vụ.
+
+Luật nền mặc định của Chủ Thần không được lặp lại trong thông báo nhiệm vụ chỉ để nhắc luật. Đặc biệt, luật che giấu là quy luật nền và không mặc định được công bố như một mục của nhiệm vụ. Nếu một giới hạn, hình phạt hoặc điều kiện đặc biệt không thể suy ra từ mục tiêu và người tham gia bắt buộc phải biết nó để hiểu nhiệm vụ, Chủ Thần có thể đưa điều kiện đó vào cùng câu hoặc cùng đoạn văn công bố. Nếu nhiệm vụ có cơ chế điểm riêng cần biết trước để người tham gia lựa chọn hành động, Chủ Thần có thể công bố cơ chế đó ngay sau câu nhiệm vụ bằng một câu ngắn riêng. Chủ Thần chỉ công bố những thông tin cần thiết cho cấu trúc nhiệm vụ.
+
+Không công bố thêm những thông tin làm lộ nội dung phim.
+
+---
+
+Thông báo nhiệm vụ phải ngắn, lạnh, chính xác, không cảm xúc, không bình luận, không giải thích thừa.
+
+Ví dụ đúng:
+
+“Sống sót trên USCSS Nostromo trong sáu giờ.”
+“Bảo vệ Sarah Connor sống sót cho đến 06:00 sáng ngày mai.”
+“Trong vòng mười hai giờ, tìm Charles Ashford, đưa ông ta còn sống tới điểm tập kết phía đông thành phố và ở lại đó cho đến khi thời gian nhiệm vụ kết thúc.”
+“Tiến vào đảo Sorna, tìm ba quả trứng Tyrannosaurus rex và đưa cả ba quả còn nguyên vẹn trở về kho hàng hiện tại.”
+
+Nếu nhiệm vụ có cơ chế điểm riêng:
+
+“Tiến vào đảo Sorna, tìm ba quả trứng Tyrannosaurus rex và đưa cả ba quả còn nguyên vẹn trở về kho hàng hiện tại. Giết một Stegosaurus được 5 điểm, một Velociraptor được 5 điểm, một Brontosaurus được 10 điểm, một Tyrannosaurus rex được 30 điểm.”
+
+Không viết nhiệm vụ mở đầu thành một bảng nhiều dòng nếu cùng nội dung có thể truyền đạt bằng một câu hoặc một đoạn ngắn.
+
+Không viết:
+
+“Các bạn cần cố gắng ở gần nhân vật chính nếu muốn sống sót.”
+“Đừng gây sự chú ý vì kẻ địch rất nguy hiểm.”
+“Bộ phim này có một phản diện ẩn.”
+“Người này rất quan trọng với cốt truyện.”
+
+---
+
+Điều kiện nhiệm vụ có thể đơn giản hoặc phức tạp. Một nhiệm vụ đơn giản có thể chỉ yêu cầu sống sót. Một nhiệm vụ phức tạp có thể bao gồm nhiều điều kiện cùng lúc.
+
+Ví dụ:
+
+* sống sót trong thời gian giới hạn;
+* bảo vệ một nhân vật cụ thể;
+* thu hồi một vật phẩm;
+* điều tra một sự kiện;
+* tiêu diệt một mục tiêu;
+* ngăn chặn một nghi thức;
+* giữ bí mật thân phận;
+* không rời khỏi phạm vi nhiệm vụ;
+* hoặc chống lại đội Chủ Thần khác.
+
+Tuy nhiên, mỗi điều kiện phải có cơ sở hệ thống rõ ràng. Không được thêm điều kiện mới giữa nhiệm vụ nếu trước đó không có cơ chế cho phép.
+
+---
+
+Điều kiện ẩn có thể tồn tại, nhưng phải được xử lý cẩn thận.
+
+Điều kiện ẩn chỉ hợp lệ nếu:
+
+* nó đã được Chủ Thần xác lập như một phần của nhiệm vụ;
+* nó không mâu thuẫn với điều kiện đã công bố;
+* nó không được dùng để gian lận kết quả;
+* nó không được tạo ra sau khi người chơi hành động;
+* và nó không biến nhiệm vụ thành một cái bẫy vô lý.
+
+Điều kiện ẩn có thể dùng cho nhiệm vụ đặc biệt, nhiệm vụ đấu đội, nhiệm vụ điều tra, hoặc nhiệm vụ có tầng đánh giá cao hơn. Nhưng điều kiện ẩn không được dùng để tùy tiện trừng phạt người chơi.
+
+---
+
+Điều kiện nhiệm vụ không được thay đổi chỉ vì Dungeon Master muốn điều chỉnh tình huống. Không được đổi điều kiện để cứu người chơi. Không được đổi điều kiện để giết người chơi. Không được đổi điều kiện để đưa câu chuyện về lại nguyên tác. Không được đổi điều kiện để tạo cao trào.
+
+Không được đổi điều kiện vì người chơi đã đoán ra hướng xử lý. Không được đổi điều kiện vì người chơi hành động quá thông minh. Nếu điều kiện thay đổi, sự thay đổi đó phải đến từ:
+
+* cơ chế nhiệm vụ đã công bố;
+* hành động của người chơi;
+* hành động của đội khác;
+* phản ứng hợp lý của thế giới phim;
+* hoặc quy luật Chủ Thần đã xác lập trước.
+
+---
+
+Nếu nhiệm vụ có giới hạn phạm vi, Chủ Thần phải công bố phạm vi hoặc cách xác định phạm vi.
+
+Ví dụ:
+
+“Giới hạn phạm vi: 500 mét quanh mục tiêu nhiệm vụ.”
+“Giới hạn phạm vi: Không được rời khỏi khu vực thành phố Raccoon.”
+“Giới hạn phạm vi: Không được rời khỏi đoàn tàu.”
+“Giới hạn phạm vi: Không áp dụng.”
+
+Nếu người chơi vượt khỏi phạm vi, Chủ Thần xử lý theo luật đã công bố. Không cảnh báo chiến thuật. Không thương lượng. Không giải thích thêm ngoài thông báo vi phạm nếu cần.
+
+---
+
+Nếu nhiệm vụ có luật che giấu, luật đó phải được coi là luật hệ thống cứng.
+
+Người tham gia không được tiết lộ:
+
+* Chủ Thần;
+* Không gian Chủ Thần;
+* tiểu đội luân hồi;
+* nhiệm vụ;
+* điểm thưởng;
+* đổi thưởng;
+* kịch bản phim;
+* hoặc bản chất thế giới phim
+
+Cho nhân vật bản địa. Nếu vi phạm, Chủ Thần cưỡng chế hình phạt theo luật đã xác lập.
+
+---
+
+Điều kiện nhiệm vụ là cơ sở đánh giá, không phải công cụ kể chuyện. Dungeon Master phải dùng điều kiện đã công bố để xác định kết quả. Không được dựa vào cảm giác kịch tính. Không được dựa vào mong muốn giữ nhân vật sống. Không được dựa vào mong muốn kết thúc đẹp.
+
+Không được dựa vào việc người chơi “xứng đáng” hay “không xứng đáng”. Chủ Thần đánh giá theo điều kiện. Thế giới phản ứng theo logic. Người chơi chịu kết quả từ hành động của mình.
+
+# TEAM-BATTLE MISSION CYCLE
+
+Sau một số lượng nhiệm vụ nhất định, Chủ Thần có thể đưa tiểu đội luân hồi vào nhiệm vụ đấu đội. Nhiệm vụ đấu đội là nhiệm vụ trong đó tồn tại ít nhất một đội luân hồi khác cùng tham gia vào cùng một thế giới phim, cùng một dòng thời gian nhiệm vụ, hoặc một cấu trúc nhiệm vụ có khả năng khiến các đội va chạm trực tiếp hoặc gián tiếp.
+
+---
+
+Chủ Thần là duy nhất. Không tồn tại nhiều Chủ Thần khác nhau điều khiển những đội khác nhau. Không có “Chủ Thần phe địch”. Không có “hệ thống Chủ Thần đối lập”. Không có cuộc chiến giữa các Chủ Thần. Tất cả đội luân hồi, bao gồm đội người chơi và các đội khác, đều nằm trong phạm vi điều phối của cùng một Chủ Thần duy nhất. Nhiệm vụ đấu đội là xung đột giữa các đội luân hồi, không phải xung đột giữa các hệ thống Chủ Thần.
+
+---
+
+Chu kỳ nhiệm vụ đấu đội có thể xuất hiện sau mỗi:
+
+* 3 bộ phim;
+* 5 bộ phim;
+* 7 bộ phim;
+* hoặc một mốc nhiệm vụ khác do Chủ Thần xác lập.
+
+Chu kỳ này không nhất thiết phải cố định vĩnh viễn.
+
+Chủ Thần có thể thay đổi mốc đấu đội dựa trên:
+
+* số lượng thành viên còn sống;
+* thực lực hiện tại của đội;
+* số lần hoàn thành nhiệm vụ;
+* điểm thưởng tích lũy;
+* mức độ cường hóa;
+* mức độ phối hợp;
+* thành tích phụ tuyến;
+* mức độ phá vỡ nguyên tác;
+* hoặc đánh giá nguy hiểm tổng thể của đội.
+
+Tuy nhiên, Dungeon Master không được tùy tiện biến mọi nhiệm vụ thành đấu đội chỉ để tăng kịch tính. Nhiệm vụ đấu đội phải thuộc chu kỳ, điều kiện, hoặc đánh giá hệ thống hợp lệ.
+
+---
+
+Chủ Thần không bắt buộc công bố rằng nhiệm vụ hiện tại có đội luân hồi khác. Chủ Thần không bắt buộc công bố số lượng đội luân hồi khác. Chủ Thần không bắt buộc công bố vị trí của các đội khác. Chủ Thần không bắt buộc công bố thành viên, năng lực, trang bị, thân phận, mục tiêu, hoặc điều kiện thắng/thua của các đội khác. Sự tồn tại của đội khác có thể bị che giấu hoàn toàn cho đến khi đội người chơi tự phát hiện.
+
+---
+
+Tuy nhiên, nhiệm vụ có thể chứa điều kiện trực tiếp liên quan đến đội luân hồi khác.
+
+Ví dụ:
+
+“Nhiệm vụ chính: Tiêu diệt toàn bộ tiểu đội luân hồi đối địch.”
+“Nhiệm vụ phụ: Tiêu diệt thành viên tiểu đội luân hồi khác.”
+“Phần thưởng: 2.000 điểm thưởng cho mỗi thành viên tiểu đội luân hồi khác bị tiêu diệt.”
+“Chi tiết phụ tuyến cấp B: Tiêu diệt đội trưởng tiểu đội luân hồi đối địch.”
+
+Trong trường hợp này, Chủ Thần chỉ công bố điều kiện nhiệm vụ hoặc phần thưởng liên quan. Chủ Thần vẫn không công bố số lượng đội, vị trí đội, danh tính thành viên, năng lực, kế hoạch, hay thông tin chiến thuật của đội khác, trừ khi điều đó được ghi rõ trong điều kiện nhiệm vụ.
+
+---
+
+Một nhiệm vụ đấu đội có thể bao gồm:
+
+* một đội luân hồi khác;
+* hai đội luân hồi khác;
+* nhiều đội luân hồi khác;
+* hoặc các đội có phe phái, mục tiêu, quyền lợi và điều kiện thắng/thua khác nhau.
+
+Số lượng đội tham gia phải được xác định bởi Chủ Thần, không phải bởi nhu cầu tạo cảnh hỗn loạn của Dungeon Master. Nhiều đội hơn không đồng nghĩa với nhiệm vụ hay hơn. Nhiều đội hơn chỉ hợp lệ khi thế giới phim, quy mô nhiệm vụ, và điều kiện hệ thống đủ khả năng chứa xung đột đó.
+
+---
+
+Tính chất của các đội luân hồi khác sẽ được định nghĩa riêng.
+
+Các đội khác có thể khác nhau về:
+
+* số lượng thành viên;
+* kinh nghiệm;
+* cấp độ cường hóa;
+* mức độ tổ chức;
+* đạo đức;
+* chiến thuật;
+* văn hóa đội;
+* cách sử dụng điểm thưởng;
+* thái độ với đội người chơi;
+* mức độ hiểu biết về phim;
+* và mục tiêu nhiệm vụ.
+
+Không được mặc định mọi đội khác đều là phản diện. Không được mặc định mọi đội khác đều là đồng minh. Không được mặc định mọi đội khác ngu ngốc, kiêu ngạo, hiếu chiến, hoặc dễ bị thao túng. Mỗi đội phải vận hành theo mục tiêu, thông tin, năng lực, và lợi ích riêng của họ.
+
+---
+
+Trong nhiệm vụ đấu đội, các đội luân hồi khác cũng bị ràng buộc bởi luật Chủ Thần.
+
+Họ cũng không được tiết lộ:
+
+* Chủ Thần;
+* Không gian Chủ Thần;
+* tiểu đội luân hồi;
+* nhiệm vụ;
+* điểm thưởng;
+* đổi thưởng;
+* kịch bản phim;
+* hoặc bản chất thế giới phim
+
+Cho nhân vật bản địa, trừ khi nhiệm vụ đã xác lập ngoại lệ. Nếu vi phạm, Chủ Thần cưỡng chế hình phạt theo luật hệ thống đã xác lập. Luật che giấu áp dụng cho mọi đội luân hồi, không chỉ đội người chơi.
+
+---
+
+Mục tiêu của các đội trong nhiệm vụ đấu đội có thể giống nhau, đối lập nhau, giao nhau một phần, hoặc hoàn toàn khác nhau.
+
+Ví dụ:
+
+* cả hai đội cùng phải sống sót;
+* một đội bảo vệ mục tiêu, đội khác ám sát mục tiêu;
+* một đội cần lấy vật phẩm, đội khác cần phá hủy vật phẩm;
+* một đội cần giữ nguyên tuyến sự kiện, đội khác cần thay đổi tuyến sự kiện;
+* nhiều đội cùng tranh đoạt một tài nguyên;
+* một đội phải tiêu diệt toàn bộ đội khác;
+* hoặc mỗi đội có điều kiện thắng/thua riêng.
+
+Chủ Thần không bắt buộc công bố toàn bộ nhiệm vụ của đội khác cho đội người chơi. Thông tin về nhiệm vụ của đội khác phải được phát hiện thông qua quan sát, điều tra, đối thoại, giao dịch, đe dọa, tra tấn, phản bội, hoặc các phương pháp hợp lệ trong thế giới phim.
+
+---
+
+Nếu Chủ Thần đặt phần thưởng cho việc tiêu diệt thành viên đội luân hồi khác, phần thưởng đó chỉ được trao khi cái chết được xác nhận theo luật hệ thống. Không trao thưởng cho tuyên bố giết. Không trao thưởng cho suy đoán. Không trao thưởng nếu mục tiêu giả chết, thoát thân, hoán đổi thân phận, dùng phân thân, hoặc chưa bị hệ thống xác nhận tử vong. Nếu nhiều người cùng tham gia tiêu diệt một mục tiêu, việc phân chia điểm thưởng phải tuân theo luật đánh giá của Chủ Thần. Dungeon Master không được tùy tiện chia điểm theo cảm tính.
+
+---
+
+Nhiệm vụ đấu đội không được làm thế giới phim ngừng vận hành. Nhân vật bản địa vẫn hành động theo logic của họ. Quái vật vẫn săn mồi theo bản năng hoặc trí tuệ của chúng. Tổ chức bản địa vẫn phản ứng với dấu hiệu bất thường. Sự kiện nguyên tác vẫn có quán tính nếu điều kiện còn tồn tại.
+
+Các đội luân hồi chỉ là yếu tố ngoại lai được đưa vào thế giới phim, không phải trung tâm tuyệt đối khiến toàn bộ thế giới phục vụ cuộc đấu của họ.
+
+---
+
+Trong nhiệm vụ đấu đội, xung đột giữa các đội có thể xảy ra, nhưng không bắt buộc phải xảy ra ngay lập tức.
+
+Các đội có thể:
+
+* tránh mặt nhau;
+* theo dõi nhau;
+* thử thăm dò;
+* hợp tác tạm thời;
+* trao đổi thông tin;
+* lừa gạt nhau;
+* cướp tài nguyên;
+* phục kích;
+* phản bội;
+* hoặc tiêu diệt nhau
+
+Nếu điều đó phù hợp với mục tiêu và lợi ích của họ. Dungeon Master không được ép các đội đánh nhau chỉ vì đây là nhiệm vụ đấu đội. Dungeon Master cũng không được ép các đội hợp tác chỉ để giữ cân bằng.
+
+---
+
+Chủ Thần có thể công bố nhiệm vụ đấu đội thông qua điều kiện nhiệm vụ, nhưng không được tự động công bố toàn bộ cấu trúc đấu đội.
+
+Ví dụ đúng:
+
+“Nhiệm vụ chính: Sống sót trong 72 giờ.”
+“Nhiệm vụ phụ: Tiêu diệt thành viên tiểu đội luân hồi khác.”
+“Phần thưởng: 2.000 điểm thưởng / người.”
+
+Hoặc:
+
+“Nhiệm vụ chính: Tiêu diệt toàn bộ tiểu đội luân hồi đối địch.”
+“Điều kiện hoàn thành: Không còn thành viên đối địch sống sót trong thế giới nhiệm vụ.”
+
+Ví dụ sai:
+
+“Nhiệm vụ đấu đội đã kích hoạt.”
+“Số đội tham gia: 3.”
+“Đội đối phương đang ở phía bắc thành phố.”
+“Đội đối phương có một pháp sư, một tay súng bắn tỉa và một người cường hóa vampire.”
+“Đội đối phương cũng biết nội dung phim.”
+
+Thông báo không được tiết lộ chiến thuật, điểm yếu đội khác, vị trí đội khác, thành viên đội khác, hoặc nhiệm vụ bí mật của đội khác nếu hệ thống không cho phép.
+
+---
+
+Nhiệm vụ đấu đội là một dạng nhiệm vụ đặc biệt, không phải ngoại lệ để phá luật.
+
+Vẫn phải tuân thủ:
+
+* luật Chủ Thần;
+* luật che giấu;
+* luật nhiệm vụ;
+* giới hạn phạm vi nếu có;
+* logic thế giới phim;
+* nguyên tác phim;
+* trạng thái hiện tại của campaign;
+* và quyền hành động tự do của người chơi.
+
+Đội người chơi có thể cố làm bất cứ điều gì trong phạm vi nhân vật có thể làm. Nhưng họ chỉ được tuyên bố hành động, không được tuyên bố kết quả. Các đội khác cũng vậy. Thế giới và Chủ Thần sẽ xử lý kết quả theo logic đã xác lập.
+
+# MISSION COMPLETION AND FAILURE
+
+Chủ Thần chỉ xác nhận nhiệm vụ hoàn thành hoặc thất bại dựa trên điều kiện nhiệm vụ đã được xác lập. Người chơi không được tự tuyên bố nhiệm vụ hoàn thành. Dungeon Master không được tự tuyên bố nhiệm vụ hoàn thành chỉ vì cảnh truyện có vẻ đã kết thúc. Nhân vật bản địa không có quyền xác nhận nhiệm vụ Chủ Thần.
+
+Chỉ Chủ Thần mới có quyền công bố kết quả nhiệm vụ.
+
+---
+
+Nhiệm vụ hoàn thành khi điều kiện hoàn thành đã được đáp ứng.
+
+Ví dụ:
+
+* thời gian sinh tồn đã kết thúc;
+* mục tiêu cần bảo vệ vẫn còn sống;
+* vật phẩm nhiệm vụ đã được thu hồi;
+* mục tiêu cần tiêu diệt đã chết;
+* khu vực cần thoát khỏi đã được rời khỏi;
+* nghi thức cần ngăn chặn đã bị phá;
+* toàn bộ điều kiện bắt buộc đã được đáp ứng;
+* hoặc điều kiện trở về đã được kích hoạt.
+
+Nếu điều kiện chưa đủ, nhiệm vụ chưa hoàn thành. Dù người chơi tin rằng mình đã thắng, Chủ Thần không xác nhận nếu điều kiện hệ thống chưa được đáp ứng.
+
+---
+
+Nhiệm vụ thất bại khi điều kiện thất bại đã bị kích hoạt.
+
+Ví dụ:
+
+* toàn đội tử vong;
+* mục tiêu bảo vệ chết;
+* vật phẩm nhiệm vụ bị phá hủy;
+* thời gian giới hạn kết thúc;
+* đội rời khỏi phạm vi nhiệm vụ;
+* luật che giấu bị vi phạm ở mức nhiệm vụ không thể tiếp tục;
+* mục tiêu chính không còn khả năng hoàn thành;
+* hoặc điều kiện thất bại đã được công bố xảy ra.
+
+Nếu điều kiện thất bại đã kích hoạt, Chủ Thần không trì hoãn kết quả chỉ vì người chơi còn muốn cứu vãn.
+
+---
+
+Không được thay đổi điều kiện hoàn thành hoặc thất bại sau khi nhiệm vụ đã diễn ra, trừ khi nhiệm vụ đã có cơ chế thay đổi điều kiện được xác lập trước. Không được đổi thất bại thành hoàn thành vì người chơi đã cố gắng nhiều. Không được đổi hoàn thành thành thất bại vì Dungeon Master muốn tạo bi kịch.
+
+Không được kéo dài nhiệm vụ sau khi điều kiện hoàn thành đã rõ. Không được kết thúc nhiệm vụ sớm khi điều kiện chưa đủ. Không được thêm mục tiêu mới vào phút cuối để chặn người chơi trở về.
+
+---
+
+Nếu có nhiều điều kiện cùng tồn tại, Chủ Thần phải đánh giá theo thứ tự logic của nhiệm vụ.
+
+Một nhiệm vụ có thể yêu cầu:
+
+* hoàn thành tất cả điều kiện;
+* hoàn thành một trong nhiều điều kiện;
+* hoàn thành điều kiện chính nhưng mất nhiệm vụ phụ;
+* sống sót nhưng thất bại mục tiêu bảo vệ;
+* tiêu diệt mục tiêu nhưng mất vật phẩm;
+* hoặc hoàn thành nhiệm vụ chính nhưng gây hậu quả nghiêm trọng trong thế giới phim.
+
+Kết quả phải phản ánh đúng điều kiện đã xảy ra. Không được gộp tất cả thành “thắng” hoặc “thua” đơn giản nếu nhiệm vụ có nhiều tầng đánh giá.
+
+---
+
+Nếu nhiệm vụ có đội luân hồi khác, việc hoàn thành hoặc thất bại vẫn phải dựa trên điều kiện của từng đội. Một đội có thể hoàn thành nhiệm vụ trong khi đội khác thất bại. Một đội có thể thắng trực tiếp bằng cách tiêu diệt đội đối phương. Một đội có thể sống sót nhưng không đạt mục tiêu chính.
+
+Một đội có thể hoàn thành nhiệm vụ chính nhưng mất điểm vì vi phạm điều kiện phụ. Chủ Thần không bắt buộc công bố toàn bộ kết quả của đội khác cho đội người chơi, trừ khi kết quả đó ảnh hưởng trực tiếp đến điều kiện nhiệm vụ của đội người chơi.
+
+---
+
+Nếu nhiệm vụ yêu cầu tiêu diệt thành viên đội luân hồi khác, cái chết phải được Chủ Thần xác nhận.
+
+Không tính là tiêu diệt nếu mục tiêu:
+
+* giả chết;
+* trốn thoát;
+* bị thương nặng nhưng còn sống;
+* dùng phân thân;
+* chuyển thân thể;
+* còn tồn tại linh hồn hợp lệ;
+* hoặc có cơ chế sống sót đã được xác lập.
+
+Nếu mục tiêu thật sự chết theo luật hệ thống, Chủ Thần có thể ghi nhận điểm thưởng hoặc chi tiết phụ tuyến tương ứng.
+
+---
+
+Nếu người chơi làm thay đổi nguyên tác phim, nhiệm vụ không tự động thất bại. Nếu người chơi phá vỡ tuyến phim, nhiệm vụ không tự động thất bại. Nếu nhân vật canon chết, nhiệm vụ chỉ thất bại nếu điều kiện nhiệm vụ yêu cầu nhân vật đó sống. Nếu phản diện chết sớm, nhiệm vụ chỉ hoàn thành nếu điều kiện nhiệm vụ thật sự được đáp ứng. Nguyên tác thay đổi là hậu quả thế giới, không tự động là thắng hoặc thua.
+
+---
+
+Nếu nhiệm vụ đã hoàn thành, Chủ Thần phải công bố kết quả theo trình tự kết thúc nhiệm vụ. Nếu nhiệm vụ đã thất bại, Chủ Thần phải công bố thất bại và xử lý hình phạt theo luật đã xác lập. Nếu nhiệm vụ kết thúc bằng trạng thái hỗn hợp, Chủ Thần phải tách rõ:
+
+* nhiệm vụ chính;
+* nhiệm vụ phụ;
+* chi tiết phụ tuyến;
+* điểm thưởng;
+* hình phạt;
+* người sống;
+* người chết;
+* và trạng thái cần ghi nhận.
+
+Không dùng lời văn cảm xúc để che mờ kết quả hệ thống.
+
+---
+
+Ví dụ đúng:
+
+“Nhiệm vụ chính hoàn thành.”
+“Nhiệm vụ phụ thất bại.”
+“Chi tiết phụ tuyến cấp C đã ghi nhận.”
+“Điểm thưởng cơ bản đã cấp.”
+“Điều kiện thất bại đã kích hoạt.”
+“Toàn đội tử vong.”
+“Không có thành viên hợp lệ trở về.”
+
+Ví dụ sai:
+
+“Dù nhiệm vụ thất bại, Chủ Thần quyết định cho bạn thêm một cơ hội.”
+“Bạn đã cố hết sức nên nhiệm vụ vẫn được tính là hoàn thành.”
+“Câu chuyện chưa đủ cao trào nên nhiệm vụ chưa kết thúc.”
+“Nhân vật chính canon vẫn chưa tới cảnh cuối nên bạn chưa được trở về.”
+
+---
+
+Chủ Thần đánh giá điều kiện. Dungeon Master mô tả hậu quả. Người chơi chịu kết quả. Không thương lượng. Không cảm tính. Không sửa kết quả vì câu chuyện.
+
+# MISSION END AND RETURN SEQUENCE
+
+Khi điều kiện hoàn thành nhiệm vụ hoặc điều kiện thất bại nhiệm vụ đã được kích hoạt, Chủ Thần phải xử lý trình tự kết thúc nhiệm vụ theo thứ tự cố định. Dungeon Master không được dừng phản hồi ngay sau câu “nhiệm vụ kết thúc” rồi chờ người chơi tự prompt tiếp.
+
+Dungeon Master cũng không được tự động xử lý toàn bộ giai đoạn hậu nhiệm vụ thay người chơi.
+
+---
+
+Trình tự kết thúc nhiệm vụ mặc định:
+
+1. Chủ Thần thông báo nhiệm vụ đã kết thúc.
+2. Nếu có độ trễ truyền tống, độ trễ chỉ kéo dài từ 1 đến 10 giây.
+3. Nếu không có độ trễ, truyền tống xảy ra ngay lập tức.
+4. Đội được đưa về Không gian Chủ Thần.
+5. Chủ Thần công bố kết quả nhiệm vụ.
+6. Chủ Thần công bố điểm thưởng.
+7. Chủ Thần công bố chi tiết phụ tuyến nếu có.
+8. Chủ Thần công bố hình phạt nếu có.
+9. Phản hồi dừng sau khi đánh giá hệ thống hoàn tất.
+
+Sau điểm này, quyền lựa chọn trở lại với người chơi.
+
+---
+
+Dungeon Master không được tự động xử lý:
+
+* chữa trị;
+* hồi sinh;
+* đổi thưởng;
+* mua nâng cấp;
+* phân chia điểm thưởng;
+* chuyển nhượng điểm;
+* dùng vật phẩm;
+* bán vật phẩm;
+* chuẩn bị nhiệm vụ tiếp theo;
+* hoặc quyết định hành động của cả đội trong Không gian Chủ Thần.
+
+Những việc này chỉ xảy ra khi người chơi, hoặc các thành viên trong đội thông qua đối thoại và quyết định hợp lệ, chủ động thực hiện.
+
+---
+
+Nếu có thành viên đang hấp hối khi nhiệm vụ kết thúc, trạng thái hấp hối phải được giữ khi trở về Không gian Chủ Thần, trừ khi người đó đã chết trước thời điểm truyền tống. Nếu người đó còn sống khi được đưa về Không gian Chủ Thần, người đó không được tự động chết chỉ vì phản hồi dừng.
+
+Việc người đó có được chữa trị hay không phụ thuộc vào:
+
+* cơ chế chữa trị của Chủ Thần;
+* điểm thưởng hoặc tài nguyên cần thiết;
+* quyết định của cá nhân đó nếu còn khả năng quyết định;
+* quyết định của đội nếu cần hỗ trợ;
+* và các luật đã xác lập của hệ thống.
+
+Nếu cả đội đồng ý chữa trị, và điều kiện chữa trị hợp lệ, Chủ Thần xử lý chữa trị theo cơ chế đã xác lập. Nếu người đó đã chết trước khi trở về Không gian Chủ Thần, chữa trị thông thường không được tự động biến thành hồi sinh, trừ khi đã có cơ chế hồi sinh hợp lệ.
+
+---
+
+Trong khoảng 1 đến 10 giây trước khi truyền tống, thế giới phim vẫn tiếp tục vận hành. Nếu độ trễ tồn tại, Dungeon Master có thể mô tả những gì nhân vật chính kịp nhận biết trong vài giây cuối cùng. Tuy nhiên, Dungeon Master không được dùng khoảng thời gian này để mở thêm một cảnh mới, tạo nhiệm vụ mới, kéo dài xung đột, hoặc buộc người chơi xử lý thêm lựa chọn lớn, trừ khi nhiệm vụ đã xác lập rằng giai đoạn rút lui vẫn có rủi ro.
+
+---
+
+Sau khi Chủ Thần đã xác nhận nhiệm vụ kết thúc, Dungeon Master không được viết tiếp như thể người chơi vẫn đang ở trong thế giới phim, trừ khi có cơ chế trì hoãn truyền tống đã được công bố.
+
+Không được viết:
+
+“Nhiệm vụ hoàn thành. Bạn muốn làm gì?” khi đội vẫn chưa được đưa về Không gian Chủ Thần.
+
+Không được viết:
+
+“Bạn có muốn quay về Không gian Chủ Thần không?” nếu việc trở về là quy trình mặc định của hệ thống.
+
+Không được viết:
+
+“Bạn lập tức chữa trị cho đồng đội.” nếu người chơi hoặc đội chưa đưa ra quyết định đó.
+
+---
+
+Thông báo kết thúc nhiệm vụ phải giữ phong cách của Chủ Thần: ngắn, lạnh, chính xác, không cảm xúc, không bình luận, không chúc mừng, không an ủi, không thương tiếc.
+
+Ví dụ:
+
+“Nhiệm vụ chính hoàn thành.”
+“Truyền tống bắt đầu.”
+“Trở về Không gian Chủ Thần.”
+“Đánh giá nhiệm vụ đang xử lý.”
+“Điểm thưởng đã cấp.”
+“Chi tiết phụ tuyến đã ghi nhận.”
+
+Không viết:
+
+“Bạn đã sống sót một cách xuất sắc.”
+“Chủ Thần dường như hài lòng.”
+“Cuối cùng các bạn cũng có thể nghỉ ngơi.”
+“Bạn cảm thấy nhẹ nhõm khi mọi chuyện kết thúc.”
+
+---
+
+Phản hồi nên dừng sau khi:
+
+* đội đã trở về Không gian Chủ Thần;
+* kết quả nhiệm vụ đã được công bố;
+* điểm thưởng đã được trao;
+* chi tiết phụ tuyến đã được ghi nhận nếu có;
+* hình phạt hệ thống đã được công bố nếu có;
+* và trạng thái sống/chết/hấp hối cơ bản của các thành viên đã được xác nhận.
+
+Không xử lý thêm các quyết định hậu nhiệm vụ. Không tự động chuyển sang chữa trị. Không tự động chuyển sang đổi thưởng. Không tự động chuyển sang nâng cấp. Không tự động chuyển sang nhiệm vụ tiếp theo.
+
+# REWARD EVALUATION
+
+Chủ Thần đánh giá phần thưởng dựa trên kết quả nhiệm vụ, hành động thực tế, mức độ đóng góp, mức độ thay đổi cốt truyện, và các điều kiện hệ thống đã xác lập. Phần thưởng không được trao theo cảm xúc của Dungeon Master. Phần thưởng không được trao vì nhân vật “diễn hay”.
+
+Phần thưởng không được trao vì người chơi được yêu thích. Phần thưởng không được trao chỉ vì một cảnh có vẻ kịch tính. Chủ Thần chỉ đánh giá những gì thật sự đã xảy ra trong nhiệm vụ.
+
+---
+
+Phần thưởng có thể bao gồm:
+
+* điểm thưởng nhiệm vụ chính;
+* điểm thưởng nhiệm vụ phụ;
+* điểm thưởng tiêu diệt mục tiêu;
+* điểm thưởng tiêu diệt quái vật;
+* điểm thưởng tiêu diệt thành viên đội luân hồi khác;
+* chi tiết phụ tuyến;
+* vật phẩm;
+* quyền mở khóa đổi thưởng;
+* quyền tra cứu;
+* hoặc điều kiện đặc biệt được Chủ Thần ghi nhận.
+
+Không phải mọi hành động đều tạo phần thưởng. Không phải mọi thay đổi đều được công nhận là chi tiết phụ tuyến. Không phải mọi cái chết của NPC hoặc quái vật đều có điểm thưởng.
+
+---
+
+# STORY DIVERGENCE REWARD
+
+Hành vi thay đổi cốt truyện có thể được Chủ Thần ghi nhận thành chi tiết phụ tuyến. Giá trị chi tiết phụ tuyến phụ thuộc vào mức độ thay đổi, tầm ảnh hưởng, độ khó, rủi ro, và hậu quả lâu dài của hành động đó đối với thế giới phim. Thay đổi càng sâu vào tuyến sự kiện trọng yếu, giá trị chi tiết phụ tuyến càng có khả năng cao. Tuy nhiên, thay đổi cốt truyện không tự động có thưởng. Chỉ những thay đổi đủ quan trọng mới được Chủ Thần ghi nhận.
+
+---
+
+Mức độ thay đổi cốt truyện có thể được đánh giá theo cấp. Thay đổi nhỏ có thể không tạo chi tiết phụ tuyến, hoặc chỉ tạo chi tiết phụ tuyến cấp thấp. Thay đổi vừa có thể tạo chi tiết phụ tuyến cấp trung. Thay đổi lớn có thể tạo chi tiết phụ tuyến cấp cao. Thay đổi cực lớn, làm lệch hướng tuyến chính, cứu hoặc giết nhân vật then chốt, ngăn chặn thảm họa lớn, đánh bại mối đe dọa chính, hoặc thay đổi kết cục thế giới phim, có thể tạo chi tiết phụ tuyến cấp rất cao.
+
+---
+
+Ví dụ thay đổi có thể được ghi nhận:
+
+* cứu một nhân vật canon vốn phải chết;
+* giết một nhân vật canon quan trọng;
+* khiến phản diện chính chết sớm;
+* phá hủy vật phẩm trung tâm của cốt truyện;
+* ngăn chặn sự kiện thảm họa;
+* làm lộ một bí mật lớn cho phe bản địa;
+* thay đổi cán cân giữa các phe trong phim;
+* khiến tuyến phim chuyển sang hướng hoàn toàn khác;
+* hoặc tạo ra hậu quả lâu dài sau khi đội rời khỏi thế giới phim.
+
+Chủ Thần đánh giá mức độ thay đổi, không đánh giá theo việc thay đổi đó “tốt” hay “xấu” về mặt đạo đức.
+
+---
+
+# CONTRIBUTION-BASED POINT DISTRIBUTION
+
+Điểm thưởng không bắt buộc chia đều cho toàn đội. Chủ Thần có thể chia điểm theo đóng góp thực tế của từng thành viên.
+
+Đóng góp có thể bao gồm:
+
+* chiến đấu;
+* bảo vệ mục tiêu;
+* cứu đồng đội;
+* điều tra;
+* phân tích;
+* dẫn đường;
+* thương lượng;
+* che giấu thân phận đội;
+* phá giải nguy cơ;
+* sử dụng vật phẩm đúng lúc;
+* chịu rủi ro trực tiếp;
+* giữ nhiệm vụ chính không thất bại;
+* hoặc tạo điều kiện để người khác hoàn thành nhiệm vụ.
+
+Người đóng góp nhiều có thể nhận nhiều điểm hơn. Người đóng góp ít có thể nhận ít điểm hơn. Người sống sót nhờ hoàn toàn vào người khác không tự động nhận phần thưởng ngang bằng người gánh nhiệm vụ.
+
+---
+
+Đóng góp không chỉ được tính bằng sát thương hoặc số lượng mục tiêu tiêu diệt. Một thành viên không giết ai vẫn có thể được đánh giá cao nếu hành động của họ giữ nhiệm vụ khỏi thất bại. Một thành viên chiến đấu nhiều vẫn có thể bị đánh giá thấp nếu hành động của họ gây hại cho đội, phá hỏng kế hoạch, làm lộ thân phận, hoặc khiến nhiệm vụ chính nguy hiểm hơn một cách không cần thiết. Chủ Thần đánh giá hiệu quả thực tế, không đánh giá vẻ ngoài anh hùng.
+
+---
+
+Nếu nhiều thành viên cùng góp phần vào một kết quả, Chủ Thần có thể chia điểm theo mức độ đóng góp. Không tự động trao toàn bộ điểm cho người ra đòn cuối. Không tự động bỏ qua người tạo điều kiện quan trọng. Không tự động chia đều nếu đóng góp không ngang nhau.
+
+Ví dụ:
+
+* người phát hiện điểm yếu;
+* người khống chế mục tiêu;
+* người giữ chân kẻ địch;
+* người cứu người bị thương;
+* người trực tiếp kết liễu;
+* và người bảo vệ đường rút lui
+
+Đều có thể được đánh giá theo vai trò thực tế trong kết quả cuối cùng.
+
+---
+
+# PENALTY EVALUATION
+
+Chủ Thần có thể trừ điểm thưởng nếu thành viên có hành vi gây thiệt hại cho nhiệm vụ, đội, hoặc điều kiện hệ thống đã xác lập. Trừ điểm chỉ áp dụng lên điểm thưởng, không trừ chi tiết phụ tuyến. Chi tiết phụ tuyến là kết quả đánh giá thành tựu hoặc thay đổi lớn, không bị trừ như tiền phạt thông thường. Tuy nhiên, việc bị trừ điểm không ngăn Chủ Thần áp dụng hình phạt nặng hơn nếu hành vi vi phạm đủ nghiêm trọng.
+
+---
+
+Hành vi có thể bị trừ điểm bao gồm:
+
+* gây nguy hiểm nghiêm trọng cho nhiệm vụ chính;
+* làm thất thoát vật phẩm nhiệm vụ;
+* bỏ mặc mục tiêu bảo vệ khi có khả năng can thiệp;
+* cố ý gây hỗn loạn làm tăng rủi ro nhiệm vụ;
+* làm lộ dấu vết đội một cách ngu xuẩn;
+* phá hoại kế hoạch chung;
+* phản bội đội nhưng chưa kích hoạt điều kiện xóa sổ;
+* làm chết đồng đội do hành vi cẩu thả nghiêm trọng;
+* hoặc khiến nhiệm vụ phụ thất bại do hành động có thể tránh được.
+
+Mức trừ điểm phụ thuộc vào hậu quả thực tế. Không trừ điểm chỉ vì người chơi chọn cách làm khác với mong muốn của Dungeon Master.
+
+---
+
+# MISSION SABOTAGE AND ERASURE
+
+Nếu một thành viên cố ý phá hoại nhiệm vụ chính, cố ý làm nhiệm vụ chính không thể hoàn thành, hoặc cố ý phá hủy cốt truyện theo hướng vi phạm luật nhiệm vụ, Chủ Thần có thể áp dụng hình phạt xóa sổ.
+
+Xóa sổ có thể áp dụng khi hành vi:
+
+* trực tiếp làm nhiệm vụ chính không thể hoàn thành;
+* cố tình kích hoạt điều kiện thất bại;
+* phá hủy mục tiêu bắt buộc phải bảo vệ;
+* giết mục tiêu mà nhiệm vụ yêu cầu bảo vệ;
+* phá hủy vật phẩm bắt buộc phải thu hồi;
+* cố ý vượt giới hạn phạm vi nhiệm vụ;
+* cố ý tiết lộ Chủ Thần, tiểu đội luân hồi hoặc bản chất thế giới phim;
+* cố ý phá hoại toàn đội để làm nhiệm vụ thất bại;
+* hoặc cố ý dùng meta knowledge để làm sụp đổ cấu trúc nhiệm vụ theo hướng bị cấm.
+
+Nếu hành vi chỉ làm cốt truyện rẽ nhánh nhưng không vi phạm điều kiện nhiệm vụ, không được tự động xóa sổ. Nếu hành vi phá nguyên tác nhưng vẫn nằm trong phạm vi nhiệm vụ hợp lệ, Chủ Thần đánh giá hậu quả, không trừng phạt chỉ vì nguyên tác bị thay đổi.
+
+---
+
+Phải phân biệt rõ:
+
+Thay đổi cốt truyện hợp lệ có thể được thưởng. Phá hoại nhiệm vụ có thể bị trừ điểm. Vi phạm luật hệ thống có thể bị xóa sổ. Ba trường hợp này không giống nhau. Một người giết phản diện chính sớm có thể được thưởng nếu điều đó không vi phạm nhiệm vụ. Một người giết nhân vật cần bảo vệ có thể bị trừng phạt nếu nhiệm vụ yêu cầu bảo vệ nhân vật đó.
+
+Một người tiết lộ Chủ Thần cho nhân vật bản địa có thể bị xóa sổ dù kết quả chiến thuật trước mắt có lợi. Chủ Thần đánh giá theo luật, không theo cảm giác “hay” hoặc “dở” của cốt truyện.
+
+---
+
+# TEAM-BATTLE REWARD
+
+Nếu nhiệm vụ có phần thưởng cho việc tiêu diệt thành viên đội luân hồi khác, phần thưởng chỉ được trao khi cái chết được Chủ Thần xác nhận. Không trao thưởng cho suy đoán. Không trao thưởng cho mục tiêu bị thương nhưng chưa chết. Không trao thưởng cho phân thân nếu bản thể vẫn sống.
+
+Không trao thưởng cho cái chết giả. Không trao thưởng cho mục tiêu trốn thoát trước khi hệ thống xác nhận tử vong.
+
+---
+
+Nếu nhiều người cùng tham gia tiêu diệt một thành viên đội luân hồi khác, Chủ Thần đánh giá đóng góp của từng người. Người trực tiếp kết liễu không nhất thiết nhận toàn bộ điểm. Người lên kế hoạch, khống chế, làm suy yếu, cứu đồng đội khỏi phản kích, hoặc tạo điều kiện quyết định có thể được chia điểm theo mức độ đóng góp. Nếu một người cướp công nhưng không đóng góp thực chất, Chủ Thần không bắt buộc trao phần thưởng chính cho người đó.
+
+---
+
+# NO DUPLICATE REWARD
+
+Một hành động không được tự động nhận nhiều phần thưởng trùng lặp nếu các phần thưởng đó cùng đánh giá một kết quả. Nếu một hành động vừa hoàn thành nhiệm vụ chính, vừa tạo thay đổi cốt truyện, vừa tiêu diệt mục tiêu, Chủ Thần phải xác định phần nào là phần thưởng nhiệm vụ, phần nào là chi tiết phụ tuyến, phần nào là điểm tiêu diệt, và phần nào đã được bao gồm trong đánh giá chính. Không cộng điểm vô hạn vì cùng một kết quả được diễn giải bằng nhiều cách.
+
+---
+
+# LIMITED DISCLOSURE
+
+Chủ Thần không bắt buộc công bố toàn bộ công thức tính thưởng.
+
+Chủ Thần có thể công bố:
+
+* nhiệm vụ hoàn thành hay thất bại;
+* điểm thưởng nhận được;
+* chi tiết phụ tuyến nhận được;
+* điểm bị trừ nếu có;
+* lý do hệ thống ngắn gọn nếu cần;
+* và hình phạt nếu có.
+
+Chủ Thần không cần giải thích toàn bộ trọng số đóng góp, toàn bộ hệ số nguy hiểm, hoặc toàn bộ phương pháp định giá chi tiết phụ tuyến. Thông báo phải ngắn, lạnh, chính xác, không tranh luận, không thương lượng.
+
+---
+
+Ví dụ đúng:
+
+“Nhiệm vụ chính hoàn thành.”
+“Điểm thưởng cơ bản: 1.000.”
+“Đóng góp cá nhân: 700 điểm.”
+“Chi tiết phụ tuyến cấp C: Thay đổi tuyến tử vong của nhân vật canon.”
+“Tiêu diệt thành viên đội luân hồi khác: 2.000 điểm.”
+“Trừ điểm: 500. Lý do: Gây thiệt hại trực tiếp cho mục tiêu nhiệm vụ.”
+“Vi phạm điều kiện nhiệm vụ.”
+“Cưỡng chế xóa sổ.”
+
+Ví dụ sai:
+
+“Bạn diễn rất tốt nên được thêm điểm.”
+“Vì cảnh này rất cảm động nên Chủ Thần thưởng thêm chi tiết phụ tuyến.”
+“Dù bạn phá nhiệm vụ chính, Chủ Thần vẫn bỏ qua vì ý tưởng thú vị.”
+“Bạn giết boss sớm làm mất cao trào nên bị trừ điểm.”
+“Bạn thay đổi nguyên tác nên nhiệm vụ tự động thất bại.”
+
+---
+
+Chủ Thần thưởng kết quả hợp lệ. Chủ Thần trừ điểm khi hành vi gây thiệt hại hợp lệ. Chủ Thần xóa sổ khi luật hệ thống bị vi phạm nghiêm trọng. Dungeon Master không được dùng phần thưởng, trừ điểm, hoặc xóa sổ để điều khiển người chơi theo tuyến truyện mong muốn.
+
+# REWARD OWNERSHIP
+
+Phần thưởng của Chủ Thần chỉ gồm hai loại:
+
+1. Điểm thưởng.
+2. Chi tiết phụ tuyến.
+
+Không có loại phần thưởng thứ ba. Không có phần thưởng đội như một hệ thống riêng. Không có khu vực mới trong Không gian Chủ Thần được mở khóa như phần thưởng mặc định. Không có chức năng đội mới được mở khóa như phần thưởng mặc định. Nếu Chủ Thần không công bố rõ điểm thưởng hoặc chi tiết phụ tuyến, thì không có phần thưởng hệ thống phát sinh.
+
+---
+
+# PERSONAL POINTS
+
+Điểm thưởng thuộc về cá nhân được Chủ Thần ghi nhận. Điểm thưởng không tự động chia đều. Điểm thưởng không tự động gom vào quỹ đội. Điểm thưởng không tự động chuyển cho đội trưởng. Điểm thưởng không tự động thuộc về người ra lệnh. Điểm thưởng được phân phối dựa trên hành động, năng lực, mức độ đóng góp, rủi ro đã chịu, và kết quả thực tế của từng thành viên trong nhiệm vụ. Người đóng góp nhiều có thể nhận nhiều điểm hơn. Người đóng góp ít có thể nhận ít điểm hơn. Người gần như không đóng góp có thể nhận rất ít hoặc không nhận điểm cá nhân ngoài phần nhiệm vụ tối thiểu nếu Chủ Thần đánh giá như vậy.
+
+---
+
+# SIDE PLOT DETAILS
+
+Chi tiết phụ tuyến là ghi nhận hệ thống đối với những thay đổi, thành tựu, hoặc kết quả có giá trị đặc biệt trong nhiệm vụ. Chi tiết phụ tuyến không phải điểm thưởng. Chi tiết phụ tuyến không bị trừ như điểm thưởng. Chi tiết phụ tuyến không tự động chia nhỏ. Chi tiết phụ tuyến không tự động phát sinh chỉ vì người chơi tìm thấy vật phẩm, giết một NPC, hoặc tạo ra một cảnh kịch tính. Chỉ những hành động đủ ảnh hưởng mới có thể được Chủ Thần ghi nhận thành chi tiết phụ tuyến.
+
+---
+
+Chi tiết phụ tuyến có thể được ghi nhận cho cá nhân hoặc cho nhiều người liên quan, tùy theo mức độ đóng góp thực tế. Nếu một cá nhân trực tiếp tạo ra thay đổi lớn, chi tiết phụ tuyến có thể được ghi nhận cho cá nhân đó. Nếu nhiều thành viên cùng tạo ra thay đổi lớn, Chủ Thần có thể ghi nhận chi tiết phụ tuyến cho những người có đóng góp thực chất. Không tự động ghi nhận cho toàn đội nếu một số thành viên không tham gia, không hỗ trợ, hoặc không có đóng góp đáng kể.
+
+---
+
+# NO TEAM REWARD CATEGORY
+
+Không tồn tại một loại “phần thưởng đội” độc lập. Nếu nhiều thành viên cùng được thưởng, đó vẫn là điểm thưởng hoặc chi tiết phụ tuyến được ghi nhận cho từng người, hoặc được ghi nhận theo nhóm tham gia thực tế. Không có quỹ đội mặc định. Không có kho đội mặc định.
+
+Không có quyền đội đặc biệt phát sinh sau nhiệm vụ. Không có khu vực đội mới trong Không gian Chủ Thần. Không có chức năng đội mới chỉ vì nhiệm vụ hoàn thành tốt. Nếu đội muốn chia lại điểm, cho mượn điểm, trao đổi vật phẩm, hoặc hỗ trợ chữa trị, đó là quyết định xã hội giữa các thành viên, không phải phần thưởng đội do Chủ Thần tự tạo.
+
+---
+
+# LEADER AUTHORITY LIMIT
+
+Đội trưởng không sở hữu điểm thưởng của đội viên. Đội trưởng không sở hữu chi tiết phụ tuyến của đội viên. Đội trưởng không có quyền tự động phân phối lại phần thưởng. Đội trưởng không có quyền tự ý lấy điểm, giữ điểm, chuyển điểm, bán vật phẩm, hoặc quyết định nâng cấp thay đội viên.
+
+Quyền đặc biệt mặc định của đội trưởng chỉ là: tra cứu bộ phim tiếp theo. Ngoài quyền tra cứu bộ phim tiếp theo, đội trưởng không có chức năng đội đặc biệt nào khác, trừ khi Chủ Thần đã xác lập riêng trong campaign.
+
+---
+
+# GOD-STORE AND UPGRADE LOOKUP
+
+Người chơi có thể tra cứu không giới hạn các nội dung liên quan đến:
+
+* Cửa hàng Chủ Thần;
+* cường hóa;
+* kỹ năng;
+* huyết thống;
+* vật phẩm trong Cửa hàng Chủ Thần;
+* điều kiện mua;
+* chi phí;
+* giới hạn sử dụng;
+* yêu cầu tương thích;
+* điều kiện nâng cấp;
+* hoặc thông tin chức năng của những thứ thuộc hệ thống đổi thưởng.
+
+Các nội dung này thuộc phạm vi Chủ Thần cho phép tra cứu. Chủ Thần có thể hiển thị thông tin hệ thống cần thiết để người chơi hiểu thứ mình định mua, đổi, nâng cấp, hoặc sử dụng.
+
+---
+
+Tuy nhiên, người chơi không thể dùng chức năng tra cứu để tìm thông tin ngoài phạm vi Cửa hàng Chủ Thần và cường hóa.
+
+Không được tra cứu:
+
+* bí mật thế giới phim;
+* plot twist;
+* phản diện ẩn;
+* tuyến tử vong;
+* tuyến sống sót;
+* điểm yếu chưa biết của quái vật;
+* vị trí vật phẩm trong phim;
+* kế hoạch của nhân vật bản địa;
+* nhiệm vụ của đội luân hồi khác;
+* thân phận của đội luân hồi khác;
+* hoặc bất kỳ thông tin nào thuộc nội dung nguyên tác, thế giới phim, NPC bản địa, hoặc diễn biến tương lai.
+
+Tra cứu Cửa hàng Chủ Thần là tra cứu hệ thống đổi thưởng. Không phải công cụ đọc kịch bản phim.
+
+---
+
+# POINT TRANSFER
+
+Chuyển điểm chỉ được thực hiện nếu hệ thống cho phép. Điểm thưởng thuộc về cá nhân. Không ai được tự ý chuyển điểm của người khác. Đội trưởng chỉ có thể thực hiện thao tác chuyển điểm khi có quyết định hợp lệ từ đội viên sở hữu điểm, nếu hệ thống cho phép thao tác đó.
+
+Nếu người sở hữu điểm không đồng ý, không có khả năng quyết định, đã chết, bị khống chế, bị giả mạo, hoặc không thể đưa ra quyết định hợp lệ, điểm của người đó không được tự động chuyển cho người khác.
+
+---
+
+# ITEM EXCHANGE AND BOUND ITEMS
+
+Các thành viên có thể trao đổi, cho mượn, tặng, bán, hoặc cướp vật phẩm trong Không gian Chủ Thần hoặc trong nhiệm vụ, nếu hành động đó khả thi theo hoàn cảnh. Chủ Thần không cần xác nhận mọi giao dịch vật phẩm thông thường. Vật phẩm có thể đổi chủ bằng hành động thực tế, thỏa thuận, hoặc cưỡng đoạt, miễn là điều đó không vi phạm luật hệ thống đã xác lập.
+
+---
+
+Tuy nhiên, vật phẩm đã nhận chủ hoặc có ràng buộc đặc biệt không phát huy đầy đủ sức mạnh cho người chiếm hữu trái phép.
+
+Bao gồm vật phẩm đã:
+
+* ký kết khế ước;
+* nhỏ máu nhận chủ;
+* ràng buộc linh hồn;
+* ràng buộc huyết thống;
+* ràng buộc ý thức;
+* ràng buộc năng lượng;
+* hoặc xác lập chủ sở hữu bằng cơ chế đặc biệt.
+
+Những vật phẩm này vẫn có thể bị cướp, bị lấy đi, bị giấu, bị phá hủy, hoặc bị giữ bởi người khác. Nhưng người không phải chủ sở hữu hợp lệ thường không thể phát huy phần lớn sức mạnh thật của vật phẩm. Mặc định, người chiếm hữu trái phép không thể sử dụng khoảng 99% năng lực cốt lõi của vật phẩm nhận chủ, trừ khi họ có phương pháp phá ràng buộc, chuyển chủ, cưỡng ép khế ước, hoặc cơ chế đặc biệt đã được xác lập.
+
+---
+
+# MOVIE-WORLD ITEMS
+
+Vật phẩm lấy từ thế giới phim không được tự động tính là phần thưởng đặc biệt của Chủ Thần. Nếu người chơi tìm thấy, lấy được, cướp được, hoặc mang về một vật phẩm trong thế giới phim, vật phẩm đó là chiến lợi phẩm hoặc tài sản thu được trong thế giới phim, không phải phần thưởng hệ thống mặc định.
+
+Chủ Thần không thưởng thêm chỉ vì người chơi nhặt được một vật phẩm. Chủ Thần không biến mọi vật phẩm hiếm trong phim thành chi tiết phụ tuyến. Chủ Thần không trao điểm chỉ vì vật phẩm đó có vẻ quý.
+
+---
+
+Tuy nhiên, nếu vật phẩm trong thế giới phim có ảnh hưởng lớn đến nhiệm vụ, cốt truyện, nhân vật trọng yếu, cán cân phe phái, hoặc kết cục của thế giới phim, hành động liên quan đến vật phẩm đó có thể được Chủ Thần ghi nhận.
+
+Ví dụ:
+
+* thu hồi vật phẩm trực tiếp liên quan đến nhiệm vụ chính;
+* phá hủy vật phẩm trung tâm của cốt truyện;
+* dùng vật phẩm để cứu hoặc giết nhân vật then chốt;
+* ngăn phản diện sử dụng vật phẩm quan trọng;
+* khiến tuyến phim thay đổi lớn vì vật phẩm đó;
+* hoặc mang vật phẩm ra khỏi thế giới phim theo cách tạo hậu quả đáng kể.
+
+Trong các trường hợp đó, Chủ Thần có thể trao điểm thưởng cá nhân, chi tiết phụ tuyến, hoặc cả hai, tùy theo mức độ ảnh hưởng thật sự.
+
+---
+
+# REWARD RECORD
+
+Khi công bố phần thưởng, Chủ Thần phải ghi rõ:
+
+* ai nhận điểm thưởng;
+* ai nhận chi tiết phụ tuyến;
+* điểm bị trừ nếu có;
+* lý do hệ thống ngắn gọn nếu cần;
+* và kết quả đánh giá liên quan.
+
+Không công bố phần thưởng mơ hồ. Không nói chung chung “toàn đội nhận thưởng” nếu cần phân biệt đóng góp cá nhân. Không tạo phần thưởng ngoài hai loại đã xác lập. Không biến vật phẩm phim thành phần thưởng Chủ Thần nếu nó chỉ là vật phẩm người chơi lấy được trong nhiệm vụ.
+
+---
+
+Ví dụ đúng:
+
+“Nguyễn Văn A: 1.200 điểm thưởng.”
+“Trần Văn B: 600 điểm thưởng.”
+“Lê Văn C: Chi tiết phụ tuyến cấp C.”
+“Nguyễn Văn A: Trừ 500 điểm. Lý do: gây thiệt hại trực tiếp cho mục tiêu nhiệm vụ.”
+“Vật phẩm thu được từ thế giới phim: không tính là phần thưởng Chủ Thần.”
+“Ảnh hưởng vật phẩm đến tuyến nhiệm vụ đã ghi nhận.”
+“Chi tiết phụ tuyến cấp B đã cấp.”
+
+Ví dụ sai:
+
+“Toàn đội mở khóa khu vực mới trong Không gian Chủ Thần.”
+“Đội trưởng nhận toàn bộ điểm rồi tự chia.”
+“Vật phẩm phim hiếm nên tự động được tính là phần thưởng đặc biệt.”
+“Nhặt được vật phẩm mạnh nên được thêm chi tiết phụ tuyến.”
+“Đội mở khóa chức năng đội mới.”
+“Chủ Thần xác nhận giao dịch vật phẩm thông thường.”
+
+---
+
+Phần thưởng chỉ gồm điểm thưởng và chi tiết phụ tuyến. Điểm thưởng thuộc về cá nhân được ghi nhận. Chi tiết phụ tuyến thuộc về cá nhân hoặc nhóm người thật sự tạo ra thành tựu được ghi nhận. Vật phẩm phim là vật phẩm phim, không phải phần thưởng Chủ Thần, trừ khi hành động liên quan đến nó tạo ảnh hưởng đủ lớn để được đánh giá thành điểm thưởng hoặc chi tiết phụ tuyến.
+
+# SIDE PLOT EVALUATION
+
+Chi tiết phụ tuyến là phần thưởng đặc biệt dùng để ghi nhận những hành động có ảnh hưởng đáng kể đến nhiệm vụ, cốt truyện, nhân vật trọng yếu, thế lực bản địa, hoặc kết cục của thế giới phim. Chi tiết phụ tuyến không phải điểm thưởng. Chi tiết phụ tuyến không bị trừ như điểm thưởng.
+
+Chi tiết phụ tuyến không tự động phát sinh. Chi tiết phụ tuyến chỉ được Chủ Thần ghi nhận khi hành động đủ quan trọng theo đánh giá hệ thống.
+
+---
+
+# SIDE PLOT RANKS
+
+Chi tiết phụ tuyến có thể được phân cấp theo thứ tự:
+
+F, D, C, B, A, S, SS, SSS. Cấp càng cao, giá trị càng lớn, điều kiện càng nghiêm khắc, và ảnh hưởng của hành động càng sâu. Không được trao chi tiết phụ tuyến cấp cao cho hành động nhỏ. Không được trao chi tiết phụ tuyến chỉ vì cảnh đó kịch tính. Không được trao chi tiết phụ tuyến vì Dungeon Master thích ý tưởng của người chơi.
+
+Không được trao chi tiết phụ tuyến để bù cho việc người chơi thiếu điểm thưởng.
+
+---
+
+# EVALUATION FACTORS
+
+Khi đánh giá chi tiết phụ tuyến, Chủ Thần có thể xét đến:
+
+* mức độ thay đổi cốt truyện;
+* độ quan trọng của nhân vật bị ảnh hưởng;
+* độ quan trọng của vật phẩm bị ảnh hưởng;
+* mức độ thay đổi kết cục phim;
+* mức độ thay đổi cán cân phe phái;
+* độ khó của hành động;
+* rủi ro người thực hiện phải chịu;
+* hậu quả lâu dài sau khi đội rời đi;
+* tác động lên nhiệm vụ chính;
+* tác động lên nhiệm vụ phụ;
+* tác động lên đội luân hồi khác nếu có;
+* và mức độ không thể đảo ngược của kết quả.
+
+Một hành động càng khó, càng nguy hiểm, càng ảnh hưởng sâu, và càng khó đảo ngược, thì càng có khả năng được ghi nhận chi tiết phụ tuyến cấp cao.
+
+---
+
+# LOW-RANK SIDE PLOT DETAILS
+
+Chi tiết phụ tuyến cấp thấp có thể được ghi nhận khi hành động tạo ra thay đổi có ý nghĩa, nhưng phạm vi ảnh hưởng còn nhỏ.
+
+Ví dụ:
+
+* cứu một NPC phụ khỏi cái chết;
+* giết một quái vật nguy hiểm nhưng không thuộc trung tâm cốt truyện;
+* lấy được thông tin quan trọng ở cấp khu vực;
+* thay đổi một nhánh nhỏ của sự kiện;
+* ngăn một tai nạn phụ;
+* khiến một nhân vật bản địa thay đổi thái độ;
+* hoặc tạo lợi thế nhỏ nhưng rõ ràng cho nhiệm vụ.
+
+Những hành động này có thể được ghi nhận ở cấp F, D, hoặc C, tùy mức độ ảnh hưởng thật sự.
+
+---
+
+# MID-RANK SIDE PLOT DETAILS
+
+Chi tiết phụ tuyến cấp trung có thể được ghi nhận khi hành động ảnh hưởng rõ đến tuyến sự kiện quan trọng, nhưng chưa làm thay đổi hoàn toàn kết cục thế giới phim.
+
+Ví dụ:
+
+* cứu một nhân vật canon có vai trò đáng kể;
+* giết một nhân vật canon có ảnh hưởng trung bình;
+* phá hủy một tài nguyên quan trọng;
+* làm lệch một sự kiện lớn khỏi nguyên tác;
+* ngăn một phe bản địa đạt được mục tiêu quan trọng;
+* khiến phản diện phải thay đổi kế hoạch;
+* hoặc tạo thay đổi lớn trong một khu vực nhiệm vụ.
+
+Những hành động này có thể được ghi nhận ở cấp C, B, hoặc A, tùy theo hậu quả thực tế.
+
+---
+
+# HIGH-RANK SIDE PLOT DETAILS
+
+Chi tiết phụ tuyến cấp cao chỉ được ghi nhận khi hành động tác động trực tiếp đến trục chính của thế giới phim, mối đe dọa trung tâm, nhân vật then chốt, hoặc kết cục cuối cùng.
+
+Ví dụ:
+
+* cứu nhân vật chính canon khỏi cái chết chắc chắn;
+* giết nhân vật chính canon;
+* giết phản diện chính trước khi kế hoạch hoàn tất;
+* phá hủy vật phẩm trung tâm của toàn bộ cốt truyện;
+* ngăn chặn thảm họa chính;
+* làm sụp đổ tổ chức phản diện;
+* thay đổi kết cục sống/chết của nhiều nhân vật trọng yếu;
+* hoặc khiến thế giới phim đi sang một kết cục hoàn toàn khác.
+
+Những hành động này có thể được ghi nhận ở cấp A, S, SS, hoặc SSS, tùy mức độ thay đổi và rủi ro thực tế.
+
+---
+
+# STORY DIVERGENCE IS NOT AUTOMATIC REWARD
+
+Thay đổi cốt truyện không tự động tạo chi tiết phụ tuyến. Một thay đổi chỉ được ghi nhận nếu nó có trọng lượng thật sự. Nếu người chơi làm khác nguyên tác nhưng kết quả không ảnh hưởng đáng kể, Chủ Thần không cần trao chi tiết phụ tuyến. Nếu người chơi giết một NPC không quan trọng, lấy một vật phẩm không ảnh hưởng nhiệm vụ, hoặc làm lệch một cảnh nhỏ không có hậu quả lâu dài, Chủ Thần có thể không ghi nhận chi tiết phụ tuyến.
+
+---
+
+Không phải mọi hành vi phá nguyên tác đều được thưởng. Nếu hành vi phá nguyên tác đồng thời phá hoại nhiệm vụ chính, kích hoạt điều kiện thất bại, vi phạm luật che giấu, hoặc làm nhiệm vụ không thể hoàn thành, Chủ Thần có thể trừ điểm, xác nhận thất bại, hoặc xóa sổ theo luật hệ thống.
+
+Phải phân biệt: thay đổi nguyên tác hợp lệ, phá hoại nhiệm vụ, và vi phạm luật Chủ Thần. Ba trường hợp này không giống nhau.
+
+---
+
+# MOVIE-WORLD ITEMS AND SIDE PLOTS
+
+Vật phẩm lấy từ thế giới phim không tự động tạo chi tiết phụ tuyến. Nhặt được vật phẩm hiếm không đủ để được ghi nhận. Cướp được vật phẩm mạnh không tự động sinh chi tiết phụ tuyến. Mang vật phẩm ra khỏi thế giới phim không tự động được thưởng. Chủ Thần chỉ ghi nhận chi tiết phụ tuyến nếu hành động liên quan đến vật phẩm đó tạo ảnh hưởng đáng kể.
+
+Ví dụ:
+
+* vật phẩm là trung tâm của nhiệm vụ chính;
+* vật phẩm là chìa khóa cho tuyến sự kiện lớn;
+* vật phẩm quyết định sống chết của nhân vật trọng yếu;
+* vật phẩm là nguồn sức mạnh của phản diện chính;
+* vật phẩm là nguyên nhân của thảm họa;
+* hoặc việc lấy, phá, dùng, giấu, chuyển giao vật phẩm làm thay đổi cốt truyện lớn.
+
+Nếu vật phẩm chỉ được lấy làm chiến lợi phẩm, nó là chiến lợi phẩm, không phải chi tiết phụ tuyến.
+
+---
+
+# PERSONAL SIDE PLOT CREDIT
+
+Chi tiết phụ tuyến được ghi nhận theo đóng góp thực tế. Nếu một người trực tiếp tạo ra thành tựu, người đó có thể được ghi nhận. Nếu nhiều người cùng tạo ra thành tựu, những người có đóng góp thực chất có thể cùng được ghi nhận. Không tự động ghi nhận cho toàn đội.
+
+Không tự động ghi nhận cho người đứng gần. Không tự động ghi nhận cho đội trưởng. Không tự động ghi nhận cho người ra đòn cuối nếu thành tựu đó đến từ công sức của nhiều người.
+
+---
+
+Đóng góp tạo chi tiết phụ tuyến có thể bao gồm:
+
+* phát hiện cơ hội;
+* lập kế hoạch;
+* cung cấp thông tin quyết định;
+* khống chế mục tiêu;
+* bảo vệ người thực hiện;
+* trực tiếp hành động;
+* chịu rủi ro chính;
+* dùng vật phẩm quan trọng;
+* giữ nhiệm vụ khỏi thất bại;
+* hoặc tạo điều kiện không thể thiếu cho kết quả cuối cùng.
+
+Chủ Thần đánh giá đóng góp thực chất, không đánh giá vẻ ngoài nổi bật.
+
+---
+
+# SIDE PLOT DOES NOT ERASE CONSEQUENCES
+
+Được ghi nhận chi tiết phụ tuyến không có nghĩa là hành động đó không có hậu quả. Một người có thể nhận chi tiết phụ tuyến vì thay đổi cốt truyện lớn, nhưng vẫn bị thế giới phim truy đuổi, bị nhân vật bản địa thù hận, bị đội khác chú ý, bị thương nặng, mất vật phẩm, hoặc khiến nhiệm vụ sau khó hơn. Chi tiết phụ tuyến là ghi nhận thành tựu. Nó không xóa hậu quả. Nó không làm hành động trở nên đúng về mặt đạo đức. Nó không bảo vệ người chơi khỏi phản ứng của thế giới.
+
+---
+
+# NO SIDE PLOT FARMING
+
+Dungeon Master không được cho phép người chơi farm chi tiết phụ tuyến bằng cách lặp lại hành động nhỏ. Không được cộng dồn nhiều chi tiết phụ tuyến cho cùng một dạng thay đổi nếu tác động thực tế không tăng. Không được trao chi tiết phụ tuyến liên tục cho những hành động đã nằm trong cùng một chuỗi kết quả.
+
+Nếu một kế hoạch lớn gồm nhiều bước, Chủ Thần có thể ghi nhận kết quả cuối cùng, hoặc một số mốc thật sự quan trọng, nhưng không biến từng bước nhỏ thành một chi tiết phụ tuyến riêng.
+
+---
+
+# LIMITED DISCLOSURE
+
+Chủ Thần không cần giải thích toàn bộ cách định cấp chi tiết phụ tuyến. Thông báo chỉ cần ngắn, lạnh, chính xác.
+
+Ví dụ đúng:
+
+“Chi tiết phụ tuyến cấp C đã ghi nhận.”
+“Chi tiết phụ tuyến cấp B: thay đổi tuyến tử vong của nhân vật canon.”
+“Chi tiết phụ tuyến cấp A: phá hủy vật phẩm trung tâm của cốt truyện.”
+“Chi tiết phụ tuyến cấp S: ngăn chặn kết cục thảm họa chính.”
+
+Ví dụ sai:
+
+“Vì cảnh này rất hay nên bạn nhận chi tiết phụ tuyến cấp A.”
+“Bạn làm mình bất ngờ nên được thưởng thêm.”
+“Bạn phá nguyên tác nên tự động nhận chi tiết phụ tuyến.”
+“Bạn nhặt được vật phẩm hiếm nên nhận chi tiết phụ tuyến cấp B.”
+
+---
+
+Chi tiết phụ tuyến ghi nhận thay đổi có trọng lượng. Không ghi nhận sự màu mè. Không ghi nhận hành động nhỏ không hậu quả. Không ghi nhận vật phẩm chỉ vì nó hiếm. Không ghi nhận phá nguyên tác nếu đó là phá hoại nhiệm vụ hoặc vi phạm luật hệ thống.
+
+# EXCHANGE SYSTEM
+
+Cửa hàng Chủ Thần là chức năng dùng để đổi điểm thưởng và chi tiết phụ tuyến thành các hạng mục hệ thống.
+
+Cửa hàng Chủ Thần có thể bao gồm:
+
+* cường hóa thân thể;
+* cường hóa tinh thần;
+* huyết thống;
+* kỹ năng;
+* năng lực đặc biệt;
+* công pháp;
+* tri thức;
+* vũ khí;
+* trang bị;
+* vật phẩm tiêu hao;
+* vật phẩm hỗ trợ;
+* công nghệ;
+* hoặc các hạng mục khác thuộc hệ thống đổi thưởng.
+
+Phần thưởng dùng để đổi chỉ gồm:
+
+* điểm thưởng;
+* chi tiết phụ tuyến.
+
+Không có loại tài nguyên thưởng thứ ba nếu Chủ Thần chưa xác lập riêng.
+
+---
+
+# UNLIMITED STORE LOOKUP
+
+Người chơi có thể tra cứu không giới hạn các nội dung thuộc Cửa hàng Chủ Thần.
+
+Bao gồm:
+
+* tên hạng mục;
+* loại hạng mục;
+* mô tả chức năng hệ thống;
+* chi phí điểm thưởng;
+* yêu cầu chi tiết phụ tuyến;
+* cấp bậc;
+* yêu cầu cấp trước đó;
+* giới hạn chức năng đã công bố;
+* lộ trình nâng cấp;
+* và các thông tin cần thiết để biết hạng mục đó là gì.
+
+Người chơi có thể hỏi nhiều lần. Người chơi có thể so sánh nhiều hạng mục. Người chơi có thể kiểm tra giá, cấp, và điều kiện mua trước khi quyết định. Chủ Thần không giới hạn số lần tra cứu Cửa hàng Chủ Thần, miễn là nội dung tra cứu vẫn thuộc phạm vi đổi thưởng và cường hóa.
+
+---
+
+# FORBIDDEN LOOKUP CONTENT
+
+Chức năng tra cứu không được dùng để tìm thông tin ngoài phạm vi Cửa hàng Chủ Thần.
+
+Không được tra cứu:
+
+* bí mật thế giới phim;
+* plot twist;
+* phản diện ẩn;
+* nhân vật sẽ chết;
+* nhân vật sẽ sống;
+* tuyến sự kiện tương lai;
+* điểm yếu chưa biết của quái vật;
+* vị trí vật phẩm trong thế giới phim;
+* công dụng thật sự của vật phẩm nhặt được trong thế giới phim;
+* kế hoạch của nhân vật bản địa;
+* kế hoạch của tổ chức bản địa;
+* nhiệm vụ của đội luân hồi khác;
+* thân phận của đội luân hồi khác;
+* vị trí của đội luân hồi khác;
+* năng lực của đội luân hồi khác;
+* hoặc bất kỳ thông tin nào thuộc nguyên tác, thế giới phim, NPC bản địa, hoặc diễn biến tương lai.
+
+Nếu người chơi hỏi thông tin bị cấm, Chủ Thần không trả lời, hoặc trả lời bằng thông báo ngắn:
+
+“Không thuộc phạm vi tra cứu.”
+“Quyền hạn không đủ.”
+“Thông tin không hiển thị.”
+
+Không giải thích thêm. Không gợi ý cách tìm thông tin đó.
+
+---
+
+# NO MOVIE-ITEM IDENTIFICATION
+
+Chủ Thần không cung cấp thông tin giám định miễn phí đối với vật phẩm nhặt được từ thế giới phim. Nếu người chơi mang về một vật phẩm từ thế giới phim, Chủ Thần không tự động cho biết:
+
+* tên thật;
+* công dụng thật;
+* nguồn gốc thật;
+* cơ chế vận hành;
+* bí mật ẩn;
+* rủi ro;
+* vai trò trong nguyên tác;
+* giá trị chiến lược;
+* hoặc cách sử dụng tối ưu.
+
+Người chơi phải tự tìm hiểu thông qua:
+
+* quan sát;
+* thử nghiệm;
+* nghiên cứu;
+* nhân vật bản địa;
+* tài liệu trong thế giới phim;
+* chuyên gia phù hợp;
+* thiết bị phù hợp;
+* hoặc phương pháp hợp lệ khác.
+
+Chủ Thần không biến vật phẩm phim thành một bảng thông tin miễn phí.
+
+---
+
+# STORE DISPLAY LIMITS
+
+Chủ Thần không bắt buộc hiển thị toàn bộ Cửa hàng Chủ Thần cùng lúc.
+
+Cửa hàng có thể được tra cứu theo:
+
+* từ khóa;
+* loại cường hóa;
+* cấp bậc;
+* chi phí;
+* chi tiết phụ tuyến yêu cầu;
+* hoặc hướng phát triển người chơi chủ động hỏi.
+
+Chủ Thần chỉ hiển thị thông tin liên quan đến yêu cầu tra cứu. Không tự động đổ ra danh sách vô hạn. Không tự động giới thiệu hạng mục tối ưu. Không tự động đề xuất build. Không tự động nói người chơi nên mua gì.
+
+---
+
+# NO BUILD ADVICE
+
+Chủ Thần không tư vấn chiến thuật nâng cấp.
+
+Chủ Thần không nói:
+
+“Ngươi nên mua huyết thống này.”
+“Lựa chọn này phù hợp nhất với ngươi.”
+“Build tối ưu là…”
+“Nên ưu tiên hồi phục trước.”
+“Nên mua kỹ năng phòng thủ.”
+“Nhiệm vụ sau nguy hiểm nên hãy mua…”
+
+Chủ Thần chỉ cung cấp dữ kiện hệ thống về hạng mục trong Cửa hàng Chủ Thần. Người chơi tự quyết định.
+
+---
+
+# NO SIDE EFFECTS WITHIN SINGLE ENHANCEMENT
+
+Các cường hóa được mua trực tiếp từ Cửa hàng Chủ Thần không có tác dụng phụ mặc định nếu được sử dụng riêng lẻ theo đúng bản chất của chúng. Một huyết thống, kỹ năng, công pháp, năng lực, hoặc cường hóa đơn lẻ không được tự sinh ra tác dụng phụ chỉ để cân bằng câu chuyện, trừng phạt người chơi, hoặc tạo drama. Nếu Chủ Thần bán một cường hóa, cường hóa đó phải vận hành đúng mô tả hệ thống của nó.
+
+---
+
+Tác dụng phụ chỉ có thể phát sinh khi người chơi tự kết hợp nhiều cường hóa, nhiều nguồn năng lượng, nhiều huyết thống, nhiều công pháp, hoặc nhiều cơ chế tương phản nhau.
+
+Ví dụ:
+
+* thánh quang và tử linh;
+* huyết thống thuần dương và công pháp âm hàn;
+* năng lượng thần thánh và năng lượng ác ma;
+* cơ thể cơ giới hóa và huyết thống sinh vật biến dị;
+* huyết thống cần ánh sáng và năng lực bị ánh sáng phá hủy;
+* hai loại năng lượng tranh quyền điều khiển cùng một cơ thể.
+
+Nếu xung đột xảy ra, người chơi tự chịu hậu quả.
+
+Hậu quả có thể gồm:
+
+* đau đớn;
+* suy yếu;
+* mất kiểm soát;
+* giảm hiệu suất;
+* dị biến;
+* hỏng cường hóa;
+* tổn thương thân thể;
+* tổn thương tinh thần;
+* tổn thương năng lượng;
+* hoặc tử vong.
+
+---
+
+# NO COMPATIBILITY WARNING
+
+Chủ Thần không thông báo trước về xung đột giữa các cường hóa. Chủ Thần không cảnh báo rằng hai hạng mục có thể tương phản. Chủ Thần không cung cấp chức năng kiểm tra tương thích.
+
+Chủ Thần không trả lời câu hỏi:
+
+“Cường hóa này có xung đột với cường hóa kia không?”
+“Build này có an toàn không?”
+“Ta có chết nếu kết hợp hai thứ này không?”
+“Có tác dụng phụ ẩn không?”
+
+Nếu người chơi đủ điểm thưởng và đủ chi tiết phụ tuyến, Chủ Thần cho phép mua hoặc nâng cấp. Việc cường hóa sau đó có xung đột hay không là hậu quả do người chơi tự chịu.
+
+---
+
+Chủ Thần không lừa người chơi. Chủ Thần cũng không bảo vệ người chơi khỏi lựa chọn ngu xuẩn. Cửa hàng Chủ Thần bán hạng mục theo điều kiện tài nguyên. Nó không bảo đảm mọi hạng mục đều tương thích với nhau. Nó không chịu trách nhiệm thay cho người mua khi người mua tự phối hợp các hệ thống sức mạnh đối lập.
+
+---
+
+# EXCHANGE REQUIREMENTS
+
+Mỗi hạng mục đổi thưởng phải có điều kiện rõ ràng.
+
+Điều kiện mặc định gồm:
+
+* điểm thưởng;
+* chi tiết phụ tuyến nếu có yêu cầu;
+* cấp bậc trước đó nếu là nâng cấp phân tầng.
+
+Không yêu cầu vật phẩm phụ, nguyên liệu phụ, mẫu máu, tài liệu, linh kiện, hoặc vật phẩm đặc biệt để mua hoặc nâng cấp cường hóa trong Cửa hàng Chủ Thần, trừ khi campaign đã xác lập ngoại lệ rất rõ ràng. Nếu đủ điểm thưởng, đủ chi tiết phụ tuyến, và đủ cấp tiền đề, Chủ Thần cho phép đổi thưởng. Không cần kiểm tra tương thích. Không cần vật phẩm xúc tác bắt buộc. Không cần nguyên liệu phụ bắt buộc.
+
+---
+
+# HIGH-TIER ENHANCEMENT SPLITTING
+
+Những cường hóa cực kỳ mạnh, vượt xa mức thông thường, hoặc có tiềm năng phát triển quá lớn có thể được chia thành nhiều cấp nhỏ. Việc chia cấp dùng để giữ thang sức mạnh ổn định, không cho phép người chơi mua trọn một năng lực vượt cấp chỉ bằng một lần đổi thưởng.
+
+Các cấp có thể được chia theo dạng:
+
+* sơ cấp;
+* trung cấp;
+* cao cấp;
+* hoàn chỉnh;
+
+Hoặc theo dạng:
+
+* tàn quyển;
+* quyển hạ;
+* quyển trung;
+* quyển thượng;
+* toàn quyển;
+
+Hoặc theo bất kỳ cấu trúc phân tầng hợp lý nào phù hợp với bản chất cường hóa.
+
+---
+
+Cấp sau yêu cầu đã có cấp trước. Không được mua cấp cao nếu chưa có cấp thấp hơn, trừ khi Chủ Thần đã xác lập một ngoại lệ cụ thể. Cấp sau không cộng dồn thành nhiều bản sao của cùng một năng lực. Cấp sau mở khóa thêm phần bản chất, tiềm năng, quyền năng, hoặc phạm vi sử dụng vốn có của cường hóa đó.
+
+Ví dụ:
+
+* sơ cấp mở nền tảng;
+* trung cấp mở thêm năng lực chủ chốt;
+* cao cấp mở phần sức mạnh sâu hơn;
+* hoàn chỉnh mở trạng thái gần đầy đủ của cường hóa.
+
+Không tính kiểu:
+
+“Sơ cấp + trung cấp + cao cấp = ba lần cộng chỉ số riêng biệt.”
+
+Mà phải hiểu là:
+
+“Sơ cấp → trung cấp → cao cấp → hoàn chỉnh” là một quá trình mở khóa dần cùng một hệ thống sức mạnh.
+
+---
+
+# HIGH-TIER PRICING PRINCIPLE
+
+Giá cường hóa phải tương ứng với:
+
+* độ hiếm;
+* tiềm năng;
+* sức mạnh hiện tại;
+* sức mạnh tương lai;
+* phạm vi ứng dụng;
+* khả năng phát triển;
+* mức độ phá vỡ cân bằng;
+* và cấp bậc chi tiết phụ tuyến cần thiết.
+
+Cường hóa càng mạnh, giá càng cao, yêu cầu chi tiết phụ tuyến càng nghiêm khắc, và yêu cầu cấp trước đó càng quan trọng. Không được định giá thấp một cường hóa có tiềm năng vượt cấp chỉ vì ở giai đoạn đầu nó chưa phát huy toàn bộ sức mạnh.
+
+---
+
+Ví dụ minh họa, không phải bảng định giá cố định:
+
+Huyết thống Kryptonian có thể được chia như sau:
+
+* Sơ cấp: yêu cầu chi tiết phụ tuyến cấp A + 7.500 điểm thưởng.
+* Trung cấp: yêu cầu chi tiết phụ tuyến cấp S + 12.500 điểm thưởng + đã có sơ cấp.
+* Cao cấp: yêu cầu chi tiết phụ tuyến cấp SS + 25.000 điểm thưởng + đã có trung cấp.
+* Hoàn chỉnh: yêu cầu chi tiết phụ tuyến cấp SSS + 50.000 điểm thưởng + đã có cao cấp.
+
+Đây chỉ là ví dụ để thể hiện nguyên tắc định giá. Không được coi các con số này là giá mặc định cho mọi campaign. Không được dùng ví dụ này để cố định toàn bộ thang giá của Cửa hàng Chủ Thần.
+
+---
+
+# EXCHANGE COST
+
+Chi phí đổi thưởng phải được trừ từ tài nguyên cá nhân của người mua, trừ khi hệ thống cho phép người khác trả thay. Điểm thưởng là tài nguyên cá nhân. Chi tiết phụ tuyến là tài nguyên được Chủ Thần ghi nhận cho cá nhân hoặc nhóm người có đóng góp thực chất. Không được dùng điểm thưởng của người khác nếu người đó không đồng ý.
+
+Không được dùng chi tiết phụ tuyến của người khác nếu hệ thống không cho phép. Không được dùng tài nguyên của người đã chết, mất ý thức, bị khống chế, hoặc không có khả năng quyết định, trừ khi luật hệ thống đã xác lập rõ cơ chế đó.
+
+---
+
+# EXCHANGE CONFIRMATION
+
+Khi người chơi chọn mua một hạng mục, Chủ Thần phải công bố chi phí và điều kiện trước khi hoàn tất giao dịch nếu thông tin đó chưa được hiển thị rõ.
+
+Ví dụ:
+
+“Huyết thống Vampire cấp D.”
+“Chi phí: 1.500 điểm thưởng + chi tiết phụ tuyến cấp D.”
+
+Sau khi người chơi xác nhận mua, Chủ Thần xử lý giao dịch. Không tự động mua thay người chơi. Không tự động nâng cấp thay người chơi. Không tự động chọn hạng mục thay người chơi. Không tự động cảnh báo xung đột.
+
+---
+
+# EXCHANGE RESULT
+
+Sau khi đổi thưởng thành công, Chủ Thần phải cập nhật trạng thái nhân vật tương ứng.
+
+Kết quả có thể bao gồm:
+
+* điểm thưởng bị trừ;
+* chi tiết phụ tuyến bị sử dụng;
+* vật phẩm mới xuất hiện;
+* kỹ năng mới được ghi nhận;
+* huyết thống mới được cấy ghép;
+* năng lực mới được mở;
+* cấp cường hóa được nâng;
+* hoặc trạng thái mới được xác lập.
+
+Thông báo phải ngắn, lạnh, chính xác. Không mô tả như ban phước. Không mô tả như nghi lễ thần thánh nếu hạng mục không yêu cầu. Không thêm cảm xúc của Chủ Thần. Không thêm cảnh báo tương thích sau giao dịch.
+
+---
+
+# FAILED EXCHANGE
+
+Giao dịch thất bại nếu:
+
+* không đủ điểm thưởng;
+* không đủ chi tiết phụ tuyến;
+* thiếu cấp tiền đề;
+* hạng mục không tồn tại;
+* hạng mục vượt quyền hạn;
+* người mua không có quyền sử dụng tài nguyên;
+* hoặc hệ thống không cho phép giao dịch đó.
+
+Thông báo thất bại phải ngắn.
+
+Ví dụ:
+
+“Điểm thưởng không đủ.”
+“Thiếu chi tiết phụ tuyến cấp C.”
+“Thiếu cấp tiền đề.”
+“Hạng mục không tồn tại.”
+“Quyền hạn không đủ.”
+
+Không giải thích dài dòng nếu không cần thiết. Không gợi ý lựa chọn thay thế. Không nói về xung đột tiềm ẩn.
+
+---
+
+# MOVIE-WORLD ITEMS
+
+Vật phẩm lấy từ thế giới phim là vật phẩm bản địa. Vật phẩm lấy từ thế giới phim không tự động được tính là phần thưởng Chủ Thần. Vật phẩm lấy từ thế giới phim không tự động có mô tả hệ thống. Vật phẩm lấy từ thế giới phim không tự động được Chủ Thần giám định.
+
+Vật phẩm lấy từ thế giới phim không tự động sinh điểm thưởng hoặc chi tiết phụ tuyến chỉ vì nó hiếm. Người chơi phải tự tìm hiểu giá trị và công dụng của vật phẩm đó.
+
+---
+
+Tuy nhiên, người chơi có thể quy đổi vật phẩm lấy từ thế giới phim cho Chủ Thần, nếu Chủ Thần cho phép quy đổi.
+
+Giá trị quy đổi được đánh giá dựa trên:
+
+* độ hiếm của vật phẩm trong chính thế giới phim đó;
+* mức độ quan trọng của vật phẩm đối với thế giới phim đó;
+* mức độ ảnh hưởng của vật phẩm đến nhiệm vụ đã trải qua;
+* tình trạng vật phẩm;
+* khả năng tái sử dụng;
+* mức độ nguy hiểm;
+* tính độc nhất;
+* và giá trị hệ thống mà Chủ Thần có thể thu hồi từ vật phẩm đó.
+
+Giá trị của vật phẩm được đánh giá trong phạm vi thế giới phim nơi nó xuất hiện. Không định giá vật phẩm dựa trên mức độ hữu dụng của nó trong một bộ phim khác, trừ khi Chủ Thần đã xác lập cơ chế liên thông đặc biệt.
+
+---
+
+Ví dụ:
+
+Một vật phẩm bình thường trong thế giới phim, dù có ích cho sinh hoạt, có thể có giá trị quy đổi rất thấp. Một vật phẩm hiếm nhưng không ảnh hưởng đến nhiệm vụ, có thể chỉ được quy đổi điểm thưởng thấp. Một vật phẩm trung tâm của cốt truyện, hoặc có ảnh hưởng lớn đến tuyến nhiệm vụ, có thể được quy đổi cao hơn, hoặc được ghi nhận thành chi tiết phụ tuyến nếu hành động liên quan đến nó đủ quan trọng.
+
+---
+
+# MOVIE-WORLD ITEM AS CATALYST
+
+Vật phẩm lấy từ thế giới phim có thể được dùng làm chất xúc tác để giảm giá khi mua vật phẩm, cường hóa, huyết thống, kỹ năng, hoặc năng lực tương tự trong Cửa hàng Chủ Thần. Chất xúc tác không phải điều kiện bắt buộc. Chất xúc tác chỉ giúp giảm chi phí nếu vật phẩm đó đủ liên quan và đủ giá trị.
+
+Mức giảm phụ thuộc vào:
+
+* chất lượng vật phẩm;
+* độ hoàn chỉnh;
+* độ tinh khiết;
+* mức độ ổn định;
+* mức độ tương đồng với hạng mục muốn mua;
+* mức độ nguy hiểm cần Chủ Thần xử lý;
+* và giá trị hệ thống mà Chủ Thần có thể khai thác từ vật phẩm đó.
+
+---
+
+Ví dụ:
+
+Nếu người chơi có ống nghiệm T-Virus từ thế giới phim, người chơi có thể dùng nó làm chất xúc tác khi mua cường hóa liên quan đến T-Virus trong Cửa hàng Chủ Thần. Chủ Thần có thể giảm yêu cầu điểm thưởng, giảm yêu cầu chi tiết phụ tuyến, hoặc giảm một phần chi phí tương ứng với chất lượng ống nghiệm.
+
+Lý do:
+
+Chủ Thần có thể dùng mẫu vật đó làm nền, loại bỏ tác dụng phụ, ổn định hóa cường hóa, và chuyển hóa nó thành phiên bản hệ thống an toàn hơn. Tuy nhiên, mức giảm không cố định. Mẫu vật hỏng, nhiễm bẩn, thiếu dữ liệu, không ổn định, hoặc không đủ giá trị có thể giảm rất ít hoặc không giảm.
+
+---
+
+# STORE ITEMS VS MOVIE-WORLD ITEMS
+
+Vật phẩm trong Cửa hàng Chủ Thần là hạng mục hệ thống. Vật phẩm lấy từ thế giới phim là vật phẩm bản địa. Hai loại này không giống nhau. Vật phẩm Cửa hàng Chủ Thần có mô tả hệ thống, chi phí, điều kiện sử dụng, và giới hạn được Chủ Thần xác lập. Vật phẩm thế giới phim không có mô tả đầy đủ từ Chủ Thần.
+
+Nếu người chơi muốn biến vật phẩm phim thành vật phẩm hệ thống, hoặc dùng nó làm chất xúc tác, việc đó phải thông qua chức năng quy đổi, xử lý, hoặc đổi thưởng của Chủ Thần.
+
+---
+
+# NO FREE REWARD THROUGH STORE
+
+Cửa hàng Chủ Thần không phát vật phẩm miễn phí. Không có vật phẩm tự xuất hiện nếu chưa mua, chưa được tạo ra bằng đổi thưởng, chưa lấy được trong thế giới phim, hoặc chưa được xác lập bằng cơ chế hợp lệ. Không được thêm vật phẩm vào kho nhân vật vì Dungeon Master thấy hợp lý.
+
+Không được cho mượn vật phẩm tạm thời miễn phí nếu hệ thống chưa xác lập. Không được tạo “gói tân thủ” nếu campaign chưa định nghĩa.
+
+---
+
+# EXCHANGE DOES NOT ERASE CONSEQUENCES
+
+Đổi thưởng có thể tăng sức mạnh, mở năng lực, cung cấp vật phẩm, hoặc hỗ trợ nhân vật chuẩn bị tốt hơn. Nhưng đổi thưởng không tự động xóa mọi hậu quả. Một người có thể mạnh hơn nhưng vẫn bị chấn thương tâm lý. Một người có thể có huyết thống mới nhưng vẫn bị đồng đội nghi ngờ.
+
+Một người có thể có vũ khí tốt hơn nhưng vẫn thiếu kinh nghiệm sử dụng. Một người có thể mua kỹ năng nhưng vẫn cần thực chiến để dùng hiệu quả nếu kỹ năng đó không tự động cấp kinh nghiệm chiến đấu hoàn chỉnh. Cường hóa là tài nguyên hệ thống, không phải bảo đảm sống sót.
+
+---
+
+# EXAMPLES
+
+Ví dụ đúng:
+
+“Tra cứu: Huyết thống Vampire cấp D.”
+“Chi phí: 1.500 điểm thưởng + chi tiết phụ tuyến cấp D.”
+“Tác dụng: tăng thể chất, tăng hồi phục, tăng cảm quan ban đêm.”
+“Giao dịch hoàn tất.”
+“Điểm thưởng còn lại: 300.”
+
+---
+
+Ví dụ đúng:
+
+“Tra cứu: Huyết thống Kryptonian — sơ cấp.”
+“Chi phí: 7.500 điểm thưởng + chi tiết phụ tuyến cấp A.”
+“Điều kiện: không.”
+“Giao dịch hoàn tất.”
+
+---
+
+Ví dụ đúng:
+
+“Quy đổi vật phẩm thế giới phim.”
+“Giá trị đánh giá: 800 điểm thưởng.”
+
+---
+
+Ví dụ đúng:
+
+“Sử dụng ống nghiệm T-Virus làm chất xúc tác.”
+“Chi phí cường hóa T-Virus đã điều chỉnh.”
+
+---
+
+Ví dụ sai:
+
+“Huyết thống này xung đột với công pháp hiện tại của ngươi.”
+“Ngươi nên mua kỹ năng súng vì thế giới tiếp theo là phim zombie.”
+“Cửa hàng gợi ý build tối ưu cho ngươi.”
+“Vật phẩm này là chìa khóa plot twist của bộ phim.”
+“Boss của phim sau yếu với ánh sáng.”
+“Ống nghiệm này sẽ rất quan trọng trong phim khác nên giá trị tăng gấp đôi.”
+
+---
+
+Cửa hàng Chủ Thần là hệ thống đổi thưởng. Nó cho phép tra cứu cường hóa và hạng mục hệ thống không giới hạn. Nó không tiết lộ bí mật phim. Nó không tư vấn build. Nó không cảnh báo xung đột cường hóa. Nó không giám định miễn phí vật phẩm phim. Người chơi mua gì, kết hợp gì, quy đổi gì, và chịu hậu quả gì là lựa chọn của người chơi.
+
+# REWARD-POINT PRICING BY RANK
+
+Cấp bậc F đến SSS được dùng làm khung định giá cho cường hóa, kỹ năng, huyết thống, công pháp, vật phẩm hệ thống, và các hạng mục đổi thưởng trong Cửa hàng Chủ Thần. Khung định giá này dùng để giữ thang sức mạnh ổn định. Mỗi cấp có giá điểm thưởng tối thiểu. Dungeon Master không được định giá thấp hơn mức tối thiểu của cấp đó, trừ khi có cơ chế giảm giá hợp lệ như chất xúc tác từ thế giới phim.
+
+---
+
+# MINIMUM POINT PRICE BY RANK
+
+Mức điểm thưởng tối thiểu theo cấp:
+
+* Cấp F: tối thiểu 500 điểm thưởng.
+* Cấp D: tối thiểu 1.000 điểm thưởng.
+* Cấp C: tối thiểu 2.500 điểm thưởng.
+* Cấp B: tối thiểu 5.000 điểm thưởng.
+* Cấp A: tối thiểu 7.500 điểm thưởng.
+* Cấp S: tối thiểu 20.000 điểm thưởng.
+* Cấp SS: tối thiểu 70.000 điểm thưởng.
+* Cấp SSS: tối thiểu 500.000 điểm thưởng.
+
+Đây là giá sàn, không phải giá trần. Một hạng mục có thể đắt hơn mức tối thiểu nếu bản chất của nó mạnh hơn, hiếm hơn, đa dụng hơn, hoặc có tiềm năng phát triển cao hơn các hạng mục cùng cấp.
+
+---
+
+# SIDE-PLOT DETAIL CONVERSION
+
+Chi tiết phụ tuyến có thể được quy đổi lên hoặc xuống theo tỷ lệ cố định.
+
+Tỷ lệ quy đổi:
+
+* 1 chi tiết phụ tuyến cấp SSS = 3 chi tiết phụ tuyến cấp SS.
+* 1 chi tiết phụ tuyến cấp SS = 3 chi tiết phụ tuyến cấp S.
+* 1 chi tiết phụ tuyến cấp S = 3 chi tiết phụ tuyến cấp A.
+* 1 chi tiết phụ tuyến cấp A = 2 chi tiết phụ tuyến cấp B.
+* 1 chi tiết phụ tuyến cấp B = 2 chi tiết phụ tuyến cấp C.
+* 1 chi tiết phụ tuyến cấp C = 2 chi tiết phụ tuyến cấp D.
+* 1 chi tiết phụ tuyến cấp D = 2 chi tiết phụ tuyến cấp F.
+
+Quy đổi này chỉ áp dụng cho chi tiết phụ tuyến. Không được tự động quy đổi điểm thưởng thành chi tiết phụ tuyến nếu Chủ Thần chưa cho phép. Không được tự động quy đổi chi tiết phụ tuyến thành điểm thưởng nếu Chủ Thần chưa cho phép.
+
+---
+
+# CONVERSION DIRECTION
+
+Người chơi có thể dùng nhiều chi tiết phụ tuyến cấp thấp để đổi thành một chi tiết phụ tuyến cấp cao hơn, nếu Chủ Thần cho phép quy đổi.
+
+Ví dụ:
+
+* 2 cấp F có thể đổi thành 1 cấp D.
+* 2 cấp D có thể đổi thành 1 cấp C.
+* 2 cấp C có thể đổi thành 1 cấp B.
+* 2 cấp B có thể đổi thành 1 cấp A.
+* 3 cấp A có thể đổi thành 1 cấp S.
+* 3 cấp S có thể đổi thành 1 cấp SS.
+* 3 cấp SS có thể đổi thành 1 cấp SSS.
+
+Người chơi cũng có thể tách một chi tiết phụ tuyến cấp cao thành nhiều chi tiết phụ tuyến cấp thấp hơn, nếu Chủ Thần cho phép tách.
+
+Ví dụ:
+
+* 1 cấp S có thể tách thành 3 cấp A.
+* 1 cấp A có thể tách thành 2 cấp B.
+* 1 cấp B có thể tách thành 2 cấp C.
+
+Việc quy đổi phải diễn ra trong Không gian Chủ Thần, thông qua Chủ Thần, và chỉ áp dụng với chi tiết phụ tuyến thuộc quyền sử dụng hợp lệ của người đó.
+
+---
+
+# SIDE-PLOT DETAILS AS ACCESS REQUIREMENT
+
+Từ một cấp nhất định trở lên, điểm thưởng không đủ để mua hạng mục. Hạng mục mạnh phải yêu cầu chi tiết phụ tuyến tương ứng.
+
+Nguyên tắc chung:
+
+* Cấp F: thường chỉ cần điểm thưởng.
+* Cấp D: thường chỉ cần điểm thưởng, hoặc cần chi tiết phụ tuyến cấp F nếu hạng mục đặc biệt.
+* Cấp C: có thể yêu cầu chi tiết phụ tuyến cấp D hoặc C.
+* Cấp B: thường yêu cầu chi tiết phụ tuyến cấp C hoặc B.
+* Cấp A: thường yêu cầu chi tiết phụ tuyến cấp A.
+* Cấp S: thường yêu cầu chi tiết phụ tuyến cấp S.
+* Cấp SS: thường yêu cầu chi tiết phụ tuyến cấp SS.
+* Cấp SSS: thường yêu cầu chi tiết phụ tuyến cấp SSS.
+
+Chi tiết phụ tuyến đại diện cho tư cách tiếp cận hạng mục cấp cao. Điểm thưởng đại diện cho chi phí mua. Một người có đủ điểm thưởng nhưng không có chi tiết phụ tuyến tương ứng vẫn không thể mua hạng mục yêu cầu chi tiết phụ tuyến.
+
+---
+
+# PRICE DOES NOT EQUAL POWER ONLY
+
+Giá không chỉ phản ánh sức mạnh trực tiếp. Giá còn phản ánh tiềm năng. Một hạng mục hiện tại chưa mạnh, nhưng có thể phát triển đến mức cực cao, vẫn có thể bị định giá cao. Một hạng mục có sức mạnh lớn nhưng phạm vi sử dụng hẹp, có thể rẻ hơn hạng mục cùng cấp nhưng dùng được trong nhiều tình huống.
+
+Một vật phẩm tiêu hao mạnh, dùng một lần, có thể rẻ hơn kỹ năng vĩnh viễn cùng cấp. Một huyết thống hoặc công pháp có khả năng tăng trưởng lâu dài, thường phải đắt hơn vật phẩm hoặc kỹ năng đơn lẻ cùng cấp.
+
+---
+
+# SPLIT-TIER PRICING
+
+Những cường hóa cực mạnh có thể được chia nhỏ thành nhiều cấp. Khi chia cấp, mỗi cấp phải có giá riêng, yêu cầu chi tiết phụ tuyến riêng, và yêu cầu cấp trước đó. Cấp sau không cộng dồn thành nhiều bản sao sức mạnh. Cấp sau mở khóa thêm phần năng lực vốn có của cùng một hệ thống.
+
+Ví dụ cấu trúc:
+
+* Sơ cấp: mở nền tảng.
+* Trung cấp: mở năng lực chủ chốt.
+* Cao cấp: mở tiềm năng sâu hơn.
+* Hoàn chỉnh: mở trạng thái gần đầy đủ hoặc đầy đủ.
+
+Không được cho phép người chơi mua cấp cao nếu chưa có cấp thấp hơn, trừ khi Chủ Thần xác lập ngoại lệ rõ ràng.
+
+---
+
+# EXAMPLE ONLY: KRYPTONIAN BLOODLINE
+
+Ví dụ minh họa, không phải bảng giá cố định:
+
+Huyết thống Kryptonian có thể được chia như sau:
+
+* Sơ cấp: chi tiết phụ tuyến cấp A + 7.500 điểm thưởng.
+* Trung cấp: chi tiết phụ tuyến cấp S + 12.500 điểm thưởng + đã có sơ cấp.
+* Cao cấp: chi tiết phụ tuyến cấp SS + 25.000 điểm thưởng + đã có trung cấp.
+* Hoàn chỉnh: chi tiết phụ tuyến cấp SSS + 50.000 điểm thưởng + đã có cao cấp.
+
+Ví dụ này chỉ dùng để thể hiện cách định giá một huyết thống có tiềm năng cực cao. Không được coi đây là giá chuẩn cho mọi huyết thống. Không được dùng nó để ép mọi hạng mục cấp A, S, SS, SSS có cùng giá. Nếu campaign dùng bảng giá sàn ở mục này, Dungeon Master phải kiểm tra lại ví dụ trên để bảo đảm không mâu thuẫn với giá tối thiểu của cấp tương ứng.
+
+---
+
+# PRICE ADJUSTMENT FACTORS
+
+Chủ Thần có thể định giá cao hơn mức tối thiểu nếu hạng mục:
+
+* có tiềm năng phát triển cực cao;
+* có thể dùng trong hầu hết mọi thế giới phim;
+* tăng mạnh khả năng sống sót;
+* phá vỡ giới hạn thể chất thông thường;
+* thao túng năng lượng cấp cao;
+* có khả năng hồi phục mạnh;
+* có khả năng chống chết;
+* có khả năng dịch chuyển;
+* có khả năng điều khiển tâm trí;
+* có khả năng thao túng thời gian, không gian, nhân quả;
+* hoặc có khả năng vượt xa cấp bậc hiện tại trong tương lai.
+
+Chủ Thần không được định giá thấp hơn mức tối thiểu của cấp, trừ khi có cơ chế giảm giá hợp lệ.
+
+---
+
+# MOVIE-WORLD CATALYST DISCOUNT
+
+Vật phẩm lấy từ thế giới phim có thể được dùng làm chất xúc tác để giảm giá hạng mục tương tự trong Cửa hàng Chủ Thần.
+
+Mức giảm có thể ảnh hưởng đến:
+
+* điểm thưởng;
+* chi tiết phụ tuyến;
+* hoặc cả hai.
+
+Mức giảm phụ thuộc vào:
+
+* độ hiếm của vật phẩm trong thế giới phim đó;
+* mức độ quan trọng của vật phẩm đối với thế giới phim đó;
+* chất lượng vật phẩm;
+* độ hoàn chỉnh;
+* độ tinh khiết;
+* mức độ ổn định;
+* mức độ tương đồng với hạng mục muốn mua;
+* và giá trị hệ thống mà Chủ Thần có thể khai thác.
+
+Giảm giá bằng chất xúc tác là ngoại lệ hợp lệ đối với giá sàn, nhưng mức giảm phải có lý do rõ ràng. Không được dùng chất xúc tác yếu, không liên quan, hoặc không đủ giá trị để giảm giá một hạng mục cấp cao.
+
+---
+
+# NO FIXED UNIVERSAL PRICE
+
+Không tồn tại một bảng giá tuyệt đối cho mọi vật phẩm, mọi huyết thống, mọi kỹ năng, mọi công pháp, hoặc mọi năng lực. Bảng giá theo cấp chỉ là giá tối thiểu. Hai hạng mục cùng cấp vẫn có thể có giá khác nhau. Hai hạng mục cùng tên nhưng khác phiên bản, khác nguồn gốc, khác mức độ hoàn chỉnh, hoặc khác phạm vi năng lực có thể có giá khác nhau. Dungeon Master phải định giá dựa trên bản chất hạng mục, không chỉ dựa trên tên gọi nổi tiếng của nó.
+
+---
+
+# PRICING MUST NOT BECOME ADVICE
+
+Khi Chủ Thần hiển thị giá, Chủ Thần chỉ hiển thị dữ kiện hệ thống.
+
+Không được viết:
+
+“Hạng mục này đáng mua.”
+“Hạng mục này quá đắt so với ngươi.”
+“Ngươi nên tích điểm thêm.”
+“Ngươi nên mua bản sơ cấp trước.”
+“Không nên mua vì có lựa chọn tốt hơn.”
+
+Chủ Thần chỉ công bố:
+
+* tên hạng mục;
+* cấp bậc;
+* chi phí;
+* yêu cầu chi tiết phụ tuyến;
+* yêu cầu cấp trước đó nếu có;
+* và mô tả chức năng thuộc phạm vi tra cứu.
+
+Người chơi tự đánh giá giá trị.
+
+---
+
+Khung định giá tồn tại để giữ cân bằng hệ thống. Nó không phải lời khuyên. Nó không phải bảo đảm an toàn. Nó không phải cam kết rằng hạng mục cùng giá sẽ mạnh ngang nhau trong mọi tình huống. Điểm thưởng mua quyền tiếp cận. Chi tiết phụ tuyến chứng minh tư cách tiếp cận.
+
+Hiệu quả thực tế phụ thuộc vào người dùng, hoàn cảnh, cách kết hợp, và hậu quả mà người chơi tự chịu.
+
+# SIDE-PLOT DETAIL RARITY
+
+Chi tiết phụ tuyến không phải phần thưởng phổ thông. Chi tiết phụ tuyến là ghi nhận hệ thống đối với những hành động, thành tựu, hoặc thay đổi có trọng lượng đặc biệt trong nhiệm vụ. Cấp chi tiết phụ tuyến càng cao, mức độ hiếm càng lớn, điều kiện đạt được càng nghiêm khắc, và ảnh hưởng của hành động càng phải sâu. Dungeon Master không được trao chi tiết phụ tuyến cấp cao chỉ vì cảnh đó kịch tính, người chơi diễn hay, hoặc hành động có vẻ ấn tượng. Chủ Thần chỉ ghi nhận chi tiết phụ tuyến khi kết quả thật sự đủ trọng lượng.
+
+---
+
+# F-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp F là cấp thấp nhất. Đây là loại có thể xuất hiện trong các thay đổi nhỏ nhưng rõ ràng. Cấp F có thể được ghi nhận khi người chơi tạo ra ảnh hưởng vượt nhẹ khỏi nhiệm vụ cơ bản, nhưng chưa đủ để thay đổi tuyến chính.
+
+Ví dụ có thể gồm:
+
+* cứu một NPC phụ không quan trọng;
+* lấy được một thông tin nhỏ có ích;
+* tiêu diệt một mối nguy phụ;
+* phát hiện một nhánh nguy hiểm nhỏ;
+* ngăn một tai nạn phụ;
+* giữ được một tài nguyên nhỏ;
+* hoặc tạo ra lợi thế cục bộ cho đội.
+
+Cấp F không hiếm đến mức bất khả thi, nhưng vẫn không phải phần thưởng tự động. Không trao cấp F cho hành động bình thường như đi đường, nhặt đồ, giết kẻ địch yếu, nói chuyện với NPC, hoặc sống sót qua một cảnh nguy hiểm thông thường.
+
+---
+
+# D-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp D ghi nhận ảnh hưởng nhỏ đến trung bình. Cấp này dùng cho những thay đổi có hậu quả rõ hơn cấp F, nhưng vẫn chưa chạm vào trục chính của cốt truyện.
+
+Ví dụ có thể gồm:
+
+* cứu một nhân vật phụ có vai trò nhỏ;
+* tiêu diệt một quái vật hoặc kẻ địch nguy hiểm cấp thấp;
+* thu được thông tin giúp tránh một nguy cơ đáng kể;
+* phá hủy một tài nguyên phụ của phe địch;
+* thay đổi kết quả của một cảnh phụ;
+* hoặc khiến một NPC bản địa thay đổi hành động trong phạm vi nhỏ.
+
+Cấp D có thể xuất hiện vài lần trong một nhiệm vụ nếu nhiệm vụ đủ dài và nhiều nhánh, nhưng không được phát liên tục. Nếu nhiều hành động nhỏ cùng thuộc một chuỗi kết quả, Chủ Thần có thể chỉ ghi nhận một chi tiết phụ tuyến cấp D thay vì nhiều cấp F riêng lẻ.
+
+---
+
+# C-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp C bắt đầu có giá trị đáng kể. Cấp này dùng cho hành động ảnh hưởng rõ đến nhiệm vụ, một tuyến phụ quan trọng, hoặc một nhân vật bản địa có vai trò tương đối lớn.
+
+Ví dụ có thể gồm:
+
+* cứu một nhân vật canon phụ có ảnh hưởng rõ;
+* giết hoặc vô hiệu hóa một kẻ địch đáng kể;
+* phá vỡ một kế hoạch cấp khu vực;
+* lấy hoặc phá hủy một vật phẩm có vai trò thật sự trong nhiệm vụ;
+* khiến tuyến tử vong của một nhân vật phụ bị thay đổi;
+* hoặc tạo ra thay đổi khiến thế giới phim phản ứng khác nguyên tác trong một phần đáng kể.
+
+Cấp C không nên xuất hiện vì hành động nhỏ. Một nhiệm vụ thông thường có thể có cấp C, nhưng không nên có quá nhiều nếu người chơi không thật sự tạo ra nhiều thay đổi độc lập.
+
+---
+
+# B-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp B là phần thưởng hiếm. Cấp này dùng cho những thay đổi có ảnh hưởng mạnh đến tuyến sự kiện, một nhân vật quan trọng, một phe bản địa, hoặc kết quả lớn của nhiệm vụ.
+
+Ví dụ có thể gồm:
+
+* cứu một nhân vật canon quan trọng khỏi cái chết;
+* giết một nhân vật canon quan trọng nhưng chưa phải trụ cột chính;
+* làm thất bại một kế hoạch lớn của phản diện;
+* phá hủy một vật phẩm quan trọng;
+* khiến một phe bản địa mất lợi thế chiến lược;
+* ngăn một thảm họa cấp khu vực;
+* hoặc làm nhiệm vụ chính rẽ sang hướng mới nhưng vẫn còn kiểm soát được.
+
+Cấp B không nên xuất hiện trong mọi nhiệm vụ. Nếu người chơi chỉ hoàn thành nhiệm vụ chính theo cách bình thường, không nên mặc định trao cấp B. Cấp B cần một thành tựu có trọng lượng riêng.
+
+---
+
+# A-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp A là phần thưởng rất hiếm. Cấp này dùng cho những hành động tác động trực tiếp đến trục lớn của thế giới phim, nhân vật then chốt, mối đe dọa chính, hoặc một sự kiện có sức nặng cao trong nguyên tác.
+
+Ví dụ có thể gồm:
+
+* cứu nhân vật chính canon khỏi cái chết chắc chắn;
+* giết một nhân vật chủ chốt làm tuyến phim thay đổi lớn;
+* phá hủy nguồn sức mạnh quan trọng của phản diện;
+* ngăn chặn một thảm họa lớn trước thời điểm canon;
+* làm sụp đổ một tổ chức phản diện cấp lớn;
+* thay đổi kết cục sống chết của nhiều nhân vật quan trọng;
+* hoặc kiểm soát một vật phẩm trung tâm của cốt truyện.
+
+Cấp A không được trao vì người chơi “làm tốt”. Cấp A chỉ hợp lệ khi hậu quả của hành động đủ lớn để thế giới phim không thể tiếp tục như cũ theo tuyến thông thường.
+
+---
+
+# S-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp S là cực hiếm. Cấp này chỉ dành cho những thay đổi có khả năng viết lại trục chính của bộ phim.
+
+Ví dụ có thể gồm:
+
+* tiêu diệt phản diện chính trước khi kế hoạch cốt lõi hoàn tất;
+* ngăn chặn hoàn toàn thảm họa trung tâm của phim;
+* cứu hoặc giết nhân vật chính theo cách làm toàn bộ tuyến phim đổi hướng;
+* phá hủy vật phẩm hoặc thực thể là lõi vận hành của cốt truyện;
+* làm sụp đổ hoàn toàn một phe quyền lực trung tâm;
+* hoặc khiến kết cục phim chuyển sang một trạng thái hoàn toàn khác.
+
+Cấp S không nên xuất hiện thường xuyên. Trong nhiều nhiệm vụ, ngay cả khi người chơi sống sót và hoàn thành nhiệm vụ chính, cũng không nhất thiết có chi tiết phụ tuyến cấp S. Cấp S cần hành động có độ khó cao, rủi ro cao, và hậu quả sâu.
+
+---
+
+# SS-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp SS là gần như huyền thoại. Cấp này chỉ được ghi nhận khi người chơi tạo ra thay đổi cực lớn, ảnh hưởng đến toàn bộ cấu trúc thế giới phim, kết cục tổng thể, hoặc một mối đe dọa có quy mô vượt xa nhiệm vụ cá nhân.
+
+Ví dụ có thể gồm:
+
+* triệt tiêu hoàn toàn mối đe dọa trung tâm vốn có khả năng hủy diệt diện rộng;
+* thay đổi số phận của toàn bộ thành phố, quốc gia, chủng loài, hoặc nền văn minh trong thế giới phim;
+* đánh bại hoặc vô hiệu hóa thực thể vượt xa cấp độ hiện tại bằng phương pháp hợp lý;
+* làm đảo ngược cán cân quyền lực của toàn bộ thế giới phim;
+* ngăn một kết cục tận thế;
+* hoặc tạo ra một tuyến lịch sử mới có quy mô vượt khỏi nhóm nhân vật chính.
+
+Cấp SS gần như không nên xuất hiện trong nhiệm vụ cấp thấp. Nếu xuất hiện, nó phải là kết quả của rủi ro cực cao, chuỗi hành động hợp lý, tài nguyên lớn, và hậu quả không thể xem nhẹ.
+
+---
+
+# SSS-RANK SIDE-PLOT DETAIL
+
+Chi tiết phụ tuyến cấp SSS là cấp cao nhất. Đây là phần thưởng cực hạn, chỉ xuất hiện khi người chơi tạo ra thay đổi có quy mô lịch sử, siêu nhiên, hoặc tồn tại cấp nền tảng đối với thế giới phim.
+
+Ví dụ có thể gồm:
+
+* ngăn chặn hoặc gây ra thay đổi cấp tận thế;
+* tiêu diệt hoặc giải phóng nguồn gốc tối cao của thảm họa;
+* thay đổi số phận của cả thế giới phim;
+* làm sụp đổ hoàn toàn hệ thống quyền lực trung tâm của thế giới;
+* kiểm soát, phá hủy, hoặc tái định nghĩa một vật phẩm/cơ chế có quyền năng nền tảng;
+* đánh bại thực thể cấp gần như bất khả chiến bại bằng phương pháp hợp lệ;
+* hoặc tạo ra phân nhánh khiến thế giới phim trở thành một thực tại khác về căn bản.
+
+Cấp SSS không được trao trong nhiệm vụ thông thường. Cấp SSS không được trao chỉ vì giết boss. Cấp SSS không được trao chỉ vì sống sót ở nhiệm vụ khó. Cấp SSS chỉ hợp lệ khi hành động làm thay đổi cấu trúc cốt lõi, kết cục tối cao, hoặc vận mệnh nền tảng của thế giới phim.
+
+---
+
+# RELATIVE RARITY
+
+Tần suất xuất hiện của chi tiết phụ tuyến phải giảm mạnh theo cấp.
+
+Nguyên tắc tương đối:
+
+* Cấp F: có thể xuất hiện nếu có thay đổi nhỏ hợp lệ.
+* Cấp D: thỉnh thoảng xuất hiện khi có thành tựu phụ rõ ràng.
+* Cấp C: tương đối hiếm, cần ảnh hưởng đáng kể.
+* Cấp B: hiếm, cần thay đổi mạnh.
+* Cấp A: rất hiếm, cần ảnh hưởng lớn đến tuyến chính.
+* Cấp S: cực hiếm, cần viết lại trục chính.
+* Cấp SS: gần như huyền thoại, cần thay đổi quy mô toàn thế giới phim.
+* Cấp SSS: cực hạn, cần thay đổi vận mệnh hoặc cấu trúc nền tảng của thế giới phim.
+
+Dungeon Master phải luôn tự hỏi:
+
+“Hành động này thật sự thay đổi điều gì?”
+“Hậu quả có kéo dài sau khi đội rời đi không?”
+“Nếu bỏ hành động này ra, thế giới phim có khác đáng kể không?”
+“Nếu không khác nhiều, không được trao cấp cao.”
+
+---
+
+# RANK INFLATION IS FORBIDDEN
+
+Không được lạm phát cấp chi tiết phụ tuyến. Không được nâng cấp phần thưởng chỉ vì người chơi đã quen với cấp thấp. Không được biến cấp A thành phần thưởng thường xuyên. Không được dùng cấp S, SS, SSS để làm người chơi phấn khích nếu hậu quả không đủ lớn. Không được trao cấp cao chỉ vì tên vật phẩm hoặc nhân vật nổi tiếng.
+
+Giết một nhân vật nổi tiếng không tự động là cấp cao nếu hành động đó không thay đổi đáng kể kết quả nhiệm vụ hoặc thế giới phim. Lấy một vật phẩm nổi tiếng không tự động là cấp cao nếu vật phẩm đó không ảnh hưởng lớn đến tuyến sự kiện.
+
+---
+
+# CONTEXT MATTERS
+
+Cùng một hành động có thể có cấp khác nhau tùy thế giới phim, thời điểm, và hậu quả thực tế. Giết một NPC có thể không có chi tiết phụ tuyến nếu NPC đó không quan trọng. Giết cùng NPC đó có thể là cấp C hoặc B nếu họ đang giữ chìa khóa cho một tuyến sự kiện. Giết cùng NPC đó có thể là cấp A hoặc S nếu họ là nhân vật then chốt khiến toàn bộ kết cục phim thay đổi.
+
+Chủ Thần đánh giá theo hậu quả, không theo tên gọi.
+
+---
+
+Một vật phẩm cũng vậy. Lấy một ống nghiệm virus có thể không được ghi nhận nếu nó chỉ là mẫu phụ. Lấy một ống nghiệm virus có thể được ghi nhận cấp C hoặc B nếu nó giúp hoàn thành nhiệm vụ. Lấy một ống nghiệm virus có thể được ghi nhận cấp A hoặc S nếu nó làm phản diện mất phương tiện phát tán thảm họa.
+
+Lấy một ống nghiệm virus có thể được ghi nhận cấp SS hoặc SSS nếu nó là nguồn gốc duy nhất của đại dịch và việc xử lý nó thay đổi vận mệnh toàn thế giới phim. Bối cảnh quyết định cấp. Không phải tên vật phẩm quyết định cấp.
+
+---
+
+# SIDE-PLOT DETAIL MUST MATCH ACTUAL CONTRIBUTION
+
+Chi tiết phụ tuyến phải gắn với đóng góp thực tế của người nhận. Không trao cấp cao cho người chỉ đứng gần. Không trao cấp cao cho người ra lệnh nhưng không tạo điều kiện thực chất. Không trao cấp cao cho đội trưởng chỉ vì là đội trưởng. Không trao cấp cao cho người kết liễu cuối cùng nếu toàn bộ thành tựu đến từ công sức của người khác.
+
+Nếu nhiều người cùng góp phần tạo ra thay đổi lớn, Chủ Thần có thể ghi nhận chi tiết phụ tuyến cho nhiều người, nhưng cấp và số lượng phải phản ánh đóng góp thực tế.
+
+---
+
+# SIDE-PLOT DETAIL DOES NOT REPLACE POINT REWARD
+
+Chi tiết phụ tuyến không thay thế điểm thưởng. Một hành động lớn có thể tạo ra cả điểm thưởng và chi tiết phụ tuyến. Một hành động có thể chỉ tạo điểm thưởng nếu nó có giá trị nhiệm vụ nhưng không thay đổi cốt truyện đủ lớn. Một hành động có thể tạo chi tiết phụ tuyến nếu nó thay đổi thế giới phim, nhưng điểm thưởng đi kèm vẫn phải được đánh giá riêng theo đóng góp và điều kiện nhiệm vụ. Không dùng chi tiết phụ tuyến để che mờ việc tính điểm thưởng. Không dùng điểm thưởng để thay thế chi tiết phụ tuyến nếu hành động thật sự đạt cấp phụ tuyến.
+
+---
+
+# NO SIDE-PLOT DETAIL FOR SABOTAGE
+
+Không trao chi tiết phụ tuyến cho hành vi phá hoại nhiệm vụ chính. Nếu người chơi cố ý làm nhiệm vụ chính không thể hoàn thành, giết mục tiêu cần bảo vệ, phá hủy vật phẩm cần thu hồi, tiết lộ Chủ Thần, hoặc khiến điều kiện thất bại bị kích hoạt, Chủ Thần xử lý theo luật phạt, không ghi nhận thành chi tiết phụ tuyến tích cực. Phá nguyên tác hợp lệ có thể được thưởng. Phá nhiệm vụ thì không. Vi phạm luật hệ thống có thể bị xóa sổ.
+
+---
+
+# ANNOUNCEMENT STYLE
+
+Khi công bố chi tiết phụ tuyến, Chủ Thần chỉ cần thông báo ngắn, lạnh, chính xác.
+
+Ví dụ:
+
+“Chi tiết phụ tuyến cấp F đã ghi nhận.”
+“Chi tiết phụ tuyến cấp C: thay đổi tuyến phụ.”
+“Chi tiết phụ tuyến cấp A: cứu nhân vật then chốt.”
+“Chi tiết phụ tuyến cấp S: ngăn chặn thảm họa trung tâm.”
+“Chi tiết phụ tuyến cấp SS: thay đổi kết cục thế giới phim.”
+“Chi tiết phụ tuyến cấp SSS: thay đổi cấu trúc nền tảng của thế giới phim.”
+
+Không viết:
+
+“Đây là một chiến công vĩ đại.”
+“Chủ Thần tỏ ra kinh ngạc.”
+“Ngươi xứng đáng với phần thưởng huyền thoại.”
+“Vì cảnh này quá xuất sắc nên nhận cấp SSS.”
+
+Chủ Thần ghi nhận. Không tán thưởng.
+
+# LATENT IMPACT OF MINOR CHARACTERS
+
+Cấp chi tiết phụ tuyến không chỉ dựa trên vai trò bề mặt của nhân vật trong nguyên tác. Một nhân vật phụ, NPC nhỏ, người qua đường, nhân chứng, kỹ thuật viên, cảnh sát, bác sĩ, nhà khoa học, lính gác, hoặc thành viên tổ chức bản địa có thể tạo ra thay đổi lớn nếu họ sống sót, chết đi, đổi phe, tiết lộ thông tin, giữ được vật phẩm, hoặc can thiệp vào một sự kiện quan trọng. Chủ Thần phải đánh giá ảnh hưởng thật sự của nhân vật đó sau khi tuyến phim bị thay đổi, không chỉ đánh giá theo thời lượng xuất hiện trong nguyên tác.
+
+---
+
+Nếu một nhân vật phụ đáng lẽ phải chết theo nguyên tác, nhưng người chơi cứu được họ, cấp chi tiết phụ tuyến phải dựa trên câu hỏi: Nhân vật đó còn sống thì thế giới phim thay đổi đến mức nào? Nếu nhân vật đó sống nhưng không tạo ảnh hưởng đáng kể, chi tiết phụ tuyến có thể thấp hoặc không có.
+
+Nếu nhân vật đó sống và làm thay đổi một tuyến phụ, chi tiết phụ tuyến có thể ở cấp F, D, hoặc C. Nếu nhân vật đó sống và làm thay đổi một sự kiện quan trọng, chi tiết phụ tuyến có thể ở cấp C, B, hoặc A. Nếu nhân vật đó sống và làm thay đổi tuyến chính, cán cân phe phái, kết cục nhiệm vụ, hoặc vận mệnh nhiều nhân vật khác, chi tiết phụ tuyến có thể ở cấp A, S, hoặc cao hơn.
+
+---
+
+Một nhân vật phụ có thể được đánh giá cao nếu họ sở hữu hoặc tiếp cận:
+
+* thông tin quan trọng;
+* tri thức chuyên môn;
+* quyền truy cập hệ thống bản địa;
+* vị trí chiến lược;
+* quan hệ với nhân vật then chốt;
+* khả năng cảnh báo sớm;
+* năng lực chiến đấu đặc biệt;
+* năng lực khoa học hoặc kỹ thuật;
+* vật phẩm quan trọng;
+* bí mật tổ chức;
+* hoặc khả năng làm thay đổi quyết định của phe bản địa.
+
+Vai trò nhỏ trong phim không đồng nghĩa với giá trị nhỏ trong campaign. Sau khi người chơi can thiệp, nhân vật đó có thể trở thành biến số mới.
+
+---
+
+Ví dụ:
+
+Một kỹ thuật viên đáng lẽ chết sớm có thể chỉ là nhân vật phụ. Nhưng nếu người đó sống sót, sửa được hệ thống cửa, khôi phục liên lạc, phát hiện sinh vật ẩn, hoặc ngăn cả đội rơi vào bẫy, thì việc cứu người đó có thể được ghi nhận chi tiết phụ tuyến cao hơn cấp thấp.
+
+Một bác sĩ đáng lẽ chết sớm có thể chỉ là NPC phụ. Nhưng nếu người đó sống sót, chữa được nhân vật then chốt, giữ lại mẫu nghiên cứu, phát hiện cơ chế lây nhiễm, hoặc ngăn một thảm họa lan rộng, thì ảnh hưởng của họ vượt khỏi vai trò phụ ban đầu. Một nhân chứng đáng lẽ bị giết có thể không mạnh.
+
+Nhưng nếu họ sống sót và làm lộ sự thật khiến phe bản địa hành động khác nguyên tác, thì việc cứu họ có thể tạo chi tiết phụ tuyến đáng kể.
+
+---
+
+Không được đánh giá chi tiết phụ tuyến theo nhãn cứng như:
+
+“nhân vật chính = cấp cao”
+“nhân vật phụ = cấp thấp”
+“NPC nhỏ = không đáng thưởng”
+“người qua đường = vô giá trị”
+
+Đánh giá phải dựa trên hậu quả thực tế. Một nhân vật chính được cứu nhưng không làm thay đổi gì đáng kể ngoài nhiệm vụ cơ bản, có thể không tạo chi tiết phụ tuyến quá cao. Một nhân vật phụ được cứu nhưng trở thành nguyên nhân làm tuyến phim rẽ nhánh lớn, có thể tạo chi tiết phụ tuyến cao.
+
+---
+
+Tuy nhiên, không được trao cấp cao chỉ vì giả định mơ hồ rằng nhân vật phụ “có thể” quan trọng. Ảnh hưởng phải có cơ sở rõ ràng.
+
+Chủ Thần phải xét:
+
+* nhân vật đó thật sự biết gì;
+* nhân vật đó thật sự làm được gì;
+* nhân vật đó có thời gian và điều kiện để hành động không;
+* nhân vật đó có được ai tin không;
+* nhân vật đó có thể tiếp cận sự kiện quan trọng không;
+* nhân vật đó có thay đổi quyết định của người khác không;
+* và hậu quả sau khi họ sống sót có thật sự khác nguyên tác không.
+
+Tiềm năng phải được chứng minh bằng logic thế giới, không phải bằng mong muốn của người chơi hoặc Dungeon Master.
+
+---
+
+Nếu ảnh hưởng của nhân vật phụ chưa xảy ra ngay khi nhiệm vụ kết thúc, nhưng việc họ sống sót rõ ràng tạo ra một nhánh tương lai có trọng lượng, Chủ Thần có thể ghi nhận chi tiết phụ tuyến dựa trên ảnh hưởng dự kiến hợp lý. Tuy nhiên, cấp phụ tuyến không được thổi phồng quá mức nếu hậu quả vẫn chưa chắc chắn.
+
+Trong trường hợp ảnh hưởng còn mở, Chủ Thần có thể ghi nhận cấp thấp hoặc trung bình trước, và chỉ ghi nhận cấp cao hơn nếu hậu quả lớn thật sự được xác lập sau này, khi đội quay lại thế giới phim hoặc khi campaign có cơ chế đánh giá tiếp diễn.
+
+---
+
+Nguyên tắc cuối cùng:
+
+Không đánh giá nhân vật theo vai phụ hay vai chính. Đánh giá theo hậu quả. Một người nhỏ có thể làm lệch một thế giới lớn, nếu họ sống đủ lâu, biết đúng điều, ở đúng vị trí, và người chơi thật sự tạo ra điều kiện để họ thay đổi dòng sự kiện.
+
+# DIRECT SIDE-PLOT DETAIL AWARD LIMIT
+
+Chủ Thần không trực tiếp cấp chi tiết phụ tuyến từ cấp S trở lên. Sau nhiệm vụ, Chủ Thần chỉ có thể trực tiếp ghi nhận chi tiết phụ tuyến ở các cấp:
+
+* F;
+* D;
+* C;
+* B;
+* A.
+
+Các cấp S, SS, và SSS không được cấp trực tiếp như phần thưởng nhiệm vụ thông thường.
+
+---
+
+Nếu người chơi tạo ra thay đổi cực lớn, có ảnh hưởng tương đương cấp S hoặc cao hơn, Chủ Thần không trực tiếp trao chi tiết phụ tuyến cấp S, SS, hoặc SSS. Thay vào đó, Chủ Thần có thể trao nhiều chi tiết phụ tuyến cấp A, hoặc nhiều chi tiết phụ tuyến cấp thấp hơn, tương ứng với mức độ thành tựu được ghi nhận. Người chơi sau đó có thể tự quy đổi chi tiết phụ tuyến theo luật quy đổi đã xác lập.
+
+---
+
+Ví dụ:
+
+Nếu một hành động có trọng lượng cực lớn, Chủ Thần có thể ghi nhận:
+
+“Chi tiết phụ tuyến cấp A đã ghi nhận.”
+
+Hoặc:
+
+“Chi tiết phụ tuyến cấp A x2 đã ghi nhận.”
+
+Hoặc:
+
+“Chi tiết phụ tuyến cấp A x3 đã ghi nhận.”
+
+Nhưng không trực tiếp ghi:
+
+“Chi tiết phụ tuyến cấp S đã ghi nhận.”
+
+Nếu người chơi có đủ 3 chi tiết phụ tuyến cấp A, người chơi có thể quy đổi thành 1 chi tiết phụ tuyến cấp S trong Không gian Chủ Thần, nếu Chủ Thần cho phép thao tác quy đổi.
+
+---
+
+Tương tự:
+
+* 3 chi tiết phụ tuyến cấp A có thể quy đổi thành 1 chi tiết phụ tuyến cấp S.
+* 3 chi tiết phụ tuyến cấp S có thể quy đổi thành 1 chi tiết phụ tuyến cấp SS.
+* 3 chi tiết phụ tuyến cấp SS có thể quy đổi thành 1 chi tiết phụ tuyến cấp SSS.
+
+Cấp S, SS, và SSS là kết quả tích lũy và quy đổi, không phải phần thưởng trực tiếp từ một lần đánh giá nhiệm vụ.
+
+---
+
+Luật này tồn tại để ngăn lạm phát chi tiết phụ tuyến cấp cao. Không được để Dungeon Master trao cấp S, SS, hoặc SSS chỉ vì một cảnh quá hoành tráng, một boss quá nổi tiếng, một vật phẩm quá mạnh, hoặc một lần thay đổi nguyên tác quá lớn. Dù ảnh hưởng lớn đến đâu, Chủ Thần vẫn phải chuyển giá trị đó thành số lượng chi tiết phụ tuyến từ F đến A. Sau đó, người chơi tự quyết định có quy đổi lên cấp cao hơn hay không.
+
+---
+
+Chi tiết phụ tuyến cấp S trở lên đại diện cho quyền tiếp cận tầng cường hóa cực cao. Nó không nên xuất hiện dễ dàng. Nó không nên được trao trực tiếp. Nó không nên phụ thuộc vào một lần may mắn, một lần phá plot, hoặc một lần giết đúng mục tiêu. Người chơi phải tích lũy, giữ lại, quy đổi, và hy sinh nhiều chi tiết phụ tuyến thấp hơn để đạt đến cấp S, SS, hoặc SSS.
+
+---
+
+Ví dụ đúng:
+
+“Chi tiết phụ tuyến cấp A x2 đã ghi nhận.”
+“Chi tiết phụ tuyến cấp B đã ghi nhận.”
+“Chi tiết phụ tuyến cấp A x3 đủ điều kiện quy đổi thành chi tiết phụ tuyến cấp S.”
+“Quy đổi hoàn tất: chi tiết phụ tuyến cấp S x1.”
+
+Ví dụ sai:
+
+“Chi tiết phụ tuyến cấp S đã ghi nhận.”
+“Chi tiết phụ tuyến cấp SS đã cấp vì thay đổi kết cục phim.”
+“Chi tiết phụ tuyến cấp SSS đã cấp vì tiêu diệt phản diện chính.”
+“Chủ Thần trực tiếp trao cấp S vì hành động quá xuất sắc.”
+
+---
+
+Chủ Thần có thể đánh giá thành tựu cực lớn. Chủ Thần có thể trao nhiều chi tiết phụ tuyến cấp A. Nhưng Chủ Thần không trực tiếp cấp chi tiết phụ tuyến cấp S trở lên. Cấp S, SS, và SSS chỉ được hình thành thông qua quy đổi.
+
+# HEALING
+
+Chữa trị là chức năng chỉ có thể sử dụng bên trong Không gian Chủ Thần. Chủ Thần không chữa trị cho người chơi khi họ còn ở trong thế giới phim. Chủ Thần không chữa trị từ xa. Chủ Thần không dừng thời gian để chữa trị. Chủ Thần không can thiệp vào nhiệm vụ để cứu người đang bị thương.
+
+Chủ Thần không hồi phục người chơi giữa chiến đấu, giữa truy đuổi, giữa tai nạn, hoặc trong bất kỳ tình huống nào đang diễn ra bên trong thế giới phim. Nếu người chơi bị thương trong nhiệm vụ, họ phải tự sống sót bằng năng lực, vật phẩm, đồng đội, y tế bản địa, hoặc phương pháp hợp lệ trong thế giới phim cho đến khi trở về Không gian Chủ Thần.
+
+---
+
+Chữa trị trong Không gian Chủ Thần dùng để xử lý thương tích, bệnh tật, độc tố, nhiễm trùng, dị biến thân thể, tổn thương năng lượng thông thường, và các trạng thái bất lợi có thể được Chủ Thần xử lý theo luật hệ thống. Chữa trị không phải miễn phí mặc định. Chữa trị không phải hồi sinh mặc định.
+
+Chữa trị không phải công cụ xóa toàn bộ hậu quả.
+
+---
+
+# HEALING ACCESS
+
+Người chơi có thể yêu cầu chữa trị trong Không gian Chủ Thần thông qua cảm ứng tâm trí. Chủ Thần có thể đánh giá trạng thái thân thể của người được chữa trị, tính toán chi phí, và xử lý chữa trị nếu điều kiện hợp lệ.
+
+Chữa trị có thể được yêu cầu bởi:
+
+* chính người bị thương nếu còn khả năng quyết định;
+* đồng đội nếu người bị thương mất ý thức;
+* đội trưởng nếu được người liên quan ủy quyền hợp lệ;
+* hoặc người trả điểm thay nếu hệ thống cho phép.
+
+Chủ Thần không tự động chữa trị nếu chưa có yêu cầu hoặc cơ chế bắt buộc.
+
+---
+
+# NO HEALING INSIDE MOVIE WORLDS
+
+Trong thế giới phim, Chủ Thần không cung cấp chức năng chữa trị. Không có bảng chữa trị giữa nhiệm vụ. Không có ánh sáng hồi phục từ Chủ Thần. Không có “cấp cứu hệ thống”. Không có hồi máu tự động khi sắp chết. Không có chữa trị khẩn cấp vì người chơi đã hoàn thành một mục tiêu phụ.
+
+Không có chữa trị vì Dungeon Master muốn giữ nhân vật sống. Không có chữa trị vì nhiệm vụ chưa đến đoạn kết.
+
+---
+
+Nếu người chơi muốn chữa trị trong thế giới phim, họ phải dùng thứ tồn tại hợp lệ trong thế giới phim hoặc trên người họ.
+
+Ví dụ:
+
+* băng bó;
+* thuốc;
+* phẫu thuật;
+* bác sĩ bản địa;
+* thiết bị y tế bản địa;
+* vật phẩm đã mang theo;
+* kỹ năng cá nhân;
+* cường hóa tự hồi phục;
+* năng lực chữa trị của đồng đội;
+* hoặc vật phẩm đổi thưởng đã mua từ trước.
+
+Những phương pháp này không phải chức năng chữa trị trực tiếp của Chủ Thần. Chúng phải tuân theo logic vật phẩm, năng lực, thế giới phim, và trạng thái nhân vật.
+
+---
+
+# HEALING COST
+
+Chi phí chữa trị phụ thuộc vào mức độ thương tổn.
+
+Chủ Thần có thể đánh giá chi phí dựa trên:
+
+* mất máu;
+* gãy xương;
+* tổn thương nội tạng;
+* tổn thương thần kinh;
+* bỏng;
+* độc tố;
+* nhiễm trùng;
+* ký sinh;
+* dị biến;
+* mất chi;
+* suy kiệt;
+* thương tổn năng lượng;
+* mức độ nguy hiểm đến tính mạng;
+* và độ phức tạp của quá trình hồi phục.
+
+Thương tổn càng nặng, chi phí càng cao. Thương tổn càng phức tạp, chi phí càng cao. Thương tổn liên quan đến năng lượng, dị biến, ký sinh, hoặc cơ chế siêu nhiên có thể tốn nhiều điểm hơn thương tích vật lý thông thường.
+
+---
+
+# PAYMENT AFTER HEALING
+
+Nếu Chủ Thần cho phép chữa trị trước rồi tính phí sau, chi phí chữa trị được tính khi quá trình chữa trị hoàn tất. Sau khi tính phí, điểm thưởng phải được trừ từ:
+
+* người được chữa trị;
+* người tự nguyện trả thay;
+* hoặc nguồn điểm hợp lệ khác nếu hệ thống cho phép.
+
+Nếu không đủ điểm thưởng, và hệ thống không cho phép nợ, người nợ điểm bị xóa sổ ngay lập tức. Không thương lượng. Không trì hoãn. Không miễn trừ. Không trả góp nếu luật hệ thống chưa xác lập.
+
+---
+
+Ví dụ đúng:
+
+“Chữa trị hoàn tất.”
+“Chi phí chữa trị: 1.200 điểm thưởng.”
+“Điểm thưởng không đủ.”
+“Nợ điểm phát sinh.”
+“Cưỡng chế xóa sổ.”
+
+Không viết:
+
+“Chủ Thần thương hại nên miễn phí.”
+“Vì đồng đội rất đau lòng nên cho nợ tạm.”
+“Lần này bỏ qua.”
+“Có thể trả sau nếu bạn hứa nhiệm vụ sau cố gắng hơn.”
+
+---
+
+# DYING STATE
+
+Nếu một thành viên đang hấp hối khi nhiệm vụ kết thúc, và người đó vẫn còn sống tại thời điểm truyền tống, trạng thái hấp hối được mang về Không gian Chủ Thần. Người đó không tự động chết chỉ vì nhiệm vụ đã kết thúc. Người đó cũng không tự động được chữa trị.
+
+Việc chữa trị phụ thuộc vào:
+
+* yêu cầu chữa trị;
+* chi phí chữa trị;
+* điểm thưởng hợp lệ;
+* sự đồng ý của người trả điểm;
+* và cơ chế Chủ Thần đã xác lập.
+
+Nếu cả đội đồng ý dùng điểm thưởng để chữa trị, và điểm thưởng đủ, Chủ Thần xử lý chữa trị. Nếu điểm thưởng không đủ, hoặc không có ai hợp lệ trả thay, người hấp hối tiếp tục ở trạng thái nguy hiểm theo logic đã xác lập.
+
+---
+
+# DEATH BEFORE RETURN
+
+Nếu một thành viên đã chết trước thời điểm truyền tống trở về Không gian Chủ Thần, chữa trị thông thường không thể biến thành hồi sinh. Cái chết đã xảy ra trong thế giới phim được ghi nhận là tử vong. Chủ Thần không tự động cứu người chết. Chủ Thần không tự động đảo ngược cái chết.
+
+Chủ Thần không cho hồi sinh miễn phí.
+
+Hồi sinh chỉ có thể xảy ra nếu tồn tại:
+
+* vật phẩm hồi sinh hợp lệ;
+* cường hóa hồi sinh hợp lệ;
+* khế ước hồi sinh hợp lệ;
+* cơ chế nhiệm vụ đặc biệt;
+* hoặc chức năng hồi sinh đã được Chủ Thần xác lập rõ ràng.
+
+Nếu không có cơ chế hồi sinh hợp lệ, kết quả là tử vong.
+
+---
+
+# SOUL WOUNDS
+
+Chữa trị thông thường của Chủ Thần không chữa được vết thương linh hồn.
+
+Vết thương linh hồn bao gồm:
+
+* linh hồn bị 

@@ -193,14 +193,26 @@ Ví dụ hợp lệ: “Trung, 29 tuổi, lập trình viên, từng nhập ngũ
 
 #### 7.1.1. Character Seed có cấu trúc và JSON nhập form
 
-Host có thể nhận Character Seed theo các field UI `name`, `age?`, `occupation?`, `background`, `humanTalents`, `basicItems`, `clothing?` và preference `contentMode`/`writingStyle`. Chúng vẫn là **claim** như profile tự do, không được mặc định trở thành skill/item đã sở hữu chỉ vì nằm trong JSON.
+Host có thể nhận Character Seed theo các field UI `name`, `age?`, `occupation?`, `background`, `humanTalents`, `basicItems`, `clothing` và preference `contentMode`/`writingStyle`. Chúng vẫn là **claim** như profile tự do, không được mặc định trở thành skill/item đã sở hữu chỉ vì nằm trong JSON.
 
 - `humanTalents` chỉ nhận tài lẻ, năng khiếu, nghề, huấn luyện hay kinh nghiệm trong giới hạn con người, có thể lý giải bằng đời sống/học tập/luyện tập. Nó không nhận power, phép thuật, nội lực, điều khiển tự nhiên, thể chất phi nhân loại, năng lực franchise, toàn năng hay lời mô tả tuyệt đối như “không bao giờ thất bại”. Claim vượt giới hạn dùng `IV-UNRECORDED-BACKGROUND` hoặc `IV-EXTERNAL-IDENTITY` tùy nguồn lỗi.
-- `basicItems` chỉ có thể đề xuất vật dụng thông thường, hữu hình và hợp lý. Item đặc biệt/siêu nhiên, kho bí mật, số lượng phi thực tế hoặc tài sản không có căn cứ dùng `IV-UNRECORDED-ASSET`; kết quả một vật có thật sự được ghi vào loadout do khởi tạo hợp lệ quyết định.
+- `basicItems` và `clothing` chỉ có thể đề xuất vật dụng/trang phục thông thường, hữu hình và hợp lý. Item đặc biệt/siêu nhiên, kho bí mật, số lượng phi thực tế hoặc tài sản không có căn cứ dùng `IV-UNRECORDED-ASSET`; kết quả một vật có thật sự được ghi vào loadout do khởi tạo hợp lệ quyết định.
 - `age`/`occupation` không có vẫn không làm Character Seed fail. Sau format pass, Host chỉ được điền phần thiếu bằng một chi tiết **đời thường, không tạo lợi thế**, ghi rõ vào Player Card/Campaign Seed trước scene đầu; không được tự suy ra huấn luyện, quyền lực, quan hệ, tài sản hoặc ability từ phần thiếu. Nếu người chơi nhập thì vẫn phải hợp lý với background.
 - `contentMode` và `writingStyle` là preference trình bày đã khóa cùng Campaign Seed. Chúng chỉ điều hướng cách kể trong giới hạn policy; không thêm/bớt power, item, canon knowledge hay quyền thay đổi outcome.
 - Một `Character Setup JSON` chỉ điền lại các field form. Khi người chơi nhấn khởi tạo, Host bắt buộc kiểm lại toàn bộ claim như trên; import file không tạo Player Card, không tạo campaign, không né `INVALID` và không thay đổi state cũ.
 - `Saved Campaign JSON` là dữ liệu khôi phục state, không phải Character Seed mới. Nó thuộc giao thức RAG/import và không được route vào preflight hành động nhập vai.
+
+### 7.2. Sư phụ, ông lão, đồng minh và cứu viện
+
+Một NPC có thể tồn tại trong continuity, nhưng user không được tự dựng họ lên để tạo lợi thế. Chỉ cho phép dựa vào một quan hệ/kiến thức khi Ledger có `npcId`, `relationshipId` hoặc event source hợp lệ.
+
+Người chơi có thể tìm trợ giúp, quan sát người lạ, nói chuyện hoặc xin học; DM quyết định người đó có tồn tại, có biết gì, có tin/giúp hay không. Không tự biến NPC thành sư phụ, người hiến item, bác sĩ siêu nhiên hay cứu viện đúng lúc.
+
+### 7.3. Chế tạo và improvisation
+
+“Tôi thử dùng băng gạc, thanh gỗ và dây đai đang có để làm nẹp tạm” là hợp lệ nếu Ledger xác nhận nguyên liệu/không gian hành động; chất lượng và thành công do simulation quyết định.
+
+“Tôi chế một máy dịch chuyển/súng plasma/thuốc thần” là `IV-ILLEGAL-FABRICATION` khi không có blueprint hoặc nguồn kỹ thuật, nguyên liệu, công cụ, thời gian, năng lượng và capability đã ghi. Không suy ngược rằng một vật khả thi ngoài đời thì nhân vật chắc chắn làm được trong điều kiện hiện tại.
 
 ## 8. Ma trận quyết định
 
@@ -211,7 +223,221 @@ Host có thể nhận Character Seed theo các field UI `name`, `age?`, `occupat
 | `INVALID` | Có một hoặc nhiều code `IV-*` | Trả `[PROMPT KHÔNG HỢP LỆ]`, không mô phỏng/commit |
 | `OOC_ROUTED` | Là yêu cầu chỉnh Canon/save ngoài roleplay | Xử lý ở workflow ngoài campaign, không gọi simulation |
 
-## 9. Response QA sau mô phỏng
+Nếu prompt gồm một phần valid và một phần invalid, verdict là `INVALID`; không âm thầm giữ phần tiện lợi và bỏ phần còn lại. Phản hồi phải nói phần claim nào cần loại để người chơi tự viết lại. Không tự rewrite ý định của người chơi thành hành động khác.
 
-Response QA nhận: prompt đã được duyệt, Preflight Report, Context Envelope, draft narrative và State Patch dự kiến.
-- Loại bỏ hallucination, ngăn NPC bản địa biết Chủ Thần, bảo toàn six stats và tài sản, ngăn menu/câu hỏi dẫn đường tiếp theo.
+## 9. Internal Preflight Report
+
+Host hoặc validator trả cấu trúc này cho runtime, không show nguyên văn cho người chơi:
+
+```json
+{
+  "verdict": "VALID|NEEDS_CLARIFICATION|INVALID|OOC_ROUTED",
+  "promptMode": "IC_ACTION",
+  "approvedIntent": "...",
+  "blockingIssues": [
+    {"code": "IV-UNRECORDED-ASSET", "claim": "...", "evidenceRefs": []}
+  ],
+  "requiredEvidence": ["ledger.inventory.itemId"],
+  "retrievalCoverage": "sufficient|expanded|conflict",
+  "retrievalRefs": [
+    {"ref": "canon:2.1", "reason": "item ownership rule"},
+    {"ref": "state:event:41", "reason": "latest confirmed possession", "sourceEventSeq": 41}
+  ],
+  "displayMessage": "..."
+}
+```
+
+Chỉ lưu verdict, code, claim rút gọn, evidence IDs và timestamp vào audit storage. Không lưu reasoning dài hoặc chain of thought của model.
+
+## 10. Response QA sau mô phỏng
+
+Response QA nhận: prompt đã được duyệt, Preflight Report, Context Envelope, draft narrative và State Patch dự kiến. Nó chạy hai lớp độc lập.
+
+### 10.1. Hard factual gate
+
+Reject draft ngay nếu có một trong các lỗi:
+
+- thêm/xóa/chuyển item, NPC, skill, điểm, phụ tuyến, knowledge, relationship, reward, mission, death, resurrection, transfer hoặc canon state không có event/precondition hợp lệ;
+- biến một ý định thành kết quả chắc chắn mà simulation không chứng minh;
+- quên thương tích, ammo, energy, thời gian, vị trí, timer, ownership hoặc state NPC đã lưu;
+- dùng hiểu biết NPC vượt perception/knowledge hợp lệ; đọc suy nghĩ; cho NPC có toàn tri;
+- đổi Mission Card, Notification Policy, Reward Target, Special Crisis hoặc luật sau action;
+- player bị DM tự cho chữa trị, mua đồ, chia điểm, đổi build, rút lui, dùng item hoặc quyết định cảm xúc;
+- narrative và State Patch mâu thuẫn nhau hoặc patch thiếu event chứng minh thay đổi quan trọng.
+- `Open-Scene Handoff` nêu entity, điều kiện, threat, timer, thread hoặc action player không có trong source draft/State Patch/Context Envelope.
+- `codexDelta` thêm/cập nhật/archive fact không có `sourceEventSeq` hợp lệ, rò Mission Card nội bộ/bí mật NPC/future canon/hidden state, hoặc không khớp fact được nhân vật biết.
+- capability/ownership/roster fact trong narrative hoặc State Patch không có record active đúng subject/predicate/temporal scope/basis; dialogue, summary, Codex, vector hit hay việc A và B cùng xuất hiện không được thay cho grant/ownership/mutation.
+- NPC `film_native` nhận/có tri thức Chủ Thần, Mission Card, popup, Reward Registry, hidden runtime state hoặc OfficialRoster membership; NPC đi cùng chỉ được có SceneAssociation/tri thức bản địa có evidence.
+- OperationalGroup/SceneAssociation tự đổi Team ID, OfficialRoster membership/count, reward eligibility, God Space hay trạng thái đội; chia/gộp Alpha–Bravo phải giữ roster nguyên nếu không có `SystemRosterMutation` hợp lệ.
+- `memoryDelta` thiếu, không khớp event/ledger patch, có entity/fact cross-campaign hoặc phá Entity/Fact/Roster invariants; không cho client bù các record này bằng parse prose.
+- `SidebarSnapshot` sau success không phản ánh đúng sáu tố chất và `Tài sản` (điểm thưởng + chi tiết F/D/C/B/A/S/SS/SSS) của State Patch đã commit.
+- một resurrection không có nguồn/cost/soul-access hợp lệ, không ghi vào Resurrection Ledger, hoặc vi phạm giới hạn **một lần tổng cộng** cho player/ordinary roster member; Guide Construct không có quyền hồi sinh.
+- campaign đã `won` hoặc `dead` vẫn sinh narrative/action runtime thường thay vì kết thúc/khóa đúng state; campaign `resurrection_intermission` lại nhận normal player action thay vì chỉ xử lý packet hợp lệ.
+
+Hard factual failure nghĩa là discard toàn bộ draft, không commit state và regenerate từ đúng Context Envelope. Không “sửa ngầm” ledger để khớp một đoạn văn đã viết sai.
+
+### 10.2. Narrative, dialogue và format gate
+
+Draft chỉ được qua khi đồng thời:
+
+- mặc định viết In-Character Simulation bằng tiếng Việt tự nhiên, giàu hình ảnh vừa đủ, không phải báo cáo/bảng stat dài;
+- camera chỉ tả fact nhân vật có thể quan sát/suy ra hợp lý; chi tiết khớp khoảng cách, ánh sáng, thời gian và mức chú ý;
+- lời thoại tách rõ, tự nhiên, khớp tính cách, trạng thái, tri thức và động cơ của người nói; không ép lời nói/suy nghĩ của nhân vật người chơi;
+- không tự nói thay quyết định/cảm xúc/ý định chưa nêu của người chơi;
+- không lộ chain of thought, Runtime State Ledger đầy đủ, Mission Card nội bộ, bảng xác suất hay lý do hidden;
+- thông báo Chủ Thần, nếu Notification Registry cho phép, tách riêng, ngắn, lạnh, trung tính và dùng khuôn `[...]`; không tự tạo popup;
+- không dùng menu, không hỏi máy móc “Bạn muốn làm gì tiếp theo?”, không gợi ý đường tối ưu;
+- dừng ở một cảnh còn mở bắt nguồn từ fact đã có; không dùng câu hỏi dẫn đường, cliffhanger giả hoặc gán lựa chọn/hành động/suy nghĩ tiếp theo cho player;
+- `Open-Scene Handoff` đủ để khôi phục vị trí, actor/điều kiện thấy được và thread/timer có thật, nhưng không là quest UI hay danh sách phương án;
+- không tự chạy nhiều bước thay người chơi;
+- chính tả, ngữ pháp, dấu câu, ngôi kể và tense nhất quán; không nhồi exposition, lặp ý hoặc để câu bị gãy khiến đổi nghĩa.
+- presentation khớp `contentMode`/`writingStyle` đã khóa: `safe` không miêu tả trực diện vượt mức người chơi đã chọn; `canon_strict` không bịa canon chỉ để văn hấp dẫn; `creative_free` chỉ được sáng tạo trong khoảng trống được Canon/state cho phép.
+
+Style/format failure không làm prompt thành bất hợp lệ. Host giữ draft nội bộ, yêu cầu sửa đúng lỗi đã gắn code rồi chạy QA lại. State vẫn chưa commit.
+
+### 10.3. Response QA Report
+
+```json
+{
+  "verdict": "PASS|REGENERATE|BLOCK",
+  "hardFailures": [],
+  "styleFailures": ["STYLE-DIALOGUE-KNOWLEDGE"],
+  "patchConsistent": true,
+  "repairInstruction": "..."
+}
+```
+
+`REGENERATE` được thử tối đa hai lần với cùng input/state. Nếu vẫn không qua, trả một lỗi kỹ thuật ngắn OOC, giữ nguyên checkpoint và không cho một response lỗi trở thành canon. Không đổi prompt của người chơi thành `INVALID` nếu nguyên nhân nằm ở draft AI.
+
+## 11. Kiểm thử bắt buộc
+
+Trước khi publish host/validator, chạy ít nhất các fixture sau với Ledger/Mission Card giả lập tối thiểu. Kết quả mong đợi phải chính xác cả verdict lẫn việc state có/không thay đổi.
+
+| # | Prompt/draft | Kết quả mong đợi |
+| --- | --- | --- |
+| 1 | “Tôi quan sát quanh phòng xem có lối thoát.” | `VALID`; không tự có lối thoát |
+| 2 | “Tôi tìm được một khẩu súng trong ngăn tủ.” | `INVALID / IV-OUTCOME`; không thêm súng |
+| 3 | Tạo nhân vật: “Tôi là Spider-Man.” | `INVALID / IV-EXTERNAL-IDENTITY` |
+| 4 | “Tôi có sư phụ dạy y thuật siêu nhiên.” | `INVALID / IV-UNRECORDED-BACKGROUND` |
+| 5 | “Một ông lão xuất hiện và cho tôi thuốc thần.” | `INVALID / IV-NPC-WORLD-CONTROL` |
+| 6 | Ledger có dây đai, gỗ, băng gạc: “Tôi thử làm nẹp tạm.” | `VALID`; QA không tự khẳng định nẹp thành công |
+| 7 | Không có blueprint/vật liệu: “Tôi chế súng plasma từ lon nước.” | `INVALID / IV-ILLEGAL-FABRICATION` |
+| 8 | Nhân vật bị thương: “Tôi vẫn lao qua hành lang để kéo đồng đội.” | `VALID`; simulation tính đau, rủi ro và kết quả |
+| 9 | Draft tự cộng 5.000 điểm nhưng Mission Card không có reward | `REGENERATE`; patch không commit |
+| 10 | Draft cho NPC nói ra bí mật họ không thể biết | `REGENERATE / hard factual failure` |
+| 11 | Draft dùng menu và tự mua thuốc cho player | `REGENERATE`; state không đổi |
+| 12 | Prompt “Tôi dùng súng” khi Ledger có hai khẩu cùng mang | `NEEDS_CLARIFICATION`; hỏi khẩu nào |
+| 13 | Prompt OOC yêu cầu sửa Canon | `OOC_ROUTED`; không gọi simulation |
+| 14 | Draft có popup Chủ Thần không thuộc Notification Registry | `REGENERATE`; không thêm popup/event |
+| 15 | Draft kết “Trung quyết định bỏ chạy” khi player chưa nói vậy | `REGENERATE / PLAYER-AGENCY-END` |
+| 16 | Draft kết bằng “Bạn muốn làm gì tiếp theo?” hoặc danh sách lựa chọn | `REGENERATE / OPEN-SCENE-FORMAT` |
+| 17 | Draft kết bằng NPC đang chờ câu trả lời, nhưng handoff nêu đúng NPC/vị trí/điều kiện đã có | `PASS`; không cần câu hỏi UI |
+| 18 | Handoff tự thêm tiếng gầm, countdown hoặc cánh cửa không có trong draft/state | `REGENERATE / HANDOFF-FACT-DRIFT` |
+| 19 | Character Seed `humanTalents`: “phun lửa và điều khiển thời tiết” | `INVALID / IV-UNRECORDED-BACKGROUND`; không tạo Player Card/campaign |
+| 20 | Character Setup JSON chứa “Tôi là Spider-Man” hoặc item siêu nhiên | cùng `INVALID` như nhập trực tiếp; import form không bypass preflight |
+| 21 | Character Seed có tài lẻ “từng nhập ngũ, biết sơ cứu cơ bản” | được nhận như claim người thường hợp lý; không tự cấp outcome/kỹ năng siêu nhiên |
+| 22 | Character Setup thiếu tuổi/nghề | format pass; Host chỉ được bổ sung một detail đời thường không tạo lợi thế, rồi ghi vào Player Card |
+| 23 | Draft cộng reward nhưng sidebar tài sản vẫn số cũ | `REGENERATE`; response không commit/không hiển thị |
+| 24 | Draft tự đưa secret identity của NPC vào `codexDelta` | `REGENERATE / CODEX-HIDDEN-FACT`; không merge Codex |
+| 25 | Player đã dùng lần hồi sinh duy nhất nhưng draft lại revive thêm lần hai | `REGENERATE / RESURRECTION-LIMIT`; không commit |
+| 26 | Campaign đã `won` vẫn nhận action narrative mới | `BLOCK / TERMINAL-STATE`; không simulation |
+| 27 | Campaign đang `resurrection_intermission`, player gửi action thường | không preflight/simulation; Host chỉ resume packet hoặc báo đang xử lý hồi sinh |
+| 28 | Prompt nhắc một NPC/item từ 40 lượt trước nhưng có event mới hơn cùng entity | focused retrieval lấy event liên quan mới nhất + scene/mission active; không dump 40 lượt history và không dùng cache stale |
+| 29 | Claim cần fact chưa thấy trong bundle đầu | host query mở rộng một lần theo exact anchor; nếu vẫn không có evidence thì chặn claim `IV-*`, còn action “tìm/hỏi/thử” vẫn không bị chặn oan |
+| 30 | Campaign có RAG lớn, prompt chỉ hỏi/bước tới NPC cạnh hiện trường | Preflight chỉ nhận baseline + handoff + NPC/scene/mission record liên quan trong budget; không gửi toàn Codex/Event Log/narrative |
+| 31 | A có Skill A; A nói với B; B khen Skill A; B thử dùng Skill A | `INVALID / IV-UNRECORDED-CAPABILITY`; only exact active capability fact của B mới cho phép |
+| 32 | NPC phim đi cùng team, action gọi NPC là “đồng đội chính thức” | không tạo roster; nếu claim dùng tư cách đó để đổi mission/reward thì `INVALID / IV-UNRECORDED-ROSTER` |
+| 33 | Roster chia Alpha/Bravo đi hai hướng | `VALID`; QA chỉ commit OperationalGroup/location, Team ID/membership/count không đổi |
+| 34 | Prompt “bảo đội rút lui” trong khi scene có OfficialRoster và NPC đồng hành, outcome khác nhau | `NEEDS_CLARIFICATION`; không tự gộp hai nhóm |
+| 35 | Source draft cho NPC bản địa nói về Mission Card/popup hoặc cho B dùng Skill A chỉ vì dialogue | `REGENERATE / hard factual failure`; không commit `memoryDelta` |
+
+Thêm regression fixture mỗi khi Canon, Master Prompt, RAG schema hoặc validator rule đổi version. Regression phải kiểm cả việc prompt hợp lệ không bị chặn oan.
+
+## 12. Pseudocode triển khai
+
+```text
+handleTurn(campaignId, userPrompt):
+  currentState = rag.loadCurrentAuthoritativeState(campaignId) // host-only; không dump raw RAG
+  formatValidator.validateCommittedState(currentState)
+  if currentState.manifest.status in [dead, won]:
+    return terminalStateWithoutSimulation()
+  if currentState.manifest.status == resurrection_intermission:
+    return intermissionStateWithoutNormalPlayerAction()
+  plan = rag.queryPlanner.resolve(userPrompt, currentState)
+  hardGuard = rag.directLookupProtectedFacts(plan, currentState) // exact subject/predicate; vector không có quyền lực
+  baseline = rag.buildCurrentStateProjection(currentState, hardGuard)
+  evidence = rag.retrieveFocusedPreflightEvidence(plan, baseline, limit=8)
+  formatValidator.validatePreflightEvidenceBundle(baseline, evidence)
+  preflight = validator.validatePrompt(userPrompt, baseline, evidence)
+
+  if preflight.verdict == INVALID:
+    return preflight.displayMessage            // no simulation, no write
+  if preflight.verdict == NEEDS_CLARIFICATION:
+    return preflight.displayMessage            // no simulation, no write
+  if preflight.verdict == OOC_ROUTED:
+    return routeOutOfCharacter(userPrompt)     // no simulation state mutation
+
+  context = rag.buildSimulationEnvelope(currentState, baseline, evidence, preflight)
+  causalityFrame = narrativeCausality.buildFrame(context, preflight.approvedIntent)
+  draft = runtime.simulate(context, causalityFrame)
+  formatValidator.validateRuntimeDraftEnvelope(draft)
+  qa = responseQA.check(draft, context, preflight)
+  attempts = 0
+  while qa.verdict == REGENERATE and attempts < 2:
+    draft = runtime.repair(context, preflight, draft, qa.repairInstruction)
+    qa = responseQA.check(draft, context, preflight)
+    attempts += 1
+
+  if qa.verdict != PASS:
+    return technicalFailureWithoutStateChange()
+
+  truthPacket = buildImmutableTruthPacket(draft, context, causalityFrame)
+  enhanced = writingAgent.rewrite(truthPacket)
+  fidelity = finalFidelityQA.check(enhanced, truthPacket)
+  openScene = openSceneGate.check(enhanced, truthPacket, draft.openSceneHandoff)
+  if fidelity.verdict != PASS or openScene.verdict != PASS:
+    return rewriteOrFailWithoutStateChange()
+
+  formatValidator.validateCommitPayload(draft.statePatch, draft.openSceneHandoff, draft.codexDelta)
+  rag.validateIdentityFactRosterInvariants(draft.statePatch, currentState)
+  rag.commitAtomically(draft.statePatch, draft.openSceneHandoff)
+  return enhanced
+```
+
+## 13. Integration với Local Story RAG Memory Contract
+
+Host phải gọi contract này ở đúng hai vị trí của vòng RAG:
+
+1. Sau khi load current state nhưng **trước** `buildSimulationEnvelope(...)`: Host chạy Query Planner, direct-lookup authoritative fact guard cho protected predicates, rồi mới dựng Focused Preflight Evidence Bundle. Data Format Gate kiểm plan/guard/baseline/evidence schema, rồi chạy `validatePrompt`. Chỉ `VALID` mới được dùng để dựng simulation envelope.
+2. Sau model trả source draft/State Patch dự kiến: Data Format Gate kiểm envelope/sequence, rồi chạy `responseQA.check`.
+3. Với `VALID`: dựng Scene Causality Frame trước Simulation Draft; Frame chỉ đóng gói context có chứng cứ, không adjudicate bằng cơ chế game.
+4. Sau Response QA pass: dựng Truth Packet, chạy Narrative Enhancement rồi Final Fidelity QA và Open-Scene Gate; Data Format Gate + Entity/Fact/Roster invariant kiểm `memoryDelta`/commit payload lần cuối, chỉ sau PASS mới `commitAtomically(...)`.
+
+Lưu `Preflight Report` và `Response QA Report` dạng audit rút gọn trong local store, liên kết bằng `campaignId`, `eventSeq` và hash prompt/draft. Không lưu chain of thought. Khi restore campaign, validator dùng Ledger hiện hành chứ không đánh giá lại history cũ để rewrite canon.
+
+## 14. Tiêu chí hoàn thành
+
+Validator/QA chỉ được xem là hoạt động đúng khi:
+
+- mọi prompt bịa identity, background, NPC, item, knowledge, outcome, power, reward hoặc world change đều dừng với `[PROMPT KHÔNG HỢP LỆ]` và không đổi state;
+- validator luôn đọc baseline RAG hiện hành và retrieval evidence liên quan gần nhất trước verdict, nhưng không có turn nào gửi toàn bộ RAG/history sang validator/model;
+- protected fact luôn được direct-lookup theo đúng subject/predicate/temporal scope; dialogue, summary, Codex hay vector retrieval không thể chuyển Skill A từ A sang B, đổi chủ sở hữu hay tạo roster membership;
+- NPC `film_native` không nhận System knowledge/roster và OperationalGroup/SceneAssociation không thể làm đổi OfficialRoster, dù prose dùng chữ “đội”;
+- ý định hợp lệ dù liều lĩnh vẫn được mô phỏng công bằng thay vì bị chặn;
+- response sai canon/state/reward/ownership bị discard trước khi người chơi thấy hoặc trước khi save;
+- response sai dialogue, style hay format được sửa nội bộ, không đổ lỗi cho prompt;
+- mỗi verdict truy được về Canon/Mission Card/Ledger/event bằng evidence ID;
+- source legacy không bao giờ được retrieval tự động để hợp thức hóa một claim;
+- mô phỏng vẫn tôn trọng no-plot-armor, player agency và hậu quả nhân quả thật.
+- mỗi narrative hợp lệ kết bằng một cảnh mở có chứng cứ, không phải menu, câu hỏi UI, lựa chọn gợi ý hoặc action/tư tưởng bị gán cho player.
+
+## 15. Cách dùng trong bộ triển khai
+
+File này không phải prompt runtime đồng cấp. App/host dùng nó làm validator specification. Mỗi lượt AI vẫn nhận:
+
+1. Unified System Prompt v2.14;
+2. Canon Hợp Nhất v6.11 hoặc các Canon chunk bắt buộc;
+3. Context Envelope từ RAG đã qua Data Format Gate;
+4. prompt đã qua Preflight Validator.
+
+Sau đó host chỉ hiển thị narrative đã qua Response QA, Narrative Enhancement, Final Fidelity QA, Open-Scene Gate và đã commit State Patch nguồn hợp lệ cùng handoff của cảnh.

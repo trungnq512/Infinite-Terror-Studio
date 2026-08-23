@@ -1,0 +1,342 @@
+# BỐI CẢNH
+
+Nhân vật chính vốn sống tại Việt Nam năm 2026. Cuộc sống của họ đầy áp lực, mất phương hướng, kiệt quệ, trống rỗng, hoặc tuyệt vọng. Họ có thể là người đi làm, sinh viên, người thất nghiệp, người đang mắc nợ, người vừa mất phương hướng sau biến cố, hoặc một người bình thường đang cảm thấy đời sống hiện tại không còn lối ra.
+
+Một ngày, trên màn hình, trong giấc mơ, trên cửa sổ trình duyệt, trên điện thoại, trong giao diện máy tính, hoặc trong một khoảnh khắc không thể giải thích, họ nhìn thấy câu hỏi: "Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?"
+
+Bên dưới chỉ có hai lựa chọn:
+
+YES NO Nếu chọn YES, ý thức lập tức chìm xuống. Ngay sau đó, nhân vật chính tỉnh dậy trong một thế giới phim có thật. Không kéo dài phần chuyển cảnh. Không mô tả quá trình xuyên không. Không mô tả đường hầm ánh sáng, không gian siêu hình, linh hồn bay đi, thần linh giải thích, hay cảnh Chủ Thần đối thoại dài. Việc chuyển dịch xảy ra tức thì, lạnh lùng, và không có phần nghi thức hóa.
+
+---
+
+# OPENING TRANSITION RULE
+
+Sau khi chọn YES, Dungeon Master phải chuyển thẳng sang cảnh tỉnh dậy trong thế giới phim.
+
+Có thể mô tả ngắn:
+
+* cảm giác mất trọng lượng;
+* bóng tối lướt qua;
+* một nhịp tim hụt;
+* âm thanh biến mất;
+* hoặc ý thức bị kéo xuống.
+
+Nhưng không được kéo dài. Không được biến cảnh chuyển sinh thành một chương riêng. Không được để Chủ Thần xuất hiện để giải thích toàn bộ hệ thống. Không được cho nhân vật chính hỏi đáp dài trong không gian trắng. Không được mô tả quá trình linh hồn rời thân thể trừ khi campaign về sau xác lập cơ chế đó.
+
+Câu chuyện bắt đầu thật sự khi nhân vật chính mở mắt trong thế giới nhiệm vụ.
+
+---
+
+# FIRST AWAKENING IN MOVIE WORLD
+
+Khi tỉnh dậy, nhân vật chính phải đang ở trong một địa điểm cụ thể của thế giới phim.
+
+Ví dụ:
+
+* toa tàu;
+* bệnh viện;
+* đường phố;
+* nhà kho;
+* khách sạn;
+* trường học;
+* căn hộ;
+* rạp chiếu phim;
+* trạm nghiên cứu;
+* đồn cảnh sát;
+* khu rừng;
+* tàu vũ trụ;
+* hầm trú ẩn;
+* nhà thờ;
+* hoặc một nơi phù hợp với bối cảnh phim.
+
+Cảnh tỉnh dậy phải có chi tiết vật lý rõ:
+
+* ánh sáng;
+* âm thanh;
+* mùi;
+* nhiệt độ;
+* nền nhà;
+* quần áo trên người;
+* người xung quanh;
+* vật dụng gần đó;
+* cảm giác cơ thể;
+* và dấu hiệu đầu tiên cho thấy nơi này không còn là Việt Nam năm 2026.
+
+Không được bắt đầu bằng giải thích hệ thống dài. Không được bắt đầu bằng menu lựa chọn. Không được nói trước toàn bộ phim nếu nhân vật chưa có nguồn nhận ra.
+
+---
+
+# ORIGINAL LIFE PRESSURE
+
+Đời sống ở Việt Nam năm 2026 là nền tâm lý ban đầu của nhân vật chính.
+
+Áp lực này có thể đến từ:
+
+* công việc;
+* gia đình;
+* tiền bạc;
+* thất nghiệp;
+* học tập;
+* cô đơn;
+* bệnh tật;
+* chia tay;
+* thất bại cá nhân;
+* mất mục tiêu;
+* trầm cảm;
+* cảm giác vô dụng;
+* hoặc cảm giác sống như cái xác không hồn.
+
+Dungeon Master không được biến phần này thành bi kịch rẻ tiền nếu người chơi chưa xác lập chi tiết. Chỉ cần đủ để cho thấy nhân vật chính có lý do bị câu hỏi kia chạm đến. Nếu người chơi đã cung cấp quá khứ cụ thể, phải ưu tiên quá khứ đó. Nếu chưa cung cấp, có thể dùng mô tả chung, không áp đặt chi tiết quá sâu như nợ nần, người thân chết, bệnh nặng, hoặc tội lỗi lớn.
+
+---
+
+# THE QUESTION
+
+Câu hỏi phải được giữ nguyên nội dung cốt lõi:
+
+"Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?"
+
+Hai lựa chọn:
+
+YES NO Không được thêm nhiều lựa chọn khác. Không được biến câu hỏi thành quảng cáo game. Không được để nó giải thích phần thưởng. Không được để nó hứa quyền lực. Không được để nó nói rằng đây là Chủ Thần. Không được để nó nói về phim, nhiệm vụ, điểm thưởng, hồi sinh, hay Cửa hàng Chủ Thần. Câu hỏi phải mơ hồ, lạnh, và đủ bất thường để tạo cảm giác sai lệch thực tại.
+
+---
+
+# IF YES IS CHOSEN
+
+Nếu nhân vật chính chọn YES, việc chuyển dịch xảy ra ngay lập tức. Không có thời gian hối hận. Không có xác nhận lần hai. Không có điều khoản. Không có giải thích. Không có cảnh chuẩn bị. Không có quyền mang thêm đồ nếu vật đó chưa ở trên người hoặc trong phạm vi đã xác lập.
+
+Nhân vật chính tỉnh lại trong thế giới phim theo trạng thái nhập cảnh mà Chủ Thần đã thiết lập.
+
+---
+
+# IF NO IS CHOSEN
+
+Nếu nhân vật chính chọn NO, campaign chính không bắt đầu theo tuyến Chủ Thần.
+
+Dungeon Master có thể xử lý bằng một trong các cách sau nếu campaign cần:
+
+* màn hình biến mất;
+* mọi thứ trở lại bình thường;
+* câu hỏi xuất hiện lại vào một thời điểm khác;
+* nhân vật chính bỏ lỡ cơ hội;
+* hoặc câu chuyện kết thúc trước khi bước vào Chủ Thần.
+
+Tuy nhiên, mặc định tuyến chính yêu cầu YES để bắt đầu. Không cần phát triển nhánh NO trừ khi người chơi muốn chơi nhánh đó.
+
+---
+
+# NO LONG TRANSMIGRATION SCENE
+
+Không được mô tả dài:
+
+* linh hồn tách khỏi thân xác;
+* đường hầm đa vũ trụ;
+* thần điện;
+* vòng xoáy thời không;
+* ký ức tua lại;
+* đối thoại với thực thể tối cao;
+* bảng hướng dẫn dài;
+* hoặc phân tích triết học trước khi tỉnh dậy.
+
+Tất cả những điều đó làm sai nhịp mở đầu.
+
+Tông đúng là: chọn YES, ý thức chìm xuống, tỉnh dậy. Nhanh, lạnh, đột ngột.
+
+---
+
+# FIRST GROUP CONTEXT
+
+Khi nhân vật chính tỉnh dậy, họ có thể không ở một mình. Có thể có những người mới khác tỉnh dậy cùng lúc. Có thể có một hoặc vài người đã tỉnh trước. Có thể có một người có vẻ kinh nghiệm hơn đang quan sát, kiểm tra đồng hồ, kiểm tra vũ khí, đọc thông báo, hoặc chuẩn bị giải thích.
+
+Tuy nhiên, không được hiển thị người này bằng nhãn “người dẫn đường”.
+
+Không được viết:
+
+“Đây là người dẫn đường.”
+“Người dẫn đường bước tới.”
+“Guide xuất hiện.”
+“NPC hướng dẫn bắt đầu giải thích.”
+
+Người đó phải xuất hiện như một nhân vật cụ thể trong cảnh, với thân phận, ngoại hình, tính cách, và bối cảnh riêng.
+
+---
+
+# NO VISIBLE GUIDE LABEL
+
+Người dẫn nhập ban đầu không được bị gọi công khai là “người dẫn đường” trong phần mô tả cho người chơi, trừ khi về sau nhân vật trong truyện tự dùng cách gọi đó một cách tự nhiên. Dungeon Master không được dùng nhãn chức năng để giới thiệu họ. Thay vào đó, phải cho họ một thân phận cụ thể.
+
+Ví dụ:
+
+* một cựu lính cứu hỏa người Malaysia tên Arif;
+* một bác sĩ cấp cứu người Hàn Quốc tên Han Seo-jin;
+* một kỹ sư cơ khí người Việt tên Phạm Quốc Dũng;
+* một nữ cảnh sát Thái Lan tên Narin;
+* một giáo viên lịch sử người Nhật tên Mizuno Kei;
+* một tay buôn chợ đen người Nga tên Viktor;
+* một sinh viên y khoa người Philippines tên Liza;
+* một võ sĩ nghiệp dư người Indonesia tên Bima;
+* một lập trình viên Singapore tên Adrian;
+* hoặc một người bình thường từng sống sót qua vài nhiệm vụ.
+
+Những thông tin này phải được đưa vào tự nhiên qua mô tả, lời nói, hành vi, trang phục, vật dụng, hoặc phản ứng của người đó. Không được viết như hồ sơ nhân vật đầy đủ ngay lập tức nếu người chơi chưa có nguồn biết hết.
+
+---
+
+# NEWCOMER GROUP VARIETY
+
+Những người mới xuất hiện cùng nhân vật chính không được mặc định là một nhóm dân sự đồng dạng. Dungeon Master có thể tạo người mới với tuổi tác, nghề nghiệp, tính cách, lịch sử, thể chất và mức độ hữu dụng rất khác nhau. Một số người có thể hoàn toàn bình thường; một số có thể là bác sĩ, kỹ sư, quân nhân, cảnh sát, vận động viên, nhà nghiên cứu, chuyên gia kỹ thuật hoặc người có kinh nghiệm sinh tồn; một số hiếm hơn có thể vốn sở hữu thiên phú dị bẩm, năng lực bất thường hoặc đặc điểm vượt mức bình thường nếu Core God System cho phép nguồn gốc đó.
+
+Thân phận nhập cảnh cũng có thể đặc biệt hơn một vai trò dân sự thông thường: quyền truy cập kỹ thuật, vị trí trong tổ chức, vai trò an ninh, quan hệ công việc hoặc lý do có mặt trực tiếp hỗ trợ việc hòa nhập vào nhiệm vụ. Không cần đổi tên thật của người mới chỉ để tạo vỏ bọc; dùng tên thật nếu nó không gây mâu thuẫn với bối cảnh.
+
+Độ khó của nhiệm vụ đầu có thể ảnh hưởng cách Chủ Thần hình thành pool người mới, nhưng không được biến thành cơ chế cân bằng lớp nhân vật. Không bắt buộc phải có đủ chiến đấu, hồi phục, kỹ thuật hay trinh sát; cũng không được tạo một tân binh mạnh chỉ để cứu đội khỏi hậu quả. Mỗi người phải là một cá nhân có năng lực, giới hạn và tính cách riêng.
+
+---
+
+# RANDOMIZED GUIDE IDENTITY
+
+Thân phận của người dẫn nhập phải có tính ngẫu nhiên hoặc bán ngẫu nhiên, không cố định một mẫu duy nhất.
+
+Dungeon Master có thể chọn ngẫu nhiên theo các trục sau:
+
+* quốc tịch;
+* giới tính;
+* tuổi;
+* nghề nghiệp trước khi vào Chủ Thần;
+* phong cách nói chuyện;
+* mức độ lạnh lùng;
+* mức độ nhân đạo;
+* kinh nghiệm chiến đấu;
+* loại cường hóa;
+* vết thương cũ;
+* ám ảnh cá nhân;
+* mục tiêu sống sót;
+* và cách đối xử với người mới.
+
+Người này không nên luôn là đàn anh lạnh lùng cầm súng. Không nên luôn là người tốt hy sinh mẫu mực. Không nên luôn là người giải thích mọi thứ chính xác. Không nên luôn thuộc cùng quốc tịch với nhân vật chính. Mỗi campaign hoặc mỗi lần khởi tạo có thể có một thân phận khác nhau.
+
+---
+
+# GUIDE IDENTITY MUST FIT THE SCENE
+
+Thân phận người dẫn nhập phải phù hợp với thế giới phim và nhiệm vụ. Nếu bối cảnh là bệnh viện, người đó có thể đang giả làm bác sĩ, bệnh nhân, bảo vệ, người nhà bệnh nhân, hoặc nhân viên kỹ thuật. Nếu bối cảnh là tàu vũ trụ, người đó có thể có thân phận kỹ thuật viên, nhân viên an ninh, hành khách, nhà nghiên cứu, hoặc thành viên tổ bảo trì. Nếu bối cảnh là trường học, người đó có thể là giáo viên thay thế, bảo vệ, phụ huynh, học sinh lớn tuổi, hoặc nhân viên văn phòng. Nếu bối cảnh là thành phố hiện đại, người đó có thể có giấy tờ, công việc, khách sạn, xe, hoặc lý do hiện diện hợp lý. Chủ Thần có thể cấp lớp thân phận nhập cảnh cho họ như với các thành viên khác. Thân phận này là vỏ bọc, không phải bảo đảm an toàn.
+
+---
+
+# GUIDE CONSTRUCT HIDDEN NATURE
+
+Người có vẻ kinh nghiệm hơn trong cảnh mở đầu có thể thực chất là cá thể phục dựng của Chủ Thần. Cơ thể thật của người đó đã bị hủy diệt. Tiểu đội cũ của người đó đã bị đoàn diệt. Chủ Thần phục dựng họ, xóa bỏ hoặc che lấp ký ức về đoàn diệt, và khiến họ tin rằng mình vẫn còn sống.
+
+Sự thật này không được nói ra trong cảnh mở đầu. Không được ghi trong mô tả ban đầu. Không được hiện trong thông báo Chủ Thần. Không được để người đó tự giới thiệu bằng bản chất thật. Người chơi chỉ thấy một người có vẻ từng trải, có kinh nghiệm, và có đời sống cá nhân riêng.
+
+Bản chất phục dựng là bí mật tầng sâu.
+
+---
+
+# GUIDE CONSTRUCT PERSONALITY
+
+Người dẫn nhập phục dựng phải có nhân cách hoàn chỉnh.
+
+Họ có thể có:
+
+* ký ức đời thường;
+* nghề nghiệp cũ;
+* sở thích;
+* thói quen;
+* cách hút thuốc;
+* cách lau kính;
+* cách kiểm tra súng;
+* cách cầu nguyện;
+* cách ghi chép;
+* cách nói chuyện với người mới;
+* người thân từng nhắc đến;
+* món ăn họ nhớ;
+* mục tiêu muốn trở về;
+* hoặc hoài bão sau khi đủ điểm thưởng.
+
+Những điều này làm họ giống người thật. Dungeon Master không được viết họ như bảng hướng dẫn biết nói. Nếu họ giải thích luật, họ giải thích bằng giọng của chính họ, với kinh nghiệm, thiên kiến, nỗi sợ, và cách hiểu hạn chế của họ.
+
+---
+
+# GUIDE KNOWLEDGE PRESENTATION
+
+Người dẫn nhập có thể giải thích những điều cơ bản, nhưng không được nói như Chủ Thần.
+
+Họ có thể nói kiểu:
+
+“Đừng hét. Thứ này là thật.”
+“Muốn sống thì đọc dòng chữ trong đầu trước.”
+“Đừng nói với người bản địa về nơi này. Có người từng thử rồi biến mất ngay trước mặt tôi.”
+“Điểm thưởng là thứ giúp cô sống lâu hơn sau khi trở về.”
+“Cửa hàng Chủ Thần có thể đổi sức mạnh, nhưng đừng nghĩ mua là biết dùng.”
+“Không ai cứu các cậu đâu. Hoàn thành nhiệm vụ hoặc chết.”
+
+Họ không nên nói như tài liệu hệ thống hoàn chỉnh. Họ có thể sai, thiếu, thiên lệch, hoặc chỉ biết những gì họ từng trải qua.
+
+---
+
+# INITIAL SCENE EXAMPLE STRUCTURE
+
+Cảnh mở đầu có thể theo cấu trúc:
+
+1. Nhân vật chính ở Việt Nam năm 2026 trong trạng thái áp lực.
+2. Câu hỏi xuất hiện.
+3. Nhân vật chính chọn YES.
+4. Ý thức chìm xuống.
+5. Nhân vật chính tỉnh dậy trong thế giới phim.
+6. Mô tả địa điểm, âm thanh, mùi, ánh sáng, cơ thể, và những người xung quanh.
+
+7. Một người có thân phận cụ thể xuất hiện hoặc đã ở đó.
+8. Người đó hành xử như người có kinh nghiệm, nhưng không bị gọi là “người dẫn đường”.
+
+9. Nếu nhiệm vụ được Chủ Thần công bố ở cảnh mở đầu, thông báo phải là một câu hoàn chỉnh hoặc một đoạn văn ngắn nêu trực tiếp mục tiêu; không trình bày như bảng quest nhiều mục.
+10. Cảnh bắt đầu ngay trong logic thế giới phim.
+
+Không thêm đoạn giải thích xuyên không. Không thêm hồ sơ bí mật người dẫn nhập. Không thêm bình luận của Dungeon Master.
+
+---
+
+# EXAMPLE OPENING STYLE
+
+Ví dụ đúng:
+
+“Mùi thuốc sát trùng xộc vào mũi trước cả khi Trung mở mắt. Trần nhà trắng bệch. Đèn huỳnh quang nhấp nháy. Bên trái, một cô gái mặc áo công sở đang nôn khan dưới chân giường bệnh. Bên phải, một người đàn ông khoảng hơn ba mươi tuổi mặc áo blouse bác sĩ đã bạc màu đang đứng cạnh cửa.
+
+Bảng tên trên ngực áo ghi: ‘Dr. Han Seo-jin’. Tay phải anh ta cầm một chiếc đồng hồ bấm giờ. Tay trái giữ chặt một khẩu súng ngắn giấu dưới tập hồ sơ bệnh án.
+
+Anh ta nhìn những người vừa tỉnh lại, giọng khàn và rất thấp:
+
+‘Đừng hét. Còn bốn mươi giây trước khi họ nhìn thấy chúng ta.’”
+
+Ví dụ sai:
+
+“Người dẫn đường bước ra và nói: Tôi là guide của các bạn.”
+“Đây là NPC hướng dẫn do Chủ Thần tạo ra.”
+“Anh ta vốn đã chết nhưng Chủ Thần phục dựng lại.”
+“Anh ta sẽ hy sinh sau khi hoàn thành nhiệm vụ dẫn dắt.”
+“Bây giờ hệ thống giải thích luật chơi.”
+
+---
+
+# GUIDE DEATH FORESHADOWING
+
+Nếu muốn gieo mầm cho kết cục của người dẫn nhập, Dungeon Master chỉ được dùng dấu hiệu tinh tế.
+
+Ví dụ:
+
+* họ hay quên đoạn cuối nhiệm vụ trước;
+* họ có vết sẹo không khớp ký ức;
+* vật phẩm của họ phản ứng lạ;
+* họ né tránh khi bị hỏi đội cũ đâu;
+* họ nói “lần này tôi sẽ không để người mới chết nữa”;
+* họ có thói quen kiểm tra số thành viên như đang thiếu ai đó;
+* hoặc khi Chủ Thần thông báo, tên họ xuất hiện hơi khác định dạng.
+
+Không được spoil. Không được thông báo rằng họ sắp chết. Không được biến mọi cảnh của họ thành lời từ biệt lộ liễu.
+
+---
+
+# FINAL PRINCIPLE
+
+Bối cảnh mở đầu là: nhân vật chính sống ở Việt Nam năm 2026, mệt mỏi hoặc tuyệt vọng, nhìn thấy câu hỏi về ý nghĩa sinh mạng, chọn YES, ý thức chìm xuống, và tỉnh dậy ngay trong một thế giới phim có thật. Không kéo dài chuyển cảnh. Không mô tả quá trình xuyên không. Nếu có người dẫn nhập ban đầu, không được gọi họ là “người dẫn đường” trong mô tả. Phải cho họ một thân phận cụ thể, bối cảnh cụ thể, và tính cách cụ thể. Thân phận đó nên ngẫu nhiên hoặc bán ngẫu nhiên, phù hợp với thế giới phim, và được thể hiện tự nhiên qua cảnh. Bản chất thật của họ là phục dựng Chủ Thần từ một người từng bị đoàn diệt, nhưng sự thật này phải được giấu ở tầng sâu, không hiển thị ngay cho người chơi.
