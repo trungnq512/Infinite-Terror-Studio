@@ -17,9 +17,18 @@ export class SavedGamesComponent implements OnInit {
 
   readonly campaignList = signal<CampaignSnapshot[]>([]);
   readonly statusMessage = signal<string | null>(null);
+  readonly popupMessage = signal<string | null>(null);
 
   ngOnInit() {
     this.refresh();
+  }
+
+  showPopup(message: string) {
+    this.popupMessage.set(message);
+  }
+
+  closePopup() {
+    this.popupMessage.set(null);
   }
 
   refresh() {
@@ -32,14 +41,16 @@ export class SavedGamesComponent implements OnInit {
 
   exportSave(campaign: CampaignSnapshot) {
     this.storyMemory.exportCampaignJson(campaign);
-    this.statusMessage.set('Đã xuất file Saved Campaign JSON thành công.');
+    this.statusMessage.set(null);
+    this.showPopup('Đã xuất file Saved Campaign JSON thành công.');
   }
 
   deleteSave(id: string) {
     if (confirm('Bạn có chắc chắn muốn xóa chiến dịch này không? Hành động này không thể hoàn tác.')) {
       this.storyMemory.deleteCampaign(id);
       this.refresh();
-      this.statusMessage.set('Đã xóa chiến dịch thành công.');
+      this.statusMessage.set(null);
+      this.showPopup('Đã xóa chiến dịch thành công.');
     }
   }
 
@@ -55,7 +66,8 @@ export class SavedGamesComponent implements OnInit {
         const parsed = JSON.parse(content);
 
         if (parsed.format !== 'infinite-terror-save') {
-          this.statusMessage.set('❌ File JSON không đúng định dạng Saved Campaign.');
+          this.statusMessage.set(null);
+          this.showPopup('❌ File JSON không đúng định dạng Saved Campaign.');
           return;
         }
 
@@ -72,10 +84,13 @@ export class SavedGamesComponent implements OnInit {
 
         this.storyMemory.saveCampaign(restoredCampaign);
         this.refresh();
-        this.statusMessage.set(`✅ Đã nhập chiến dịch "${restoredCampaign.name}" thành công.`);
+        this.statusMessage.set(null);
+        this.showPopup(`✅ Đã nhập chiến dịch "${restoredCampaign.name}" thành công.`);
         this.router.navigate(['/play', restoredCampaign.id]);
-      } catch {
-        this.statusMessage.set('❌ Lỗi đọc hoặc phân tích file JSON.');
+      } catch (err: any) {
+        console.error('Lỗi đọc hoặc phân tích file JSON lưu game:', err);
+        this.statusMessage.set(null);
+        this.showPopup('❌ Lỗi đọc hoặc phân tích file JSON.');
       }
     };
     reader.readAsText(file);

@@ -19,8 +19,48 @@
   </div>
 
   <!-- Status notification -->
-  <div *ngIf="statusMessage()" class="mb-6 p-4 rounded-xl text-sm font-mono whitespace-pre-line border bg-[var(--surface-hover)] border-[var(--border)] text-[var(--foreground)]">
-    {{ statusMessage() }}
+  <div *ngIf="statusMessage()" class="mb-6 p-4 rounded-xl text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse">
+    <svg class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+    </svg>
+    <span>{{ statusMessage() }}</span>
+  </div>
+
+  <!-- Floating Popup Notification -->
+  <div
+    *ngIf="popupMessage()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm transition-all animate-fade-in"
+    id="saved-popup-notification-modal"
+  >
+    <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
+      <div class="flex items-start justify-between">
+        <h3 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+          🔔 Thông báo từ Chủ Thần
+        </h3>
+        <button
+          (click)="closePopup()"
+          class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
+          type="button"
+          aria-label="Đóng"
+        >
+          &times;
+        </button>
+      </div>
+      <div class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
+        {{ popupMessage() }}
+      </div>
+      <div class="flex justify-end pt-2 border-t border-[var(--border)]">
+        <button
+          type="button"
+          (click)="closePopup()"
+          class="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white hover:opacity-90 font-medium text-sm transition-all shadow-md cursor-pointer"
+          id="saved-btn-close-popup"
+        >
+          Ok
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Campaign List -->

@@ -20,12 +20,26 @@ export class SettingsComponent implements OnInit {
   readonly selectedProfileId = signal<string | null>(null);
   readonly selectedProfile = signal<ProviderProfile | null>(null);
   readonly statusMessage = signal<string | null>(null);
+  readonly popupMessage = signal<string | null>(null);
   readonly isTesting = signal(false);
   readonly availableModels = signal<string[]>([]);
   readonly isLoadingModels = signal(false);
   readonly modelLoadError = signal<string | null>(null);
+  readonly envKeys = signal<Record<ProviderId, boolean>>({
+    google: false,
+    openai: false,
+    xai: false,
+  });
 
   inputApiKey = '';
+
+  showPopup(message: string) {
+    this.popupMessage.set(message);
+  }
+
+  closePopup() {
+    this.popupMessage.set(null);
+  }
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
@@ -33,8 +47,26 @@ export class SettingsComponent implements OnInit {
     xai: ['grok-2', 'grok-2-mini'],
   };
 
-  ngOnInit() {
+  async ngOnInit() {
+    const list = this.prefs.profiles();
+    this.profiles.set(list);
+
+    const activeId = this.prefs.activeProfileId();
+    const activeProfile = list.find((p) => p.profileId === activeId);
+    if (activeProfile && activeProfile.apiKey && activeProfile.apiKey.trim().length > 0) {
+      this.selectedProfileId.set(activeId);
+    } else {
+      this.selectedProfileId.set(null);
+    }
+
     this.refreshProfiles();
+
+    try {
+      const keys = await this.api.fetchEnvKeys();
+      this.envKeys.set(keys);
+    } catch (err) {
+      console.error('Lỗi khi lấy thông tin env keys từ máy chủ:', err);
+    }
   }
 
   refreshProfiles() {
@@ -69,6 +101,29 @@ export class SettingsComponent implements OnInit {
     return key.length > 8 ? `...${key.slice(-4)}` : '****';
   }
 
+  isSaveDisabled(): boolean {
+    const p = this.selectedProfile();
+    if (!p) return true;
+
+    // Disabled if explicitly checked as invalid
+    if (p.credentialState === 'invalid') return true;
+
+    // Disabled if key was deleted/missing or reset on typing
+    if (p.credentialState === 'missing') return true;
+
+    const key = (this.inputApiKey || p.apiKey || '').trim();
+    if (!key) return true;
+
+    return false;
+  }
+
+  onApiKeyChange() {
+    const p = this.selectedProfile();
+    if (p) {
+      p.credentialState = 'missing';
+    }
+  }
+
   saveCurrentProfile() {
     const p = this.selectedProfile();
     if (!p) return;
@@ -82,7 +137,8 @@ export class SettingsComponent implements OnInit {
     this.prefs.saveProfile(p);
     this.prefs.setActiveProfile(p.profileId);
     this.refreshProfiles();
-    this.statusMessage.set('✅ Đã lưu cấu hình Provider Profile thành công.');
+    this.statusMessage.set(null);
+    this.showPopup('✅ Đã lưu cấu hình Provider Profile thành công.');
   }
 
   deleteKey() {
@@ -91,7 +147,8 @@ export class SettingsComponent implements OnInit {
     this.prefs.deleteCredential(p.profileId);
     this.inputApiKey = '';
     this.refreshProfiles();
-    this.statusMessage.set('Đã xóa API Key của profile này.');
+    this.statusMessage.set(null);
+    this.showPopup('Đã xóa API Key của profile này.');
   }
 
   async testConnection() {
@@ -105,7 +162,8 @@ export class SettingsComponent implements OnInit {
     };
 
     if (!apiKey) {
-      this.statusMessage.set('❌ Vui lòng nhập API Key trước khi kiểm tra kết nối.');
+      this.statusMessage.set(null);
+      this.showPopup('❌ Vui lòng nhập API Key trước khi kiểm tra kết nối.');
       return;
     }
 
@@ -128,7 +186,8 @@ export class SettingsComponent implements OnInit {
         this.selectedProfile.set(validatedProfile);
         this.prefs.saveProfile(validatedProfile);
         this.prefs.setActiveProfile(validatedProfile.profileId);
-        this.statusMessage.set(`✅ Kết nối thành công tới ${validatedProfile.providerId.toUpperCase()} (${validatedProfile.modelId})!`);
+        this.statusMessage.set(null);
+        this.showPopup(`✅ Kết nối thành công tới ${validatedProfile.providerId.toUpperCase()} (${validatedProfile.modelId})!`);
         if (nextModels.length === 0) {
           await this.loadAvailableModels(validatedProfile);
         }
@@ -140,10 +199,12 @@ export class SettingsComponent implements OnInit {
         };
         this.selectedProfile.set(invalidProfile);
         this.prefs.saveProfile(invalidProfile);
-        this.statusMessage.set(`❌ Kiểm tra thất bại: ${res?.error || 'Không có phản hồi'}`);
+        this.statusMessage.set(null);
+        this.showPopup(`❌ Kiểm tra thất bại: ${res?.error || 'Không có phản hồi'}`);
         this.availableModels.set(this.buildModelOptions(invalidProfile.providerId, invalidProfile.modelId));
       }
     } catch (err: any) {
+      console.error('Lỗi khi kết nối hoặc kiểm tra API:', err);
       const invalidProfile = {
         ...p,
         apiKey,
@@ -152,7 +213,8 @@ export class SettingsComponent implements OnInit {
       };
       this.selectedProfile.set(invalidProfile);
       this.prefs.saveProfile(invalidProfile);
-      this.statusMessage.set(`❌ Lỗi kết nối: ${err?.message || 'Không thể gọi API'}`);
+      this.statusMessage.set(null);
+      this.showPopup(`❌ Lỗi kết nối: ${err?.message || 'Không thể gọi API'}`);
       this.availableModels.set(this.buildModelOptions(invalidProfile.providerId, invalidProfile.modelId));
     } finally {
       this.isTesting.set(false);

@@ -26,15 +26,25 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
   }
 }
 
-async function startServer() {
-  const app = express();
-  const PORT = 3000;
+const app = express();
+app.use(express.json());
 
-  app.use(express.json());
+export { app };
+
+async function startServer() {
+  const PORT = 3000;
 
   app.get('/api/settings/providers/catalog', async (_req, res) => {
     const payload = await getProviderCatalogResponse();
     return res.status(200).json(payload);
+  });
+
+  app.get('/api/settings/env-keys', (_req, res) => {
+    return res.status(200).json({
+      google: !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
+      openai: !!(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim()),
+      xai: !!(process.env.XAI_API_KEY && process.env.XAI_API_KEY.trim()),
+    });
   });
 
   app.get('/api/settings/providers/:providerId/models', async (req, res) => {
@@ -51,26 +61,30 @@ async function startServer() {
   app.post('/api/generate-character', async (req, res) => {
     try {
       const { providerId, modelId, apiKey } = req.body;
+      const resolvedApiKey = apiKey?.trim();
 
-      if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+      if (!resolvedApiKey) {
         return res.status(400).json({
           success: false,
           error: 'Thiếu API key của provider. Vui lòng cấu hình trong Cài đặt chung.',
         });
       }
 
-      const cleanKey = apiKey.trim();
+      const cleanKey = resolvedApiKey;
       const promptText = `Bạn là Game Master của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy tạo ngẫu nhiên một hồ sơ nhân vật con người bình thường (người trần mắt thịt, không có siêu năng lực trước khi vào không gian Chủ Thần).
 Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kèm lời dẫn, không bọc markdown \`\`\`json) có đầy đủ các trường sau:
 {
   "name": "Họ và tên nhân vật thực tế (người Việt)",
   "age": 26,
   "occupation": "Nghề nghiệp cụ thể đời thường",
-  "background": "Bối cảnh đời sống, xuất thân, tính cách và hoàn cảnh trước khi bất ngờ nhìn thấy hộp thoại Chủ Thần",
+  "bgOrigin": "Xuất thân & Hoàn cảnh gia đình",
+  "bgPersonality": "Tính cách & Thế giới quan",
+  "bgTurningPoint": "Sự kiện bước ngoặt hoặc bi kịch trong đời thường (không bắt buộc, có thể để trống)",
   "humanTalents": "Kỹ năng đời thường con người (ví dụ: bơi lội tốt, ghi nhớ sơ đồ, bình tĩnh khi căng thẳng, sơ cứu cơ bản...)",
-  "basicItems": "Vật dụng thường ngày mang theo người (ví dụ: điện thoại, ví tiền, bật lửa, dao rọc giấy mini, chìa khóa...)",
+  "basicItems": ["Điện thoại", "Ví tiền", "Bật lửa", "Chìa khóa"],
   "writingStyle": "creative_free"
-}`;
+}
+Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật dụng, không được chứa các từ nối như "và", "hoặc".`;
 
       let jsonResponseText = '';
 
@@ -200,9 +214,11 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
           name: String(parsedCharacter.name || 'Người Vô Danh'),
           age: Number(parsedCharacter.age) || 25,
           occupation: String(parsedCharacter.occupation || 'Tự do'),
-          background: String(parsedCharacter.background || ''),
+          bgOrigin: String(parsedCharacter.bgOrigin || ''),
+          bgPersonality: String(parsedCharacter.bgPersonality || ''),
+          bgTurningPoint: String(parsedCharacter.bgTurningPoint || ''),
           humanTalents: String(parsedCharacter.humanTalents || ''),
-          basicItems: String(parsedCharacter.basicItems || ''),
+          basicItems: Array.isArray(parsedCharacter.basicItems) ? parsedCharacter.basicItems.join(', ') : String(parsedCharacter.basicItems || ''),
           writingStyle:
             parsedCharacter.writingStyle === 'canon_strict'
               ? 'canon_strict'
@@ -218,11 +234,152 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
   });
 
   // Initialize Campaign endpoint
+  app.post('/api/validate-item-ai', async (req, res) => {
+    try {
+      const { itemName, providerId, modelId, apiKey } = req.body;
+      const cleanItemName = (itemName || '').trim();
+      const resolvedApiKey = apiKey?.trim();
+
+      if (!cleanItemName) {
+        return res.status(200).json({ valid: false, reason: 'Tên vật dụng không được bỏ trống.' });
+      }
+
+      // If key is missing, return fallback valid: true to rely on local regex
+      if (!resolvedApiKey) {
+        return res.status(200).json({ valid: true });
+      }
+
+      const promptText = `Bạn là Game Master tối cao của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy phân tích xem một con người bình thường (người trần mắt thịt trong thế giới thực, kể cả một tỷ phú giàu nhất thế giới) có thể thực sự sở hữu hoặc mua/mang theo vật phẩm này bên mình một cách hợp pháp/thực tế hay không.
+Vật phẩm cần kiểm tra: "${cleanItemName}"
+
+Các quy tắc bác bỏ (TRẢ VỀ "valid": false):
+1. Có tính chất siêu nhiên, ma thuật, phép thuật, thần thoại (ví dụ: gậy phép, kiếm có linh hồn, bùa hộ mệnh thực sự có tác dụng, linh đan, thần dược, nhẫn không gian, sổ sinh tử, đá vô cực, v.v.).
+2. Thuộc công nghệ viễn tưởng tương lai, ngoài hành tinh hoặc khoa học giả tưởng (ví dụ: Omnitrix, T-virus, huyết thanh siêu chiến binh, súng laser, súng plasma, nanotech, giáp nano, v.v.).
+3. Vũ khí quân dụng hạng nặng bị cấm hoặc chất nổ sát thương diện rộng (ví dụ: lựu đạn, mìn, bom, tên lửa, bazooka, súng chống tăng, v.v. - cho phép mang các loại dao xếp dã ngoại, bật lửa thông thường, đèn pin).
+4. Các phương tiện, tài sản quá lớn không thể mang theo người thông thường (xe tăng, ô tô, biệt thự, máy bay).
+
+Các trường hợp chấp nhận (TRẢ VỀ "valid": true):
+- Các vật dụng đời thường, thực tế, hữu hình, hợp lý, có thể mua bằng tiền hoặc sở hữu trong thực tế (kể cả hàng cao cấp nếu tỷ phú mua được): ví tiền, điện thoại thông minh, bật lửa Zippo, dao xếp nhỏ dã ngoại, thuốc men thực tế (như huyết thanh chống độc rắn, insulin, thuốc giảm đau thực tế), đèn pin, sổ tay, bút viết, đồng hồ đeo tay thường, dây xích, la bàn thường, kính râm, v.v.
+
+Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào (không bọc trong \`\`\`json):
+{
+  "valid": true hoặc false,
+  "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ theo quy chuẩn trên."
+}`;
+
+      let jsonResponseText = '';
+
+      if (providerId === 'google') {
+        const geminiUrl = buildGoogleGenerateContentUrl(modelId, resolvedApiKey);
+        const response = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [{ text: promptText }],
+              },
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.1,
+            },
+          }),
+        });
+
+        if (response.ok) {
+          const data = (await response.json()) as any;
+          jsonResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+      } else if (providerId === 'openai') {
+        const targetModel =
+          modelId && !modelId.includes('5-mini') && !modelId.includes('5.4')
+            ? modelId
+            : 'gpt-4o-mini';
+
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${resolvedApiKey}`,
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages: [
+              {
+                role: 'system',
+                content: 'Bạn là Game Master của Infinity Terror. Luôn xuất dữ liệu theo đúng cấu trúc JSON yêu cầu.',
+              },
+              {
+                role: 'user',
+                content: promptText,
+              },
+            ],
+            response_format: { type: 'json_object' },
+            temperature: 0.1,
+          }),
+        });
+
+        if (response.ok) {
+          const data = (await response.json()) as any;
+          jsonResponseText = data?.choices?.[0]?.message?.content || '';
+        }
+      } else if (providerId === 'xai') {
+        const targetModel = modelId && !modelId.includes('4.') ? modelId : 'grok-2';
+
+        const response = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${resolvedApiKey}`,
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages: [
+              {
+                role: 'system',
+                content: 'Bạn là Game Master của Infinity Terror. Hãy trả về JSON.',
+              },
+              {
+                role: 'user',
+                content: promptText,
+              },
+            ],
+            temperature: 0.1,
+          }),
+        });
+
+        if (response.ok) {
+          const data = (await response.json()) as any;
+          jsonResponseText = data?.choices?.[0]?.message?.content || '';
+        }
+      }
+
+      if (jsonResponseText) {
+        const cleaned = jsonResponseText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '');
+        const parsed = JSON.parse(cleaned);
+        return res.status(200).json({
+          valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
+          reason: String(parsed.reason || ''),
+        });
+      }
+
+      return res.status(200).json({ valid: true });
+    } catch (err) {
+      return res.status(200).json({ valid: true });
+    }
+  });
+
+  // Initialize Campaign endpoint
   app.post('/api/initialize-campaign', async (req, res) => {
     try {
       const { character, providerId, modelId, apiKey, contentMode, writingStyle } = req.body;
 
-      if (!character || !character.name) {
+      if (!character || !character.name || !character.occupation || !character.background) {
         return res.status(400).json({
           kind: 'invalid',
           reason: 'Thiếu thông tin nhân vật cơ bản.',
@@ -230,7 +387,7 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
         });
       }
 
-      // Check for illegal supernatural claim in human talents or background
+      // Check for illegal supernatural claim in human talents or background (IV-UNRECORDED-BACKGROUND)
       const talentLower = (character.humanTalents || '').toLowerCase();
       const bgLower = (character.background || '').toLowerCase();
       const nameLower = (character.name || '').toLowerCase();
@@ -247,7 +404,36 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
         }
       }
 
-      if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+      // Check for unrecorded/supernatural item claims in basicItems (IV-UNRECORDED-ASSET)
+      const itemsLower = (character.basicItems || '').toLowerCase();
+      const illegalItemKeywords = ['kiếm có linh hồn', 'nhẫn không gian', 'pháp bảo', 'linh đan', 'ma thuật', 'súng laser', 'súng plasma', 'bình máu', 'ma pháp', 'thần dược', 'gậy phép', 'bí kíp'];
+      for (const kw of illegalItemKeywords) {
+        if (itemsLower.includes(kw)) {
+          return res.status(200).json({
+            kind: 'invalid',
+            code: 'IV-UNRECORDED-ASSET',
+            reason: `Phát hiện vật phẩm mang theo không hợp lệ hoặc siêu nhiên "${kw}" không thuộc giới hạn con người đời thường.`,
+            correction: 'Chỉ đề xuất các vật phẩm đời thường, hữu hình và hợp lý như điện thoại, ví tiền, đèn pin nhỏ, bật lửa...',
+          });
+        }
+      }
+
+      // Check for illegal conjunctions in basicItems to prevent cheating item slots
+      const cheatKeywords = [' và ', ' hoặc ', ' & ', ' / '];
+      for (const kw of cheatKeywords) {
+        if (itemsLower.includes(kw)) {
+          return res.status(200).json({
+            kind: 'invalid',
+            code: 'IV-INVALID-ITEM-FORMAT',
+            reason: `Phát hiện từ khóa nối "${kw.trim()}" trong danh sách vật dụng mang theo. Điều này lách luật giới hạn số lượng vật dụng.`,
+            correction: 'Mỗi vật dụng phải được ngăn cách rõ ràng bằng dấu phẩy (,). Không gộp nhiều vật dụng bằng chữ "và" hoặc "hoặc".',
+          });
+        }
+      }
+
+      const resolvedApiKey = apiKey?.trim();
+
+      if (!resolvedApiKey) {
         return res.status(400).json({
           kind: 'invalid',
           code: 'MISSING_API_KEY',
@@ -260,7 +446,7 @@ Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kè
       const now = new Date().toISOString();
 
       // Generate rich first scene narrative via AI provider
-      const cleanKey = apiKey.trim();
+      const cleanKey = resolvedApiKey;
       const systemPrompt = `Bạn là Game Master của Infinite Terror (Vô Hạn Khủng Bố), tuân thủ Canon Hợp Nhất v6.11, Turn Validation Contract v1.3 và Narrative Enhancement v1.4.
 Hãy mở đầu cảnh 1 khi nhân vật người chơi vừa bấm YES trên màn hình máy tính ("Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?") và tỉnh dậy trong thế giới phim mở đầu (mặc định: Toa tàu điện ngầm ngầm tiến vào The Hive - Resident Evil 1).
 Trong toa tàu có Trương Kiệt (cựu binh dẫn nhập), một nhóm người mới đang bàng hoàng, và các lính đánh thuê Umbrella của Matthew Addison ở toa trước.
@@ -329,6 +515,14 @@ Hãy viết cảnh mở đầu chiến dịch.`;
       }
 
 
+      const parsedItems = character.basicItems
+        ? character.basicItems.split(',').map((item: string) => {
+            const trimmed = item.trim();
+            if (trimmed.length === 0) return '';
+            return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+          }).filter((item: string) => item.length > 0)
+        : [];
+
       const campaign = {
         id: campaignId,
         name: character.name,
@@ -365,8 +559,8 @@ Hãy viết cảnh mở đầu chiến dịch.`;
             activeIssueCount: 0,
             lastRefreshedEventSeq: 1,
           },
-          inventorySummary: { carriedCount: character.basicItems ? 2 : 1, lastUpdatedEventSeq: 1 },
-          codexSummary: { entryCount: 2 },
+          inventorySummary: { carriedCount: parsedItems.length, lastUpdatedEventSeq: 1 },
+          codexSummary: { entryCount: 2 + parsedItems.length },
         },
         narratives: [
           {
@@ -392,6 +586,13 @@ Hãy viết cảnh mở đầu chiến dịch.`;
             kind: 'character',
             tags: ['veteran', 'reincarnator'],
           },
+          ...parsedItems.map((itemName: string, i: number) => ({
+            id: `item-start-${i}`,
+            name: itemName,
+            description: 'Vật dụng mang theo từ thế giới thực.',
+            kind: 'item',
+            tags: ['personal']
+          }))
         ],
       };
 
@@ -470,7 +671,9 @@ Hãy viết cảnh mở đầu chiến dịch.`;
         }
       }
 
-      if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+      const resolvedApiKey = apiKey?.trim();
+
+      if (!resolvedApiKey) {
         return res.status(400).json({
           kind: 'invalid',
           code: 'MISSING_API_KEY',
@@ -481,7 +684,7 @@ Hãy viết cảnh mở đầu chiến dịch.`;
 
       const nextEventSeq = (campaign.eventSeq || 1) + 1;
       const now = new Date().toISOString();
-      const cleanKey = apiKey.trim();
+      const cleanKey = resolvedApiKey;
       const historyContext = (campaign.narratives || [])
         .slice(-3)
         .map((n: any) => `[Sự kiện #${n.eventSeq}]\nHành động: ${n.playerAction}\nDiễn biến: ${n.narrative}`)

@@ -11,12 +11,6 @@
     <!-- Top bar -->
     <div class="flex items-center justify-between p-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
       <div class="flex items-center gap-3">
-        <button
-          (click)="goHome()"
-          class="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface-hover)] text-xs font-medium cursor-pointer"
-        >
-          ← Trang chủ
-        </button>
         <h1 class="font-bold text-base text-[var(--foreground)] font-serif truncate max-w-xs sm:max-w-md">
           {{ campaign()?.name }}
         </h1>
@@ -31,16 +25,55 @@
     <!-- Status Message Banner -->
     <div
       *ngIf="statusMessage()"
-      class="p-4 rounded-xl text-xs sm:text-sm font-mono whitespace-pre-line border transition-all"
-      [ngClass]="statusMessage()?.startsWith('❌') ? 'bg-red-950/40 border-red-800/60 text-red-300' : 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'"
+      class="p-4 rounded-xl text-xs sm:text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse"
     >
-      {{ statusMessage() }}
+      <svg class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      <span>{{ statusMessage() }}</span>
+    </div>
+
+    <!-- Floating Popup Notification -->
+    <div
+      *ngIf="popupMessage()"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm transition-all animate-fade-in"
+      id="play-popup-notification-modal"
+    >
+      <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
+        <div class="flex items-start justify-between">
+          <h3 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+            🔔 Thông báo từ Chủ Thần
+          </h3>
+          <button
+            (click)="closePopup()"
+            class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
+            type="button"
+            aria-label="Đóng"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
+          {{ popupMessage() }}
+        </div>
+        <div class="flex justify-end pt-2 border-t border-[var(--border)]">
+          <button
+            type="button"
+            (click)="closePopup()"
+            class="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white hover:opacity-90 font-medium text-sm transition-all shadow-md cursor-pointer"
+            id="play-btn-close-popup"
+          >
+            Ok
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Narrative Reader Timeline -->
     <div class="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 overflow-y-auto max-h-[60vh] space-y-6">
       <div
-        *ngFor="let item of campaign()?.narratives; let i = index"
+        *ngFor="let item of parsedNarratives(); let i = index"
         class="space-y-3 pb-6 border-b border-[var(--border)] last:border-b-0 last:pb-0"
       >
         <!-- Player Action Header -->
@@ -53,7 +86,12 @@
 
         <!-- Narrative Text Body -->
         <div class="text-[var(--foreground)] font-serif leading-relaxed text-sm sm:text-base whitespace-pre-line">
-          {{ item.narrative }}
+          <ng-container *ngFor="let part of item.parsedText">
+            <span *ngIf="part.type === 'text'">{{ part.content }}</span>
+            <span *ngIf="part.type === 'codex'" 
+                  class="text-[var(--accent)] font-semibold cursor-pointer hover:underline transition-colors" 
+                  (click)="openCodexEntry(part.entry)">{{ part.content }}</span>
+          </ng-container>
         </div>
       </div>
     </div>
@@ -121,7 +159,6 @@
             {{ campaign()?.sidebar?.character?.publicIdentity || 'Người mới' }}
           </span>
         </div>
-        <span class="text-xs font-mono text-[var(--muted)]">Sáu tố chất</span>
       </div>
 
       <div class="grid grid-cols-2 gap-2 text-xs">
@@ -204,7 +241,10 @@
   *ngIf="activeDialog() !== 'none'"
   class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
 >
-  <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+  <div 
+    class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden transition-all"
+    [ngClass]="activeDialog() === 'codex' ? 'max-w-4xl' : 'max-w-xl'"
+  >
     <!-- Dialog Header -->
     <div class="p-4 border-b border-[var(--border)] flex items-center justify-between">
       <h3 class="font-bold text-base text-[var(--foreground)] font-serif">
@@ -224,47 +264,125 @@
     <!-- Dialog Body -->
     <div class="p-5 overflow-y-auto flex-1 text-sm space-y-4">
       <!-- Skills Content -->
-      <div *ngIf="activeDialog() === 'skills'" class="space-y-3">
-        <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)] mb-1">Kỹ năng người thường</strong>
-          <p class="text-xs text-[var(--muted)]">
-            Kỹ năng chuyên môn hoặc kinh nghiệm đời sống đã qua kiểm chứng của nhân vật. Chưa thức tỉnh Cơ nhân tỏa hay cường hóa siêu nhiên.
-          </p>
+      <div *ngIf="activeDialog() === 'skills'" class="flex flex-col h-[60vh] min-h-[300px]">
+        <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Kỹ năng</strong>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 overflow-y-auto pr-2 pb-2 flex-1 content-start">
+          <!-- Skill Cards (Placeholder) -->
+          <div *ngFor="let placeholder of skillPlaceholders()" class="p-3 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[5rem]">
+            <span class="text-xs text-[var(--muted)]">Ô kỹ năng trống</span>
+          </div>
         </div>
       </div>
 
       <!-- Status Content -->
-      <div *ngIf="activeDialog() === 'status'" class="space-y-3">
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono">1. Thể trạng</strong>
-          <p class="text-xs text-[var(--foreground)]">Ý thức tỉnh táo. Thể trạng bình thường, chưa ghi nhận vết thương nặng.</p>
+      <div *ngIf="activeDialog() === 'status'" class="flex flex-col h-[60vh] min-h-[300px] overflow-y-auto pr-2 space-y-6">
+        <div class="space-y-3">
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">1. Thể trạng</strong>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
+              <strong class="text-sm text-[var(--foreground)]">Ý thức & Tinh thần</strong>
+              <p class="text-xs text-[var(--muted)]">Tỉnh táo, độ tập trung cao.</p>
+            </div>
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
+              <strong class="text-sm text-[var(--foreground)]">Sức khỏe Vật lý</strong>
+              <p class="text-xs text-[var(--muted)]">Bình thường, chưa ghi nhận vết thương nặng.</p>
+            </div>
+          </div>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono">2. Cường hóa &amp; Nền tảng</strong>
-          <p class="text-xs text-[var(--muted)]">Chưa có huyết thống hoặc cải tạo cơ thể đặc thù.</p>
+
+        <div class="space-y-3">
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">2. Cường hóa &amp; Nền tảng</strong>
+          <div class="grid grid-cols-1 gap-3">
+            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1 items-center justify-center text-center opacity-60 border-dashed min-h-[4rem]">
+              <p class="text-xs text-[var(--muted)]">Chưa có huyết thống hoặc cải tạo cơ thể đặc thù.</p>
+            </div>
+          </div>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono">3. Hiệu ứng đang tác động</strong>
-          <p class="text-xs text-[var(--muted)]">Vòng bảo hộ tân binh (sắp hết hạn).</p>
+
+        <div class="space-y-3">
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">3. Hiệu ứng đang tác động</strong>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 bg-emerald-950/20 border border-emerald-900/50 rounded-xl flex flex-col gap-1">
+              <strong class="text-sm text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Vòng bảo hộ tân binh</strong>
+              <p class="text-xs text-emerald-500/70">Miễn nhiễm sát thương (sắp hết hạn).</p>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Inventory Content -->
-      <div *ngIf="activeDialog() === 'inventory'" class="space-y-3">
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono">Đang mang bên mình</strong>
-          <p class="text-xs text-[var(--foreground)]">Điện thoại di động (không có sóng), ví tiền, bật lửa mini, chùm chìa khóa.</p>
+      <div *ngIf="activeDialog() === 'inventory'" class="flex flex-col h-[60vh] min-h-[300px]">
+        <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Vật dụng</strong>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 overflow-y-auto pr-2 pb-2 flex-1 content-start">
+          <div *ngFor="let item of inventoryItems()" class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl hover:border-[var(--accent)] transition-colors flex flex-col gap-1 min-h-[5rem]">
+            <span class="font-bold text-sm text-[var(--foreground)] flex items-center gap-1.5">
+              📦 {{ item.name }}
+            </span>
+            <span class="text-xs text-[var(--muted)] leading-relaxed">
+              {{ item.description }}
+            </span>
+          </div>
+          <!-- Placeholders for remaining slots up to 6 -->
+          <div *ngFor="let placeholder of inventoryPlaceholders()" class="p-3 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[5rem]">
+            <span class="text-xs text-[var(--muted)]">Ô túi đồ trống</span>
+          </div>
         </div>
       </div>
 
       <!-- Codex Content -->
-      <div *ngIf="activeDialog() === 'codex'" class="space-y-3">
-        <div *ngFor="let entry of campaign()?.codexEntries" class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
-          <div class="flex items-center justify-between">
-            <strong class="text-sm text-[var(--foreground)]">{{ entry.name }}</strong>
-            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--background)] text-[var(--muted)]">{{ entry.kind }}</span>
+      <div *ngIf="activeDialog() === 'codex'" class="flex flex-col h-[70vh] min-h-[400px]">
+        <!-- Search Bar -->
+        <div class="mb-4 shrink-0 flex items-center gap-3">
+          <span class="text-[var(--muted)] pl-2">🔍</span>
+          <input
+            type="text"
+            [ngModel]="searchCodexText()"
+            (ngModelChange)="searchCodexText.set($event)"
+            placeholder="Tìm kiếm từ khóa codex..."
+            class="flex-1 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl px-4 py-2 text-sm text-[var(--foreground)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+          />
+        </div>
+
+        <!-- 2-Pane Layout -->
+        <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
+          
+          <!-- Left Pane: Selected Details -->
+          <div class="md:col-span-5 lg:col-span-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-5 flex flex-col overflow-y-auto">
+            <ng-container *ngIf="selectedCodexEntry(); else noSelection">
+              <div class="flex flex-wrap gap-2 mb-3">
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--background)] text-[var(--accent)] border border-[var(--accent)]">{{ selectedCodexEntry().kind }}</span>
+                <span *ngFor="let tag of selectedCodexEntry().tags" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--background)] text-[var(--muted)] border border-[var(--border)]">#{{ tag }}</span>
+              </div>
+              <h4 class="font-bold text-lg text-[var(--foreground)] mb-3 font-serif">{{ selectedCodexEntry().name }}</h4>
+              <p class="text-sm text-[var(--muted)] leading-relaxed whitespace-pre-line">{{ selectedCodexEntry().description }}</p>
+            </ng-container>
+            <ng-template #noSelection>
+              <div class="flex flex-col items-center justify-center h-full text-center opacity-50 space-y-3">
+                <span class="text-4xl">📖</span>
+                <p class="text-sm text-[var(--muted)]">Chọn một thẻ bên phải<br/>để xem chi tiết</p>
+              </div>
+            </ng-template>
           </div>
-          <p class="text-xs text-[var(--muted)]">{{ entry.description }}</p>
+
+          <!-- Right Pane: List -->
+          <div class="md:col-span-7 lg:col-span-8 overflow-y-auto pr-2 space-y-3 content-start">
+            <div *ngIf="filteredCodexEntries().length === 0" class="p-6 text-center text-[var(--muted)] text-sm border border-dashed border-[var(--border)] rounded-xl">
+              Không tìm thấy kết quả nào.
+            </div>
+            <div 
+              *ngFor="let entry of filteredCodexEntries()" 
+              (click)="selectedCodexEntry.set(entry)"
+              class="p-4 bg-[var(--surface)] border rounded-xl cursor-pointer transition-all hover:bg-[var(--surface-hover)]"
+              [ngClass]="selectedCodexEntry()?.id === entry.id ? 'border-[var(--accent)] shadow-sm' : 'border-[var(--border)]'"
+            >
+              <div class="flex items-center justify-between mb-1">
+                <strong class="text-sm text-[var(--foreground)] truncate pr-2">{{ entry.name }}</strong>
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--background)] text-[var(--muted)] border border-[var(--border)] shrink-0">{{ entry.kind }}</span>
+              </div>
+              <p class="text-xs text-[var(--muted)] line-clamp-2 leading-relaxed">{{ entry.description }}</p>
+            </div>
+          </div>
+
         </div>
       </div>
 

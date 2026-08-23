@@ -9,6 +9,9 @@ export interface CharacterSetupFormValue {
   age: number | null;
   occupation: string;
   background: string;
+  bgOrigin: string;
+  bgPersonality: string;
+  bgTurningPoint: string;
   humanTalents: string;
   basicItems: string;
   clothing?: string;

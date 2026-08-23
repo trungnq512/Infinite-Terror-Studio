@@ -19,7 +19,7 @@ export class HostPreferencesService {
     const defaultProfiles: ProviderProfile[] = [
       {
         profileId: 'google-default',
-        label: 'Google Gemini Flash (Mặc định)',
+        label: 'Google Gemini',
         providerId: 'google',
         modelId: 'gemini-2.5-flash',
         latencyMode: 'low_latency',
@@ -30,7 +30,7 @@ export class HostPreferencesService {
       },
       {
         profileId: 'openai-default',
-        label: 'OpenAI GPT-4o-mini',
+        label: 'OpenAI GPT',
         providerId: 'openai',
         modelId: 'gpt-4o-mini',
         latencyMode: 'balanced',
@@ -41,7 +41,7 @@ export class HostPreferencesService {
       },
       {
         profileId: 'xai-default',
-        label: 'xAI Grok-2',
+        label: 'xAI Grok',
         providerId: 'xai',
         modelId: 'grok-2',
         latencyMode: 'balanced',
@@ -57,7 +57,17 @@ export class HostPreferencesService {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          this.profiles.set(parsed);
+          const migrated = parsed.map((p) => {
+            if (p.providerId === 'google') {
+              p.label = 'Google Gemini';
+            } else if (p.providerId === 'openai') {
+              p.label = 'OpenAI GPT';
+            } else if (p.providerId === 'xai') {
+              p.label = 'xAI Grok';
+            }
+            return p;
+          });
+          this.profiles.set(migrated);
         } else {
           this.profiles.set(defaultProfiles);
         }

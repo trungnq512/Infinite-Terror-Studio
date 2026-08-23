@@ -148,4 +148,29 @@ export class HostApiService {
       throw error;
     }
   }
+
+  async fetchEnvKeys(): Promise<{ google: boolean; openai: boolean; xai: boolean }> {
+    try {
+      return await firstValueFrom(
+        this.http.get<{ google: boolean; openai: boolean; xai: boolean }>('/api/settings/env-keys')
+      );
+    } catch {
+      return { google: false, openai: false, xai: false };
+    }
+  }
+
+  async validateItemAI(itemName: string, profile: ProviderProfile): Promise<{ valid: boolean; reason?: string }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<{ valid: boolean; reason?: string }>('/api/validate-item-ai', {
+          itemName,
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        })
+      );
+    } catch {
+      return { valid: true }; // fallback to local rule checking on server errors
+    }
+  }
 }

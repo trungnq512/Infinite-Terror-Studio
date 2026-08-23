@@ -58,6 +58,7 @@ describe('NewCampaignComponent', () => {
         occupation: 'AI Occupation',
         background: 'AI Background',
       }),
+      validateItemAI: vi.fn().mockResolvedValue({ valid: true }),
     };
 
     const mockPrefs = {
@@ -92,6 +93,8 @@ describe('NewCampaignComponent', () => {
       name: '',
       occupation: '',
       background: '',
+      bgOrigin: '',
+      bgPersonality: '',
     });
 
     expect(fixture.componentInstance.form.invalid).toBe(true);
@@ -102,7 +105,8 @@ describe('NewCampaignComponent', () => {
     fixture.componentInstance.form.patchValue({
       name: 'Nguyễn Văn A',
       occupation: 'Lập trình viên',
-      background: 'Bối cảnh hợp lệ',
+      bgOrigin: 'Xuất thân tốt',
+      bgPersonality: 'Vui vẻ',
     });
 
     expect(fixture.componentInstance.form.valid).toBe(true);
@@ -113,7 +117,8 @@ describe('NewCampaignComponent', () => {
     fixture.componentInstance.form.patchValue({
       name: 'Nguyễn Văn A',
       occupation: 'Lập trình viên',
-      background: 'Bối cảnh hợp lệ',
+      bgOrigin: 'Xuất thân tốt',
+      bgPersonality: 'Vui vẻ',
     });
 
     await fixture.componentInstance.onSubmit();
@@ -122,7 +127,7 @@ describe('NewCampaignComponent', () => {
       expect.objectContaining({
         name: 'Nguyễn Văn A',
         occupation: 'Lập trình viên',
-        background: 'Bối cảnh hợp lệ',
+        background: 'Xuất thân: Xuất thân tốt\n\nTính cách: Vui vẻ',
       }),
       profile
     );
@@ -148,5 +153,40 @@ describe('NewCampaignComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('❌ Vui lòng điền đầy đủ các thông tin bắt buộc.');
+  });
+
+  it('validates adding realistic and mythical items', async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    // Adding valid item
+    component.newItemName.set('Bật lửa Zippo');
+    await component.addItem();
+    expect(component.itemList()).toContain('Bật lửa Zippo');
+
+    // Adding magical/mythic item (blocked)
+    component.newItemName.set('Gậy phép ma thuật');
+    await component.addItem();
+    expect(component.itemList()).not.toContain('Gậy phép ma thuật');
+
+    // Adding sci-fi futuristic item (blocked)
+    component.newItemName.set('Súng laser cầm tay');
+    await component.addItem();
+    expect(component.itemList()).not.toContain('Súng laser cầm tay');
+
+    // Adding military heavy weapon (blocked)
+    component.newItemName.set('Lựu đạn nổ chậm');
+    await component.addItem();
+    expect(component.itemList()).not.toContain('Lựu đạn nổ chậm');
+
+    // Adding pop-culture powerful item (blocked)
+    component.newItemName.set('Omnitrix v3');
+    await component.addItem();
+    expect(component.itemList()).not.toContain('Omnitrix v3');
+
+    // Adding Death Note (blocked)
+    component.newItemName.set('Sổ sinh tử Death Note');
+    await component.addItem();
+    expect(component.itemList()).not.toContain('Sổ sinh tử Death Note');
   });
 });
