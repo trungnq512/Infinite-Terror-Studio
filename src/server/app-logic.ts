@@ -3,38 +3,26 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getProviderCatalogResponse, getProviderModelsResponse, testProviderConnection } from './provider-settings-api.js';
 import { loadInitializedDocsData } from './docs-loader.js';
+import { GenesisController } from "./controllers/genesis.controller.js";
+import { AIJsonParser } from "./utils/ai-json-parser.util.js";
+import { CodexController } from "./controllers/codex.controller.js";
+import { FuzzyMatcherUtil, CanonicalEntity } from './utils/fuzzy-matcher.util.js';
+import { SidePlotConsolidatorUtil } from '../app/core/utils/side-plot-consolidator.util';
+import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util';
+import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util';
 
 const __filename = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
 const __dirname = __filename ? path.dirname(__filename) : process.cwd();
 
-function normalizeGoogleModelId(modelId?: string): string {
-  const trimmed = modelId?.trim();
-  if (trimmed && trimmed.startsWith('gemini-') && /^[a-z0-9.-]+$/i.test(trimmed)) {
-    return trimmed;
-  }
-  return 'gemini-2.5-flash';
+function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
+  const targetModel = modelId?.trim();
+  if (!targetModel) throw new Error("Missing modelId in provider configuration");
+  return `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
 }
 
-function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
-  switch (normalizeGoogleModelId(modelId)) {
-    case 'gemini-2.5-pro':
-      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
-    case 'gemini-2.0-flash':
-      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-    default:
-      return `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`;
-  }
-}
 
 function formatStandardGameTime(totalMinutes: number): string {
-  const safeTotal = Math.max(0, Math.floor(totalMinutes));
-  const days = Math.max(1, 1 + Math.floor(safeTotal / (24 * 60)));
-  const dayMinutes = safeTotal % (24 * 60);
-  const hours = Math.floor(dayMinutes / 60);
-  const mins = dayMinutes % 60;
-  const hh = String(hours).padStart(2, '0');
-  const mm = String(mins).padStart(2, '0');
-  return `Ngày ${days} - ${hh}:${mm}`;
+  return TimeFormatterUtil.formatStandardGameTime(totalMinutes);
 }
 
 function calculateGameTime(prevTimeLabel?: string, eventSeq: number = 1): string {
@@ -53,40 +41,35 @@ function calculateGameTime(prevTimeLabel?: string, eventSeq: number = 1): string
   return formatStandardGameTime(totalMinutes);
 }
 
+function consolidateSidePlotDetails(current: Record<string, number>, change?: Record<string, number>): Record<string, number> {
+  return SidePlotConsolidatorUtil.consolidate(current, change);
+}
+
 function localPostGenerationValidate(narrative: string, packet: any): string {
-  if (!narrative) return '';
-  let cleaned = narrative;
+  return NarrativeSanitizerUtil.sanitizeProse(narrative);
+}
 
-  const forbiddenTerms = [
-    /thẻ biến số/gi,
-    /bia biến số/gi,
-    /normal mode/gi,
-    /hell mode/gi,
-    /chế độ địa ngục/gi,
-    /game master/gi,
-    /người chơi/gi,
-    /chế độ game/gi,
-    /hệ thống UI/gi,
-  ];
-  for (const term of forbiddenTerms) {
-    cleaned = cleaned.replace(term, '');
+function getFallbackKey(providerId: string | undefined): string | undefined {
+  const normProvider = providerId ? String(providerId).trim().toLowerCase() : 'google';
+  if (normProvider === 'google' || normProvider === 'gemini') {
+    return process.env.GEMINI_API_KEY?.trim();
   }
-
-  const questionMatches = [
-    /bạn có muốn/gi,
-    /bạn sẽ làm gì/gi,
-    /bạn định làm gì/gi,
-    /quyết định của bạn/gi,
-    /bạn sẽ chọn/gi,
-  ];
-  for (const q of questionMatches) {
-    if (cleaned.match(q)) {
-      cleaned = cleaned.replace(/[\s,.;-]*bạn sẽ làm gì tiếp theo\s*\??/gi, '...');
-      cleaned = cleaned.replace(/[\s,.;-]*quyết định của bạn là gì\s*\??/gi, '...');
-    }
+  if (normProvider === 'openrouter') {
+    return process.env.OPENROUTER_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
   }
+  if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
+    return process.env.AGNES_API_KEY?.trim();
+  }
+  return process.env.GEMINI_API_KEY?.trim();
+}
 
-  return cleaned;
+function resolveApiKeyRobustly(apiKey: any, providerId: string | undefined): string | undefined {
+  if (!apiKey) return getFallbackKey(providerId);
+  const trimmed = String(apiKey).trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined' || trimmed === 'placeholder') {
+    return getFallbackKey(providerId);
+  }
+  return trimmed;
 }
 
 interface AICallOptions {
@@ -146,7 +129,7 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
         const data = (await response.json()) as any;
         return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       } else if (providerId === 'openrouter' || providerId === 'openai') {
-        const targetModel = activeModelId && activeModelId.trim() ? activeModelId : 'google/gemini-2.5-flash:free';
+        const targetModel = activeModelId || "";
         const messages: any[] = [];
         if (systemInstruction) {
           messages.push({ role: 'system', content: systemInstruction });
@@ -224,26 +207,6 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
           }
         }
 
-        // Auto-fallback model logic to bypass model-specific rate limiting
-        if (providerId === 'google') {
-          const modelLower = (activeModelId || '').toLowerCase();
-          if (waitMs > 10000 || attempt >= 2) {
-            if (modelLower.includes('3.6') || modelLower.includes('3.5')) {
-              activeModelId = 'gemini-2.5-flash';
-              console.warn(`[callAIProvider] Falling back to standard model ${activeModelId} due to high wait time (${waitMs}ms)`);
-              waitMs = 1000; // Reset wait time to a short delay
-            } else if (modelLower.includes('2.5-flash')) {
-              activeModelId = 'gemini-2.0-flash';
-              console.warn(`[callAIProvider] Falling back to alternative model ${activeModelId}`);
-              waitMs = 1000;
-            } else if (modelLower.includes('2.0-flash')) {
-              activeModelId = 'gemini-1.5-flash';
-              console.warn(`[callAIProvider] Falling back to legacy alternative model ${activeModelId}`);
-              waitMs = 1000;
-            }
-          }
-        }
-
         console.log(`[callAIProvider] Sleeping for ${waitMs}ms before retrying (Attempt ${attempt + 1}/${maxAttempts})...`);
         await new Promise(resolve => setTimeout(resolve, waitMs));
         continue;
@@ -258,7 +221,8 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
 
 // AI initialization will handle worlds and guides
 export const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.get('/api/settings/providers/catalog', async (_req, res) => {
   const payload = await getProviderCatalogResponse();
@@ -293,7 +257,7 @@ app.post(['/api/verify-provider', '/api/test-connection'], async (req, res) => {
 app.post('/api/generate-character', async (req, res) => {
   try {
     const { providerId, modelId, apiKey } = req.body;
-    const resolvedApiKey = apiKey?.trim();
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
     if (!resolvedApiKey) {
       return res.status(400).json({
@@ -340,7 +304,7 @@ Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật 
       .replace(/^```\s*/i, '')
       .replace(/\s*```$/i, '');
 
-    const parsedCharacter = JSON.parse(cleaned);
+    const parsedCharacter = AIJsonParser.parse(cleaned);
 
     return res.status(200).json({
       success: true,
@@ -379,7 +343,7 @@ app.post('/api/validate-item-ai', async (req, res) => {
   try {
     const { itemName, providerId, modelId, apiKey } = req.body;
     const cleanItemName = (itemName || '').trim();
-    const resolvedApiKey = apiKey?.trim();
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
     if (!cleanItemName) {
       return res.status(200).json({ valid: false, reason: 'Tên vật dụng không được bỏ trống.' });
@@ -423,7 +387,7 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
         .replace(/^```json\s*/i, '')
         .replace(/^```\s*/i, '')
         .replace(/\s*```$/i, '');
-      const parsed = JSON.parse(cleaned);
+      const parsed = AIJsonParser.parse(cleaned);
       return res.status(200).json({
         valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
         reason: String(parsed.reason || ''),
@@ -510,7 +474,7 @@ app.post('/api/initialize-campaign', async (req, res) => {
       }
     }
 
-    const resolvedApiKey = apiKey?.trim();
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
     if (!resolvedApiKey) {
       return res.status(400).json({
@@ -522,315 +486,87 @@ app.post('/api/initialize-campaign', async (req, res) => {
     }
 
     const cleanKey = resolvedApiKey;
-    const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
-    const now = new Date().toISOString();
 
-    // PASS 1: SIMULATION & EXTRACTION (JSON Mode)
-    const simulationPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
-Hãy khởi tạo thông số, nhóm tân binh theo PIPELINE THỰC THI và bối cảnh khởi đầu cho chiến dịch.
-
-=== QUY TRÌNH KỊCH BẢN PIPELINE KHỞI TẠO ĐỘI HÌNH ===
-
-BƯỚC 1: RANDOMIZE SỐ LƯỢNG VÀ THUỘC TÍNH TÂN BINH (NEWBIES)
-- Randomize số lượng tân binh cùng nhập cảnh dựa theo thế giới phim và độ khó chiến dịch (thường từ 3 đến 10 người; trong thế giới đại thảm họa hoặc Hell Mode có thể từ 6 đến 15 người).
-- BẮT BUỘC RANDOMIZE TÀI NĂNG TÂN BINH:
-  + Nhiều tân binh hoàn toàn là dân thường KHÔNG CÓ TÀI NĂNG ĐẶC BIỆT (ghi "Không có năng khiếu đặc biệt").
-  + Một số tân binh có tài năng đời thường (sơ cứu, sửa xe, lập trình, phản xạ nhanh, tập bắn cung...).
-  + CHẾ ĐỘ HIỆN TẠI IS_HELL_MODE = ${!!isHellMode}: ${isHellMode ? 'BẮT BUỘC TĂNG XÁC SUẤT xuất hiện tân binh có tài năng cao cấp, bối cảnh đặc biệt, thậm chí NGƯỜI BIẾN ĐỔI GEN (Genetic-modified human), sát thủ, lính đánh thuê hoặc vật thí nghiệm sinh học trốn thoát!' : 'Tỉ lệ dân thường chiếm đa số.'}
-- QUY TẮC BẢO MẬT BẮT BUỘC DÀNH CHO TÂN BINH:
-  + Mỗi tân binh BẮT BUỘC có trường "appearance" (Mô tả diện mạo / trang phục bên ngoài như "Thanh niên đeo kính gọng đen run rẩy", "Người phụ nữ mặc váy công sở", "Gã đàn ông béo bụng").
-  + Tên thật (name), Nghề nghiệp (occupation), Bối cảnh (background) và Tài năng (talent) vẫn được AI khởi tạo ngầm để hệ thống theo dõi, nhưng CHƯA ĐƯỢC BỘC LỘ cho nhân vật chính biết khi mới tỉnh dậy.
-
-BƯỚC 2: TÍNH TOÁN NĂNG LỰC ĐỘI & CHỌN THẾ GIỚI PHIM (BAO GỒM CẢ NGƯỜI DẪN NHẬP - GUIDER)
-- Đội hình tính gồm: Nhân vật chính + Toàn bộ Tân binh + NGƯỜI DẪN NHẬP (Lưu ý: Người Dẫn Nhập hiện tại cực kỳ mạnh, là cựu binh đã sống sót qua ít nhất 3 thế giới).
-- Tổng hợp kỹ năng, nghề nghiệp và hỏa lực của cả đội (kể cả sức mạnh gánh đội của Người Dẫn Nhập) để lựa chọn THẾ GIỚI PHIM phù hợp (ví dụ: Resident Evil, Alien, Silent Hill, Predator, Jurassic Park, The Thing, Deep Blue Sea, Starship Troopers...).
-
-BƯỚC 3: SÀO LỌC / ĐÀO THẢI THÀNH VIÊN (CUT OUT MEMBERS)
-- Ngay khi nhập cảnh hoặc dịch chuyển, Chủ Thần hoặc môi trường khắc nghiệt có thể lập tức loại bỏ / phân tách một vài thành viên không đủ khả năng thích nghi (ví dụ: 1-2 tân binh hoảng loạn tháo chạy ra khỏi bán kính 100m của Chủ Thần bị nổ tung đầu, hoặc ngất xỉu không chịu nổi áp lực không gian).
-- Ghi nhận chi tiết quy trình này vào trường squadPipelineLog và openingFacts.
-
-=== QUY TẮC VỀ BẢO MẬT DANH TÍNH TẤT CẢ NGƯỜI LẠ (GUIDER VÀ TÂN BINH) ===
-- TUYỆT ĐỐI KHÔNG DÙNG NÊU TÊN "Người Dẫn Đường" HAY "Cựu binh bí ẩn".
-- BẮT BUỘC miêu tả Người Dẫn Nhập và các Tân binh bằng diện mạo/độ tuổi/xưng hô đời thường của những NGƯỜI LẠ MẶT ngẫu nhiên mà nhân vật chính nhìn thấy khi mới tỉnh dậy.
-- Trong trường scenario.guideName: Đặt tên theo xưng hô diện mạo đó (ví dụ: "Người đàn ông trung niên", "Phụ nữ trung niên tóc ngắn").
-- Trong trường scenario.guideDesc: Mô tả chi tiết trang phục, khí chất lạnh lùng, vết sẹo và khẩu súng trên tay.
-- TUYỆT ĐỐI KHÔNG TIẾT LỘ TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HOẶC TÀI NĂNG CỦA CÁC TÂN BINH VÀ NGƯỜI DẪN NHẬP TRONG DẪN TRUYỆN MỞ ĐẦU. Nhân vật chính và các tân binh khi mới tỉnh dậy KHÔNG HỂ BIẾT GÌ VỀ NHAU trừ khi mở lời hỏi hoặc được tự giới thiệu trong hội thoại về sau.
-
-=== YÊU CẦU THÔNG SỐ VÀ NHIỆM VỤ ===
-- Phân tích Nhân vật chính để trích xuất mentalState, bodyState, extractedStatuses, Thể lực fatigue (50-150) và 6 chỉ số (15-35).
-- Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng. Phần thưởng (reward) tuân thủ Canon v6.11: "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D". Cấm các từ meta "Thẻ biến số", "Bia biến số".
-- 3-4 gạch đầu dòng openingFacts phản ánh khoảnh khắc nhân vật chính cùng nhóm tân binh tỉnh dậy under sự giám sát của gã người lạ tay lăm lăm khẩu súng.
-- LƯU Ý QUAN TRỌNG: TUYỆT ĐỐI KHÔNG ĐƯỢC chứa các từ meta "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game" trong bất kỳ trường dữ liệu nào.
-
-TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
-{
-  "newbies": [
-    {
-      "appearance": "Mô tả diện mạo / trang phục bên ngoài đời thường (vd: Thanh niên đeo kính gọng đen run rẩy)",
-      "name": "Tên thật ngầm",
-      "age": 28,
-      "occupation": "Nghề nghiệp ngầm",
-      "background": "Mô tả ngắn bối cảnh ngầm",
-      "talent": "Không có năng khiếu đặc biệt OR Mô tả tài năng/gen biến đổi ngầm",
-      "status": "active",
-      "isNameKnown": false,
-      "isDetailsKnown": false
-    }
-  ],
-  "squadPipelineLog": {
-    "totalSummoned": 6,
-    "guiderProfile": "Người đàn ông trung niên tay lăm lăm khẩu Desert Eagle",
-    "cutOutReason": "1 tân binh hoảng loạn tháo chạy khỏi bán kính an toàn bị Chủ Thần xóa sổ",
-    "activeCount": 5
-  },
-  "scenario": {
-    "worldId": "id-phim",
-    "worldName": "Tên phim",
-    "location": "Địa điểm cụ thể",
-    "time": "Ngày 1 - 17:30",
-    "worldRole": "Vỏ bọc thân phận hợp thức hóa",
-    "context": "Mô tả bối cảnh ban đầu và lý do Chủ Thần chọn thế giới này tương thích với tổ hợp năng lực của toàn đội (gồm cả guider)",
-    "endScene": "Cảnh kết thúc của lượt dẫn",
-    "guideId": "guide-01",
-    "guideName": "Người đàn ông trung niên",
-    "guideDesc": "Người đàn ông trung niên mang vết sẹo dài trên má, ánh mắt lạnh như băng, tay lăm lăm khẩu súng ngắn."
-  },
-  "openingFacts": [
-    "Nhân vật chính cùng các tân binh khác tỉnh dậy trên sàn kim loại lạnh ngắt...",
-    "Một người đàn ông trung niên lạ mặt lạnh lùng giám sát cả nhóm với khẩu súng trên tay...",
-    "Thông báo cơ giới của Chủ Thần vang lên trong tâm trí toàn đội..."
-  ],
-  "mission": {
-    "title": "Tên nhiệm vụ",
-    "description": "Mô tả bối cảnh nhiệm vụ",
-    "goal": "Mục tiêu cụ thể cần hoàn thành",
-    "reward": "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D"
-  },
-  "mentalState": {
-    "label": "Tỉnh táo",
-    "description": "Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường."
-  },
-  "bodyState": {
-    "label": "Khỏe mạnh",
-    "description": "Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương."
-  },
-  "extractedSkills": [
-    { "name": "Tên kỹ năng", "description": "Mô tả kỹ năng dựa trên tài năng" }
-  ],
-  "extractedStatuses": [
-    { "label": "Vòng bảo hộ tân binh", "description": "Miễn nhiễm mọi sát thương vật lý trong 5 phút đầu nhập cảnh.", "severity": "positive" }
-  ],
-  "initialStats": {
-    "intelligence": 25,
-    "mentalForce": 25,
-    "neuralReflex": 25,
-    "muscleStrength": 25,
-    "cellVitality": 25,
-    "immunity": 25,
-    "fatigue": 100
-  }
-}
-
-THÔNG TIN NHÂN VẬT CHÍNH:
-Tên: ${character.name}, Tuổi: ${character.age}, Nghề nghiệp: ${character.occupation}
-Bối cảnh: ${character.background}
-Tài năng: ${character.humanTalents || 'Người bình thường'}
-Vật phẩm mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}`;
-
-    const jsonResponseText = await callAIProvider({
-      providerId,
-      modelId,
-      apiKey: cleanKey,
-      prompt: simulationPrompt,
-      isJsonMode: true,
-      temperature: 0.5,
-    });
-
-    if (!jsonResponseText) {
-      return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về dữ liệu khởi tạo. Vui lòng thử lại.' });
-    }
-
-    const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
-    const genesisData = JSON.parse(cleaned);
-    const scenario = genesisData.scenario;
-    const mission = genesisData.mission;
-    const extractedSkills = genesisData.extractedSkills || [];
-    const extractedStatuses = genesisData.extractedStatuses || [];
-    const mentalState = genesisData.mentalState || { label: 'Tỉnh táo', description: 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.' };
-    const bodyState = genesisData.bodyState || { label: 'Khỏe mạnh', description: 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.' };
-    const iStats = genesisData.initialStats || {
-      intelligence: 25,
-      mentalForce: 25,
-      neuralReflex: 25,
-      muscleStrength: 25,
-      cellVitality: 25,
-      immunity: 25,
-      fatigue: 100,
-    };
-
-    // Ensure guideName is a natural stranger description and not a generic title or proper name
-    if (scenario) {
-      const nameLower = (scenario.guideName || '').toLowerCase();
-      if (!scenario.guideName || nameLower.includes('trương kiệt') || nameLower.includes('dẫn đường') || nameLower.includes('cựu binh bí ẩn') || nameLower === 'guide') {
-        scenario.guideName = 'Người đàn ông trung niên';
-      }
-    }
-
-    // Standardize time label using in-world entry time (e.g., Ngày 1 - 17:30)
-    const initialTimeLabel = calculateGameTime(scenario.time || 'Ngày 1 - 17:30', 1);
-
-    // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation)
-    const narrativePrompt = `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement v1.4.
-Hãy viết chương mở đầu đầy lôi cuốn, căng thẳng và đậm chất điện ảnh về khoảnh khắc nhân vật tỉnh dậy trong Không Gian Chủ Thần cùng nhóm tân binh.
-
-DỮ LIỆU BỐI CẢNH & KHỞI TẠO TỪ MÔ PHỎNG:
-- Nhân vật chính: ${character.name}, ${character.age} tuổi, nghề nghiệp: ${character.occupation}.
-- Nhóm Tân binh cùng tỉnh dậy (NHÂN VẬT CHÍNH CHỈ NHÌN THẤY DIỆN MẠO BÊN NGOÀI): ${(genesisData.newbies || []).map((n: any) => `${n.appearance || 'Một người lạ ngơ ngác'}`).join('; ') || 'các tân binh ngơ ngác khác'}.
-- Vỏ bọc thân phận do Chủ Thần cấp phát trong thế giới này: ${scenario.worldRole || 'Nhân viên an ninh Umbrella'}.
-- Thế giới phim: ${scenario.worldName} tại địa điểm: ${scenario.location}.
-- Bối cảnh & Độ tương thích tổ hợp đội: ${scenario.context || 'Được Chủ Thần tuyển chọn phù hợp với tay nghề và bối cảnh tổng thể của cả nhóm'}.
-- Thời gian in-world: ${initialTimeLabel}.
-- Người dẫn nhập (mô tả diện mạo người lạ): ${scenario.guideName || 'Người đàn ông trung niên'} (${scenario.guideDesc || 'mang vết sẹo dài trên má, ánh mắt lạnh như băng'}).
-- Vật phẩm nhân vật đang mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}.
-- Nhiệm vụ Chủ Thần: ${mission.title} - ${mission.goal} (Thưởng: ${mission.reward}).
-- Các tình tiết cốt lõi: ${(genesisData.openingFacts || []).join('; ')}.
-- Văn phong mong muốn: ${writingStyle || 'creative_free'}.
-
-QUY TẮC BẮT BUỘC:
-1. Viết văn xuôi tiểu thuyết tiếng Việt sắc sảo, dồn dập, miêu tả cảm giác thể xác khi tỉnh dậy và không khí bàng hoàng của nhân vật chính CÙNG NHÓM TÂN BINH xung quanh.
-2. NÓI RÕ SỰ CÓ MẶT CỦA NHÓM TÂN BINH QUA DIỆN MẠO BÊN NGOÀI: Thể hiện rõ các tân binh khác (như người phụ nữ mặc váy công sở, cậu thanh niên đeo kính, gã xăm trổ...) cũng đang ngơ ngác tỉnh dậy trên sàn nhà bên cạnh nhân vật chính.
-3. QUY TẮC BẢO MẬT DANH TÍNH VÀ THÔNG TIN TẤT CẢ NGƯỜI LẠ (TÂN BINH & NGƯỜI DẪN NHẬP): 
-   - TUYỆT ĐỐI KHÔNG TIẾT LỘ HOẶC NÊU TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HAY TÀI NĂNG CỦA BẤT KỲ TÂN BINH NÀO HOẶC NGƯỜI DẪN NHẬP KHI MỚI TỈNH DẬY.
-   - BẮT BUỘC DÙNG DANH XƯNG DIỆN MẠO ĐỜI THƯỜNG / TRANG PHỤC BÊN NGOÀI (ví dụ: "cậu thanh niên đeo kính", "người phụ nữ mặc váy công sở", "người đàn ông trung niên tay lăm lăm khẩu súng").
-   - Nhân vật chính CHƯA HỂ BIẾT TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH hay TÀI NĂNG của bất kỳ ai cho đến khi cất lời hỏi hoặc họ tự giới thiệu trong diễn biến sau.
-4. THÂN PHẬN HỢP THỨC HÓA: Thể hiện việc cả nhóm mang theo vỏ bọc thân phận hợp lệ trong thế giới phim (${scenario.worldRole || 'Nhân viên an ninh'}) để NPC bản địa nhìn nhận là người thuộc bối cảnh.
-5. THÔNG BÁO CHỦ THẦN: Có một thông báo máy móc, lạnh lùng, cơ giới đặt trong dấu ngoặc vuông [...].
-6. TUYỆT ĐỐI KHÔNG ĐƯỢC dùng các từ meta kỹ thuật: "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game", "Hệ thống UI". Không phá vỡ bức tường thứ 4.
-7. Kết thúc bằng một khoảnh khắc nghẹt thở, căng thẳng mở ra tình huống nguy hiểm đầu tiên.
-8. Chỉ trả về trực tiếp đoạn văn xuôi tiểu thuyết (không bọc JSON, không lời dẫn ngoài).`;
-
-    let initialNarrative = await callAIProvider({
-      providerId,
-      modelId,
-      apiKey: cleanKey,
-      prompt: narrativePrompt,
-      isJsonMode: false,
-      temperature: 0.85,
-    });
-
-    if (!initialNarrative) {
-      initialNarrative = `Màng nhĩ đau nhức như bị kim chích. ${character.name} từ từ mở mắt, cảm nhận được hơi lạnh buốt giá từ sàn kim loại truyền thẳng qua lớp áo đồng phục an ninh vừa được cấp. Xung quanh là những tân binh khác cũng đang ngơ ngác tỉnh dậy trong trạng thái bàng hoàng.\n\nTrước mặt họ, một người đàn ông trung niên lạ mặt với vết sẹo dài lăm lăm khẩu súng ngắn trên tay, hoàn toàn giấu kín danh tính.\n\n[Nhiệm vụ chính: ${mission.goal || 'Sinh tồn trong thế giới nguy hiểm'}. Thưởng: ${mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D'}.]\n\n"Tỉnh rồi à? Tố chất của đám người mới lần này tệ thật đấy..." Người đàn ông trung niên gằn giọng, ánh mắt liếc về phía cánh cửa sắt đang rung chuyển dữ dội phía xa.`;
-    }
-
-    const parsedItems = character.basicItems
-      ? character.basicItems.split(',').map((item: string) => {
-          const trimmed = item.trim();
-          if (trimmed.length === 0) return '';
-          return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-        }).filter((item: string) => item.length > 0)
-      : [];
-
-    const campaign = {
-      id: campaignId,
-      name: character.name,
-      status: 'active',
-      isHellMode: !!isHellMode,
-      eventSeq: 1,
-      scenario: {
-        ...scenario,
-        newbies: genesisData.newbies || [],
-      },
-      sidebar: {
-        eventSeq: 1,
-        sceneContext: {
-          timeLabel: initialTimeLabel,
-          locationLabel: scenario.location,
-          locationDetail: scenario.worldName,
-          updatedEventSeq: 1,
-        },
-        character: {
-          name: character.name,
-          publicIdentity: scenario.worldRole || character.occupation || 'Người mới nhập cảnh',
-          fatigue: { current: iStats.fatigue || 100, max: iStats.fatigue || 100 },
-        },
-        attributes: {
-          intelligence: { mode: 'numeric', base: iStats.intelligence, current: iStats.intelligence, modifiers: [{ source: 'Trạng thái ban đầu', direction: 'neutral', description: 'Tỉnh táo' }] },
-          mentalForce: { mode: 'numeric', base: iStats.mentalForce, current: iStats.mentalForce, modifiers: [{ source: 'Căng thẳng nhập cảnh', direction: 'neutral', description: 'Tập trung sinh tồn' }] },
-          neuralReflex: { mode: 'numeric', base: iStats.neuralReflex, current: iStats.neuralReflex, modifiers: [{ source: 'Thể trạng người thường', direction: 'neutral', description: 'Bình thường' }] },
-          muscleStrength: { mode: 'numeric', base: iStats.muscleStrength, current: iStats.muscleStrength, modifiers: [{ source: 'Thể lực ban đầu', direction: 'neutral', description: 'Bình thường' }] },
-          cellVitality: { mode: 'numeric', base: iStats.cellVitality, current: iStats.cellVitality, modifiers: [{ source: 'Chưa có thương tích', direction: 'neutral', description: 'Khỏe mạnh' }] },
-          immunity: { mode: 'numeric', base: iStats.immunity, current: iStats.immunity, modifiers: [{ source: 'Kháng sinh tự nhiên', direction: 'neutral', description: 'Bình thường' }] },
-        },
-        assets: {
-          rewardPoints: 0,
-          sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
-          lastUpdatedEventSeq: 1,
-        },
-        statusSummary: {
-          mentalState: { label: 'Tỉnh táo', description: 'Đầu óc thanh tỉnh, nhận thức bối cảnh xung quanh rõ ràng.' },
-          bodyState: { label: 'Khỏe mạnh', description: 'Cơ thể dẻo dai, chưa có tổn thương mô hoặc thương tích.' },
-          consciousness: { label: 'Tỉnh táo', severity: 'neutral' },
-          activeIssueCount: 0,
-          lastRefreshedEventSeq: 1,
-        },
-        inventorySummary: {
-          carriedCount: parsedItems.length,
-          lastUpdatedEventSeq: 1,
-        },
-        skillsSummary: {
-          knownCount: extractedSkills.length,
-          lastRefreshedEventSeq: 1,
-        },
-        codexSummary: {
-          entryCount: (genesisData.codexEntries || []).length + parsedItems.length + extractedSkills.length,
-        },
-      },
-      narratives: [
-        {
-          eventSeq: 1,
-          playerAction: 'Khởi đầu chiến dịch: Tỉnh dậy trong thế giới mới.',
-          narrative: initialNarrative,
-          createdAt: now,
-          openSceneRef: 'scene-1',
-        },
-      ],
-      missions: [
-        {
-          id: 'mission-main-1',
-          title: mission.title || 'Nhiệm vụ chính',
-          goal: mission.goal || 'Sinh tồn trong thế giới nguy hiểm',
-          reward: mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D',
-          status: 'active',
-        },
-      ],
-      codexEntries: [
-        ...parsedItems.map((item: string, idx: number) => ({
-          id: `item-initial-${idx}`,
-          name: item,
-          kind: 'item',
-          description: 'Vật dụng mang theo từ thế giới thực',
-          tags: ['initial', 'inventory'],
-        })),
-        ...extractedSkills.map((sk: any, idx: number) => ({
-          id: `skill-initial-${idx}`,
-          name: sk.name,
-          kind: 'skill',
-          description: sk.description,
-          tags: ['initial', 'skill'],
-        })),
-        ...(genesisData.codexEntries || []),
-      ],
-    };
+    // Defer to modular GenesisController
+    const campaign = await GenesisController.initializeCampaign(character, cleanKey, modelId, isHellMode, writingStyle);
 
     return res.status(200).json({
-      kind: 'success',
+      kind: "success",
       campaign,
     });
+
   } catch (err: any) {
     return res.status(500).json({
       kind: 'technical_failure',
       publicMessage: `Lỗi khởi tạo chiến dịch: ${err?.message || 'Lỗi máy chủ'}`,
     });
+  }
+});
+
+app.post("/api/extract-codex", async (req, res) => {
+  try {
+    const { narrative, existingNames, existingEntities, apiKey, modelId, currentEventSeq } = req.body;
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, 'google');
+    if (!narrative || !resolvedApiKey) {
+      return res.status(400).json({ kind: "error", message: "Missing narrative or apiKey" });
+    }
+
+    if (existingEntities && Array.isArray(existingEntities)) {
+      const result = await CodexController.extractStructuredEntities(
+        narrative,
+        existingEntities,
+        resolvedApiKey,
+        modelId,
+        currentEventSeq
+      );
+      return res.json({
+        kind: "success",
+        codexEntries: result.codexEntries,
+        entities: result.entities,
+        relationships: result.relationships,
+        mergedCount: result.mergedCount,
+        newCount: result.newCount,
+        filteredCount: result.filteredCount,
+      });
+    }
+
+    const entries = await CodexController.extractCodex(narrative, existingNames || [], resolvedApiKey, modelId, currentEventSeq);
+    res.json({ kind: "success", codexEntries: entries });
+  } catch (err: any) {
+    console.error("Codex extraction failed:", err);
+    res.status(500).json({ kind: "error", message: err.message });
+  }
+});
+
+app.post("/api/extract-entities", async (req, res) => {
+  try {
+    const { narrative, existingEntities, apiKey, modelId, currentEventSeq } = req.body;
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, 'google');
+    if (!narrative || !resolvedApiKey) {
+      return res.status(400).json({ kind: "error", message: "Missing narrative or apiKey" });
+    }
+    const result = await CodexController.extractStructuredEntities(
+      narrative,
+      existingEntities || [],
+      resolvedApiKey,
+      modelId || 'gemini-3.7-flash',
+      currentEventSeq
+    );
+    res.json({
+      kind: "success",
+      codexEntries: result.codexEntries,
+      entities: result.entities,
+      relationships: result.relationships,
+      mergedCount: result.mergedCount,
+      newCount: result.newCount,
+      filteredCount: result.filteredCount,
+      rawEntities: result.rawEntities || [],
+      auditItems: result.auditItems || [],
+      extractionReport: result.extractionReport,
+    });
+  } catch (err: any) {
+    console.error("Entity extraction failed:", err);
+    res.status(500).json({ kind: "error", message: err.message });
   }
 });
 
@@ -894,7 +630,7 @@ app.post('/api/submit-turn', async (req, res) => {
       }
     }
 
-    const resolvedApiKey = apiKey?.trim();
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
     if (!resolvedApiKey) {
       return res.status(400).json({
@@ -980,25 +716,22 @@ app.post('/api/submit-turn', async (req, res) => {
 
         console.log(`[Single-phase Story Generation] Making EXACTLY ONE Writer Call (Model: ${modelId})...`);
 
-        const writerSystemInstruction = `You are the literary narrator of an interactive dark-fantasy / cinematic survival novel.
+        const writerSystemInstruction = `You are the literary narrator of an interactive dark-fantasy / cinematic survival novel, adhering strictly to Infinite Terror Narrative Enhancement Contract v1.4.
 
 Write polished Vietnamese prose with:
-- precise, concrete imagery
+- precise, concrete sensory imagery (sound, smell, temperature, physical strain, pulse)
 - natural dialogue with subtext
-- controlled pacing
-- varied sentence rhythm
-- consequences that feel physical and immediate
-- minimal exposition
-- no empty melodrama
-- no repetitive wording or generic filler
+- controlled pacing and varied sentence rhythm
+- physical and immediate consequences
+- minimal exposition, no empty melodrama or repetitive filler
 - no summaries of prior events unless essential to the current scene
 
-STRICT NARRATIVE RULES:
+STRICT NARRATIVE & CANON RULES:
 1. STRICTLY FORBID all game-like and system terminology from the "narrative" story box. Never use terms like: "game", "trò chơi", "chỉ số", "thuộc tính", "status", "skill", "kỹ năng", "thống kê", "hệ thống", "trạng thái nhân vật", "người chơi", "chế độ", "UI", "vật phẩm", "trang bị", "level", "kinh nghiệm (when meaning EXP)".
 2. Treat and convert things like health, status, fatigue, and skills purely as realistic, sensory-driven story content (e.g., describe high fatigue or negative bodyState as leaden limbs, cold sweat, muscle tremors, or short gasping breaths; describe active skills or traits as natural physical reflexes, past military training, muscle memory, or immediate tactical decisions, rather than activating or possessing a "kỹ năng").
-3. Preserve hard canon and resolved facts without using mechanics.
-4. Keep the prose elegant, serious, and deeply immersive.
-5. Do not ask the player a direct question. End at a moment where they can naturally act.
+3. PRIVACY & ANONYMITY OF STRANGERS: The player character does NOT know the real name, occupation, background, or hidden talents of any newcomers or the guide upon waking up or meeting them. Always refer to them by natural demographic/physical appearance (e.g. "người đàn ông trung niên", "thanh niên đeo kính", "người phụ nữ mặc váy công sở"). Never reveal their name or backstory in narrative text until asked or revealed through dialogue.
+4. FILM NATIVE KNOWLEDGE BOUNDARY: Native inhabitants/NPCs of the movie world ("film_native") have zero awareness of the Lord God (Chủ Thần), missions, system notifications, or the meta reality. Do not let native NPCs speak or act as if they know about the Lord God or the movie plot.
+5. OPEN SCENE HANDOFF: Preserve hard canon and resolved facts without using mechanics. Keep the prose elegant, serious, and deeply immersive. Do not ask the player a direct question (e.g., "Bạn muốn làm gì tiếp theo?"). End at a moment of immediate physical, tactical, or psychological tension where the player must naturally act.
 
 OUTPUT CONTRACT:
 You MUST output a single valid JSON object containing exactly these fields:
@@ -1007,6 +740,7 @@ You MUST output a single valid JSON object containing exactly these fields:
   "statePatch": {
     "fatigueChange": 0, // số nguyên từ -15 đến +15, lấy chính xác từ ResolvedStoryPacket statePatchDraft
     "rewardPointsChange": 0, // lấy chính xác từ ResolvedStoryPacket statePatchDraft
+    "sidePlotChange": {}, // ví dụ { "D": 1 } nếu hoàn thành nhiệm vụ phụ
     "mentalState": { "label": "...", "description": "..." }, // lấy từ ResolvedStoryPacket statePatchDraft
     "bodyState": { "label": "...", "description": "..." }, // lấy từ ResolvedStoryPacket statePatchDraft
     "newStatuses": [], // lấy từ ResolvedStoryPacket statePatchDraft
@@ -1043,7 +777,7 @@ Style: ${campaign.isHellMode ? 'canon_strict' : 'creative_free'}`;
 
         if (writerResponseText) {
           const cleanedWriter = writerResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
-          const turnResult = JSON.parse(cleanedWriter);
+          const turnResult = AIJsonParser.parse(cleanedWriter);
 
           if (turnResult.narrative) {
             narrativeText = localPostGenerationValidate(turnResult.narrative, resolvedStoryPacket);
@@ -1054,6 +788,7 @@ Style: ${campaign.isHellMode ? 'canon_strict' : 'creative_free'}`;
           sidebarDelta = {
             fatigueChange: patch.fatigueChange ?? resolvedStoryPacket.statePatchDraft?.fatigueChange ?? 0,
             rewardPointsChange: patch.rewardPointsChange ?? resolvedStoryPacket.statePatchDraft?.rewardPointsChange ?? 0,
+            sidePlotChange: patch.sidePlotChange || resolvedStoryPacket.statePatchDraft?.sidePlotChange,
             mentalState: patch.mentalState || resolvedStoryPacket.statePatchDraft?.mentalState,
             bodyState: patch.bodyState || resolvedStoryPacket.statePatchDraft?.bodyState,
             newStatuses: patch.newStatuses || resolvedStoryPacket.statePatchDraft?.newStatuses || [],
@@ -1091,8 +826,15 @@ Hãy phân tích hành động của người chơi và xác định hậu quả
 QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
 - Người chơi ĐANG THỰC SỰ MANG THEO các vật phẩm trong danh sách Túi đồ (như Dao đa năng Thụy Sĩ, Bật lửa điện, Điện thoại, Ví tiền...).
 - Khi người chơi sử dụng hoặc kiểm tra các vật phẩm này, bạn BẮT BUỘC PHẢI THỪA NHẬN và mô phỏng tương tác thành công/thực tế với chúng. TUYỆT ĐỐI KHÔNG ĐƯỢC phủ nhận hay nói rằng người chơi không có vật phẩm.
-- Nếu người chơi nhặt được đồ mới: thêm vào codexDelta.add với kind: "item".
+- Nếu người chơi nhặt được, tìm thấy hoặc chế tạo ra đồ mới: thêm vào codexDelta.add hoặc discoveredCodex với kind: "item".
+  + QUY TẮC MÔ TẢ VẬT PHẨM: "description" phải bao gồm 3 phần rõ ràng: Mô tả chi tiết vật phẩm (vật liệu, hình dáng, công năng), nguồn gốc của vật phẩm (đến từ đâu, làm thế nào để có nó), và hướng dẫn sử dụng (cách dùng, tác dụng khi kích hoạt/sử dụng).
 - Nếu người chơi làm mất/tiêu hao đồ: ghi tên vào sidebarDelta.removedItems.
+
+QUY TẮC KỸ NĂNG:
+- Nếu người chơi học được kỹ năng mới, khai mở khóa gen (huyết kế giới hạn, genetic lock) hoặc được Chủ Thần cường hóa kỹ năng: thêm vào codexDelta.add hoặc discoveredCodex với kind: "skill" và mô tả đầy đủ.
+  + QUY TẮC MÔ TẢ KỸ NĂNG: "name" phải là một tiêu đề sáng tạo, cao cấp, đậm chất RPG/Infinity (ví dụ: đặt tên "Xạ Thủ Thượng Thừa / Master Marksman" hoặc "Khứu Giác Đồng Cảm / Synesthetic Olfaction" thay vì để nguyên văn bản thô "sử dụng súng tốt" hay "ngửi mùi quy đổi màu sắc") được tổng hợp từ việc phân tích nội dung tài năng. "description" tuyệt đối KHÔNG ĐƯỢC giữ nguyên văn bản mô tả tài năng gốc hay từ ngữ thô sơ. Bạn phải biên soạn lại hoàn toàn thành một mô tả chi tiết, chất lượng cao, dồi dào thuật ngữ chiến thuật RPG bối cảnh Infinite Terror (mô tả cách hoạt động dã chiến, cơ chế, chỉ số giả định hoặc hiệu ứng chiến đấu cụ thể).
+  + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Tuyệt đối KHÔNG ĐƯỢC nhầm lẫn với Buff/Debuff. Buff/Debuff là các trạng thái ngoại cảnh hoặc chấn thương tạm thời (trúng độc, chảy máu, màn sáng bảo vệ) và phải đưa vào newStatuses, bodyState hoặc mentalState chứ không phải kỹ năng.
+- PHÂN TÍCH SỞ TRƯỜNG/TÀI NĂNG ĐỜI THƯỜNG: Hãy liên tục theo dõi hành động của người chơi. Nếu người chơi thể hiện hoặc vận dụng một sở trường/tài năng đời thường (humanTalents) của họ chưa có sẵn trong danh sách Kỹ năng, hãy tạo mới kỹ năng đó với kind: "skill", phân tích sâu tài năng thô để tổng hợp một tiêu đề sáng tạo/RPG chất lượng cao cho trường "name", và viết một mô tả giàu tính RPG, cơ chế chiến đấu hoành tráng thay thế hoàn toàn mô tả thô gốc cho trường "description", và đưa vào discoveredCodex/codexDelta.add.
 
 QUY TẮC TIÊU HAO THỂ LỰC (FATIGUE CHANGE):
 - Nói chuyện, quan sát, đi bộ chậm, suy nghĩ, kiểm tra đồ đạc: fatigueChange = 0.
@@ -1105,7 +847,7 @@ QUY TẮC TIÊU HAO THỂ LỰC (FATIGUE CHANGE):
 QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 - sidebarDelta.mentalState: Trạng thái tinh thần & ý thức (Tùy chọn cập nhật khi có biến chuyển, vd: "Tỉnh táo", "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn", "Tập trung cao độ").
 - sidebarDelta.bodyState: Trạng thái thể chất & cảm giác cơ thể (Tùy chọn cập nhật khi có biến chuyển, vd: "Khỏe mạnh", "Đau nhức", "Mệt mỏi", "Chảy máu", "Trầy xước nhẹ", "Bầm tím", "Kiệt sức").
-- sidebarDelta.newStatuses: CHỈ chứa các hiệu ứng buff/debuff/đặc biệt mới (vd: trúng độc, gãy xương, nhiễm virus, vòng bảo hộ hết hạn).
+- sidebarDelta.newStatuses: CHỈ chứa các trạng thái trên cơ thể nhân vật (trúng độc, gãy xương, nhiễm virus). KHÔNG chứa buff môi trường chung như Màn sáng bảo hộ.
 - sidebarDelta.removedStatusNames: tên các hiệu ứng hết hạn hoặc được chữa lành.
 
 QUY TẮC NHIỆM VỤ (MISSION DELTA):
@@ -1175,7 +917,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       }
 
       const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
-      const turnResult = JSON.parse(cleaned);
+      const turnResult = AIJsonParser.parse(cleaned);
       const eventSummary = turnResult.eventSummary || '';
       const actionConsequences = turnResult.actionConsequences || '';
       lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
@@ -1216,16 +958,20 @@ QUY TẮC BẮT BUỘC:
       if (!narrativeText) {
         narrativeText = `${trimmedAction}.\n\nKhông khí xung quanh đặc quánh mùi lưu huỳnh và rỉ sét. Những âm thanh cào cấu rợn người từ bên ngoài vách sắt ngày một dồn dập hơn...`;
       }
+
+      if (lordGodAnnouncement) {
+        narrativeText = `${narrativeText}\n\n[CHỦ THẦN: ${lordGodAnnouncement}]`;
+      }
     }
 
-    const newCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
+    const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
       id: `codex-${nextEventSeq}-${i}`,
       name: entry.name,
       shortName: entry.shortName,
       title: entry.title,
       description: entry.description,
       kind: entry.kind || 'lore',
-      tags: ['extracted-agentic'],
+      tags: ['extracted-simulation'],
       sourceEventSeq: nextEventSeq
     }));
 
@@ -1283,7 +1029,30 @@ QUY TẮC BẮT BUỘC:
       sourceEventSeq: nextEventSeq
     }));
 
-    updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...newCodexEntries];
+    updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...rawNewCodexEntries];
+
+    let latestExtractionReport: any = null;
+
+    // PASS 2: TWO-PASS STRUCTURED ENTITY & RELATIONSHIP EXTRACTION
+    // Performs comprehensive entity extraction & deduplication on the newly minted narrative prose
+    if (providerId === 'google' && cleanKey && narrativeText) {
+      try {
+        const pass2Result = await CodexController.extractStructuredEntities(
+          narrativeText,
+          updatedCodexEntries,
+          cleanKey,
+          modelId,
+          nextEventSeq
+        );
+        geminiCallCount++;
+        latestExtractionReport = pass2Result?.extractionReport || null;
+        if (pass2Result && Array.isArray(pass2Result.codexEntries) && pass2Result.codexEntries.length > 0) {
+          updatedCodexEntries = pass2Result.codexEntries;
+        }
+      } catch (pass2Err: any) {
+        console.warn('[Pass 2 Extraction Warning]:', pass2Err?.message || pass2Err);
+      }
+    }
 
     // Process Missions with Deduplication
     const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
@@ -1345,6 +1114,10 @@ QUY TẮC BẮT BUỘC:
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
         rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + (Number(sidebarDelta.rewardPointsChange) || 0)),
+        sidePlotDetails: consolidateSidePlotDetails(
+          prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
+          sidebarDelta.sidePlotChange
+        ),
         lastUpdatedEventSeq: nextEventSeq,
       },
       statusSummary: {
@@ -1400,6 +1173,7 @@ QUY TẮC BẮT BUỘC:
       tokenReport: assembledContext?.tokenReport,
       debugMetadata: assembledContext?.debugMetadata,
       diagnosticLog,
+      entityExtractionReport: latestExtractionReport,
     });
   } catch (err: any) {
     return res.status(500).json({

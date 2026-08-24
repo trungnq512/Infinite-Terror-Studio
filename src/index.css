@@ -8,43 +8,69 @@
   --surface-strong: #18181e;
   --muted: #888891;
   --border: rgba(255, 255, 255, 0.08);
-  --accent: #e76f51;
-  --accent-hover: #f4a261;
+  --accent: #10b981;
+  --accent-hover: #34d399;
   --bg: #0a0a0c;
   --text: #e0e0e6;
   --panel: #121215;
-  --brand: #f4a261;
-  --brand-strong: #e76f51;
+  --brand: #34d399;
+  --brand-strong: #10b981;
   --shadow: rgba(0, 0, 0, 0.4);
 }
 
-/* Accent Color Variations */
-:root[data-accent='orange'] {
-  --accent: #e76f51;
-  --accent-hover: #f4a261;
-  --brand: #f4a261;
-  --brand-strong: #e76f51;
+/* Horror Intensity Theme Variations */
+:root[data-horror-intensity='calm'] {
+  --background: #0d1410;
+  --foreground: #e2e8f0;
+  --surface: #17221b;
+  --surface-hover: #223328;
+  --surface-strong: #1d2b22;
+  --muted: #94a3b8;
+  --border: rgba(217, 119, 6, 0.2);
+  --accent: #d97706; /* Warm golden amber */
+  --accent-hover: #f59e0b;
+  --bg: #0d1410;
+  --text: #e2e8f0;
+  --panel: #17221b;
+  --brand: #f59e0b;
+  --brand-strong: #d97706;
+  --shadow: rgba(0, 0, 0, 0.45);
 }
 
-:root[data-accent='green'] {
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --brand: #34d399;
-  --brand-strong: #10b981;
+:root[data-horror-intensity='tense'] {
+  --background: #0b131a;
+  --foreground: #e0f2fe;
+  --surface: #13222e;
+  --surface-hover: #1d3345;
+  --surface-strong: #182a38;
+  --muted: #829ab1;
+  --border: rgba(14, 165, 233, 0.25);
+  --accent: #0ea5e9; /* Cold steel blue / cyan */
+  --accent-hover: #38bdf8;
+  --bg: #0b131a;
+  --text: #e0f2fe;
+  --panel: #13222e;
+  --brand: #38bdf8;
+  --brand-strong: #0284c7;
+  --shadow: rgba(0, 0, 0, 0.55);
 }
 
-:root[data-accent='blue'] {
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --brand: #60a5fa;
-  --brand-strong: #3b82f6;
-}
-
-:root[data-accent='purple'] {
-  --accent: #a855f7;
-  --accent-hover: #c084fc;
-  --brand: #c084fc;
-  --brand-strong: #a855f7;
+:root[data-horror-intensity='apocalyptic'] {
+  --background: #0a0404;
+  --foreground: #fee2e2;
+  --surface: #180909;
+  --surface-hover: #291212;
+  --surface-strong: #200d0d;
+  --muted: #a18080;
+  --border: rgba(239, 68, 68, 0.35);
+  --accent: #ef4444; /* Blood red / crimson threat */
+  --accent-hover: #f87171;
+  --bg: #0a0404;
+  --text: #fee2e2;
+  --panel: #180909;
+  --brand: #f87171;
+  --brand-strong: #dc2626;
+  --shadow: rgba(20, 0, 0, 0.75);
 }
 
 :root[data-theme='light'] {
@@ -59,6 +85,61 @@
   --text: #1c1c1e;
   --panel: #ffffff;
   --shadow: rgba(0, 0, 0, 0.06);
+}
+
+/* Light Theme + Horror Intensity Variations */
+:root[data-theme='light'][data-horror-intensity='calm'] {
+  --background: #fcf8f2;
+  --foreground: #1c1917;
+  --surface: #ffffff;
+  --surface-hover: #f5ebe0;
+  --surface-strong: #ede0d4;
+  --muted: #78716c;
+  --border: rgba(217, 119, 6, 0.25);
+  --accent: #b45309;
+  --accent-hover: #d97706;
+  --bg: #fcf8f2;
+  --text: #1c1917;
+  --panel: #ffffff;
+  --brand: #d97706;
+  --brand-strong: #b45309;
+  --shadow: rgba(217, 119, 6, 0.08);
+}
+
+:root[data-theme='light'][data-horror-intensity='tense'] {
+  --background: #f0f9ff;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-hover: #e0f2fe;
+  --surface-strong: #bae6fd;
+  --muted: #64748b;
+  --border: rgba(14, 165, 233, 0.3);
+  --accent: #0284c7;
+  --accent-hover: #0ea5e9;
+  --bg: #f0f9ff;
+  --text: #0f172a;
+  --panel: #ffffff;
+  --brand: #0ea5e9;
+  --brand-strong: #0284c7;
+  --shadow: rgba(14, 165, 233, 0.1);
+}
+
+:root[data-theme='light'][data-horror-intensity='apocalyptic'] {
+  --background: #fff5f5;
+  --foreground: #450a0a;
+  --surface: #ffffff;
+  --surface-hover: #fee2e2;
+  --surface-strong: #fecaca;
+  --muted: #991b1b;
+  --border: rgba(239, 68, 68, 0.35);
+  --accent: #dc2626;
+  --accent-hover: #ef4444;
+  --bg: #fff5f5;
+  --text: #450a0a;
+  --panel: #ffffff;
+  --brand: #ef4444;
+  --brand-strong: #dc2626;
+  --shadow: rgba(239, 68, 68, 0.12);
 }
 
 * {
@@ -116,6 +197,24 @@ img {
   text-decoration: underline;
   text-underline-offset: 4px;
   cursor: pointer;
+}
+
+.god-system-notification {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-left: 4px solid #10b981;
+  border-radius: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+  line-height: 1.625;
+  color: #34d399;
+  letter-spacing: 0.025em;
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.12);
+  position: relative;
+  overflow: hidden;
 }
 
 .app-shell {

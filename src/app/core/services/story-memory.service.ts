@@ -30,14 +30,29 @@ export class StoryMemoryService {
     const list: CampaignSnapshot[] = [];
     try {
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      const ids: string[] = rawIndex ? JSON.parse(rawIndex) : [];
+      let ids: string[] = [];
+      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
+        try {
+          const parsed = JSON.parse(rawIndex);
+          if (Array.isArray(parsed)) {
+            ids = parsed;
+          }
+        } catch {
+          ids = [];
+        }
+      }
 
       for (const id of ids) {
+        if (!id || id === 'undefined' || id === 'null') continue;
         const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.id) {
-            list.push(parsed);
+        if (raw && raw !== 'undefined' && raw !== 'null') {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.id) {
+              list.push(parsed);
+            }
+          } catch {
+            // ignore corrupt entry
           }
         }
       }
@@ -51,10 +66,12 @@ export class StoryMemoryService {
   }
 
   getCampaign(id: string): CampaignSnapshot | null {
+    if (!id || id === 'undefined' || id === 'null') return null;
     try {
       const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-      if (raw) {
-        return JSON.parse(raw);
+      if (raw && raw !== 'undefined' && raw !== 'null') {
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.id ? parsed : null;
       }
     } catch {
       // ignore
@@ -63,12 +80,22 @@ export class StoryMemoryService {
   }
 
   saveCampaign(campaign: CampaignSnapshot) {
-    if (!campaign || !campaign.id) return;
+    if (!campaign || !campaign.id || campaign.id === 'undefined') return;
     try {
       localStorage.setItem(this.STORAGE_PREFIX + campaign.id, JSON.stringify(campaign));
 
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      const ids: string[] = rawIndex ? JSON.parse(rawIndex) : [];
+      let ids: string[] = [];
+      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
+        try {
+          const parsed = JSON.parse(rawIndex);
+          if (Array.isArray(parsed)) {
+            ids = parsed;
+          }
+        } catch {
+          ids = [];
+        }
+      }
       if (!ids.includes(campaign.id)) {
         ids.push(campaign.id);
         localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
@@ -81,12 +108,23 @@ export class StoryMemoryService {
   }
 
   deleteCampaign(id: string) {
+    if (!id || id === 'undefined' || id === 'null') return;
     try {
       localStorage.removeItem(this.STORAGE_PREFIX + id);
       localStorage.removeItem(this.MEMORY_PREFIX + id);
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      let ids: string[] = rawIndex ? JSON.parse(rawIndex) : [];
-      ids = ids.filter((i) => i !== id);
+      let ids: string[] = [];
+      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
+        try {
+          const parsed = JSON.parse(rawIndex);
+          if (Array.isArray(parsed)) {
+            ids = parsed;
+          }
+        } catch {
+          ids = [];
+        }
+      }
+      ids = ids.filter((i) => i !== id && i !== 'undefined' && i !== 'null');
       localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
 
       this.refreshList();
@@ -96,6 +134,7 @@ export class StoryMemoryService {
   }
 
   exportCampaignJson(campaign: CampaignSnapshot) {
+    if (!campaign || !campaign.id) return;
     const memoryStore = this.getMemoryStore(campaign.id);
 
     const savePayload = {
@@ -137,7 +176,7 @@ export class StoryMemoryService {
 
   getMemoryStore(campaignId: string): CampaignMemoryStore {
     const fallback: CampaignMemoryStore = {
-      campaignId,
+      campaignId: campaignId || 'default',
       permanentFacts: [],
       characterRelationships: [],
       unresolvedThreads: [],
@@ -148,19 +187,23 @@ export class StoryMemoryService {
       totalRawTurnsSinceSummary: 0,
     };
 
+    if (!campaignId || campaignId === 'undefined' || campaignId === 'null') return fallback;
+
     try {
       const raw = localStorage.getItem(this.MEMORY_PREFIX + campaignId);
-      if (raw) {
+      if (raw && raw !== 'undefined' && raw !== 'null') {
         const parsed = JSON.parse(raw);
-        return {
-          ...fallback,
-          ...parsed,
-          permanentFacts: parsed.permanentFacts || [],
-          characterRelationships: parsed.characterRelationships || [],
-          unresolvedThreads: parsed.unresolvedThreads || [],
-          worldChanges: parsed.worldChanges || [],
-          missionHistory: parsed.missionHistory || [],
-        };
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...fallback,
+            ...parsed,
+            permanentFacts: Array.isArray(parsed.permanentFacts) ? parsed.permanentFacts : [],
+            characterRelationships: Array.isArray(parsed.characterRelationships) ? parsed.characterRelationships : [],
+            unresolvedThreads: Array.isArray(parsed.unresolvedThreads) ? parsed.unresolvedThreads : [],
+            worldChanges: Array.isArray(parsed.worldChanges) ? parsed.worldChanges : [],
+            missionHistory: Array.isArray(parsed.missionHistory) ? parsed.missionHistory : [],
+          };
+        }
       }
     } catch {
       // ignore
@@ -169,7 +212,7 @@ export class StoryMemoryService {
   }
 
   saveMemoryStore(store: CampaignMemoryStore): void {
-    if (!store || !store.campaignId) return;
+    if (!store || !store.campaignId || store.campaignId === 'undefined' || store.campaignId === 'null') return;
     try {
       localStorage.setItem(this.MEMORY_PREFIX + store.campaignId, JSON.stringify(store));
     } catch {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
+import { ThemeService, HorrorIntensity } from '../../core/services/theme.service';
 import { ProviderId, ProviderProfile } from '../../../types';
 
 @Component({
@@ -15,6 +16,7 @@ import { ProviderId, ProviderProfile } from '../../../types';
 export class SettingsComponent implements OnInit {
   private prefs = inject(HostPreferencesService);
   private api = inject(HostApiService);
+  readonly themeService = inject(ThemeService);
 
   readonly profiles = signal<ProviderProfile[]>([]);
   readonly selectedProfileId = signal<string | null>(null);
@@ -46,6 +48,10 @@ export class SettingsComponent implements OnInit {
   });
 
   inputApiKey = '';
+
+  setIntensity(intensity: HorrorIntensity) {
+    this.themeService.setHorrorIntensity(intensity);
+  }
 
   showPopup(message: string) {
     this.popupMessage.set(message);

@@ -74,6 +74,8 @@ describe('PlayComponent', () => {
       getCampaign: vi.fn(() => foundCampaign),
       saveCampaign: vi.fn(),
       exportCampaignJson: vi.fn(),
+      shouldSummarize: vi.fn(() => false),
+      summarizeTurnsLocally: vi.fn(),
     };
     const mockPrefs = {
       getActiveProfile: vi.fn(() => profile),
@@ -183,5 +185,41 @@ describe('PlayComponent', () => {
     fixture.componentInstance.goHome();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/']);
+  });
+
+  it("calculates allDiscoveredEntities and discoveredStats correctly", async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    expect(component.allDiscoveredEntities().length).toBeGreaterThanOrEqual(1);
+    const stats = component.discoveredStats();
+    expect(stats.total).toBeGreaterThanOrEqual(1);
+    expect(stats.lore).toBeGreaterThanOrEqual(1);
+  });
+
+  it("filters sidebar entities by category and search text", async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    component.setSidebarCategory('lore');
+    expect(component.sidebarCategoryFilter()).toBe('lore');
+
+    component.sidebarSearchText.set('The Hive');
+    const filtered = component.sidebarFilteredEntities();
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].name).toBe('The Hive');
+
+    component.clearSidebarSearch();
+    expect(component.sidebarSearchText()).toBe('');
+  });
+
+  it("selects sidebar entity and computes relations", async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    const entity = component.allDiscoveredEntities()[0];
+    component.selectSidebarEntity(entity);
+
+    expect(component.selectedCodexEntry()).toEqual(entity);
   });
 });

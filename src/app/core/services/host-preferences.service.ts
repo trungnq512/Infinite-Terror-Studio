@@ -68,7 +68,7 @@ export class HostPreferencesService {
 
     try {
       const raw = localStorage.getItem(this.STORAGE_KEY);
-      if (raw) {
+      if (raw && raw !== 'undefined' && raw !== 'null') {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const migrated = parsed.map((p) => {
@@ -99,7 +99,7 @@ export class HostPreferencesService {
       }
 
       const activeId = localStorage.getItem(this.ACTIVE_KEY);
-      if (activeId && this.profiles().some((p) => p.profileId === activeId)) {
+      if (activeId && activeId !== 'undefined' && activeId !== 'null' && this.profiles().some((p) => p.profileId === activeId)) {
         this.activeProfileId.set(activeId);
       } else if (this.profiles().length > 0) {
         this.activeProfileId.set(this.profiles()[0].profileId);
@@ -127,6 +127,7 @@ export class HostPreferencesService {
   }
 
   setActiveProfile(profileId: string) {
+    if (!profileId || profileId === 'undefined') return;
     this.activeProfileId.set(profileId);
     try {
       localStorage.setItem(this.ACTIVE_KEY, profileId);

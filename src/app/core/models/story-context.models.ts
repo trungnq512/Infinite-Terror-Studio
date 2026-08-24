@@ -101,6 +101,7 @@ export interface AssembledContext {
 export interface StatePatch {
   fatigueChange: number;
   rewardPointsChange: number;
+  sidePlotChange?: Record<string, number>;
   mentalState?: { label: string; description: string };
   bodyState?: { label: string; description: string };
   newStatuses?: Array<{ name: string; description?: string; severity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' }>;

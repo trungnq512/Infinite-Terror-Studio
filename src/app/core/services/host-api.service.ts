@@ -84,6 +84,65 @@ export class HostApiService {
     return res;
   }
 
+  async extractCodex(
+    narrative: string,
+    existingNames: string[],
+    profile: ProviderProfile | null
+  ): Promise<any[]> {
+    const res: any = await firstValueFrom(
+      this.http.post("/api/extract-codex", {
+        narrative,
+        existingNames,
+        providerId: profile?.providerId,
+        modelId: profile?.modelId,
+        apiKey: profile?.apiKey,
+      })
+    );
+    return res.codexEntries || [];
+  }
+
+  async extractEntities(
+    narrative: string,
+    existingEntities: any[],
+    apiKeyOrProfile?: string | ProviderProfile | null,
+    modelId?: string,
+    currentEventSeq?: number
+  ): Promise<{
+    kind: string;
+    codexEntries: any[];
+    entities: any[];
+    relationships: any[];
+    mergedCount: number;
+    newCount: number;
+    filteredCount: number;
+    rawEntities?: any[];
+    auditItems?: any[];
+    extractionReport?: any;
+  }> {
+    let apiKey = '';
+    let providerId: string | undefined;
+    let selectedModel = modelId || 'gemini-3.7-flash';
+
+    if (typeof apiKeyOrProfile === 'string') {
+      apiKey = apiKeyOrProfile;
+    } else if (apiKeyOrProfile && typeof apiKeyOrProfile === 'object') {
+      apiKey = apiKeyOrProfile.apiKey || '';
+      providerId = apiKeyOrProfile.providerId;
+      selectedModel = apiKeyOrProfile.modelId || selectedModel;
+    }
+
+    return await firstValueFrom(
+      this.http.post<any>('/api/extract-entities', {
+        narrative,
+        existingEntities,
+        apiKey,
+        providerId,
+        modelId: selectedModel,
+        currentEventSeq: currentEventSeq || 1,
+      })
+    );
+  }
+
   async submitTurn(
     campaign: CampaignSnapshot,
     actionText: string,

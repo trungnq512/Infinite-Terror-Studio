@@ -424,9 +424,13 @@ export class NewCampaignComponent implements OnInit {
     reader.onload = (e) => {
       try {
         const content = e.target?.result as string;
+        if (!content || typeof content !== 'string' || content.trim() === 'undefined' || content.trim() === 'null') {
+          this.showPopup('❌ File JSON không có nội dung hợp lệ.');
+          return;
+        }
         const parsed = JSON.parse(content);
 
-        if (parsed.format !== 'infinite-terror-character-setup') {
+        if (!parsed || parsed.format !== 'infinite-terror-character-setup') {
           this.showPopup('❌ File JSON không đúng định dạng Character Setup.');
           return;
         }

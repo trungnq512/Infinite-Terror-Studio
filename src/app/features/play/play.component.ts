@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,16 +6,23 @@ import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
 import { ContextEngineService } from '../../core/ai/context-engine.service';
+import { EntityRecognitionLinkingService } from '../../core/services/entity-recognition-linking.service';
 import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot } from '../../../types';
+import { CodexGraphComponent } from './codex-graph.component';
+import { EntityDebuggerComponent } from './entity-debugger.component';
+import { StoryParserUtil } from '../../core/utils/story-parser.util';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit' | 'context_inspector';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
 
 @Component({
   selector: 'app-play',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CodexGraphComponent, EntityDebuggerComponent],
   templateUrl: './play.component.html',
+  host: {
+    '(window:keydown)': 'onGlobalKeyDown($event)',
+  },
 })
 export class PlayComponent implements OnInit {
   private route = inject(ActivatedRoute);
@@ -24,8 +31,30 @@ export class PlayComponent implements OnInit {
   readonly prefs = inject(HostPreferencesService);
   private api = inject(HostApiService);
   readonly contextEngine = inject(ContextEngineService);
+  private entityLinking = inject(EntityRecognitionLinkingService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
+
+  constructor() {
+    // Narrative Hook: Triggers a re-parsing of active items and skills whenever the story phase or narratives change
+    effect(() => {
+      const camp = this.campaign();
+      if (camp) {
+        const narrativesCount = camp.narratives?.length || 0;
+        const currentSeq = camp.eventSeq || 0;
+        
+        // Retrieve computed signals to activate reactive dependency and trigger dynamic re-parsing
+        const parsedItemsCount = this.inventoryItems().length;
+        const parsedSkillsCount = this.actualSkills().length;
+        
+        console.log(`[Narrative Hook] Phase/Event Seq: ${currentSeq}, Narrative length: ${narrativesCount}. Re-parsed and synced ${parsedItemsCount} items and ${parsedSkillsCount} skills.`);
+      }
+    });
+  }
+  readonly entityGraph = computed(() => {
+    const camp = this.campaign();
+    return camp ? this.entityLinking.processCampaignGraph(camp) : null;
+  });
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
   readonly isSubmitting = signal(false);
@@ -33,10 +62,86 @@ export class PlayComponent implements OnInit {
   readonly inspectedContext = signal<AssembledContext | null>(null);
   readonly copyStatus = signal<string | null>(null);
 
+  // Codex & Entity Graph State
+  readonly codexViewMode = signal<'list' | 'graph'>('list');
+  readonly codexCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status'>('all');
+  readonly sidebarCodexViewMode = signal<'list' | 'graph'>('list');
+  readonly sidebarCodexCollapsed = signal<boolean>(false);
+  readonly sidebarCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest'>('all');
+  readonly sidebarSearchText = signal<string>('');
+
+  // Dice Roller State
+  readonly selectedDie = signal<'d4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20'>('d20');
+  readonly diceCount = signal<number>(1);
+  readonly diceModifier = signal<number>(0);
+  readonly lastRollResult = signal<{ notation: string; rolls: number[]; modifier: number; total: number } | null>(null);
+
+  incrementDiceCount() {
+    this.diceCount.update(c => Math.min(10, c + 1));
+  }
+  decrementDiceCount() {
+    this.diceCount.update(c => Math.max(1, c - 1));
+  }
+  incrementModifier() {
+    this.diceModifier.update(m => m + 1);
+  }
+  decrementModifier() {
+    this.diceModifier.update(m => m - 1);
+  }
+
+  performDiceRoll() {
+    const die = this.selectedDie();
+    const count = this.diceCount();
+    const mod = this.diceModifier();
+    const sides = parseInt(die.substring(1), 10);
+    const rolls: number[] = [];
+    for (let i = 0; i < count; i++) {
+      rolls.push(Math.floor(Math.random() * sides) + 1);
+    }
+    const sum = rolls.reduce((a, b) => a + b, 0);
+    const total = sum + mod;
+    const notation = `${count}${die}${mod >= 0 ? '+' + mod : mod}`;
+    const result = { notation, rolls, modifier: mod, total };
+
+    this.lastRollResult.set(result);
+    this.logRollToNarrative(result);
+  }
+
+  private logRollToNarrative(result: { notation: string; rolls: number[]; modifier: number; total: number }) {
+    const camp = this.campaign();
+    if (!camp) return;
+    const nextEventSeq = (camp.eventSeq || 0) + 1;
+    const newNarrative = {
+      eventSeq: nextEventSeq,
+      playerAction: `🎲 Tung xúc xắc: ${result.notation}`,
+      narrative: `[HỆ THỐNG KIỂM TRA KỸ NĂNG - DICE ROLL]\nNgười chơi tiến hành tung xúc xắc **${result.notation}**.\n- Các mặt xúc xắc ra: [${result.rolls.join(', ')}]\n- Điểm cộng/trừ: ${result.modifier >= 0 ? '+' + result.modifier : result.modifier}\n- **Tổng điểm kết quả: ${result.total}**\n*(Sử dụng kết quả này để định đoạt mức độ thành công của hành động).*`,
+      createdAt: new Date().toISOString(),
+      openSceneRef: `scene-${nextEventSeq}`
+    };
+    const updatedCamp = {
+      ...camp,
+      eventSeq: nextEventSeq,
+      narratives: [...(camp.narratives || []), newNarrative]
+    };
+    this.campaign.set(updatedCamp);
+    this.storyMemory.saveCampaign(updatedCamp);
+  }
+
   readonly inventoryItems = computed(() => {
     const camp = this.campaign();
-    if (!camp || !camp.codexEntries) return [];
-    return camp.codexEntries.filter((e: any) => e.kind === 'item');
+    if (!camp) return [];
+    const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item') : [];
+    
+    // Automatically extract items from the story feed
+    const narratives = camp.narratives || [];
+    const extracted = StoryParserUtil.monitorAndExtractFromNarratives(narratives, explicitItems);
+    
+    const filteredExtracted = extracted.filter(item => 
+      item.kind === 'item' &&
+      !explicitItems.some(exp => exp.name.toLowerCase() === item.name.toLowerCase())
+    );
+    
+    return [...explicitItems, ...filteredExtracted];
   });
 
   readonly inventoryPlaceholders = computed(() => {
@@ -47,8 +152,19 @@ export class PlayComponent implements OnInit {
   
   readonly actualSkills = computed(() => {
     const camp = this.campaign();
-    if (!camp || !camp.codexEntries) return [];
-    return camp.codexEntries.filter((e: any) => e.kind === 'skill');
+    if (!camp) return [];
+    const explicitSkills = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'skill') : [];
+    
+    // Automatically extract skills from the story feed
+    const narratives = camp.narratives || [];
+    const extracted = StoryParserUtil.monitorAndExtractFromNarratives(narratives, explicitSkills);
+    
+    const filteredExtracted = extracted.filter(skill => 
+      skill.kind === 'skill' &&
+      !explicitSkills.some(exp => exp.name.toLowerCase() === skill.name.toLowerCase())
+    );
+    
+    return [...explicitSkills, ...filteredExtracted];
   });
 
   readonly skillPlaceholders = computed(() => {
@@ -60,22 +176,193 @@ export class PlayComponent implements OnInit {
   readonly actualStatuses = computed(() => {
     const camp = this.campaign();
     if (!camp || !camp.codexEntries) return [];
-    return camp.codexEntries.filter((e: any) => e.kind === 'status');
+    return camp.codexEntries.filter((e: any) => e.kind === 'status' || e.kind === 'buff_temporary');
   });
 
   searchCodexText = signal('');
   selectedCodexEntry = signal<any | null>(null);
   selectedMission = signal<any | null>(null);
 
-  readonly filteredCodexEntries = computed(() => {
+  /**
+   * Unified list of all discovered entities across codex, missions, and story state
+   */
+  readonly allDiscoveredEntities = computed(() => {
     const camp = this.campaign();
-    if (!camp || !camp.codexEntries) return [];
-    const search = this.searchCodexText().toLowerCase();
-    if (!search) return camp.codexEntries;
-    return camp.codexEntries.filter((e: any) => 
-      e.name.toLowerCase().includes(search) || 
-      e.description.toLowerCase().includes(search)
-    );
+    if (!camp) return [];
+    
+    const results: any[] = [];
+    const seenIds = new Set<string>();
+
+    // 1. Add Codex entries
+    if (camp.codexEntries && Array.isArray(camp.codexEntries)) {
+      for (const entry of camp.codexEntries) {
+        const isQuestItem = Boolean(
+          (entry as any).isQuestItem ||
+          (entry.kind === 'item' && (
+            (entry.tags && (entry.tags.includes('quest_item') || entry.tags.includes('quest-item') || entry.tags.includes('nhiệm vụ') || entry.tags.includes('quest'))) ||
+            (entry.description && (entry.description.toLowerCase().includes('nhiệm vụ') || entry.description.toLowerCase().includes('quest') || entry.description.toLowerCase().includes('đạo cụ')))
+          ))
+        );
+
+        const entity = {
+          ...entry,
+          id: entry.id || `codex-${entry.name.toLowerCase().replace(/\s+/g, '-')}`,
+          aliases: (entry as any).aliases || [],
+          significance: (entry as any).significance || '',
+          confidence: (entry as any).confidence ?? 0.95,
+          isQuestItem,
+          sourceType: 'codex'
+        };
+        seenIds.add(entity.id);
+        results.push(entity);
+      }
+    }
+
+    // 2. Add Quests from Missions
+    if (camp.missions && Array.isArray(camp.missions)) {
+      for (const m of camp.missions) {
+        const qId = `quest-${m.id}`;
+        if (!seenIds.has(qId)) {
+          seenIds.add(qId);
+          results.push({
+            id: qId,
+            name: m.title,
+            aliases: [],
+            kind: 'quest',
+            category: 'Nhiệm vụ',
+            description: `${m.goal} (Trạng thái: ${m.status}, Độ khó: ${m.difficulty || 'Bình thường'})`,
+            tags: [m.difficulty || 'normal', m.status, 'nhiệm-vụ'],
+            isQuestItem: false,
+            significance: `Mục tiêu sinh tồn: Thưởng ${m.reward || 'Điểm thưởng'}`,
+            confidence: 1.0,
+            sourceType: 'mission',
+            metadata: { mission: m }
+          });
+        }
+      }
+    }
+
+    return results;
+  });
+
+  /**
+   * Category stats breakdown for quick overview
+   */
+  readonly discoveredStats = computed(() => {
+    const all = this.allDiscoveredEntities();
+    const lore = all.filter(e => e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system').length;
+    const npc = all.filter(e => e.kind === 'npc').length;
+    const items = all.filter(e => e.kind === 'item').length;
+    const quests = all.filter(e => e.kind === 'quest').length;
+    const questItems = all.filter(e => e.isQuestItem).length;
+    return {
+      total: all.length,
+      lore,
+      npc,
+      items,
+      quests,
+      questItems
+    };
+  });
+
+  /**
+   * Filtered entities for the main Codex modal dialog
+   */
+  readonly filteredDiscoveredEntities = computed(() => {
+    const all = this.allDiscoveredEntities();
+    const category = this.codexCategoryFilter();
+    const search = this.searchCodexText().toLowerCase().trim();
+
+    return all.filter(e => {
+      // Category match
+      let matchCat = true;
+      if (category === 'lore') {
+        matchCat = (e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system');
+      } else if (category === 'npc') {
+        matchCat = (e.kind === 'npc');
+      } else if (category === 'item') {
+        matchCat = (e.kind === 'item');
+      } else if (category === 'quest') {
+        matchCat = (e.kind === 'quest' || e.isQuestItem);
+      } else if (category === 'skill') {
+        matchCat = (e.kind === 'skill');
+      } else if (category === 'status') {
+        matchCat = (e.kind === 'status' || e.kind === 'buff_temporary');
+      }
+
+      if (!matchCat) return false;
+
+      // Text search match
+      if (!search) return true;
+      const nameMatch = (e.name || '').toLowerCase().includes(search);
+      const descMatch = (e.description || '').toLowerCase().includes(search);
+      const tagMatch = (e.tags || []).some((t: string) => t.toLowerCase().includes(search));
+      const kindMatch = (e.kind || '').toLowerCase().includes(search);
+      return nameMatch || descMatch || tagMatch || kindMatch;
+    });
+  });
+
+  /**
+   * Filtered entities specifically for the sidebar quick codex view
+   */
+  readonly sidebarFilteredEntities = computed(() => {
+    const all = this.allDiscoveredEntities();
+    const category = this.sidebarCategoryFilter();
+    const search = this.sidebarSearchText().toLowerCase().trim();
+
+    return all.filter(e => {
+      // Category match
+      let matchCat = true;
+      if (category === 'lore') {
+        matchCat = (e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system');
+      } else if (category === 'npc') {
+        matchCat = (e.kind === 'npc');
+      } else if (category === 'item') {
+        matchCat = (e.kind === 'item');
+      } else if (category === 'quest') {
+        matchCat = (e.kind === 'quest' || e.isQuestItem);
+      }
+
+      if (!matchCat) return false;
+
+      // Text search match
+      if (!search) return true;
+      const nameMatch = (e.name || '').toLowerCase().includes(search);
+      const descMatch = (e.description || '').toLowerCase().includes(search);
+      const tagMatch = (e.tags || []).some((t: string) => t.toLowerCase().includes(search));
+      return nameMatch || descMatch || tagMatch;
+    });
+  });
+
+  /**
+   * Connected relationship links for currently selected entity in graph
+   */
+  readonly selectedEntityRelations = computed(() => {
+    const selected = this.selectedCodexEntry();
+    const graph = this.entityGraph();
+    if (!selected || !graph || !graph.edges) return [];
+
+    const selectedId = selected.id || selected.name;
+    const selectedName = (selected.name || '').toLowerCase();
+
+    return graph.edges
+      .filter(edge => edge.source === selectedId || edge.target === selectedId)
+      .map(edge => {
+        const otherId = edge.source === selectedId ? edge.target : edge.source;
+        const otherNode = graph.nodes.find(n => n.id === otherId);
+        return {
+          otherId,
+          otherName: otherNode ? otherNode.name : otherId,
+          otherKind: otherNode ? otherNode.kind : 'lore',
+          relationship: edge.relationship,
+          strength: edge.strength,
+          type: edge.type
+        };
+      });
+  });
+
+  readonly filteredCodexEntries = computed(() => {
+    return this.filteredDiscoveredEntities();
   });
 
   readonly parsedNarratives = computed(() => {
@@ -127,30 +414,107 @@ export class PlayComponent implements OnInit {
 
       const finalParsedParts: { type: 'text' | 'codex' | 'notification', content: string, entry?: any }[] = [];
 
-      narrativeParts.forEach(narrativePart => {
-        if (!narrativePart) return;
-
-        if (narrativePart.startsWith('[') && narrativePart.endsWith(']')) {
-          finalParsedParts.push({ type: 'notification', content: narrativePart });
-        } else {
-          // Step 2: In non-notification text, parse codex highlights
-          if (!regex) {
-            finalParsedParts.push({ type: 'text', content: narrativePart });
+      const parseCodexInText = (text: string) => {
+        if (!text) return;
+        // Split by bracket regex inside non-notification parts to find [...] first
+        const bracketParts = text.split(/(\[[^\]]+\])/g);
+        bracketParts.forEach(bracketPart => {
+          if (!bracketPart) return;
+          if (bracketPart.startsWith('[') && bracketPart.endsWith(']')) {
+            // Strip brackets for cleaner display inside the specialized notification box
+            const cleanContent = bracketPart.slice(1, -1).trim();
+            finalParsedParts.push({ type: 'notification', content: cleanContent });
           } else {
-            const codexParts = narrativePart.split(regex);
-            codexParts.forEach(codexPart => {
-              if (!codexPart) return;
-              const partLower = codexPart.toLowerCase();
-              const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
-              if (found) {
-                finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
-              } else {
-                finalParsedParts.push({ type: 'text', content: codexPart });
-              }
-            });
+            // Process codex highlights in plain text
+            if (!regex) {
+              finalParsedParts.push({ type: 'text', content: bracketPart });
+            } else {
+              const codexParts = bracketPart.split(regex);
+              codexParts.forEach(codexPart => {
+                if (!codexPart) return;
+                const partLower = codexPart.toLowerCase();
+                const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
+                if (found) {
+                  finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
+                } else {
+                  finalParsedParts.push({ type: 'text', content: codexPart });
+                }
+              });
+            }
           }
+        });
+      };
+
+      const lines = item.narrative.split('\n');
+      let currentTextAccumulator = '';
+      let currentNotificationAccumulator = '';
+
+      const flushText = () => {
+        if (currentTextAccumulator) {
+          parseCodexInText(currentTextAccumulator);
+          currentTextAccumulator = '';
+        }
+      };
+
+      const flushNotification = () => {
+        if (currentNotificationAccumulator) {
+          let cleanContent = currentNotificationAccumulator.trim();
+          if (cleanContent.startsWith('[') && cleanContent.endsWith(']') && !cleanContent.slice(1, -1).includes('[')) {
+            cleanContent = cleanContent.slice(1, -1).trim();
+          }
+          finalParsedParts.push({ type: 'notification', content: cleanContent });
+          currentNotificationAccumulator = '';
+        }
+      };
+
+      lines.forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          if (currentTextAccumulator) currentTextAccumulator += '\n';
+          if (currentNotificationAccumulator) currentNotificationAccumulator += '\n';
+          return;
+        }
+
+        const lower = trimmed.toLowerCase();
+        const isNotificationLine = 
+          lower.startsWith('nhiệm vụ') || 
+          lower.startsWith('tiêu diệt') || 
+          lower.startsWith('cảnh báo') ||
+          lower.startsWith('thưởng') ||
+          lower.startsWith('phạt') ||
+          lower.startsWith('hoàn thành') ||
+          lower.startsWith('thất bại') ||
+          lower.startsWith('mục tiêu') ||
+          lower.startsWith('yêu cầu') ||
+          lower.startsWith('chủ thần') ||
+          lower.startsWith('thời gian') ||
+          lower.startsWith('quy tắc') ||
+          lower.startsWith('[chủ thần') ||
+          lower.startsWith('[lord god') ||
+          lower.includes('chủ thần:') ||
+          lower.includes('lord god:') ||
+          trimmed.includes('Biệt thự Spencer') ||
+          (trimmed.startsWith('[') && (trimmed.endsWith(']') || trimmed.includes(']'))) ||
+          /\[\d{2}:\d{2}:\d{2}\]/.test(trimmed) ||
+          trimmed.startsWith('▶');
+
+        if (isNotificationLine) {
+          flushText();
+          if (currentNotificationAccumulator) {
+            currentNotificationAccumulator += '\n';
+          }
+          currentNotificationAccumulator += trimmed;
+        } else {
+          flushNotification();
+          if (currentTextAccumulator) {
+            currentTextAccumulator += '\n';
+          }
+          currentTextAccumulator += line;
         }
       });
+
+      flushText();
+      flushNotification();
 
       return { ...item, parsedText: finalParsedParts };
     });
@@ -166,6 +530,30 @@ export class PlayComponent implements OnInit {
     this.openDialog('codex');
     this.searchCodexText.set('');
     this.selectedCodexEntry.set(entry);
+  }
+
+  selectSidebarEntity(entry: any) {
+    this.selectedCodexEntry.set(entry);
+  }
+
+  setSidebarCategory(category: 'all' | 'lore' | 'npc' | 'item' | 'quest') {
+    this.sidebarCategoryFilter.set(category);
+  }
+
+  setCodexCategory(category: 'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status') {
+    this.codexCategoryFilter.set(category);
+  }
+
+  clearSidebarSearch() {
+    this.sidebarSearchText.set('');
+  }
+
+  clearCodexSearch() {
+    this.searchCodexText.set('');
+  }
+
+  toggleSidebarCodexCollapse() {
+    this.sidebarCodexCollapsed.update(v => !v);
   }
 
   ngOnInit() {
@@ -227,6 +615,9 @@ export class PlayComponent implements OnInit {
       }
 
       if (res.kind === 'success' && res.campaign) {
+        if (res.entityExtractionReport && res.campaign.id) {
+          this.entityLinking.saveExtractionReport(res.campaign.id, res.entityExtractionReport);
+        }
         this.storyMemory.saveCampaign(res.campaign);
         this.campaign.set(res.campaign);
         this.actionText = '';
@@ -258,6 +649,19 @@ export class PlayComponent implements OnInit {
     } finally {
       this.isSubmitting.set(false);
     }
+  }
+
+  onGlobalKeyDown(event: KeyboardEvent) {
+    // Hidden shortcut: Ctrl+Shift+E or Alt+E to toggle Entity Extraction Debugger
+    if (((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key === 'E' || event.key === 'e')) ||
+        (event.altKey && (event.key === 'E' || event.key === 'e'))) {
+      event.preventDefault();
+      this.openDialog(this.activeDialog() === 'entity_debugger' ? 'none' : 'entity_debugger');
+    }
+  }
+
+  openEntityDebugger() {
+    this.openDialog('entity_debugger');
   }
 
   openContextInspector() {

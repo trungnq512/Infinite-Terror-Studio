@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 export type ThemeMode = 'dark' | 'light';
-export type AccentColor = 'orange' | 'green' | 'blue' | 'purple';
+export type HorrorIntensity = 'calm' | 'tense' | 'apocalyptic';
 
 @Injectable({
   providedIn: 'root',
@@ -9,7 +9,7 @@ export type AccentColor = 'orange' | 'green' | 'blue' | 'purple';
 export class ThemeService {
   private readonly STORAGE_KEY = 'it.host-ui.v1.preferences';
   readonly currentTheme = signal<ThemeMode>('dark');
-  readonly currentAccent = signal<AccentColor>('orange');
+  readonly currentIntensity = signal<HorrorIntensity>('tense');
 
   constructor() {
     this.initPreferences();
@@ -18,26 +18,28 @@ export class ThemeService {
   private initPreferences() {
     try {
       const saved = localStorage.getItem(this.STORAGE_KEY);
-      if (saved) {
+      if (saved && saved !== 'undefined' && saved !== 'null') {
         const parsed = JSON.parse(saved);
-        if (parsed.theme === 'light' || parsed.theme === 'dark') {
-          this.applyTheme(parsed.theme);
-        } else {
-          this.applyTheme('dark');
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.theme === 'light' || parsed.theme === 'dark') {
+            this.applyTheme(parsed.theme);
+          } else {
+            this.applyTheme('dark');
+          }
+
+          if (['calm', 'tense', 'apocalyptic'].includes(parsed.intensity)) {
+            this.applyHorrorIntensity(parsed.intensity);
+          } else {
+            this.applyHorrorIntensity('tense');
+          }
+          return;
         }
-        
-        if (['orange', 'green', 'blue', 'purple'].includes(parsed.accent)) {
-          this.applyAccent(parsed.accent);
-        } else {
-          this.applyAccent('orange');
-        }
-        return;
       }
     } catch {
       // ignore
     }
     this.applyTheme('dark');
-    this.applyAccent('orange');
+    this.applyHorrorIntensity('tense');
   }
 
   toggleTheme() {
@@ -45,11 +47,8 @@ export class ThemeService {
     this.applyTheme(next);
   }
 
-  cycleAccent() {
-    const accents: AccentColor[] = ['orange', 'green', 'blue', 'purple'];
-    const currentIndex = accents.indexOf(this.currentAccent());
-    const nextIndex = (currentIndex + 1) % accents.length;
-    this.applyAccent(accents[nextIndex]);
+  setHorrorIntensity(intensity: HorrorIntensity) {
+    this.applyHorrorIntensity(intensity);
   }
 
   private applyTheme(theme: ThemeMode) {
@@ -60,9 +59,9 @@ export class ThemeService {
     this.savePreferences();
   }
 
-  private applyAccent(accent: AccentColor) {
-    this.currentAccent.set(accent);
-    document.documentElement.setAttribute('data-accent', accent);
+  private applyHorrorIntensity(intensity: HorrorIntensity) {
+    this.currentIntensity.set(intensity);
+    document.documentElement.setAttribute('data-horror-intensity', intensity);
     this.savePreferences();
   }
 
@@ -74,7 +73,7 @@ export class ThemeService {
           format: 'infinite-terror-host-ui-preferences',
           schemaVersion: 1,
           theme: this.currentTheme(),
-          accent: this.currentAccent(),
+          intensity: this.currentIntensity(),
           updatedAt: new Date().toISOString(),
         })
       );

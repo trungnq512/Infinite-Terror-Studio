@@ -9,9 +9,9 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     const mockThemeService = {
       currentTheme: signal<'dark' | 'light'>('dark'),
-      currentAccent: signal<'orange' | 'green' | 'blue' | 'purple'>('green'),
+      currentIntensity: signal<'calm' | 'tense' | 'apocalyptic'>('tense'),
       toggleTheme: vi.fn(),
-      cycleAccent: vi.fn(),
+      setHorrorIntensity: vi.fn(),
     };
 
     await TestBed.configureTestingModule({

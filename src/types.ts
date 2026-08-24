@@ -102,7 +102,23 @@ export interface MissionCard {
   reward: string;
   status: 'active' | 'completed' | 'failed' | 'hidden';
   deadline?: string;
+  difficulty?: string;
 }
+
+export type CodexEntry = {
+  id: string;
+  name: string;
+  shortName?: string;
+  title?: string;
+  description: string;
+  kind: string;
+  tags: string[];
+  aliases?: string[];
+  significance?: string;
+  confidence?: number;
+  isQuestItem?: boolean;
+  status?: string;
+};
 
 export interface CampaignSnapshot {
   id: string;
@@ -113,7 +129,7 @@ export interface CampaignSnapshot {
   sidebar: SidebarSnapshot;
   narratives: NarrativeEntry[];
   missions: MissionCard[];
-  codexEntries: Array<{ id: string; name: string; shortName?: string; title?: string; description: string; kind: string; tags: string[] }>;
+  codexEntries: CodexEntry[];
 }
 
 export interface CharacterSetupFileV1 {

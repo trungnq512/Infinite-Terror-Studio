@@ -1,12 +1,18 @@
 import { Injectable } from '@angular/core';
 import { CampaignSnapshot, NarrativeEntry, MissionCard } from '../../../types';
 import { StatePatch, TurnExecutionResponse } from '../models/story-context.models';
+import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
+import { StoryParserUtil } from '../utils/story-parser.util';
 
 export interface ValidationResult {
   valid: boolean;
   data?: TurnExecutionResponse;
   error?: string;
   repaired: boolean;
+}
+
+function consolidateSidePlotDetails(current: Record<string, number>, change?: Record<string, number>): Record<string, number> {
+  return SidePlotConsolidatorUtil.consolidate(current, change);
 }
 
 @Injectable({
@@ -17,6 +23,7 @@ export class ResponseValidatorService {
    * Attempts one local JSON repair if raw JSON parse fails.
    */
   repairJsonString(raw: string): string {
+    if (!raw || typeof raw !== 'string' || raw.trim() === 'undefined' || raw.trim() === 'null') return '{}';
     let text = raw.trim();
 
     // 1. Strip markdown fences
@@ -89,7 +96,7 @@ export class ResponseValidatorService {
    * Validates and parses raw AI model output into a valid TurnExecutionResponse.
    */
   validateResponse(rawOutput: string): ValidationResult {
-    if (!rawOutput || typeof rawOutput !== 'string') {
+    if (!rawOutput || typeof rawOutput !== 'string' || rawOutput.trim() === 'undefined' || rawOutput.trim() === 'null') {
       return { valid: false, error: 'Phản hồi từ AI rỗng.', repaired: false };
     }
 
@@ -98,6 +105,9 @@ export class ResponseValidatorService {
 
     try {
       const cleaned = rawOutput.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      if (!cleaned || cleaned === 'undefined' || cleaned === 'null') {
+        return { valid: false, error: 'Phản hồi từ AI rỗng.', repaired: false };
+      }
       parsed = JSON.parse(cleaned);
     } catch {
       // Attempt 1 local repair pass
@@ -308,7 +318,7 @@ export class ResponseValidatorService {
 
     let updatedCodexEntries = (campaign.codexEntries || []).filter((entry) => {
       const nameLower = (entry.name || '').toLowerCase();
-      if (entry.kind === 'status') {
+      if (entry.kind === 'status' || entry.kind === 'buff_temporary') {
         return !removedStatusLower.some((r) => nameLower === r || nameLower.includes(r));
       }
       if (entry.kind === 'item') {
@@ -328,15 +338,46 @@ export class ResponseValidatorService {
       sourceEventSeq: nextEventSeq,
     }));
 
-    // 4. Add new codex items
-    const newCodexFormatted = (patch.discoveredCodex || []).map((cd, idx) => ({
-      id: `codex-${nextEventSeq}-${idx}`,
-      name: cd.name,
-      description: cd.description,
-      kind: cd.kind || 'lore',
-      tags: ['discovered-in-scene'],
-      sourceEventSeq: nextEventSeq,
-    }));
+     // 4. Add new codex items
+    const newCodexFormatted = (patch.discoveredCodex || []).map((cd, idx) => {
+      const kind = cd.kind || 'lore';
+      if (kind === 'item') {
+        const formatted = StoryParserUtil.formatItem(cd.name, cd.description);
+        return {
+          id: `codex-${nextEventSeq}-${idx}`,
+          name: formatted.name,
+          title: formatted.title,
+          description: formatted.description,
+          source: formatted.source,
+          usageInstructions: formatted.usageInstructions,
+          kind: 'item',
+          tags: ['discovered-in-scene'],
+          sourceEventSeq: nextEventSeq,
+        };
+      } else if (kind === 'skill') {
+        const formatted = StoryParserUtil.formatSkill(cd.name, cd.description);
+        return {
+          id: `codex-${nextEventSeq}-${idx}`,
+          name: formatted.name,
+          title: formatted.title,
+          description: formatted.description,
+          category: formatted.category,
+          kind: 'skill',
+          tags: ['discovered-in-scene', formatted.category],
+          sourceEventSeq: nextEventSeq,
+        };
+      } else {
+        return {
+          id: `codex-${nextEventSeq}-${idx}`,
+          name: cd.name,
+          title: cd.name,
+          description: cd.description,
+          kind: kind,
+          tags: ['discovered-in-scene'],
+          sourceEventSeq: nextEventSeq,
+        };
+      }
+    });
 
     updatedCodexEntries = [...updatedCodexEntries, ...newStatusesFormatted, ...newCodexFormatted];
 
@@ -369,7 +410,7 @@ export class ResponseValidatorService {
     });
 
     // 6. Update Sidebar
-    const finalActiveStatuses = updatedCodexEntries.filter((e) => e.kind === 'status');
+    const finalActiveStatuses = updatedCodexEntries.filter((e) => e.kind === 'status' || e.kind === 'buff_temporary');
     const finalInventoryItems = updatedCodexEntries.filter((e) => e.kind === 'item');
     const finalSkills = updatedCodexEntries.filter((e) => e.kind === 'skill');
 
@@ -388,6 +429,10 @@ export class ResponseValidatorService {
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
         rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + patch.rewardPointsChange),
+        sidePlotDetails: consolidateSidePlotDetails(
+          prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
+          patch.sidePlotChange
+        ),
         lastUpdatedEventSeq: nextEventSeq,
       },
       statusSummary: {
