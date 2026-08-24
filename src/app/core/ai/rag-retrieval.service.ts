@@ -137,6 +137,43 @@ export class RagRetrievalService {
 
   private entityToChunksCache: Map<string, string[]> | null = null;
   private chunkConnectionsCache: Map<string, string[]> | null = null;
+  private docsLoaded = false;
+  private isLoadingDocs = false;
+
+  constructor() {
+    this.initializeFromDocs().catch(() => {});
+  }
+
+  async initializeFromDocs(): Promise<number> {
+    if (this.docsLoaded) return 0;
+    this.isLoadingDocs = true;
+    try {
+      const baseUrl = typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'http://localhost:3000';
+      const res = await fetch(`${baseUrl}/api/initialized-docs`);
+      if (!res.ok) {
+        this.isLoadingDocs = false;
+        return 0;
+      }
+      const data = await res.json();
+      if (Array.isArray(data?.chunks)) {
+        let count = 0;
+        for (const chunk of data.chunks) {
+          this.registerChunk(chunk);
+          count++;
+        }
+        this.docsLoaded = true;
+        console.log(`[RagRetrievalService] Loaded ${count} initialized base chunks from docs/`);
+        return count;
+      }
+    } catch (err) {
+      console.warn('[RagRetrievalService] Docs auto-load skipped:', err);
+    } finally {
+      this.isLoadingDocs = false;
+    }
+    return 0;
+  }
 
   private rebuildGraphCache() {
     if (this.entityToChunksCache) return;

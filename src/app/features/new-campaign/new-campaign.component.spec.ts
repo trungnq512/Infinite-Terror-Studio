@@ -190,4 +190,61 @@ describe('NewCampaignComponent', () => {
     await component.addItem();
     expect(component.itemList()).not.toContain('Sổ sinh tử Death Note');
   });
+
+  it('validates occupation and blocks supernatural or superhero jobs', async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    expect(component.validateOccupation('Lập trình viên').valid).toBe(true);
+    expect(component.validateOccupation('Bác sĩ').valid).toBe(true);
+
+    expect(component.validateOccupation('Pháp sư tối cao').valid).toBe(false);
+    expect(component.validateOccupation('Siêu nhân').valid).toBe(false);
+    expect(component.validateOccupation('Người nhện').valid).toBe(false);
+    expect(component.validateOccupation('Tu tiên giả').valid).toBe(false);
+    expect(component.validateOccupation('Thần chết').valid).toBe(false);
+  });
+
+  it('validates human talents and blocks supernatural abilities', async () => {
+    const { fixture } = await setup();
+    const component = fixture.componentInstance;
+
+    expect(component.validateHumanTalents('Bơi lội, sơ cứu cơ bản').valid).toBe(true);
+
+    expect(component.validateHumanTalents('Có khả năng phun lửa').valid).toBe(false);
+    expect(component.validateHumanTalents('Bay lượn và tàng hình').valid).toBe(false);
+    expect(component.validateHumanTalents('Đọc suy nghĩ người khác').valid).toBe(false);
+    expect(component.validateHumanTalents('Sở hữu hệ thống hack').valid).toBe(false);
+  });
+
+  it('invalid occupation marks form invalid and blocks submission', async () => {
+    const { fixture, api } = await setup();
+    fixture.componentInstance.form.patchValue({
+      name: 'Nguyễn Văn A',
+      occupation: 'Pháp sư tối cao',
+      bgOrigin: 'Xuất thân tốt',
+      bgPersonality: 'Vui vẻ',
+    });
+
+    expect(fixture.componentInstance.form.invalid).toBe(true);
+
+    await fixture.componentInstance.onSubmit();
+    expect(api.initializeCampaign).not.toHaveBeenCalled();
+  });
+
+  it('invalid talent marks form invalid and blocks submission', async () => {
+    const { fixture, api } = await setup();
+    fixture.componentInstance.form.patchValue({
+      name: 'Nguyễn Văn A',
+      occupation: 'Lập trình viên',
+      bgOrigin: 'Xuất thân tốt',
+      bgPersonality: 'Vui vẻ',
+      humanTalents: 'Khả năng tàng hình và bay',
+    });
+
+    expect(fixture.componentInstance.form.invalid).toBe(true);
+
+    await fixture.componentInstance.onSubmit();
+    expect(api.initializeCampaign).not.toHaveBeenCalled();
+  });
 });

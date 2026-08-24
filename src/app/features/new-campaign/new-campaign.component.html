@@ -134,7 +134,8 @@
           class="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-sm"
         />
         <div *ngIf="form.get('occupation')?.touched && form.get('occupation')?.invalid" class="text-xs text-red-400 mt-1">
-          Vui lòng nhập nghề nghiệp.
+          <span *ngIf="form.get('occupation')?.hasError('required')">Vui lòng nhập nghề nghiệp.</span>
+          <span *ngIf="form.get('occupation')?.hasError('invalidOccupation')">{{ form.get('occupation')?.getError('invalidOccupation') }}</span>
         </div>
       </div>
     </div>
@@ -207,6 +208,9 @@
         placeholder="Ví dụ: sơ cứu cơ bản, bơi lội, sửa điện gia dụng, quan sát tỉ mỉ..."
         class="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-sm resize-y"
       ></textarea>
+      <div *ngIf="form.get('humanTalents')?.touched && form.get('humanTalents')?.invalid" class="text-xs text-red-400 mt-1">
+        {{ form.get('humanTalents')?.getError('invalidTalent') }}
+      </div>
     </div>
 
     <!-- Vật dụng mang theo bên mình -->

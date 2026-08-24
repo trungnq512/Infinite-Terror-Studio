@@ -1,0 +1,196 @@
+import fs from 'fs';
+import path from 'path';
+
+export interface DocChunk {
+  id: string;
+  title: string;
+  text: string;
+  type: 'canon_rule' | 'contract' | 'system_prompt' | 'world_lore';
+  tags: string[];
+  entities: string[];
+  worldId: string;
+  priority: number;
+  isHardRule: boolean;
+  tokenEstimate: number;
+  updatedAt: string;
+  sourceFile: string;
+}
+
+export interface InitializedDocsData {
+  unifiedSystemPrompt: string;
+  canonHopNhatText: string;
+  contractsText: string;
+  chunks: DocChunk[];
+  loadedAt: string;
+}
+
+let cachedDocsData: InitializedDocsData | null = null;
+
+/**
+ * Extracts key entities from text for RAG graph and entity matching.
+ */
+function extractEntitiesFromText(text: string, title: string): string[] {
+  const entityCandidates = [
+    'Chủ Thần', 'Lord God', 'Điểm thưởng', 'Chi tiết phụ tuyến',
+    'Gene Lock', 'Mở khóa gen', 'T-Virus', 'Red Queen', 'Nữ Hoàng Đỏ',
+    'The Hive', 'Laser Corridor', 'Hành lang Laser', 'Licker', 'Trảo kích thú',
+    'Zombie', 'Nostromo', 'Xenomorph', 'Airlock', 'Trương Kiệt', 'Trịnh Xá',
+    'Preflight', 'State Patch', 'Data Format Gate', 'Response QA',
+    'Open-Scene', 'Causality Frame', 'Truth Packet', 'OfficialRoster'
+  ];
+
+  const entities = new Set<string>();
+  const combined = (title + ' ' + text).toLowerCase();
+
+  for (const candidate of entityCandidates) {
+    if (combined.includes(candidate.toLowerCase())) {
+      entities.add(candidate);
+    }
+  }
+
+  return Array.from(entities);
+}
+
+/**
+ * Generates tags based on source filename and section title.
+ */
+function generateTags(filename: string, title: string): string[] {
+  const tags = new Set<string>(['docs_initialized', 'runtime_canon']);
+  const lowerName = filename.toLowerCase();
+  const lowerTitle = title.toLowerCase();
+
+  if (lowerName.includes('system prompt')) tags.add('system_prompt');
+  if (lowerName.includes('canon')) tags.add('canon_rule');
+  if (lowerName.includes('contract')) tags.add('contract');
+  if (lowerName.includes('rag')) tags.add('rag_contract');
+  if (lowerName.includes('causality')) tags.add('causality_protocol');
+  if (lowerName.includes('enhancement')) tags.add('narrative_writing');
+  if (lowerName.includes('validation')) tags.add('qa_validation');
+
+  if (lowerTitle.includes('quy tắc') || lowerTitle.includes('luật')) tags.add('rules');
+  if (lowerTitle.includes('chủ thần')) tags.add('lord_god');
+  if (lowerTitle.includes('nhiệm vụ')) tags.add('mission');
+
+  return Array.from(tags);
+}
+
+/**
+ * Parses markdown/text content into logical chunks based on headings (#, ##, ###).
+ */
+function parseFileToChunks(filePath: string, filename: string): DocChunk[] {
+  try {
+    const rawContent = fs.readFileSync(filePath, 'utf-8');
+    const lines = rawContent.split('\n');
+    const chunks: DocChunk[] = [];
+
+    let currentTitle = filename.replace(/\.(md|txt)$/i, '');
+    let currentLines: string[] = [];
+    let sectionIndex = 0;
+
+    const saveSection = () => {
+      const text = currentLines.join('\n').trim();
+      if (text.length >= 30) {
+        sectionIndex++;
+        const id = `doc-${filename.toLowerCase().replace(/[^a-z0-9]/g, '-')}-sec-${sectionIndex}`;
+        const isContract = filename.toLowerCase().includes('contract');
+        const isPrompt = filename.toLowerCase().includes('system prompt');
+
+        const chunkType: DocChunk['type'] = isPrompt
+          ? 'system_prompt'
+          : isContract
+          ? 'contract'
+          : 'canon_rule';
+
+        chunks.push({
+          id,
+          title: currentTitle.slice(0, 100),
+          text: text.slice(0, 1500), // Enforce max chunk size for token stability
+          type: chunkType,
+          tags: generateTags(filename, currentTitle),
+          entities: extractEntitiesFromText(text, currentTitle),
+          worldId: 'global',
+          priority: isContract ? 9 : 10,
+          isHardRule: true,
+          tokenEstimate: Math.ceil(text.length / 3.8),
+          updatedAt: new Date().toISOString(),
+          sourceFile: filename,
+        });
+      }
+      currentLines = [];
+    };
+
+    for (const line of lines) {
+      if (line.match(/^#{1,3}\s+/)) {
+        saveSection();
+        currentTitle = line.replace(/^#{1,3}\s+/, '').trim();
+      } else {
+        currentLines.push(line);
+      }
+    }
+    saveSection();
+
+    return chunks;
+  } catch (err) {
+    console.error(`[DocsLoader] Error reading/parsing file ${filePath}:`, err);
+    return [];
+  }
+}
+
+/**
+ * Reads all files from /docs/runtime-docs/ and constructs initialized base data.
+ */
+export function loadInitializedDocsData(): InitializedDocsData {
+  if (cachedDocsData) {
+    return cachedDocsData;
+  }
+
+  const rootDocsDir = path.resolve(process.cwd(), 'docs');
+  const runtimeDocsDir = path.resolve(rootDocsDir, 'runtime-docs');
+
+  let targetDir = runtimeDocsDir;
+  if (!fs.existsSync(runtimeDocsDir) && fs.existsSync(rootDocsDir)) {
+    targetDir = rootDocsDir;
+  }
+
+  let unifiedSystemPrompt = '';
+  let canonHopNhatText = '';
+  let contractsText = '';
+  const allChunks: DocChunk[] = [];
+
+  if (fs.existsSync(targetDir)) {
+    const files = fs.readdirSync(targetDir);
+
+    for (const file of files) {
+      const fullPath = path.join(targetDir, file);
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) continue;
+
+      const lowerFile = file.toLowerCase();
+
+      if (lowerFile.includes('unified system prompt')) {
+        unifiedSystemPrompt = fs.readFileSync(fullPath, 'utf-8');
+      } else if (lowerFile.includes('canon')) {
+        canonHopNhatText += fs.readFileSync(fullPath, 'utf-8') + '\n\n';
+      } else if (lowerFile.includes('contract') || lowerFile.includes('protocol')) {
+        contractsText += fs.readFileSync(fullPath, 'utf-8') + '\n\n';
+      }
+
+      // Parse file into RAG chunks
+      const fileChunks = parseFileToChunks(fullPath, file);
+      allChunks.push(...fileChunks);
+    }
+  } else {
+    console.warn(`[DocsLoader] Directory ${targetDir} does not exist. Using fallback prompt.`);
+  }
+
+  cachedDocsData = {
+    unifiedSystemPrompt: unifiedSystemPrompt || 'INFINITE TERROR RUNTIME ENGINE v2.14',
+    canonHopNhatText,
+    contractsText,
+    chunks: allChunks,
+    loadedAt: new Date().toISOString(),
+  };
+
+  console.log(`[DocsLoader] Initialized base data from docs: ${allChunks.length} chunks parsed from ${targetDir}`);
+  return cachedDocsData;
+}

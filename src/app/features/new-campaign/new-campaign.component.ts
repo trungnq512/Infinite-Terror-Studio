@@ -1,6 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, Validators, AbstractControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
 import { HostApiService } from '../../core/services/host-api.service';
@@ -33,12 +33,18 @@ export class NewCampaignComponent implements OnInit {
   form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
     age: [26, [Validators.min(1), Validators.max(130)]],
-    occupation: ['', Validators.required],
+    occupation: ['', [Validators.required, (c: AbstractControl) => {
+      const res = this.validateOccupation(c.value || '');
+      return res.valid ? null : { invalidOccupation: res.reason };
+    }]],
     background: ['', Validators.required],
     bgOrigin: ['', Validators.required],
     bgPersonality: ['', Validators.required],
     bgTurningPoint: [''],
-    humanTalents: [''],
+    humanTalents: ['', [(c: AbstractControl) => {
+      const res = this.validateHumanTalents(c.value || '');
+      return res.valid ? null : { invalidTalent: res.reason };
+    }]],
     basicItems: [''],
     adultConfirmed: [false],
     isHellMode: [false],
@@ -113,6 +119,102 @@ export class NewCampaignComponent implements OnInit {
       bgPersonality: personality || 'Bình thường',
       bgTurningPoint: turningPoint
     }, { emitEvent: false });
+  }
+
+  validateOccupation(occupation: string): { valid: boolean; reason?: string } {
+    const occTrimmed = (occupation || '').trim();
+    if (!occTrimmed) {
+      return { valid: true }; // Handled by 'required' validator
+    }
+    if (occTrimmed.length < 2) {
+      return { valid: false, reason: 'Nghề nghiệp phải có ít nhất 2 ký tự.' };
+    }
+
+    const occLower = occTrimmed.toLowerCase();
+
+    // Supernatural, mythical, or fictional entities
+    const supernaturalKeywords = [
+      'pháp sư', 'phù thủy', 'tu tiên', 'tu sĩ', 'thần tiên', 'thánh nữ', 'thần chết',
+      'ma vương', 'quỷ vương', 'ma cà rồng', 'người sói', 'thầy pháp', 'đại đế', 'chủ thần',
+      'thần thánh', 'tiên nhân', 'vô địch', 'thầy cúng', 'thần thông', 'nguyệt thần'
+    ];
+
+    for (const kw of supernaturalKeywords) {
+      if (occLower.includes(kw)) {
+        return {
+          valid: false,
+          reason: `Nghề nghiệp chứa yếu tố siêu nhiên hoặc hư cấu ("${kw}") không thuộc giới hạn con người đời thường.`
+        };
+      }
+    }
+
+    // Superhero, pop culture, sci-fi
+    const superheroKeywords = [
+      'siêu nhân', 'người nhện', 'spider-man', 'spiderman', 'batman', 'superman',
+      'iron man', 'captain america', 'thor', 'cyborg', 'robot', 'người ngoài hành tinh',
+      'alien', 'mutant', 'x-man', 'god', 'hệ thống'
+    ];
+
+    for (const kw of superheroKeywords) {
+      if (occLower.includes(kw)) {
+        return {
+          valid: false,
+          reason: `Nghề nghiệp chứa danh xưng viễn tưởng hoặc siêu anh hùng ("${kw}") không hợp lệ.`
+        };
+      }
+    }
+
+    // Overpowered godlike/unrealistic titles
+    const godlikeKeywords = [
+      'chúa tể', 'sát thủ xuyên không', 'thần chém gió', 'bá chủ', 'đế vương', 'đại vương',
+      'trùm vũ trụ', 'vô địch thiên hạ'
+    ];
+
+    for (const kw of godlikeKeywords) {
+      if (occLower.includes(kw)) {
+        return {
+          valid: false,
+          reason: `Nghề nghiệp chứa danh xưng phi thực tế ("${kw}") không hợp lệ.`
+        };
+      }
+    }
+
+    return { valid: true };
+  }
+
+  validateHumanTalents(talents: string): { valid: boolean; reason?: string } {
+    const talentTrimmed = (talents || '').trim();
+    if (!talentTrimmed) {
+      return { valid: true }; // Talent is optional
+    }
+
+    if (talentTrimmed.length > 300) {
+      return { valid: false, reason: 'Tài lẻ / Năng khiếu không được vượt quá 300 ký tự.' };
+    }
+
+    const talentLower = talentTrimmed.toLowerCase();
+
+    // Supernatural powers, magic, sci-fi superpowers
+    const illegalPowers = [
+      'phép thuật', 'ma pháp', 'ma thuật', 'nội lực', 'tu tiên', 'bất tử', 'toàn năng',
+      'phun lửa', 'bắn tia', 'laser', 'plasma', 'bay', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí',
+      'thôi miên điều khiển', 'di chuyển tức thời', 'xuyên tường', 'điều khiển thời gian',
+      'biến hình', 'thấu thị', 'thiên nhãn', 'chữa lành mọi', 'hồi máu', 'pháp bảo', 'hệ thống',
+      'siêu năng lực', 'sức mạnh thần', 'bất hoại', 'phân thân', 'huyết thống', 'mangekyou',
+      'sharingan', 'death note', 'teleport', 'telekinesis', 'spider-man', 'superman',
+      'iron man', 'batman', 'triệu hồi'
+    ];
+
+    for (const kw of illegalPowers) {
+      if (talentLower.includes(kw)) {
+        return {
+          valid: false,
+          reason: `Tài lẻ chứa năng lực siêu nhiên, ma thuật hoặc sức mạnh phi thực tế ("${kw}") không thuộc giới hạn con người đời thường.`
+        };
+      }
+    }
+
+    return { valid: true };
   }
 
   validateItem(name: string): { valid: boolean; reason?: string } {
@@ -389,6 +491,19 @@ export class NewCampaignComponent implements OnInit {
   async onSubmit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+
+      const occError = this.form.get('occupation')?.getError('invalidOccupation');
+      if (occError) {
+        this.showPopup(`❌ Nghề nghiệp không hợp lệ!\n\n${occError}\n\nCách sửa: Chỉ chọn nghề nghiệp đời thường thực tế (ví dụ: Lập trình viên, Bác sĩ, Quân nhân, Giáo viên, Học sinh, Đầu bếp...).`);
+        return;
+      }
+
+      const talentError = this.form.get('humanTalents')?.getError('invalidTalent');
+      if (talentError) {
+        this.showPopup(`❌ Tài lẻ / Năng khiếu không hợp lệ!\n\n${talentError}\n\nCách sửa: Chỉ ghi nhận kỹ năng đời thường (ví dụ: Bơi lội, Sơ cứu cơ bản, Phản xạ nhanh, Sửa chữa điện, Bình tĩnh dưới áp lực...).`);
+        return;
+      }
+
       this.showPopup('❌ Vui lòng điền đầy đủ các thông tin bắt buộc.');
       return;
     }

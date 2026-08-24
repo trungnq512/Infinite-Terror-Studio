@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getProviderCatalogResponse, getProviderModelsResponse, testProviderConnection } from './provider-settings-api.js';
+import { loadInitializedDocsData } from './docs-loader.js';
 
 const __filename = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
 const __dirname = __filename ? path.dirname(__filename) : process.cwd();
@@ -272,6 +273,11 @@ app.get('/api/settings/env-keys', (_req, res) => {
   });
 });
 
+app.get('/api/initialized-docs', (_req, res) => {
+  const docsData = loadInitializedDocsData();
+  return res.status(200).json(docsData);
+});
+
 app.get('/api/settings/providers/:providerId/models', async (req, res) => {
   const userApiKey = typeof req.query.apiKey === 'string' ? req.query.apiKey : undefined;
   const result = await getProviderModelsResponse(req.params.providerId, userApiKey);
@@ -442,14 +448,45 @@ app.post('/api/initialize-campaign', async (req, res) => {
       });
     }
 
-    // Check for illegal supernatural claim in human talents or background (IV-UNRECORDED-BACKGROUND)
+    // Check occupation
+    const occLower = (character.occupation || '').toLowerCase();
+    const illegalOccKeywords = [
+      'pháp sư', 'phù thủy', 'tu tiên', 'tu sĩ', 'thần tiên', 'thánh nữ', 'thần chết',
+      'ma vương', 'quỷ vương', 'ma cà rồng', 'người sói', 'chủ thần', 'phép thuật',
+      'hệ thống', 'alien', 'superman', 'batman', 'iron man', 'chúa tể', 'thần thánh', 'vô địch'
+    ];
+    for (const kw of illegalOccKeywords) {
+      if (occLower.includes(kw)) {
+        return res.status(200).json({
+          kind: 'invalid',
+          code: 'IV-UNRECORDED-OCCUPATION',
+          reason: `Nghề nghiệp "${character.occupation}" chứa yếu tố siêu nhiên, viễn tưởng hoặc hư cấu ("${kw}") không thuộc giới hạn con người đời thường.`,
+          correction: 'Chỉ chọn nghề nghiệp đời thường hợp lý (Lập trình viên, Bác sĩ, Quân nhân, Giáo viên, Học sinh, Đầu bếp...).',
+        });
+      }
+    }
+
+    // Check for illegal supernatural claim in human talents or background
     const talentLower = (character.humanTalents || '').toLowerCase();
     const bgLower = (character.background || '').toLowerCase();
     const nameLower = (character.name || '').toLowerCase();
 
-    const illegalKeywords = ['spider-man', 'batman', 'siêu nhân', 'phép thuật', 'ma pháp', 'nội lực', 'tu tiên', 'bất tử', 'toàn năng', 'phun lửa', 'hệ thống'];
+    const illegalKeywords = [
+      'spider-man', 'batman', 'siêu nhân', 'phép thuật', 'ma pháp', 'nội lực', 'tu tiên', 'bất tử',
+      'toàn năng', 'phun lửa', 'hệ thống', 'bay', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí', 'thôi miên',
+      'di chuyển tức thời', 'xuyên tường', 'điều khiển thời gian', 'biến hình', 'thấu thị', 'thiên nhãn',
+      'hồi máu', 'pháp bảo', 'siêu năng lực', 'sức mạnh thần', 'bất hoại', 'phân thân', 'superman', 'iron man', 'triệu hồi'
+    ];
     for (const kw of illegalKeywords) {
-      if (talentLower.includes(kw) || bgLower.includes(kw) || nameLower.includes(kw)) {
+      if (talentLower.includes(kw)) {
+        return res.status(200).json({
+          kind: 'invalid',
+          code: 'IV-UNRECORDED-TALENT',
+          reason: `Tài lẻ/Năng khiếu chứa kỹ năng siêu nhiên hoặc phi thực tế ("${kw}").`,
+          correction: 'Chỉ ghi nhận tài lẻ, kinh nghiệm hoặc kỹ năng trong giới hạn người thường trước khi vào Không gian Chủ Thần (bơi lội, sơ cứu, phản xạ nhanh...).',
+        });
+      }
+      if (bgLower.includes(kw) || nameLower.includes(kw)) {
         return res.status(200).json({
           kind: 'invalid',
           code: 'IV-UNRECORDED-BACKGROUND',
@@ -490,48 +527,78 @@ app.post('/api/initialize-campaign', async (req, res) => {
 
     // PASS 1: SIMULATION & EXTRACTION (JSON Mode)
     const simulationPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
-Hãy khởi tạo thông số và bối cảnh khởi đầu cho chiến dịch.
+Hãy khởi tạo thông số, nhóm tân binh theo PIPELINE THỰC THI và bối cảnh khởi đầu cho chiến dịch.
 
-YÊU CẦU 1: Hãy thiết lập THẾ GIỚI PHIM hành động, kinh dị hoặc giật gân nổi tiếng.
-- BẮT BUỘC CHỌN NGẪU NHIÊN VÀ ĐA DẠNG: Để tăng tính hấp dẫn và khả năng chơi lại, hãy lựa chọn ngẫu nhiên một bộ phim trong kho tàng phim hành động/kinh dị/sinh tồn/viễn tưởng.
-- Thời gian in-world (scenario.time): Phải là mốc thời gian thực tế trong thế giới phim đó (vd: "Ngày 1 - 17:30" nếu là buổi chiều tối lúc đoàn tàu khởi hành vào The Hive, hoặc "Ngày 1 - 08:30" nếu là sáng sớm, "Ngày 1 - 22:15" nếu là đêm khuya).
-- Vỏ bọc thân phận (scenario.worldRole): Khi bước vào thế giới phim, Chủ Thần cấp cho nhân vật một vỏ bọc thân phận hợp thức hóa trong thế giới đó để NPC bản địa (lính đặc nhiệm, đồng nghiệp, cảnh sát, người dân...) nhìn nhận nhân vật là một cá nhân hợp lệ trong bối cảnh thay vì kẻ lạ mặt bất thường (ví dụ trong Resident Evil: "Nhân viên an ninh Umbrella phụ trách khoang kỹ thuật", trong Alien: "Chuyên viên bảo trì tàu vận tải", trong Silent Hill: "Tài xế du lịch bị kẹt xe", v.v.).
+=== QUY TRÌNH KỊCH BẢN PIPELINE KHỞI TẠO ĐỘI HÌNH ===
 
-YÊU CẦU 2: Tạo NGƯỜI DẪN NHẬP (GUIDE). Phải là cựu binh Việt Nam sống sót qua ít nhất 3 thế giới. Tên người Việt, có nghề nghiệp và tính cách thực dụng.
+BƯỚC 1: RANDOMIZE SỐ LƯỢNG VÀ THUỘC TÍNH TÂN BINH (NEWBIES)
+- Randomize số lượng tân binh cùng nhập cảnh dựa theo thế giới phim và độ khó chiến dịch (thường từ 3 đến 10 người; trong thế giới đại thảm họa hoặc Hell Mode có thể từ 6 đến 15 người).
+- BẮT BUỘC RANDOMIZE TÀI NĂNG TÂN BINH:
+  + Nhiều tân binh hoàn toàn là dân thường KHÔNG CÓ TÀI NĂNG ĐẶC BIỆT (ghi "Không có năng khiếu đặc biệt").
+  + Một số tân binh có tài năng đời thường (sơ cứu, sửa xe, lập trình, phản xạ nhanh, tập bắn cung...).
+  + CHẾ ĐỘ HIỆN TẠI IS_HELL_MODE = ${!!isHellMode}: ${isHellMode ? 'BẮT BUỘC TĂNG XÁC SUẤT xuất hiện tân binh có tài năng cao cấp, bối cảnh đặc biệt, thậm chí NGƯỜI BIẾN ĐỔI GEN (Genetic-modified human), sát thủ, lính đánh thuê hoặc vật thí nghiệm sinh học trốn thoát!' : 'Tỉ lệ dân thường chiếm đa số.'}
+- QUY TẮC BẢO MẬT BẮT BUỘC DÀNH CHO TÂN BINH:
+  + Mỗi tân binh BẮT BUỘC có trường "appearance" (Mô tả diện mạo / trang phục bên ngoài như "Thanh niên đeo kính gọng đen run rẩy", "Người phụ nữ mặc váy công sở", "Gã đàn ông béo bụng").
+  + Tên thật (name), Nghề nghiệp (occupation), Bối cảnh (background) và Tài năng (talent) vẫn được AI khởi tạo ngầm để hệ thống theo dõi, nhưng CHƯA ĐƯỢC BỘC LỘ cho nhân vật chính biết khi mới tỉnh dậy.
 
-YÊU CẦU 3: Phân tích "Tài năng", "Nghề nghiệp" và "Bối cảnh" để trích xuất:
-- mentalState: Trạng thái tinh thần & ý thức (ví dụ: { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường." } hoặc "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn").
-- bodyState: Trạng thái thể chất & cảm giác cơ thể (ví dụ: { "label": "Khỏe mạnh", "description": "Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương." } hoặc "Đau nhức", "Mệt mỏi", "Trầy xước nhẹ", "Bầm tím").
-- extractedStatuses: CHỈ chứa các hiệu ứng đặc biệt / buff / debuff / hệ thống (ví dụ: { "label": "Vòng bảo hộ tân binh", "description": "Miễn nhiễm mọi sát thương vật lý trong 5 phút đầu nhập cảnh.", "severity": "positive" }). KHÔNG đưa trạng thái tinh thần hay thể lực vào đây.
-- Thể lực (Fatigue) là giới hạn sức chịu đựng. Hãy định mức Fatigue Max trong khoảng 50-150 tùy thể trạng thực tế (vd: Vận động viên 150, nhân viên văn phòng yếu 50, người thường 100).
-- 6 Tố chất cơ bản (Intelligence, Mental Force, Neural Reflex, Muscle Strength, Cell Vitality, Immunity) định mức trong khoảng 15-35.
+BƯỚC 2: TÍNH TOÁN NĂNG LỰC ĐỘI & CHỌN THẾ GIỚI PHIM (BAO GỒM CẢ NGƯỜI DẪN NHẬP - GUIDER)
+- Đội hình tính gồm: Nhân vật chính + Toàn bộ Tân binh + NGƯỜI DẪN NHẬP (Lưu ý: Người Dẫn Nhập hiện tại cực kỳ mạnh, là cựu binh đã sống sót qua ít nhất 3 thế giới).
+- Tổng hợp kỹ năng, nghề nghiệp và hỏa lực của cả đội (kể cả sức mạnh gánh đội của Người Dẫn Nhập) để lựa chọn THẾ GIỚI PHIM phù hợp (ví dụ: Resident Evil, Alien, Silent Hill, Predator, Jurassic Park, The Thing, Deep Blue Sea, Starship Troopers...).
 
-YÊU CẦU 4: Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng.
-- Phần thưởng Chủ Thần (reward): BẮT BUỘC tuân thủ đúng định dạng phần thưởng của Canon Hợp Nhất v6.11: Điểm thưởng và Chi tiết phụ tuyến cấp F -> D -> C -> B -> A.
-  Ví dụ hợp lệ: "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D", "500 điểm thưởng + 1 Chi tiết phụ tuyến cấp F", "2000 điểm thưởng + 1 Chi tiết phụ tuyến cấp C", hoặc "1000 điểm thưởng".
-  TUYỆT ĐỐI CẤM: Không dùng các từ "Thẻ biến số", "Bia biến số", "Thẻ kịch tình", "Vé quay thưởng", "Điểm tích lũy".
+BƯỚC 3: SÀO LỌC / ĐÀO THẢI THÀNH VIÊN (CUT OUT MEMBERS)
+- Ngay khi nhập cảnh hoặc dịch chuyển, Chủ Thần hoặc môi trường khắc nghiệt có thể lập tức loại bỏ / phân tách một vài thành viên không đủ khả năng thích nghi (ví dụ: 1-2 tân binh hoảng loạn tháo chạy ra khỏi bán kính 100m của Chủ Thần bị nổ tung đầu, hoặc ngất xỉu không chịu nổi áp lực không gian).
+- Ghi nhận chi tiết quy trình này vào trường squadPipelineLog và openingFacts.
 
-YÊU CẦU 5: Tóm tắt 3-4 gạch đầu dòng sự kiện lúc tỉnh dậy (openingFacts).
-LƯU Ý QUAN TRỌNG: TUYỆT ĐỐI KHÔNG ĐƯỢC chứa các từ "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game" trong bất kỳ trường dữ liệu nào.
+=== QUY TẮC VỀ BẢO MẬT DANH TÍNH TẤT CẢ NGƯỜI LẠ (GUIDER VÀ TÂN BINH) ===
+- TUYỆT ĐỐI KHÔNG DÙNG NÊU TÊN "Người Dẫn Đường" HAY "Cựu binh bí ẩn".
+- BẮT BUỘC miêu tả Người Dẫn Nhập và các Tân binh bằng diện mạo/độ tuổi/xưng hô đời thường của những NGƯỜI LẠ MẶT ngẫu nhiên mà nhân vật chính nhìn thấy khi mới tỉnh dậy.
+- Trong trường scenario.guideName: Đặt tên theo xưng hô diện mạo đó (ví dụ: "Người đàn ông trung niên", "Phụ nữ trung niên tóc ngắn").
+- Trong trường scenario.guideDesc: Mô tả chi tiết trang phục, khí chất lạnh lùng, vết sẹo và khẩu súng trên tay.
+- TUYỆT ĐỐI KHÔNG TIẾT LỘ TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HOẶC TÀI NĂNG CỦA CÁC TÂN BINH VÀ NGƯỜI DẪN NHẬP TRONG DẪN TRUYỆN MỞ ĐẦU. Nhân vật chính và các tân binh khi mới tỉnh dậy KHÔNG HỂ BIẾT GÌ VỀ NHAU trừ khi mở lời hỏi hoặc được tự giới thiệu trong hội thoại về sau.
+
+=== YÊU CẦU THÔNG SỐ VÀ NHIỆM VỤ ===
+- Phân tích Nhân vật chính để trích xuất mentalState, bodyState, extractedStatuses, Thể lực fatigue (50-150) và 6 chỉ số (15-35).
+- Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng. Phần thưởng (reward) tuân thủ Canon v6.11: "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D". Cấm các từ meta "Thẻ biến số", "Bia biến số".
+- 3-4 gạch đầu dòng openingFacts phản ánh khoảnh khắc nhân vật chính cùng nhóm tân binh tỉnh dậy under sự giám sát của gã người lạ tay lăm lăm khẩu súng.
+- LƯU Ý QUAN TRỌNG: TUYỆT ĐỐI KHÔNG ĐƯỢC chứa các từ meta "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game" trong bất kỳ trường dữ liệu nào.
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
 {
+  "newbies": [
+    {
+      "appearance": "Mô tả diện mạo / trang phục bên ngoài đời thường (vd: Thanh niên đeo kính gọng đen run rẩy)",
+      "name": "Tên thật ngầm",
+      "age": 28,
+      "occupation": "Nghề nghiệp ngầm",
+      "background": "Mô tả ngắn bối cảnh ngầm",
+      "talent": "Không có năng khiếu đặc biệt OR Mô tả tài năng/gen biến đổi ngầm",
+      "status": "active",
+      "isNameKnown": false,
+      "isDetailsKnown": false
+    }
+  ],
+  "squadPipelineLog": {
+    "totalSummoned": 6,
+    "guiderProfile": "Người đàn ông trung niên tay lăm lăm khẩu Desert Eagle",
+    "cutOutReason": "1 tân binh hoảng loạn tháo chạy khỏi bán kính an toàn bị Chủ Thần xóa sổ",
+    "activeCount": 5
+  },
   "scenario": {
     "worldId": "id-phim",
     "worldName": "Tên phim",
     "location": "Địa điểm cụ thể",
     "time": "Ngày 1 - 17:30",
-    "worldRole": "Vỏ bọc thân phận hợp thức hóa (vd: Nhân viên an ninh Umbrella)",
-    "context": "Mô tả bối cảnh ban đầu",
+    "worldRole": "Vỏ bọc thân phận hợp thức hóa",
+    "context": "Mô tả bối cảnh ban đầu và lý do Chủ Thần chọn thế giới này tương thích với tổ hợp năng lực của toàn đội (gồm cả guider)",
     "endScene": "Cảnh kết thúc của lượt dẫn",
-    "guideId": "id-guide",
-    "guideName": "Tên Guide",
-    "guideDesc": "Mô tả Guide"
+    "guideId": "guide-01",
+    "guideName": "Người đàn ông trung niên",
+    "guideDesc": "Người đàn ông trung niên mang vết sẹo dài trên má, ánh mắt lạnh như băng, tay lăm lăm khẩu súng ngắn."
   },
   "openingFacts": [
-    "Nhân vật tỉnh dậy trên sàn kim loại lạnh ngắt...",
-    "Guide cựu binh đang cảnh giác quan sát xung quanh...",
-    "Thông báo cơ giới của Chủ Thần vang lên trong tâm trí..."
+    "Nhân vật chính cùng các tân binh khác tỉnh dậy trên sàn kim loại lạnh ngắt...",
+    "Một người đàn ông trung niên lạ mặt lạnh lùng giám sát cả nhóm với khẩu súng trên tay...",
+    "Thông báo cơ giới của Chủ Thần vang lên trong tâm trí toàn đội..."
   ],
   "mission": {
     "title": "Tên nhiệm vụ",
@@ -564,7 +631,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
   }
 }
 
-THÔNG TIN NHÂN VẬT:
+THÔNG TIN NHÂN VẬT CHÍNH:
 Tên: ${character.name}, Tuổi: ${character.age}, Nghề nghiệp: ${character.occupation}
 Bối cảnh: ${character.background}
 Tài năng: ${character.humanTalents || 'Người bình thường'}
@@ -601,31 +668,46 @@ Vật phẩm mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}
       fatigue: 100,
     };
 
+    // Ensure guideName is a natural stranger description and not a generic title or proper name
+    if (scenario) {
+      const nameLower = (scenario.guideName || '').toLowerCase();
+      if (!scenario.guideName || nameLower.includes('trương kiệt') || nameLower.includes('dẫn đường') || nameLower.includes('cựu binh bí ẩn') || nameLower === 'guide') {
+        scenario.guideName = 'Người đàn ông trung niên';
+      }
+    }
+
     // Standardize time label using in-world entry time (e.g., Ngày 1 - 17:30)
     const initialTimeLabel = calculateGameTime(scenario.time || 'Ngày 1 - 17:30', 1);
 
     // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation)
     const narrativePrompt = `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement v1.4.
-Hãy viết chương mở đầu đầy lôi cuốn, căng thẳng và đậm chất điện ảnh về khoảnh khắc nhân vật tỉnh dậy trong Không Gian Chủ Thần.
+Hãy viết chương mở đầu đầy lôi cuốn, căng thẳng và đậm chất điện ảnh về khoảnh khắc nhân vật tỉnh dậy trong Không Gian Chủ Thần cùng nhóm tân binh.
 
 DỮ LIỆU BỐI CẢNH & KHỞI TẠO TỪ MÔ PHỎNG:
 - Nhân vật chính: ${character.name}, ${character.age} tuổi, nghề nghiệp: ${character.occupation}.
-- Vỏ bọc thân phận do Chủ Thần cấp phát trong thế giới này: ${scenario.worldRole || 'Nhân viên an ninh Umbrella'} (Nhờ vỏ bọc này, các NPC bản địa nhìn nhận nhân vật là một cá nhân hợp lệ thuộc bối cảnh, mang thẻ/đồng phục phù hợp chứ không phải người lạ bất thường).
+- Nhóm Tân binh cùng tỉnh dậy (NHÂN VẬT CHÍNH CHỈ NHÌN THẤY DIỆN MẠO BÊN NGOÀI): ${(genesisData.newbies || []).map((n: any) => `${n.appearance || 'Một người lạ ngơ ngác'}`).join('; ') || 'các tân binh ngơ ngác khác'}.
+- Vỏ bọc thân phận do Chủ Thần cấp phát trong thế giới này: ${scenario.worldRole || 'Nhân viên an ninh Umbrella'}.
 - Thế giới phim: ${scenario.worldName} tại địa điểm: ${scenario.location}.
+- Bối cảnh & Độ tương thích tổ hợp đội: ${scenario.context || 'Được Chủ Thần tuyển chọn phù hợp với tay nghề và bối cảnh tổng thể của cả nhóm'}.
 - Thời gian in-world: ${initialTimeLabel}.
-- Người dẫn đường (Guide): ${scenario.guideName} (${scenario.guideDesc}).
+- Người dẫn nhập (mô tả diện mạo người lạ): ${scenario.guideName || 'Người đàn ông trung niên'} (${scenario.guideDesc || 'mang vết sẹo dài trên má, ánh mắt lạnh như băng'}).
 - Vật phẩm nhân vật đang mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}.
 - Nhiệm vụ Chủ Thần: ${mission.title} - ${mission.goal} (Thưởng: ${mission.reward}).
 - Các tình tiết cốt lõi: ${(genesisData.openingFacts || []).join('; ')}.
 - Văn phong mong muốn: ${writingStyle || 'creative_free'}.
 
 QUY TẮC BẮT BUỘC:
-1. Viết văn xuôi tiểu thuyết tiếng Việt sắc sảo, dồn dập, miêu tả cảm giác thể xác khi tỉnh dậy (sàn sắt lạnh, mùi không khí, ánh sáng chập chờn).
-2. THÂN PHẬN HỢP THỨC HÓA: Thể hiện việc nhân vật mang theo vỏ bọc thân phận hợp lệ trong thế giới phim (${scenario.worldRole || 'Nhân viên an ninh'}) để NPC bản địa không nghi ngờ hoặc xem là người ngoài hành tinh.
-3. THÔNG BÁO CHỦ THẦN: Có một thông báo máy móc, lạnh lùng, cơ giới đặt trong dấu ngoặc vuông [...] (ví dụ: [Nhiệm vụ chính: ${mission.goal}. Thưởng: ${mission.reward}. Rời khỏi cự ly quy định: Xóa sổ]).
-4. TUYỆT ĐỐI KHÔNG ĐƯỢC dùng các từ meta kỹ thuật: "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game", "Hệ thống UI". Không phá vỡ bức tường thứ 4.
-5. Kết thúc bằng một khoảnh khắc nghẹt thở, căng thẳng mở ra tình huống nguy hiểm đầu tiên, chuẩn bị cho hành động tiếp theo của nhân vật.
-6. Chỉ trả về trực tiếp đoạn văn xuôi tiểu thuyết (không bọc JSON, không lời dẫn ngoài).`;
+1. Viết văn xuôi tiểu thuyết tiếng Việt sắc sảo, dồn dập, miêu tả cảm giác thể xác khi tỉnh dậy và không khí bàng hoàng của nhân vật chính CÙNG NHÓM TÂN BINH xung quanh.
+2. NÓI RÕ SỰ CÓ MẶT CỦA NHÓM TÂN BINH QUA DIỆN MẠO BÊN NGOÀI: Thể hiện rõ các tân binh khác (như người phụ nữ mặc váy công sở, cậu thanh niên đeo kính, gã xăm trổ...) cũng đang ngơ ngác tỉnh dậy trên sàn nhà bên cạnh nhân vật chính.
+3. QUY TẮC BẢO MẬT DANH TÍNH VÀ THÔNG TIN TẤT CẢ NGƯỜI LẠ (TÂN BINH & NGƯỜI DẪN NHẬP): 
+   - TUYỆT ĐỐI KHÔNG TIẾT LỘ HOẶC NÊU TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HAY TÀI NĂNG CỦA BẤT KỲ TÂN BINH NÀO HOẶC NGƯỜI DẪN NHẬP KHI MỚI TỈNH DẬY.
+   - BẮT BUỘC DÙNG DANH XƯNG DIỆN MẠO ĐỜI THƯỜNG / TRANG PHỤC BÊN NGOÀI (ví dụ: "cậu thanh niên đeo kính", "người phụ nữ mặc váy công sở", "người đàn ông trung niên tay lăm lăm khẩu súng").
+   - Nhân vật chính CHƯA HỂ BIẾT TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH hay TÀI NĂNG của bất kỳ ai cho đến khi cất lời hỏi hoặc họ tự giới thiệu trong diễn biến sau.
+4. THÂN PHẬN HỢP THỨC HÓA: Thể hiện việc cả nhóm mang theo vỏ bọc thân phận hợp lệ trong thế giới phim (${scenario.worldRole || 'Nhân viên an ninh'}) để NPC bản địa nhìn nhận là người thuộc bối cảnh.
+5. THÔNG BÁO CHỦ THẦN: Có một thông báo máy móc, lạnh lùng, cơ giới đặt trong dấu ngoặc vuông [...].
+6. TUYỆT ĐỐI KHÔNG ĐƯỢC dùng các từ meta kỹ thuật: "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game", "Hệ thống UI". Không phá vỡ bức tường thứ 4.
+7. Kết thúc bằng một khoảnh khắc nghẹt thở, căng thẳng mở ra tình huống nguy hiểm đầu tiên.
+8. Chỉ trả về trực tiếp đoạn văn xuôi tiểu thuyết (không bọc JSON, không lời dẫn ngoài).`;
 
     let initialNarrative = await callAIProvider({
       providerId,
@@ -637,7 +719,7 @@ QUY TẮC BẮT BUỘC:
     });
 
     if (!initialNarrative) {
-      initialNarrative = `Màng nhĩ đau nhức như bị kim chích. ${character.name} từ từ mở mắt, cảm nhận được hơi lạnh buốt giá từ sàn kim loại truyền thẳng qua lớp áo đồng phục an ninh vừa được cấp. Trước mặt là bóng dáng một người đàn ông với vết sẹo dài đang lạnh lùng kiểm tra khẩu súng ngắn trên tay.\n\n[Nhiệm vụ chính: ${mission.goal || 'Sinh tồn trong thế giới nguy hiểm'}. Thưởng: ${mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D'}.]\n\n"Tỉnh rồi à? Tố chất của người mới lần này tệ thật đấy..." Người dẫn đường gằn giọng, ánh mắt liếc về phía cánh cửa sắt đang rung chuyển dữ dội phía xa.`;
+      initialNarrative = `Màng nhĩ đau nhức như bị kim chích. ${character.name} từ từ mở mắt, cảm nhận được hơi lạnh buốt giá từ sàn kim loại truyền thẳng qua lớp áo đồng phục an ninh vừa được cấp. Xung quanh là những tân binh khác cũng đang ngơ ngác tỉnh dậy trong trạng thái bàng hoàng.\n\nTrước mặt họ, một người đàn ông trung niên lạ mặt với vết sẹo dài lăm lăm khẩu súng ngắn trên tay, hoàn toàn giấu kín danh tính.\n\n[Nhiệm vụ chính: ${mission.goal || 'Sinh tồn trong thế giới nguy hiểm'}. Thưởng: ${mission.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D'}.]\n\n"Tỉnh rồi à? Tố chất của đám người mới lần này tệ thật đấy..." Người đàn ông trung niên gằn giọng, ánh mắt liếc về phía cánh cửa sắt đang rung chuyển dữ dội phía xa.`;
     }
 
     const parsedItems = character.basicItems
@@ -654,6 +736,10 @@ QUY TẮC BẮT BUỘC:
       status: 'active',
       isHellMode: !!isHellMode,
       eventSeq: 1,
+      scenario: {
+        ...scenario,
+        newbies: genesisData.newbies || [],
+      },
       sidebar: {
         eventSeq: 1,
         sceneContext: {
