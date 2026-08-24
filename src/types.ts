@@ -1,7 +1,7 @@
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
-export type ProviderId = 'openai' | 'google' | 'xai';
+export type ProviderId = 'openrouter' | 'google' | 'agnes-ai';
 export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
 
 export interface CharacterSetupFormValue {

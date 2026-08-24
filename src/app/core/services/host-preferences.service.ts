@@ -43,10 +43,10 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'openai-default',
-        label: 'OpenAI GPT',
-        providerId: 'openai',
-        modelId: 'gpt-4o-mini',
+        profileId: 'openrouter-default',
+        label: 'OpenRouter (Free)',
+        providerId: 'openrouter',
+        modelId: 'google/gemini-2.5-flash:free',
         latencyMode: 'balanced',
         intelligenceMode: 'auto',
         credentialState: 'missing',
@@ -54,10 +54,10 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'xai-default',
-        label: 'xAI Grok',
-        providerId: 'xai',
-        modelId: 'grok-2',
+        profileId: 'agnes-ai-default',
+        label: 'Agnes AI',
+        providerId: 'agnes-ai',
+        modelId: 'agnes-1',
         latencyMode: 'balanced',
         intelligenceMode: 'auto',
         credentialState: 'missing',
@@ -74,10 +74,19 @@ export class HostPreferencesService {
           const migrated = parsed.map((p) => {
             if (p.providerId === 'google') {
               p.label = 'Google Gemini';
-            } else if (p.providerId === 'openai') {
-              p.label = 'OpenAI GPT';
-            } else if (p.providerId === 'xai') {
-              p.label = 'xAI Grok';
+            } else if (p.providerId === 'openai' || p.providerId === 'openrouter') {
+              p.providerId = 'openrouter';
+              p.profileId = p.profileId === 'openai-default' ? 'openrouter-default' : p.profileId;
+              p.label = 'OpenRouter (Free)';
+              if (!p.modelId || !p.modelId.includes(':free')) {
+                p.modelId = 'google/gemini-2.5-flash:free';
+              }
+            } else if (p.providerId === 'agnes-ai' || p.providerId === 'xai') {
+              p.providerId = 'agnes-ai';
+              p.label = 'Agnes AI';
+              if (p.modelId === 'grok-2' || p.modelId === 'grok-2-mini') {
+                p.modelId = 'agnes-1';
+              }
             }
             return p;
           });

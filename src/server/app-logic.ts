@@ -144,19 +144,21 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
 
         const data = (await response.json()) as any;
         return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      } else if (providerId === 'openai') {
-        const targetModel = activeModelId && !activeModelId.includes('5-mini') && !activeModelId.includes('5.4') ? activeModelId : 'gpt-4o-mini';
+      } else if (providerId === 'openrouter' || providerId === 'openai') {
+        const targetModel = activeModelId && activeModelId.trim() ? activeModelId : 'google/gemini-2.5-flash:free';
         const messages: any[] = [];
         if (systemInstruction) {
           messages.push({ role: 'system', content: systemInstruction });
         }
         messages.push({ role: 'user', content: prompt });
 
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${cleanKey}`,
+            'HTTP-Referer': 'https://infinite-terror-studio.app',
+            'X-Title': 'Infinite Terror Studio',
           },
           body: JSON.stringify({
             model: targetModel,
@@ -168,20 +170,20 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
 
         if (!response.ok) {
           const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`OpenAI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+          throw new Error(`OpenRouter lỗi: ${errData?.error?.message || errData?.message || `HTTP ${response.status}`}`);
         }
 
         const data = (await response.json()) as any;
         return data?.choices?.[0]?.message?.content || '';
-      } else if (providerId === 'xai') {
-        const targetModel = activeModelId && !activeModelId.includes('4.') ? activeModelId : 'grok-2';
+      } else if (providerId === 'agnes-ai') {
+        const targetModel = activeModelId && activeModelId.startsWith('agnes-') ? activeModelId : 'agnes-2.5-flash';
         const messages: any[] = [];
         if (systemInstruction) {
           messages.push({ role: 'system', content: systemInstruction });
         }
         messages.push({ role: 'user', content: prompt });
 
-        const response = await fetch('https://api.x.ai/v1/chat/completions', {
+        const response = await fetch('https://apihub.agnes-ai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -196,7 +198,7 @@ async function callAIProvider(options: AICallOptions): Promise<string> {
 
         if (!response.ok) {
           const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`xAI Grok lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+          throw new Error(`Agnes AI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
         }
 
         const data = (await response.json()) as any;
@@ -265,8 +267,8 @@ app.get('/api/settings/providers/catalog', async (_req, res) => {
 app.get('/api/settings/env-keys', (_req, res) => {
   return res.status(200).json({
     google: !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
-    openai: !!(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim()),
-    xai: !!(process.env.XAI_API_KEY && process.env.XAI_API_KEY.trim()),
+    openrouter: !!((process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim()) || (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim())),
+    'agnes-ai': !!(process.env.AGNES_API_KEY && process.env.AGNES_API_KEY.trim()),
   });
 });
 
@@ -490,7 +492,8 @@ app.post('/api/initialize-campaign', async (req, res) => {
     const simulationPrompt = `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
 Hãy khởi tạo thông số và bối cảnh khởi đầu cho chiến dịch.
 
-YÊU CẦU 1: Tạo THẾ GIỚI PHIM (Horror/Action/Thriller nổi tiếng như Resident Evil, Silent Hill, Cube, Saw, Alien, The Mist, Final Destination, v.v.).
+YÊU CẦU 1: Hãy thiết lập THẾ GIỚI PHIM hành động, kinh dị hoặc giật gân nổi tiếng.
+- BẮT BUỘC CHỌN NGẪU NHIÊN VÀ ĐA DẠNG: Để tăng tính hấp dẫn và khả năng chơi lại, hãy lựa chọn ngẫu nhiên một bộ phim trong kho tàng phim hành động/kinh dị/sinh tồn/viễn tưởng.
 - Thời gian in-world (scenario.time): Phải là mốc thời gian thực tế trong thế giới phim đó (vd: "Ngày 1 - 17:30" nếu là buổi chiều tối lúc đoàn tàu khởi hành vào The Hive, hoặc "Ngày 1 - 08:30" nếu là sáng sớm, "Ngày 1 - 22:15" nếu là đêm khuya).
 - Vỏ bọc thân phận (scenario.worldRole): Khi bước vào thế giới phim, Chủ Thần cấp cho nhân vật một vỏ bọc thân phận hợp thức hóa trong thế giới đó để NPC bản địa (lính đặc nhiệm, đồng nghiệp, cảnh sát, người dân...) nhìn nhận nhân vật là một cá nhân hợp lệ trong bối cảnh thay vì kẻ lạ mặt bất thường (ví dụ trong Resident Evil: "Nhân viên an ninh Umbrella phụ trách khoang kỹ thuật", trong Alien: "Chuyên viên bảo trì tàu vận tải", trong Silent Hill: "Tài xế du lịch bị kẹt xe", v.v.).
 

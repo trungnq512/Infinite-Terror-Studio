@@ -28,8 +28,11 @@ class ProviderApiError extends Error {
 const providerRouteAliases: Record<string, ProviderId> = {
   gemini: 'google',
   google: 'google',
-  openai: 'openai',
-  xai: 'xai',
+  openrouter: 'openrouter',
+  'open-router': 'openrouter',
+  openai: 'openrouter',
+  'agnes-ai': 'agnes-ai',
+  agnes: 'agnes-ai',
 };
 
 function normalizeProviderId(providerId: string | undefined | null): ProviderId | null {
@@ -44,10 +47,10 @@ function getProviderApiKey(providerId: ProviderId): string | undefined {
   switch (providerId) {
     case 'google':
       return process.env.GEMINI_API_KEY?.trim();
-    case 'openai':
-      return process.env.OPENAI_API_KEY?.trim();
-    case 'xai':
-      return process.env.XAI_API_KEY?.trim();
+    case 'openrouter':
+      return process.env.OPENROUTER_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
+    case 'agnes-ai':
+      return process.env.AGNES_API_KEY?.trim();
   }
 }
 
@@ -55,10 +58,10 @@ function getProviderDisplayName(providerId: ProviderId): string {
   switch (providerId) {
     case 'google':
       return 'Google Gemini';
-    case 'openai':
-      return 'OpenAI';
-    case 'xai':
-      return 'xAI';
+    case 'openrouter':
+      return 'OpenRouter';
+    case 'agnes-ai':
+      return 'Agnes AI';
   }
 }
 
@@ -126,16 +129,10 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
         normalizedModelId.startsWith('text-') ||
         normalizedModelId.startsWith('chat-')
       );
-    case 'openai':
-      return (
-        normalizedModelId.startsWith('gpt-') ||
-        normalizedModelId.startsWith('o1') ||
-        normalizedModelId.startsWith('o3') ||
-        normalizedModelId.startsWith('o4') ||
-        normalizedModelId.startsWith('chatgpt-')
-      );
-    case 'xai':
-      return normalizedModelId.startsWith('grok-');
+    case 'openrouter':
+      return true;
+    case 'agnes-ai':
+      return normalizedModelId.startsWith('agnes-') || normalizedModelId.startsWith('agnes_');
   }
 }
 
@@ -173,43 +170,75 @@ function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: s
   }, []);
 }
 
-function normalizeOpenAiModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
+interface OpenRouterRawModel {
+  id?: string;
+  name?: string;
+  pricing?: {
+    prompt?: string | number;
+    completion?: string | number;
+  };
+}
+
+function isOpenRouterFreeModel(model: OpenRouterRawModel): boolean {
+  const id = (model.id || '').toLowerCase();
+  const name = (model.name || '').toLowerCase();
+
+  if (id.includes(':free') || name.includes(':free') || id.endsWith(':free')) {
+    return true;
+  }
+
+  if (model.pricing) {
+    const promptCost = typeof model.pricing.prompt === 'string' ? parseFloat(model.pricing.prompt) : Number(model.pricing.prompt ?? 0);
+    const completionCost = typeof model.pricing.completion === 'string' ? parseFloat(model.pricing.completion) : Number(model.pricing.completion ?? 0);
+    if (!isNaN(promptCost) && !isNaN(completionCost) && promptCost === 0 && completionCost === 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function normalizeOpenRouterModels(rawModels: OpenRouterRawModel[]): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
     const normalizedId = (model.id || model.name || '').trim();
-    if (!normalizedId || !isTextGenerationCandidate('openai', normalizedId)) {
+    if (!normalizedId || !isTextGenerationCandidate('openrouter', normalizedId)) {
+      return descriptors;
+    }
+
+    if (!isOpenRouterFreeModel(model)) {
       return descriptors;
     }
 
     descriptors.push({
       id: normalizedId,
       modelId: normalizedId,
-      providerId: 'openai',
-      providerName: getProviderDisplayName('openai'),
-      label: normalizedId,
-      name: normalizedId,
-      displayName: normalizedId,
+      providerId: 'openrouter',
+      providerName: getProviderDisplayName('openrouter'),
+      label: model.name || normalizedId,
+      name: model.name || normalizedId,
+      displayName: model.name || normalizedId,
       supportsTextGeneration: true,
       supportsStructuredOutput: true,
       supportsSystemInstructions: true,
       supportsStreaming: true,
-      source: 'openai-models',
+      source: 'openrouter-models',
     });
     return descriptors;
   }, []);
 }
 
-function normalizeXaiModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
+function normalizeAgnesModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
     const normalizedId = (model.id || model.name || '').trim();
-    if (!normalizedId || !isTextGenerationCandidate('xai', normalizedId)) {
+    if (!normalizedId || !isTextGenerationCandidate('agnes-ai', normalizedId)) {
       return descriptors;
     }
 
     descriptors.push({
       id: normalizedId,
       modelId: normalizedId,
-      providerId: 'xai',
-      providerName: getProviderDisplayName('xai'),
+      providerId: 'agnes-ai',
+      providerName: getProviderDisplayName('agnes-ai'),
       label: normalizedId,
       name: normalizedId,
       displayName: normalizedId,
@@ -217,7 +246,7 @@ function normalizeXaiModels(rawModels: Array<{ id?: string; name?: string }>): M
       supportsStructuredOutput: true,
       supportsSystemInstructions: true,
       supportsStreaming: true,
-      source: 'xai-models',
+      source: 'agnes-ai-models',
     });
     return descriptors;
   }, []);
@@ -272,34 +301,34 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
     };
   }
 
-  if (providerId === 'openai') {
-    const response = await fetch('https://api.openai.com/v1/models', {
+  if (providerId === 'openrouter') {
+    const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
         Authorization: 'Bearer ' + apiKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
     if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `OpenAI API rejected the request (HTTP ${response.status}).`);
+      throw new ProviderApiError(response.status, parsed.error?.message || `OpenRouter API rejected the request (HTTP ${response.status}).`);
     }
 
     return {
-      models: normalizeOpenAiModels(parsed.data || []),
+      models: normalizeOpenRouterModels(parsed.data || []),
     };
   }
 
-  const response = await fetch('https://api.x.ai/v1/models', {
+  const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
     headers: {
       Authorization: 'Bearer ' + apiKey,
     },
   });
   const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
   if (!response.ok) {
-    throw new ProviderApiError(response.status, parsed.error?.message || `xAI API rejected the request (HTTP ${response.status}).`);
+    throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
   }
 
   return {
-    models: normalizeXaiModels(parsed.data || []),
+    models: normalizeAgnesModels(parsed.data || []),
   };
 }
 
@@ -348,42 +377,42 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
     };
   }
 
-  if (providerId === 'openai') {
-    const response = await fetch('https://api.openai.com/v1/models', {
+  if (providerId === 'openrouter') {
+    const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
         Authorization: 'Bearer ' + apiKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
     if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `OpenAI API rejected the request (HTTP ${response.status}).`);
+      throw new ProviderApiError(response.status, parsed.error?.message || `OpenRouter API rejected the request (HTTP ${response.status}).`);
     }
 
     return {
-      models: normalizeOpenAiModels(parsed.data || []),
+      models: normalizeOpenRouterModels(parsed.data || []),
     };
   }
 
-  const response = await fetch('https://api.x.ai/v1/models', {
+  const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
     headers: {
       Authorization: 'Bearer ' + apiKey,
     },
   });
   const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
   if (!response.ok) {
-    throw new ProviderApiError(response.status, parsed.error?.message || `xAI API rejected the request (HTTP ${response.status}).`);
+    throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
   }
 
   return {
-    models: normalizeXaiModels(parsed.data || []),
+    models: normalizeAgnesModels(parsed.data || []),
   };
 }
 
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
   const providers = await Promise.all([
     getProviderCatalogEntry('google'),
-    getProviderCatalogEntry('openai'),
-    getProviderCatalogEntry('xai'),
+    getProviderCatalogEntry('openrouter'),
+    getProviderCatalogEntry('agnes-ai'),
   ]);
 
   return {

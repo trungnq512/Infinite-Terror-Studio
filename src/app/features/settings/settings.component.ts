@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
@@ -23,12 +23,26 @@ export class SettingsComponent implements OnInit {
   readonly popupMessage = signal<string | null>(null);
   readonly isTesting = signal(false);
   readonly availableModels = signal<string[]>([]);
+  readonly modelSearchQuery = signal<string>('');
+  readonly filteredModels = computed(() => {
+    const query = this.modelSearchQuery().trim().toLowerCase();
+    const list = this.availableModels();
+    const currentModel = this.selectedProfile()?.modelId;
+
+    if (!query) return list;
+
+    const filtered = list.filter((m) => m.toLowerCase().includes(query));
+    if (currentModel && !filtered.includes(currentModel) && currentModel.toLowerCase().includes(query)) {
+      return [currentModel, ...filtered];
+    }
+    return filtered;
+  });
   readonly isLoadingModels = signal(false);
   readonly modelLoadError = signal<string | null>(null);
   readonly envKeys = signal<Record<ProviderId, boolean>>({
     google: false,
-    openai: false,
-    xai: false,
+    openrouter: false,
+    'agnes-ai': false,
   });
 
   inputApiKey = '';
@@ -43,8 +57,14 @@ export class SettingsComponent implements OnInit {
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-    openai: ['gpt-4o-mini', 'gpt-4o', 'o1-mini'],
-    xai: ['grok-2', 'grok-2-mini'],
+    openrouter: [
+      'google/gemini-2.5-flash:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'deepseek/deepseek-r1:free',
+      'qwen/qwen-2.5-coder-32b-instruct:free',
+      'mistralai/mistral-7b-instruct:free',
+    ],
+    'agnes-ai': ['agnes-1', 'agnes-pro'],
   };
 
   async ngOnInit() {
@@ -91,6 +111,7 @@ export class SettingsComponent implements OnInit {
     this.selectedProfileId.set(nextProfile?.profileId ?? null);
     this.selectedProfile.set(nextProfile);
     this.inputApiKey = '';
+    this.modelSearchQuery.set('');
     this.statusMessage.set(null);
     this.modelLoadError.set(null);
     void this.loadAvailableModels(nextProfile);
@@ -292,16 +313,10 @@ export class SettingsComponent implements OnInit {
           lower.startsWith('text-') ||
           lower.startsWith('chat-')
         );
-      case 'openai':
-        return (
-          lower.startsWith('gpt-') ||
-          lower.startsWith('o1') ||
-          lower.startsWith('o3') ||
-          lower.startsWith('o4') ||
-          lower.startsWith('chatgpt-')
-        );
-      case 'xai':
-        return lower.startsWith('grok-');
+      case 'openrouter':
+        return true;
+      case 'agnes-ai':
+        return lower.startsWith('agnes-') || lower.startsWith('agnes_');
     }
   }
 }

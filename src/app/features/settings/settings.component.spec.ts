@@ -9,8 +9,8 @@ import { SettingsComponent } from './settings.component';
 describe('SettingsComponent', () => {
   const profiles = [
     makeProfile('google-default', 'Google Gemini Flash'),
-    makeProfile('openai-default', 'OpenAI GPT-4o-mini', 'openai', 'gpt-4o-mini'),
-    makeProfile('xai-default', 'xAI Grok-2', 'xai', 'grok-2'),
+    makeProfile('openrouter-default', 'OpenRouter (Free)', 'openrouter', 'google/gemini-2.5-flash:free'),
+    makeProfile('agnes-ai-default', 'Agnes AI 2.5', 'agnes-ai', 'agnes-2.5-flash'),
   ];
   let mockPrefs: any;
   let mockApi: any;
@@ -46,6 +46,7 @@ describe('SettingsComponent', () => {
     mockApi = {
       testConnection: vi.fn().mockResolvedValue({ success: true }),
       fetchAvailableModels: vi.fn().mockResolvedValue(['gemini-2.5-flash', 'gemini-2.5-pro']),
+      fetchEnvKeys: vi.fn().mockResolvedValue({ google: false, openrouter: false, 'agnes-ai': false }),
     };
 
     await TestBed.configureTestingModule({
@@ -63,8 +64,8 @@ describe('SettingsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Google Gemini Flash');
-    expect(fixture.nativeElement.textContent).toContain('OpenAI GPT-4o-mini');
-    expect(fixture.nativeElement.textContent).toContain('xAI Grok-2');
+    expect(fixture.nativeElement.textContent).toContain('OpenRouter');
+    expect(fixture.nativeElement.textContent).toContain('Agnes AI 2.5');
   });
 
   it('does not select a profile by default on page load', () => {
@@ -95,19 +96,19 @@ describe('SettingsComponent', () => {
   it('refreshes the model list for the newly selected profile', async () => {
     mockApi.fetchAvailableModels
       .mockResolvedValueOnce(['gemini-2.5-flash', 'gemini-2.5-pro'])
-      .mockResolvedValueOnce(['gpt-4o-mini', 'gpt-4o']);
+      .mockResolvedValueOnce(['google/gemini-2.5-flash:free', 'meta-llama/llama-3.3-70b-instruct:free']);
 
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.selectProfile('google-default');
     await Promise.resolve();
-    fixture.componentInstance.selectProfile('openai-default');
+    fixture.componentInstance.selectProfile('openrouter-default');
     await Promise.resolve();
 
     expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(1, expect.objectContaining({ profileId: 'google-default' }));
-    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(2, expect.objectContaining({ profileId: 'openai-default', providerId: 'openai' }));
-    expect(fixture.componentInstance.availableModels()).toEqual(['gpt-4o-mini', 'gpt-4o']);
+    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(2, expect.objectContaining({ profileId: 'openrouter-default', providerId: 'openrouter' }));
+    expect(fixture.componentInstance.availableModels()).toEqual(['google/gemini-2.5-flash:free', 'meta-llama/llama-3.3-70b-instruct:free']);
   });
 
   it('saveCurrentProfile() calls prefs.saveProfile', () => {
@@ -132,6 +133,21 @@ describe('SettingsComponent', () => {
     await fixture.componentInstance.testConnection();
 
     expect(api.testConnection).toHaveBeenCalled();
+  });
+
+  it('filters available models based on search query', async () => {
+    mockApi.fetchAvailableModels.mockResolvedValueOnce(['google/gemini-2.5-flash:free', 'meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free']);
+
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectProfile('openrouter-default');
+    await Promise.resolve();
+
+    expect(fixture.componentInstance.filteredModels()).toEqual(['google/gemini-2.5-flash:free', 'meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free']);
+
+    fixture.componentInstance.modelSearchQuery.set('llama');
+    expect(fixture.componentInstance.filteredModels()).toEqual(['meta-llama/llama-3.3-70b-instruct:free']);
   });
 
   it('Status message is shown when set', () => {
