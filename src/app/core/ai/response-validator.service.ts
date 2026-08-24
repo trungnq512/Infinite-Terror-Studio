@@ -3,6 +3,7 @@ import { CampaignSnapshot, NarrativeEntry, MissionCard } from '../../../types';
 import { StatePatch, TurnExecutionResponse } from '../models/story-context.models';
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import { StoryParserUtil } from '../utils/story-parser.util';
+import { NarrativeSanitizerUtil } from '../utils/narrative-sanitizer.util';
 
 export interface ValidationResult {
   valid: boolean;
@@ -149,7 +150,7 @@ export class ResponseValidatorService {
     } else {
       return { valid: false, error: 'Thiếu trường diễn biến câu chuyện (narrative) trong phản hồi.', repaired };
     }
-    narrative = this.sanitizeForbiddenTerms(narrative);
+    narrative = NarrativeSanitizerUtil.sanitizeProse(this.sanitizeForbiddenTerms(narrative));
 
     // 2. Validate & Normalize StatePatch / Delta
     const rawPatch = parsed.statePatch || parsed.sidebarDelta || {};

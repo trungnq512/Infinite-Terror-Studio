@@ -137,7 +137,7 @@ ${newbiesSummary || 'Không có tân binh khác.'}
 NHẮC LẠI NGUYÊN TẮC QUAN TRỌNG:
 1. PRIVACY & ANONYMITY: Nhân vật chính tuyệt đối KHÔNG BIẾT tên thật hay nghề nghiệp của bất cứ ai (kể cả Người dẫn nhập và các Tân binh) khi mới mở mắt ra. Chỉ miêu tả họ qua diện mạo/trang phục bên ngoài (ví dụ: "thanh niên đeo kính", "người đàn ông trung niên").
 2. FILM NATIVE: Cư dân thế giới phim hoàn toàn không biết gì về hệ thống hay Chủ Thần.
-3. Không hỏi trực tiếp "Bạn muốn làm gì?". Bắt đầu bằng cảnh mở đầy kịch tính.
+3. TUYỆT ĐỐI CẤM đặt câu hỏi ở cuối đoạn văn tự sự (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Bắt đầu và kết thúc bằng cảnh mở hoàn toàn tự nhiên, miêu tả chi tiết cảm giác hoặc tình thế căng thẳng mà TUYỆT ĐỐI KHÔNG CÓ CÂU HỎI hay dấu '?' ở cuối bài.
 4. VÒNG BẢO HỘ TÂN THỦ: BẮT BUỘC miêu tả một màng chắn ánh sáng mờ nhạt (vòng bảo hộ) bao bọc nhóm người mới tỉnh dậy, ngăn cách họ với hiểm nguy của thế giới phim bên ngoài. Vòng bảo hộ này đang có đồng hồ đếm ngược (ví dụ 5 phút hoặc 10 phút) trước khi biến mất.
 5. THÔNG BÁO CHỦ THẦN: BẮT BUỘC chèn lời thông báo lạnh lẽo, vô cảm của Chủ Thần vang lên trong đầu nhân vật chính hoặc hiển thị trên đồng hồ đen, trích dẫn chính xác nội dung nhiệm vụ: "${mission.title} - ${mission.goal} (Thưởng: ${mission.reward})". Đây là ngoại lệ duy nhất được phép dùng từ ngữ hệ thống trong narrative.`
   }
