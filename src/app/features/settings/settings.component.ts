@@ -41,9 +41,9 @@ export class SettingsComponent implements OnInit {
   });
   readonly isLoadingModels = signal(false);
   readonly modelLoadError = signal<string | null>(null);
-  readonly envKeys = signal<Record<ProviderId, boolean>>({
+  readonly envKeys = signal<Record<string, boolean>>({
     google: false,
-    openrouter: false,
+    groq: false,
     'agnes-ai': false,
   });
 
@@ -63,12 +63,11 @@ export class SettingsComponent implements OnInit {
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-    openrouter: [
-      'google/gemini-2.5-flash:free',
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'deepseek/deepseek-r1:free',
-      'qwen/qwen-2.5-coder-32b-instruct:free',
-      'mistralai/mistral-7b-instruct:free',
+    groq: [
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+      'mixtral-8x7b-32768',
+      'gemma2-9b-it',
     ],
     'agnes-ai': ['agnes-1', 'agnes-pro'],
   };
@@ -319,7 +318,7 @@ export class SettingsComponent implements OnInit {
           lower.startsWith('text-') ||
           lower.startsWith('chat-')
         );
-      case 'openrouter':
+      case 'groq':
         return true;
       case 'agnes-ai':
         return lower.startsWith('agnes-') || lower.startsWith('agnes_');

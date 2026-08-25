@@ -1,6 +1,6 @@
-import { CampaignSnapshot } from '../../types';
-import { SidePlotConsolidatorUtil } from '../../app/core/utils/side-plot-consolidator.util';
-import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util';
+import { CampaignSnapshot } from '../../types.js';
+import { SidePlotConsolidatorUtil } from '../../app/core/utils/side-plot-consolidator.util.js';
+import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
 
 export class TurnController {
   public static processTurnDelta(

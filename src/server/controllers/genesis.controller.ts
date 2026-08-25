@@ -1,11 +1,11 @@
-import { GoogleGenAI } from '@google/genai';
-import { CharacterSetupFormValue } from '../../types';
-import { SquadPipelineService } from '../services/squad-pipeline.service';
-import { PromptBuilderService } from '../services/prompt-builder.service';
-import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util';
-import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util';
-import { AIJsonParser } from '../utils/ai-json-parser.util';
-import { StoryParserUtil } from '../../app/core/utils/story-parser.util';
+import { CharacterSetupFormValue } from '../../types.js';
+import { SquadPipelineService } from '../services/squad-pipeline.service.js';
+import { PromptBuilderService } from '../services/prompt-builder.service.js';
+import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
+import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
+import { AIJsonParser } from '../utils/ai-json-parser.util.js';
+import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
+import { callAIProvider } from '../services/ai-provider-runner.service.js';
 
 export class GenesisController {
   public static async initializeCampaign(
@@ -13,22 +13,21 @@ export class GenesisController {
     apiKey: string,
     modelId: string,
     isHellMode: boolean = false,
-    writingStyle: string = 'creative_free'
+    writingStyle: string = 'creative_free',
+    providerId: string = 'google'
   ): Promise<any> {
-    const ai = new GoogleGenAI({ apiKey });
-
     // Step 1: Run Simulation Prompt (Pass 1)
     const simPrompt = PromptBuilderService.buildGenesisSimulationPrompt(character, isHellMode, writingStyle);
-    const simResponse = await ai.models.generateContent({
-      model: modelId,
-      contents: simPrompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
+    const simText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey,
+      prompt: simPrompt,
+      isJsonMode: true,
+      temperature: 0.7,
     });
 
-    const simText = simResponse.text || '{}';
-    const genesisData = AIJsonParser.parse(simText) || {};
+    const genesisData = AIJsonParser.parse(simText || '{}') || {};
 
     // Ensure nested objects always exist to prevent "Cannot read properties of undefined"
     if (!genesisData.scenario) {
@@ -77,17 +76,17 @@ export class GenesisController {
       writingStyle
     );
 
-    const writerResponse = await ai.models.generateContent({
-      model: modelId,
-      contents: writerPrompt,
-      config: {
-        systemInstruction: PromptBuilderService.getWriterSystemInstruction(),
-        responseMimeType: 'application/json',
-      },
+    const writerText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey,
+      systemInstruction: PromptBuilderService.getWriterSystemInstruction(),
+      prompt: writerPrompt,
+      isJsonMode: true,
+      temperature: 0.85,
     });
 
-    const writerText = writerResponse.text || '{}';
-    const writerResult = AIJsonParser.parse(writerText);
+    const writerResult = AIJsonParser.parse(writerText || '{}');
 
     const openingNarrative = NarrativeSanitizerUtil.sanitizeProse(writerResult.narrative || '');
     const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
@@ -111,10 +110,10 @@ export class GenesisController {
       });
     }
 
-    // Parse starting human talents with detailed formatting (title, description, category) using the dedicated parsing function
+    // Parse starting human talents with detailed formatting
     const starterSkills: any[] = [];
     if (character.humanTalents) {
-      const parsedSkills = StoryParserUtil.parseTalentsToSkills(character.humanTalents);
+      const parsedSkills = StoryParserUtil.parseTalentsToSkills(character.humanTalents, genesisData.attributes);
       parsedSkills.forEach((formatted, idx) => {
         starterSkills.push({
           id: `skill-start-${idx}`,
@@ -127,6 +126,17 @@ export class GenesisController {
         });
       });
     }
+
+    // Calculate Max Fatigue based on pipeline utility
+    const calculatedMaxFatigue = StoryParserUtil.calculateMaxFatigue(
+      {
+        cellVitality: genesisData.attributes?.cellVitality || 20,
+        muscleStrength: genesisData.attributes?.muscleStrength || 20,
+        mentalForce: genesisData.attributes?.mentalForce || 20
+      },
+      starterSkills
+    );
+    const initialCurrentFatigue = calculatedMaxFatigue; // Fatigue must be 100% at the beginning (current = max)
 
     const initialCodexEntries = [
       {
@@ -167,17 +177,17 @@ export class GenesisController {
           name: character.name,
           publicIdentity: `${character.age} tuổi, ${character.occupation}`,
           fatigue: {
-            current: genesisData.fatigue?.current || 100,
-            max: genesisData.fatigue?.max || 100,
+            current: initialCurrentFatigue,
+            max: calculatedMaxFatigue,
           },
         },
         attributes: {
-          intelligence: { mode: 'numeric', base: genesisData.attributes?.intelligence || 20, current: genesisData.attributes?.intelligence || 20, modifiers: [] },
-          mentalForce: { mode: 'numeric', base: genesisData.attributes?.mentalForce || 20, current: genesisData.attributes?.mentalForce || 20, modifiers: [] },
-          neuralReflex: { mode: 'numeric', base: genesisData.attributes?.neuralReflex || 20, current: genesisData.attributes?.neuralReflex || 20, modifiers: [] },
-          muscleStrength: { mode: 'numeric', base: genesisData.attributes?.muscleStrength || 20, current: genesisData.attributes?.muscleStrength || 20, modifiers: [] },
+          intelligence: { mode: 'numeric', base: genesisData.attributes?.intelligence || 21, current: genesisData.attributes?.intelligence || 21, modifiers: [] },
+          mentalForce: { mode: 'numeric', base: genesisData.attributes?.mentalForce || 19, current: genesisData.attributes?.mentalForce || 19, modifiers: [] },
+          neuralReflex: { mode: 'numeric', base: genesisData.attributes?.neuralReflex || 22, current: genesisData.attributes?.neuralReflex || 22, modifiers: [] },
+          muscleStrength: { mode: 'numeric', base: genesisData.attributes?.muscleStrength || 18, current: genesisData.attributes?.muscleStrength || 18, modifiers: [] },
           cellVitality: { mode: 'numeric', base: genesisData.attributes?.cellVitality || 20, current: genesisData.attributes?.cellVitality || 20, modifiers: [] },
-          immunity: { mode: 'numeric', base: genesisData.attributes?.immunity || 20, current: genesisData.attributes?.immunity || 20, modifiers: [] },
+          immunity: { mode: 'numeric', base: genesisData.attributes?.immunity || 17, current: genesisData.attributes?.immunity || 17, modifiers: [] },
         },
         assets: {
           rewardPoints: 0,

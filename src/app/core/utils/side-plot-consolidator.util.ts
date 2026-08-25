@@ -1,4 +1,4 @@
-import { SidePlotRankEnum } from '../enums/story.enums';
+import { SidePlotRankEnum } from '../enums/story.enums.js';
 
 export class SidePlotConsolidatorUtil {
   public static consolidate(current: Record<string, number>, change?: Record<string, number>): Record<string, number> {

@@ -1,9 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { CampaignSnapshot, NarrativeEntry, MissionCard } from '../../../types';
 import { StatePatch, TurnExecutionResponse } from '../models/story-context.models';
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import { StoryParserUtil } from '../utils/story-parser.util';
 import { NarrativeSanitizerUtil } from '../utils/narrative-sanitizer.util';
+import { StateCheckEngineService } from '../services/state-check-engine.service';
+import { EntityRegistryService } from '../services/entity-registry.service';
+import { WorldEventBusService } from '../services/world-event-bus.service';
 
 export interface ValidationResult {
   valid: boolean;
@@ -20,6 +23,9 @@ function consolidateSidePlotDetails(current: Record<string, number>, change?: Re
   providedIn: 'root',
 })
 export class ResponseValidatorService {
+  private readonly stateCheckEngine = inject(StateCheckEngineService);
+  private readonly entityRegistry = inject(EntityRegistryService);
+  private readonly eventBus = inject(WorldEventBusService);
   /**
    * Attempts one local JSON repair if raw JSON parse fails.
    */
@@ -303,19 +309,24 @@ export class ResponseValidatorService {
     const prevSidebar = campaign.sidebar || ({} as any);
     const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
 
-    // 1. Fatigue calculation & death condition
+    // 1. Fatigue calculation: 100% capacity baseline + patch change
+    const updatedSidebarFatigue = this.stateCheckEngine.initializeCharacterFatigue(prevSidebar);
+    const baselineFatigue = updatedSidebarFatigue.character?.fatigue || { current: 100, max: 100 };
+
     const nextFatigueCurrent = Math.min(
-      prevFatigue.max,
-      Math.max(0, prevFatigue.current + patch.fatigueChange)
+      baselineFatigue.max,
+      Math.max(0, baselineFatigue.current + patch.fatigueChange)
     );
     let nextStatus = campaign.status || 'active';
     if (nextFatigueCurrent <= 0) {
       nextStatus = 'dead';
     }
 
-    // 2. Process removed items and statuses
+    // 2. Process removed items and salvage broken items into fragments
     const removedStatusLower = (patch.removedStatusNames || []).map((s) => s.toLowerCase());
     const removedItemLower = (patch.removedItems || []).map((s) => s.toLowerCase());
+
+    const salvagedFragments: any[] = [];
 
     let updatedCodexEntries = (campaign.codexEntries || []).filter((entry) => {
       const nameLower = (entry.name || '').toLowerCase();
@@ -323,29 +334,97 @@ export class ResponseValidatorService {
         return !removedStatusLower.some((r) => nameLower === r || nameLower.includes(r));
       }
       if (entry.kind === 'item') {
-        return !removedItemLower.some((r) => nameLower === r || nameLower.includes(r));
+        const isRemoved = removedItemLower.some((r) => nameLower === r || nameLower.includes(r));
+        if (isRemoved) {
+          // Attempt salvage into item fragments
+          const salvage = this.entityRegistry.salvageItem(
+            {
+              itemId: entry.id,
+              name: entry.name,
+              kind: 'item',
+              durability: 0,
+              maxDurability: 100,
+              isBroken: true,
+              canSalvageFragments: true
+            },
+            true // user keeps broken parts
+          );
+          if (salvage.action === 'CONVERTED_TO_FRAGMENTS' && salvage.spawnedFragments?.length) {
+            for (const frag of salvage.spawnedFragments) {
+              salvagedFragments.push({
+                id: frag.itemId,
+                name: frag.name,
+                title: frag.name,
+                description: `Mảnh vỡ tái chế từ ${entry.name}`,
+                kind: 'item',
+                tags: ['item-fragment', 'salvaged'],
+                sourceEventSeq: nextEventSeq,
+              });
+            }
+            this.eventBus.emit('EVENT_ITEM_FRAGMENTED', 'ResponseValidatorService', salvage);
+          }
+        }
+        return !isRemoved;
       }
       return true;
     });
 
-    // 3. Add new statuses
-    const newStatusesFormatted = (patch.newStatuses || []).map((st, idx) => ({
-      id: `status-${nextEventSeq}-${idx}`,
-      name: st.name,
-      description: st.description || `Trạng thái: ${st.name}`,
-      kind: 'status',
-      severity: st.severity || 'neutral',
-      tags: ['active-status', st.severity === 'severe' || st.severity === 'critical' ? 'debuff' : 'buff'],
-      sourceEventSeq: nextEventSeq,
-    }));
+    // Add salvaged fragments
+    updatedCodexEntries = [...updatedCodexEntries, ...salvagedFragments];
 
-     // 4. Add new codex items
+    // 3. Process status conflict matrix for new statuses
+    const currentStatuses = (campaign.codexEntries || []).filter(
+      (e) => e.kind === 'status' || e.kind === 'buff_temporary'
+    );
+
+    const newStatusesFormatted: any[] = [];
+    for (const st of patch.newStatuses || []) {
+      const statusId = `status_${st.name.toLowerCase().replace(/[^\w]/g, '_')}`;
+      const currentActiveInstances = currentStatuses.map((cs) => ({
+        statusId: cs.id,
+        name: cs.name,
+        category: ((cs as any).severity === 'severe' || (cs as any).severity === 'critical') ? ('debuff' as const) : ('buff' as const),
+        description: cs.description,
+        appliedAtSeq: (cs as any).sourceEventSeq || nextEventSeq
+      }));
+      const playerStats = {
+        intelligence: 100,
+        mentalForce: 100,
+        neuralReflex: 100,
+        muscleStrength: 100,
+        cellVitality: 100,
+        immunity: 100
+      };
+      const resolution = this.stateCheckEngine.processStatusConflict(
+        statusId,
+        currentActiveInstances,
+        playerStats,
+        nextEventSeq
+      );
+
+      if (resolution.removedStatuses.length > 0) {
+        this.eventBus.emit('EVENT_STATUS_RESOLVED', 'ResponseValidatorService', resolution);
+      }
+
+      newStatusesFormatted.push({
+        id: statusId,
+        name: st.name,
+        description: st.description || `Trạng thái: ${st.name}`,
+        kind: 'status',
+        severity: st.severity || 'neutral',
+        tags: ['active-status', st.severity === 'severe' || st.severity === 'critical' ? 'debuff' : 'buff'],
+        sourceEventSeq: nextEventSeq,
+      });
+    }
+
+     // 4. Add new codex items with Primary Keys [kind]_[slug]
     const newCodexFormatted = (patch.discoveredCodex || []).map((cd, idx) => {
       const kind = cd.kind || 'lore';
+      const slug = cd.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
       if (kind === 'item') {
         const formatted = StoryParserUtil.formatItem(cd.name, cd.description);
         return {
-          id: `codex-${nextEventSeq}-${idx}`,
+          id: `item_${slug}_${nextEventSeq}_${idx}`,
           name: formatted.name,
           title: formatted.title,
           description: formatted.description,
@@ -358,7 +437,7 @@ export class ResponseValidatorService {
       } else if (kind === 'skill') {
         const formatted = StoryParserUtil.formatSkill(cd.name, cd.description);
         return {
-          id: `codex-${nextEventSeq}-${idx}`,
+          id: `skill_${slug}_${nextEventSeq}_${idx}`,
           name: formatted.name,
           title: formatted.title,
           description: formatted.description,
@@ -369,7 +448,7 @@ export class ResponseValidatorService {
         };
       } else {
         return {
-          id: `codex-${nextEventSeq}-${idx}`,
+          id: `lore_${slug}_${nextEventSeq}_${idx}`,
           name: cd.name,
           title: cd.name,
           description: cd.description,

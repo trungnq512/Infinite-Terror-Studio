@@ -20,57 +20,57 @@
 
 /* Horror Intensity Theme Variations */
 :root[data-horror-intensity='calm'] {
-  --background: #0d1410;
-  --foreground: #e2e8f0;
-  --surface: #17221b;
-  --surface-hover: #223328;
-  --surface-strong: #1d2b22;
-  --muted: #94a3b8;
-  --border: rgba(217, 119, 6, 0.2);
-  --accent: #d97706; /* Warm golden amber */
-  --accent-hover: #f59e0b;
-  --bg: #0d1410;
-  --text: #e2e8f0;
-  --panel: #17221b;
-  --brand: #f59e0b;
-  --brand-strong: #d97706;
-  --shadow: rgba(0, 0, 0, 0.45);
+  --background: #080a0f;
+  --foreground: #d1d5db;
+  --surface: #0f1218;
+  --surface-hover: #161b24;
+  --surface-strong: #12171e;
+  --muted: #6b7280;
+  --border: rgba(56, 189, 248, 0.15);
+  --accent: #38bdf8; /* Ghostly Ethereal Blue */
+  --accent-hover: #7dd3fc;
+  --bg: #080a0f;
+  --text: #d1d5db;
+  --panel: #0f1218;
+  --brand: #38bdf8;
+  --brand-strong: #0ea5e9;
+  --shadow: rgba(0, 0, 0, 0.6);
 }
 
 :root[data-horror-intensity='tense'] {
-  --background: #0b131a;
-  --foreground: #e0f2fe;
-  --surface: #13222e;
-  --surface-hover: #1d3345;
-  --surface-strong: #182a38;
-  --muted: #829ab1;
-  --border: rgba(14, 165, 233, 0.25);
-  --accent: #0ea5e9; /* Cold steel blue / cyan */
-  --accent-hover: #38bdf8;
-  --bg: #0b131a;
-  --text: #e0f2fe;
-  --panel: #13222e;
-  --brand: #38bdf8;
-  --brand-strong: #0284c7;
-  --shadow: rgba(0, 0, 0, 0.55);
+  --background: #0c0a06;
+  --foreground: #fde68a;
+  --surface: #17140b;
+  --surface-hover: #221d10;
+  --surface-strong: #1b170d;
+  --muted: #a4864c;
+  --border: rgba(245, 158, 11, 0.25);
+  --accent: #f59e0b; /* Nervous Amber / Warning */
+  --accent-hover: #fbbf24;
+  --bg: #0c0a06;
+  --text: #fde68a;
+  --panel: #17140b;
+  --brand: #f59e0b;
+  --brand-strong: #d97706;
+  --shadow: rgba(0, 0, 0, 0.7);
 }
 
 :root[data-horror-intensity='apocalyptic'] {
-  --background: #0a0404;
-  --foreground: #fee2e2;
-  --surface: #180909;
-  --surface-hover: #291212;
-  --surface-strong: #200d0d;
-  --muted: #a18080;
-  --border: rgba(239, 68, 68, 0.35);
-  --accent: #ef4444; /* Blood red / crimson threat */
-  --accent-hover: #f87171;
-  --bg: #0a0404;
-  --text: #fee2e2;
-  --panel: #180909;
-  --brand: #f87171;
+  --background: #0a0202;
+  --foreground: #fecaca;
+  --surface: #1a0505;
+  --surface-hover: #2d0a0a;
+  --surface-strong: #240707;
+  --muted: #991b1b;
+  --border: rgba(220, 38, 38, 0.35);
+  --accent: #dc2626; /* Blood Red / Terror */
+  --accent-hover: #ef4444;
+  --bg: #0a0202;
+  --text: #fecaca;
+  --panel: #1a0505;
+  --brand: #ef4444;
   --brand-strong: #dc2626;
-  --shadow: rgba(20, 0, 0, 0.75);
+  --shadow: rgba(30, 0, 0, 0.9);
 }
 
 :root[data-theme='light'] {

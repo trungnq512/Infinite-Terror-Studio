@@ -1,6 +1,7 @@
-import { GoogleGenAI, Type } from '@google/genai';
-import { AIJsonParser } from '../utils/ai-json-parser.util';
-import { FuzzyMatcherUtil, CanonicalEntity } from '../utils/fuzzy-matcher.util';
+import { Type } from '@google/genai';
+import { AIJsonParser } from '../utils/ai-json-parser.util.js';
+import { FuzzyMatcherUtil, CanonicalEntity } from '../utils/fuzzy-matcher.util.js';
+import { callAIProvider } from '../services/ai-provider-runner.service.js';
 
 export interface ExtractionResult {
   codexEntries: any[];
@@ -27,10 +28,10 @@ export class CodexController {
     existingEntities: Array<{ name: string; aliases?: string[]; kind?: string; description?: string; id?: string }>,
     apiKey: string,
     modelId: string = 'gemini-3.7-flash',
-    currentEventSeq?: number
+    currentEventSeq?: number,
+    providerId: string = 'google'
   ): Promise<ExtractionResult> {
     if (!apiKey) throw new Error('Missing API Key for Entity & Codex Extraction');
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
 
     const existingNamesList = existingEntities.map(e => e.name).slice(-40);
     const existingSummary = existingNamesList.length > 0
@@ -50,7 +51,7 @@ QUY TẮC PHÂN LOẠI "kind":
 - "quest" : Nhiệm vụ, mục tiêu sinh tồn, chỉ thị từ Chủ Thần hoặc nhiệm vụ phụ tuyến.
 - "lore" : Bối cảnh lịch sử, tri thức bí mật, thông tin tài liệu, nghiên cứu, thế lực ngầm.
 - "god_system" : Thông báo, giọng nói cơ giới, quy tắc bắt buộc trực tiếp từ Hệ thống Chủ Thần.
-- "status" : Trạng thái cơ thể/tâm thần bất thường.
+- "status" : Buff hoặc Debuff (hiệu ứng/trạng thái cá nhân) tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (ví dụ: gãy xương, trúng độc, bão adrenaline, kiệt sức, nhiễm virus T, sốc nhiệt). TUYỆT ĐỐI KHÔNG trích xuất hiệu ứng môi trường (như Màn sáng bảo vệ, thời tiết) hay trạng thái NPC làm status.
 
 QUY TẮC ĐỘ TIN CẬY (confidence_score):
 - Đánh giá từ 0.0 đến 1.0.
@@ -212,19 +213,17 @@ ${existingSummary}`;
     };
 
     try {
-      const response = await ai.models.generateContent({
-        model: modelId.includes('gemini') ? modelId : 'gemini-3.7-flash',
-        contents: `Đoạn văn tự sự cần phân tích & trích xuất thực thể:\n\n${narrative}`,
-        config: {
-          systemInstruction: systemPrompt,
-          responseMimeType: 'application/json',
-          responseSchema: extractionSchema,
-          temperature: 0.2,
-        },
+      const text = await callAIProvider({
+        providerId,
+        modelId,
+        apiKey,
+        systemInstruction: systemPrompt,
+        prompt: `Đoạn văn tự sự cần phân tích & trích xuất thực thể:\n\n${narrative}`,
+        isJsonMode: true,
+        temperature: 0.2,
       });
 
-      const text = response.text || '{"entities":[], "relationships":[]}';
-      const parsed = AIJsonParser.parse(text);
+      const parsed = AIJsonParser.parse(text || '{"entities":[], "relationships":[]}');
 
       const rawEntities = Array.isArray(parsed?.entities) ? parsed.entities : [];
       const rawRelationships = Array.isArray(parsed?.relationships) ? parsed.relationships : [];
@@ -342,7 +341,8 @@ ${existingSummary}`;
     existingNames: string[],
     apiKey: string,
     modelId: string = 'gemini-3.7-flash',
-    currentEventSeq?: number
+    currentEventSeq?: number,
+    providerId: string = 'google'
   ): Promise<any[]> {
     const existingEntities = existingNames.map(name => ({
       id: `codex-${name.toLowerCase().replace(/\s+/g, '-')}`,
@@ -356,7 +356,8 @@ ${existingSummary}`;
       existingEntities,
       apiKey,
       modelId,
-      currentEventSeq
+      currentEventSeq,
+      providerId
     );
 
     // Return only newly added or updated entries

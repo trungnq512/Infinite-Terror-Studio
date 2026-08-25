@@ -1,6 +1,9 @@
 # Infinite Terror Studio UI Preservation Guidelines
 
-This document contains strict instructions for AI agents modifying this project. The user has explicitly requested to lock down the current UI state. Do NOT change or restructure the following components:
+This document contains strict instructions for AI agents modifying this project. The user has explicitly requested to lock down the current UI state. Do NOT change or restructure any UI components or styling without prior explicit confirmation from the user.
+
+## 0. UI Lock Directive
+*   **STRICT UI LOCK**: The user has locked the current UI layout, styling, and visual elements. Do NOT modify, alter, rearrange, or redesign any UI components, layouts, or CSS styles without explicit confirmation from the user.
 
 ## 1. Locked UI Components & Layouts
 

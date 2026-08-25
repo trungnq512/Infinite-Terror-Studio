@@ -7,10 +7,13 @@ import { HostPreferencesService } from '../../core/services/host-preferences.ser
 import { HostApiService } from '../../core/services/host-api.service';
 import { ContextEngineService } from '../../core/ai/context-engine.service';
 import { EntityRecognitionLinkingService } from '../../core/services/entity-recognition-linking.service';
+import { ValidationEngineService } from '../../core/ai/validation-engine.service';
+import { WorldEventBusService } from '../../core/services/world-event-bus.service';
+import { EntityRegistryService } from '../../core/services/entity-registry.service';
 import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot } from '../../../types';
-import { CodexGraphComponent } from './codex-graph.component';
-import { EntityDebuggerComponent } from './entity-debugger.component';
+import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
+import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
 
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
@@ -32,6 +35,9 @@ export class PlayComponent implements OnInit {
   private api = inject(HostApiService);
   readonly contextEngine = inject(ContextEngineService);
   private entityLinking = inject(EntityRecognitionLinkingService);
+  private validationEngine = inject(ValidationEngineService);
+  private worldEventBus = inject(WorldEventBusService);
+  private entityRegistry = inject(EntityRegistryService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
 
@@ -40,6 +46,13 @@ export class PlayComponent implements OnInit {
     effect(() => {
       const camp = this.campaign();
       if (camp) {
+        // Sync codex with registry
+        if (camp.codexEntries) {
+          for (const entry of camp.codexEntries) {
+            this.entityRegistry.registerDiscoveredEntity(entry);
+          }
+        }
+
         const narrativesCount = camp.narratives?.length || 0;
         const currentSeq = camp.eventSeq || 0;
         
@@ -176,7 +189,22 @@ export class PlayComponent implements OnInit {
   readonly actualStatuses = computed(() => {
     const camp = this.campaign();
     if (!camp || !camp.codexEntries) return [];
-    return camp.codexEntries.filter((e: any) => e.kind === 'status' || e.kind === 'buff_temporary');
+    return camp.codexEntries.filter((e: any) => {
+      // Only include active status effects (buffs/debuffs) affecting the player directly
+      if (e.kind !== 'status' && e.kind !== 'buff_temporary' && !e.tags?.includes('active-status')) {
+        return false;
+      }
+      // Exclude environmental lore or scene markers if misclassified
+      const nameLower = (e.name || '').toLowerCase();
+      const descLower = (e.description || '').toLowerCase();
+      const isEnvironmental = 
+        nameLower.includes('màn sáng') || 
+        nameLower.includes('bảo hộ chủ thần') || 
+        nameLower.includes('thời tiết') || 
+        descLower.includes('khu vực xung quanh') ||
+        descLower.includes('môi trường xung quanh');
+      return !isEnvironmental;
+    });
   });
 
   searchCodexText = signal('');
@@ -476,7 +504,17 @@ export class PlayComponent implements OnInit {
         }
 
         const lower = trimmed.toLowerCase();
-        const isNotificationLine = 
+        
+        // Check for telepathic voice / voice directly in head keywords
+        const hasVoiceKw = lower.includes('giọng nói') || lower.includes('âm thanh') || lower.includes('tiếng nói') || lower.includes('lời thông báo') || lower.includes('tiếng vang') || lower.includes('thông báo') || lower.includes('lời nhắc');
+        const hasHeadKw = lower.includes('trong đầu') || lower.includes('trực tiếp trong đầu') || lower.includes('trong tâm trí') || lower.includes('vào thần kinh') || lower.includes('vào trí óc') || lower.includes('cơ giới') || lower.includes('vô cảm') || lower.includes('lạnh lẽo') || lower.includes('hệ thống');
+        const isVoiceInHead = hasVoiceKw && hasHeadKw;
+
+        const isDirectTrigger = 
+          lower.includes('chủ thần') || 
+          lower.includes('lord god') || 
+          lower.includes('thần không gian') || 
+          lower.includes('đồng hồ đen') ||
           lower.startsWith('nhiệm vụ') || 
           lower.startsWith('tiêu diệt') || 
           lower.startsWith('cảnh báo') ||
@@ -486,17 +524,26 @@ export class PlayComponent implements OnInit {
           lower.startsWith('thất bại') ||
           lower.startsWith('mục tiêu') ||
           lower.startsWith('yêu cầu') ||
-          lower.startsWith('chủ thần') ||
           lower.startsWith('thời gian') ||
           lower.startsWith('quy tắc') ||
-          lower.startsWith('[chủ thần') ||
-          lower.startsWith('[lord god') ||
-          lower.includes('chủ thần:') ||
-          lower.includes('lord god:') ||
+          lower.startsWith('bán kính') ||
+          lower.startsWith('chi tiết phụ tuyến') ||
+          lower.startsWith('điểm thưởng') ||
+          lower.startsWith('khóa gen') ||
           trimmed.includes('Biệt thự Spencer') ||
           (trimmed.startsWith('[') && (trimmed.endsWith(']') || trimmed.includes(']'))) ||
           /\[\d{2}:\d{2}:\d{2}\]/.test(trimmed) ||
           trimmed.startsWith('▶');
+
+        // Check continuation for open notification accumulators (e.g., quotes or detail bullets following a header)
+        const isContinuationLine = currentNotificationAccumulator.length > 0 && (
+          trimmed.startsWith('"') || trimmed.startsWith('“') || trimmed.startsWith('«') || trimmed.startsWith("'") ||
+          trimmed.startsWith('-') || trimmed.startsWith('+') || trimmed.startsWith('*') ||
+          lower.startsWith('phần thưởng:') || lower.startsWith('thời gian:') || lower.startsWith('bán kính:') || lower.startsWith('mục tiêu:') ||
+          currentNotificationAccumulator.trim().endsWith(':')
+        );
+
+        const isNotificationLine = isVoiceInHead || isDirectTrigger || isContinuationLine;
 
         if (isNotificationLine) {
           flushText();
@@ -516,7 +563,11 @@ export class PlayComponent implements OnInit {
       flushText();
       flushNotification();
 
-      return { ...item, parsedText: finalParsedParts };
+      return { 
+        ...item, 
+        parsedText: finalParsedParts,
+        conciseSummary: item.narrativeSummary || null
+      };
     });
   });
 
@@ -592,6 +643,13 @@ export class PlayComponent implements OnInit {
 
     if (camp.status === 'dead') {
       this.showPopup('💀 Nhân vật đã kiệt sức hoặc tử vong. Bạn không thể thực hiện thêm hành động trong chiến dịch này.');
+      return;
+    }
+
+    // Standardized Validation Engine check before sending turn
+    const validation = this.validationEngine.validateUserAction(act, camp);
+    if (validation.severity === 'REJECTED' || validation.severity === 'FATAL') {
+      this.showPopup(`🚫 [XÁC NHẬN HÀNH ĐỘNG THẤT BẠI - Severity: ${validation.severity}]\n\n${validation.userFacingMessage || 'Hành động không hợp lệ hoặc bị hệ thống từ chối.'}`);
       return;
     }
 

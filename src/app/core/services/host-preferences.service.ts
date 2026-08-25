@@ -43,11 +43,11 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'openrouter-default',
-        label: 'OpenRouter (Free)',
-        providerId: 'openrouter',
-        modelId: 'google/gemini-2.5-flash:free',
-        latencyMode: 'balanced',
+        profileId: 'groq-default',
+        label: 'GroqCloud (Fast)',
+        providerId: 'groq',
+        modelId: 'llama-3.3-70b-versatile',
+        latencyMode: 'low_latency',
         intelligenceMode: 'auto',
         credentialState: 'missing',
         revision: 1,
@@ -75,11 +75,11 @@ export class HostPreferencesService {
             if (p.providerId === 'google') {
               p.label = 'Google Gemini';
             } else if (p.providerId === 'openai' || p.providerId === 'openrouter') {
-              p.providerId = 'openrouter';
-              p.profileId = p.profileId === 'openai-default' ? 'openrouter-default' : p.profileId;
-              p.label = 'OpenRouter (Free)';
-              if (!p.modelId || !p.modelId.includes(':free')) {
-                p.modelId = 'google/gemini-2.5-flash:free';
+              p.providerId = 'groq';
+              p.profileId = (p.profileId === 'openai-default' || p.profileId === 'openrouter-default') ? 'groq-default' : p.profileId;
+              p.label = 'GroqCloud (Fast)';
+              if (!p.modelId || p.modelId.includes(':free') || p.modelId.includes('openrouter')) {
+                p.modelId = 'llama-3.3-70b-versatile';
               }
             } else if (p.providerId === 'agnes-ai' || p.providerId === 'xai') {
               p.providerId = 'agnes-ai';

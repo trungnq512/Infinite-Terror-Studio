@@ -1,7 +1,7 @@
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
-export type ProviderId = 'openrouter' | 'google' | 'agnes-ai';
+export type ProviderId = 'google' | 'groq' | 'agnes-ai';
 export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
 
 export interface CharacterSetupFormValue {
@@ -75,6 +75,9 @@ export interface NarrativeEntry {
   eventSeq: number;
   playerAction: string;
   narrative: string;
+  narrativeSummary?: string; // Concise summary to prevent information overflow
+  narrativeBeats?: string[]; // Significant labels for the scene (e.g. "Máu đầu tiên", "Kẻ sống sót")
+  backgroundEcho?: { title: string; content: string }; // Optional flashback/echo from character background
   createdAt: string;
   openSceneRef: string;
 }
@@ -130,6 +133,7 @@ export interface CampaignSnapshot {
   narratives: NarrativeEntry[];
   missions: MissionCard[];
   codexEntries: CodexEntry[];
+  narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
 }
 
 export interface CharacterSetupFileV1 {

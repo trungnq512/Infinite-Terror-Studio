@@ -215,13 +215,13 @@ export class HostApiService {
     }
   }
 
-  async fetchEnvKeys(): Promise<{ google: boolean; openrouter: boolean; 'agnes-ai': boolean }> {
+  async fetchEnvKeys(): Promise<{ google: boolean; groq: boolean; 'agnes-ai': boolean }> {
     try {
       return await firstValueFrom(
-        this.http.get<{ google: boolean; openrouter: boolean; 'agnes-ai': boolean }>('/api/settings/env-keys')
+        this.http.get<{ google: boolean; groq: boolean; 'agnes-ai': boolean }>('/api/settings/env-keys')
       );
     } catch {
-      return { google: false, openrouter: false, 'agnes-ai': false };
+      return { google: false, groq: false, 'agnes-ai': false };
     }
   }
 
@@ -237,6 +237,21 @@ export class HostApiService {
       );
     } catch {
       throw new Error("Lỗi xác thực vật phẩm từ AI provider.");
+    }
+  }
+
+  async validateTalentAI(talent: string, profile: ProviderProfile): Promise<{ valid: boolean; reason?: string }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<{ valid: boolean; reason?: string }>('/api/validate-talent-ai', {
+          talent,
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        })
+      );
+    } catch {
+      throw new Error("Lỗi xác thực sở trường từ AI provider.");
     }
   }
 }

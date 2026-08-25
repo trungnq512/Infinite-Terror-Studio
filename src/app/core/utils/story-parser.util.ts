@@ -45,8 +45,26 @@ export class StoryParserUtil {
    * and converts them into structured Skill objects.
    * Analyzes the text and maps it to cool RPG/Infinity styled titles while preserving the whole talent text in description.
    */
-  public static parseTalentsToSkills(humanTalents: string): Array<FormattedSkill> {
+  public static parseTalentsToSkills(
+    humanTalents: string,
+    stats?: Record<string, number>
+  ): Array<FormattedSkill> {
     if (!humanTalents) return [];
+    
+    // Calculate average stat to determine baseline proficiency tier
+    let avgStat = 18; // Default normal human baseline if stats unknown
+    if (stats && typeof stats === 'object') {
+      const vals = Object.values(stats).filter(v => typeof v === 'number') as number[];
+      if (vals.length > 0) {
+        avgStat = vals.reduce((a, b) => a + b, 0) / vals.length;
+      }
+    }
+    
+    // Determine tier:
+    // - basic (<22): Able to... / Basic / Khả năng...
+    // - proficient (22-28): Might / Proficient / Thành thạo...
+    // - master (>=29): Master / Bậc thầy / Thượng thừa...
+    const tier = avgStat >= 29 ? 'master' : (avgStat >= 22 ? 'proficient' : 'basic');
     
     // Split on explicit punctuation: commas, semicolons, or newlines
     const rawParts = humanTalents
@@ -67,8 +85,8 @@ export class StoryParserUtil {
       if (!seenNames.has(lower)) {
         seenNames.add(lower);
         
-        // Analyze and map to a cool RPG/Infinity-style title
         let coolTitle = '';
+        let description = '';
         
         if (
           lower.includes('vũ khí nóng') || 
@@ -79,14 +97,32 @@ export class StoryParserUtil {
           lower.includes('kiếm thuật') ||
           lower.includes('dao găm')
         ) {
-          coolTitle = 'Bậc Thầy Khí Giới / Master of Arms';
+          if (tier === 'basic') {
+            coolTitle = 'Khả Năng Sử Dụng Súng / Basic Marksmanship';
+            description = 'Có khả năng thao tác, sử dụng và ngắm bắn các loại súng hoặc vũ khí cá nhân ở mức cơ bản.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Xạ Kích / Proficient Marksman';
+            description = 'Thành thạo kỹ thuật ngắm bắn, phản xạ dã chiến và làm chủ đa dạng vũ khí nóng/vũ khí lạnh.';
+          } else {
+            coolTitle = 'Bậc Thầy Khí Giới / Master of Arms';
+            description = 'Khả năng sử dụng điêu luyện và phản xạ đỉnh cao với tất cả các loại vũ khí nóng và vũ khí lạnh, tối ưu hóa uy lực sát thương dứt điểm.';
+          }
         } else if (
           lower.includes('mùi hương') || 
           lower.includes('màu sắc') || 
           lower.includes('ngửi') || 
           lower.includes('khứu giác')
         ) {
-          coolTitle = 'Khứu Giác Đồng Cảm / Synesthetic Olfaction';
+          if (tier === 'basic') {
+            coolTitle = 'Giác Quan Nhạy Mùi / Basic Olfactory Sense';
+            description = 'Khứu giác nhạy bén hơn mức bình thường, nhận biết nhanh các loại mùi lạ hoặc chất hóa học cơ bản.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Khứu Giác Tinh Tế / Proficient Olfaction';
+            description = 'Phân biệt chi tiết các luồng mùi hương, hỗ trợ nhận biết nguy hiểm và truy vết mục tiêu dã chiến.';
+          } else {
+            coolTitle = 'Khứu Giác Đồng Cảm / Synesthetic Olfaction';
+            description = 'Khả năng nhạy cảm khứu giác vượt trội, cho phép nhận thức mùi hương như các dải màu sắc trực quan, dễ dàng truy vết và phát hiện chất độc.';
+          }
         } else if (
           lower.includes('cận chiến') || 
           lower.includes('võ thuật') || 
@@ -94,7 +130,16 @@ export class StoryParserUtil {
           lower.includes('đá') || 
           lower.includes('võ sĩ')
         ) {
-          coolTitle = 'Đấu Sĩ Thượng Thừa / Master of Combat & Martial Arts';
+          if (tier === 'basic') {
+            coolTitle = 'Kỹ Năng Cận Chiến / Basic Hand-to-Hand';
+            description = 'Biết các thế tự vệ cơ bản, di chuyển né tránh và ra đòn phản công khi đối đầu trực diện.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Võ Thuật / Proficient Martial Artist';
+            description = 'Thành thạo kỹ chiến thuật cận chiến, phản công nhanh hiểm hóc và giảm thiểu sát thương vật lý khi bị tấn công tay không.';
+          } else {
+            coolTitle = 'Đấu Sĩ Thượng Thừa / Master of Combat & Martial Arts';
+            description = 'Làm chủ mọi trường phái cận chiến, phản xạ xuất thần và hóa giải đòn đánh của kẻ địch với uy lực tối đa.';
+          }
         } else if (
           lower.includes('sơ cứu') || 
           lower.includes('y tế') || 
@@ -102,13 +147,31 @@ export class StoryParserUtil {
           lower.includes('thuốc') ||
           lower.includes('bác sĩ')
         ) {
-          coolTitle = 'Y Sĩ Dã Chiến / Combat Medic';
+          if (tier === 'basic') {
+            coolTitle = 'Kỹ Năng Sơ Cứu / Basic First Aid';
+            description = 'Biết băng bó vết thương khẩn cấp, rửa vết thương và thực hiện các thao tác y tế dã chiến đơn giản.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Y Tế / Proficient Medic';
+            description = 'Am hiểu y học sinh tồn, sơ cứu vết thương khẩn cấp nhanh chóng và tăng tỷ lệ phục hồi thể lực.';
+          } else {
+            coolTitle = 'Y Sĩ Dã Chiến Thượng Thừa / Master Combat Medic';
+            description = 'Am hiểu sâu sắc về y học sinh tồn, phẫu thuật dã chiến cực nhanh và xử lý hoàn hảo các ca chấn thương hiểm nghèo.';
+          }
         } else if (
           lower.includes('bơi lội') || 
           lower.includes('bơi') || 
           lower.includes('lặn')
         ) {
-          coolTitle = 'Kình Ngư Sinh Tồn / Survival Swimmer';
+          if (tier === 'basic') {
+            coolTitle = 'Khả Năng Bơi Lội / Basic Swimming';
+            description = 'Biết bơi và duy trì nín thở ngắn trong các môi trường nước dã chiến.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Bơi Lội Thành Thạo / Proficient Swimmer';
+            description = 'Bơi lội dẻo dai, di chuyển linh hoạt và nín thở ổn định dưới nước.';
+          } else {
+            coolTitle = 'Kình Ngư Sinh Tồn / Survival Swimmer (Master)';
+            description = 'Phổi dung tích lớn và cơ bắp thích nghi nước sâu, cho phép lặn lâu nín thở vượt trội và di chuyển linh hoạt dưới nước.';
+          }
         } else if (
           lower.includes('chạy') || 
           lower.includes('thể lực') || 
@@ -116,99 +179,144 @@ export class StoryParserUtil {
           lower.includes('dai sức') || 
           lower.includes('bền bỉ')
         ) {
-          coolTitle = 'Sức Bền Vô Hạn / Endless Stamina';
+          if (tier === 'basic') {
+            coolTitle = 'Giữ Sức Thể Lực / Basic Endurance';
+            description = 'Có khả năng duy trì thể lực ổn định trong các hoạt động vận động vừa phải.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Dẻo Dai / Proficient Stamina';
+            description = 'Hệ tim mạch dẻo dai, giúp tiết kiệm thể lực khi chạy bền hoặc đối mặt vận động nặng kéo dài.';
+          } else {
+            coolTitle = 'Sức Bền Vô Hạn / Endless Stamina (Master)';
+            description = 'Hệ tim mạch và cơ xương dẻo dai phi thường, duy trì thể lực đỉnh cao liên tục mà không hề suy giảm.';
+          }
         } else if (
           lower.includes('bình tĩnh') || 
           lower.includes('tâm lý') || 
           lower.includes('thần kinh') || 
           lower.includes('căng thẳng')
         ) {
-          coolTitle = 'Ý Chí Thép / Cold-Blooded Focus';
+          if (tier === 'basic') {
+            coolTitle = 'Giữ Bình Tĩnh / Basic Composure';
+            description = 'Biết kiềm chế hoảng loạn cơ bản và giữ đầu óc tỉnh táo trước áp lực bất ngờ.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Ý Chí Vững Vàng / Steady Focus';
+            description = 'Tinh thần vững vàng, duy trì sự tập trung cao độ và ít bị ảnh hưởng bởi áp lực sợ hãi.';
+          } else {
+            coolTitle = 'Ý Chí Thép / Cold-Blooded Focus (Master)';
+            description = 'Tinh thần vững như bàn thạch, miễn nhiễm với các hiệu ứng hoảng loạn tâm lý và giữ tập trung tuyệt đối dưới áp lực cực độ.';
+          }
         } else if (
           lower.includes('lập trình') || 
           lower.includes('máy tính') || 
           lower.includes('hack') || 
           lower.includes('công nghệ')
         ) {
-          coolTitle = 'Chuyên Gia Công Nghệ / Tech Specialist';
+          if (tier === 'basic') {
+            coolTitle = 'Hiểu Biết Công Nghệ / Basic Tech Knowledge';
+            description = 'Biết sử dụng phần mềm, nhập liệu và thao tác máy tính cơ bản.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Công Nghệ / Proficient Tech User';
+            description = 'Am hiểu hệ thống máy tính, lập trình và xử lý dữ liệu dã chiến.';
+          } else {
+            coolTitle = 'Chuyên Gia Công Nghệ / Master Tech Specialist';
+            description = 'Am hiểu và làm chủ các hệ thống máy tính, giải mã công nghệ cao và xâm nhập dữ liệu mật thần tốc.';
+          }
         } else if (
           lower.includes('trí nhớ') || 
           lower.includes('sơ đồ') || 
           lower.includes('ghi nhớ') || 
           lower.includes('nhớ')
         ) {
-          coolTitle = 'Trí Nhớ Siêu Phàm / Eidetic Memory';
+          if (tier === 'basic') {
+            coolTitle = 'Khả Năng Ghi Nhớ / Basic Memory';
+            description = 'Biết ghi nhớ sơ đồ không gian và mốc địa hình cơ bản.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Ghi Nhớ Tốt / Proficient Memory';
+            description = 'Khả năng tái hiện sơ đồ không gian và manh mối chính xác trong tâm trí.';
+          } else {
+            coolTitle = 'Trí Nhớ Siêu Phàm / Master Eidetic Memory';
+            description = 'Khả năng ghi nhớ hình ảnh và cấu trúc không gian tuyệt đối, tái hiện bản đồ và manh mối hoàn hảo.';
+          }
         } else if (
           lower.includes('lý luận') || 
           lower.includes('logic') || 
           lower.includes('phân tích') || 
           lower.includes('suy luận')
         ) {
-          coolTitle = 'Tư Duy Khai Sáng / Analytical Mind';
+          if (tier === 'basic') {
+            coolTitle = 'Tư Duy Phân Tích / Basic Analytical Mind';
+            description = 'Khả năng suy luận logic cơ bản và đánh giá tình hình thực tế.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Tư Duy Sắc Báo / Proficient Analytical Mind';
+            description = 'Tư duy logic nhanh nhạy, phân tích các manh mối mơ hồ và phán đoán chính xác.';
+          } else {
+            coolTitle = 'Tư Duy Khai Sáng / Master Analytical Mind';
+            description = 'Bộ não xử lý logic tốc độ cao, giải mã hoàn hảo các câu đố hiểm hóc của môi trường.';
+          }
         } else if (
           lower.includes('bẻ khóa') || 
           lower.includes('sửa khóa') || 
           lower.includes('mở khóa')
         ) {
-          coolTitle = 'Chuyên Gia Đột Nhập / Master Locksmith';
+          if (tier === 'basic') {
+            coolTitle = 'Kỹ Năng Mở Khóa / Basic Lockpicking';
+            description = 'Biết thao tác bẻ các loại khóa cơ đơn giản bằng công cụ thô sơ.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Thành Thạo Mở Khóa / Proficient Locksmith';
+            description = 'Bẻ khóa cơ và mở các cơ chế khóa phức tạp nhanh chóng.';
+          } else {
+            coolTitle = 'Chuyên Gia Đột Nhập / Master Locksmith';
+            description = 'Đôi tay cực kỳ khéo léo, bẻ khóa cơ và vô hiệu hóa mọi cơ chế khóa phức tạp không tiếng động.';
+          }
         } else if (
           lower.includes('tàng hình') || 
           lower.includes('ẩn nấp') || 
           lower.includes('ẩn mình') || 
           lower.includes('trốn')
         ) {
-          coolTitle = 'Bóng Ma Ẩn Nấp / Stealth Master';
+          if (tier === 'basic') {
+            coolTitle = 'Khả Năng Ẩn Nấp / Basic Stealth';
+            description = 'Biết lợi dụng góc tối và vật cản để di chuyển nhẹ nhàng, hạn chế tiếng động.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Ẩn Nấp Khéo Léo / Proficient Stealth';
+            description = 'Khéo léo che giấu hành tung, lẩn tránh ánh nhìn và di chuyển không tiếng động.';
+          } else {
+            coolTitle = 'Bóng Ma Ẩn Nấp / Stealth Master';
+            description = 'Di chuyển hoàn toàn vô thanh, tận dụng tối đa bóng tối và vật cản để biến mất khỏi tầm mắt kẻ thù.';
+          }
         } else if (
           lower.includes('bay') || 
           lower.includes('bay lượn')
         ) {
-          coolTitle = 'Thượng Đế Chi Dực / Wings of Ascension';
+          coolTitle = tier === 'master' ? 'Thượng Đế Chi Dực / Wings of Ascension' : 'Khả Năng Bay / Aerial Maneuver';
+          description = 'Khả năng giữ thăng bằng trên không, nhảy cao và giảm thiểu sát thương khi rơi.';
         } else if (
           lower.includes('phản xạ') || 
           lower.includes('nhạy bén') || 
           lower.includes('giác quan')
         ) {
-          coolTitle = 'Phản Xạ Thần Kinh / Reflex Overdrive';
-        } else {
-          // Dynamic generation if no preset matched: capitalize and format beautifully
-          coolTitle = part.charAt(0).toUpperCase() + part.slice(1);
-          if (coolTitle.length > 40) {
-            // If the sentence is very long, make it a descriptive sub-ability
-            coolTitle = 'Năng Lực Đột Biến / Unique Gift';
+          if (tier === 'basic') {
+            coolTitle = 'Phản Xạ Cơ Bản / Basic Reflexes';
+            description = 'Phản xạ nhanh nhạy trước biến cố bất ngờ.';
+          } else if (tier === 'proficient') {
+            coolTitle = 'Phản Xạ Nhạy Bến / Proficient Reflexes';
+            description = 'Khả năng phản xạ dã chiến nhạy bén, né tránh nguy hiểm kịp thời.';
+          } else {
+            coolTitle = 'Phản Xạ Thần Kinh / Reflex Overdrive (Master)';
+            description = 'Hệ thần kinh nhạy bén vượt giới hạn người thường, nhận biết mối đe dọa trước khi chúng diễn ra.';
           }
-        }
-        
-        let description = '';
-        if (coolTitle === 'Bậc Thầy Khí Giới / Master of Arms') {
-          description = 'Khả năng sử dụng điêu luyện và phản xạ đỉnh cao với tất cả các loại vũ khí nóng và vũ khí lạnh, tối ưu hóa uy lực sát thương dứt điểm.';
-        } else if (coolTitle === 'Khứu Giác Đồng Cảm / Synesthetic Olfaction') {
-          description = 'Khả năng nhạy cảm khứu giác vượt trội, cho phép nhận thức mùi hương như các dải màu sắc trực quan, dễ dàng truy vết và phát hiện chất độc.';
-        } else if (coolTitle === 'Đấu Sĩ Thượng Thừa / Master of Combat & Martial Arts') {
-          description = 'Thành thạo kỹ chiến thuật cận chiến, phản công nhanh hiểm hóc và giảm thiểu tối đa sát thương vật lý khi bị tấn công tay không.';
-        } else if (coolTitle === 'Y Sĩ Dã Chiến / Combat Medic') {
-          description = 'Am hiểu sâu sắc về y học sinh tồn, sơ cứu vết thương khẩn cấp cực nhanh và tăng tỷ lệ phục hồi thể lực của bản thân hoặc đồng đội.';
-        } else if (coolTitle === 'Kình Ngư Sinh Tồn / Survival Swimmer') {
-          description = 'Phổi dung tích lớn và cơ bắp thích nghi nước sâu, cho phép lặn lâu nín thở vượt trội và di chuyển linh hoạt dưới nước.';
-        } else if (coolTitle === 'Sức Bền Vô Hạn / Endless Stamina') {
-          description = 'Hệ tim mạch và cơ xương dẻo dai phi thường, giúp giảm hao phí thể lực khi vận động nặng, chạy bền hoặc đối mặt khủng hoảng kéo dài.';
-        } else if (coolTitle === 'Ý Chí Thép / Cold-Blooded Focus') {
-          description = 'Tinh thần vững như bàn thạch, miễn nhiễm với các hiệu ứng hoảng loạn, khủng hoảng tâm lý và giữ trạng thái tập trung tuyệt đối dưới áp lực cực độ.';
-        } else if (coolTitle === 'Chuyên Gia Công Nghệ / Tech Specialist') {
-          description = 'Am hiểu và làm chủ các hệ thống máy tính, lập trình và giải mã công nghệ cao, xâm nhập dữ liệu mật một cách nhanh chóng.';
-        } else if (coolTitle === 'Trí Nhớ Siêu Phàm / Eidetic Memory') {
-          description = 'Khả năng ghi nhớ hình ảnh và cấu trúc không gian tuyệt đối, tái hiện bản đồ và manh mối hoàn hảo trong tâm trí.';
-        } else if (coolTitle === 'Tư Duy Khai Sáng / Analytical Mind') {
-          description = 'Bộ não xử lý logic tốc độ cao, phân tích và suy luận chính xác các manh mối mơ hồ và giải mã các câu đố hiểm hóc của môi trường.';
-        } else if (coolTitle === 'Chuyên Gia Đột Nhập / Master Locksmith') {
-          description = 'Đôi tay cực kỳ khéo léo, bẻ khóa cơ và mở các cơ chế khóa phức tạp nhanh chóng mà không gây ra tiếng động lớn.';
-        } else if (coolTitle === 'Bóng Ma Ẩn Nấp / Stealth Master') {
-          description = 'Di chuyển không tiếng động, tận dụng tối đa bóng tối và vật cản để che giấu sự hiện diện khỏi tầm mắt kẻ thù.';
-        } else if (coolTitle === 'Thượng Đế Chi Dực / Wings of Ascension') {
-          description = 'Khả năng giữ thăng bằng hoàn hảo trên không, nhảy cao và giảm thiểu sát thương khi rơi từ trên cao.';
-        } else if (coolTitle === 'Phản Xạ Thần Kinh / Reflex Overdrive') {
-          description = 'Hệ thần kinh nhạy bén vượt giới hạn người thường, nhận biết mối đe dọa trước khi chúng diễn ra và né tránh phản xạ tự nhiên.';
         } else {
-          description = `Năng lực đặc biệt: ${part.charAt(0).toLowerCase() + part.slice(1)}. Cho phép tối ưu hóa các quyết định tương tác trong tình huống hiểm nghèo bối cảnh tương ứng.`;
+          const capitalized = part.charAt(0).toUpperCase() + part.slice(1);
+          if (tier === 'basic') {
+            coolTitle = capitalized.length > 40 ? 'Năng Lực Cơ Bản / Basic Ability' : `Khả Năng ${capitalized} / Able to ${capitalized}`;
+            description = `Có khả năng và kinh nghiệm cơ bản về: ${part.charAt(0).toLowerCase() + part.slice(1)}.`;
+          } else if (tier === 'proficient') {
+            coolTitle = capitalized.length > 40 ? 'Tài Năng Thành Thạo / Proficient Talent' : `Thành Thạo ${capitalized} / Proficient ${capitalized}`;
+            description = `Thành thạo thao tác thực chiến và ứng dụng khéo léo về: ${part.charAt(0).toLowerCase() + part.slice(1)}.`;
+          } else {
+            coolTitle = capitalized.length > 40 ? 'Năng Lực Đột Biến / Unique Gift' : `Bậc Thầy ${capitalized} / Master ${capitalized}`;
+            description = `Kỹ năng tinh anh thượng thừa, làm chủ hoàn hảo về: ${part.charAt(0).toLowerCase() + part.slice(1)}.`;
+          }
         }
         
         // Determine Category (Active, Passive, Buff/Debuff) based on the original part text
@@ -430,20 +538,17 @@ export class StoryParserUtil {
     const existingLowers = new Set(existingEntries.map(e => e.name.toLowerCase().trim()));
 
     // Regex patterns for items
-    // Examples: "Bạn nhặt được một chiếc [Bật lửa ga]", "tìm thấy [chìa khóa Spencer]", "chế tạo [Dao găm điện]"
     const itemRegexes = [
       /(?:nhặt được|tìm thấy|thu hoạch|nhặt lấy|chế tạo|sở hữu thêm|đút vào túi quần|nhận được)\s+([a-z0-9A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂÂĐÊÔƠƯưăâđêôơư\s\-]{3,35})(?=[.,;:!?\s]|$)/gi,
       /(?:vật phẩm|trang bị|vật dụng)[:\-]\s*([a-z0-9A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂÂĐÊÔƠƯưăâđêôơư\s\-]{3,35})(?=[.,;:!?\s]|$)/gi
     ];
 
     // Regex patterns for skills
-    // Examples: "học được kỹ năng [Bắn súng tầm xa]", "khai mở [Khóa gen cấp 1]", "kích hoạt thiên phú [Ngoại lực siêu phàm]"
     const skillRegexes = [
       /(?:học được|khai mở|thức tỉnh|kích hoạt thiên phú|đột phá|học hỏi)\s+(?:kỹ năng|chiêu thức|thiên phú)?\s*([a-z0-9A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂÂĐÊÔƠƯưăâđêôơư\s\-]{3,35})(?=[.,;:!?\s]|$)/gi,
       /(?:kỹ năng|thiên phú|bí thuật)[:\-]\s*([a-z0-9A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂÂĐÊÔƠƯưăâđêôơư\s\-]{3,35})(?=[.,;:!?\s]|$)/gi
     ];
 
-    // List of words to exclude to prevent false positives from regex
     const exclusions = new Set([
       'một', 'hai', 'ba', 'bản đồ', 'lối đi', 'chiếc', 'cánh cửa', 'bí mật', 'vết thương', 
       'nguy hiểm', 'bóng tối', 'gian phòng', 'hành lang', 'bức thư', 'kế hoạch', 'quyết định',
@@ -455,7 +560,6 @@ export class StoryParserUtil {
       const text = entry.narrative || '';
       if (!text) continue;
 
-      // Extract Items
       for (const regex of itemRegexes) {
         regex.lastIndex = 0;
         let match;
@@ -464,20 +568,13 @@ export class StoryParserUtil {
             const rawName = match[1].trim();
             const clean = this.cleanName(rawName);
             const lower = clean.toLowerCase();
-            if (
-              clean.length > 2 && 
-              clean.length < 30 &&
-              !exclusions.has(lower) && 
-              !existingLowers.has(lower) &&
-              !newlyExtracted.some(x => x.name.toLowerCase() === lower)
-            ) {
+            if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
               newlyExtracted.push(this.formatItem(clean, `Phát hiện tự động từ câu chuyện: "${clean}"`));
             }
           }
         }
       }
 
-      // Extract Skills
       for (const regex of skillRegexes) {
         regex.lastIndex = 0;
         let match;
@@ -486,20 +583,65 @@ export class StoryParserUtil {
             const rawName = match[1].trim();
             const clean = this.cleanName(rawName);
             const lower = clean.toLowerCase();
-            if (
-              clean.length > 2 && 
-              clean.length < 30 &&
-              !exclusions.has(lower) && 
-              !existingLowers.has(lower) &&
-              !newlyExtracted.some(x => x.name.toLowerCase() === lower)
-            ) {
+            if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
               newlyExtracted.push(this.formatSkill(clean, `Kỹ năng được phát hiện từ bối cảnh chiến đấu hoặc huấn luyện.`));
             }
           }
         }
       }
     }
-
     return newlyExtracted;
+  }
+
+  /**
+   * Calculates Max Fatigue based on character attributes and skill bonuses.
+   * Formula: (cellVitality * 4) + (muscleStrength * 2) + (mentalForce * 1) + skillBonus
+   */
+  public static calculateMaxFatigue(
+    attributes: { cellVitality: number; muscleStrength: number; mentalForce: number },
+    skills: Array<{ title: string }>
+  ): number {
+    let skillBonus = 0;
+    skills.forEach(s => {
+      const lowerTitle = (s.title || '').toLowerCase();
+      if (lowerTitle.includes('master') || lowerTitle.includes('bậc thầy') || lowerTitle.includes('thượng thừa')) {
+        skillBonus += 30;
+      } else if (lowerTitle.includes('proficient') || lowerTitle.includes('thành thạo')) {
+        skillBonus += 15;
+      } else if (lowerTitle.includes('basic') || lowerTitle.includes('cơ bản') || lowerTitle.includes('khả năng')) {
+        skillBonus += 5;
+      }
+    });
+
+    const cv = attributes.cellVitality || 20;
+    const ms = attributes.muscleStrength || 20;
+    const mf = attributes.mentalForce || 20;
+
+    return (cv * 4) + (ms * 2) + (mf * 1) + skillBonus;
+  }
+
+  /**
+   * Calculates fatigue decay or recovery based on action intensity and character efficiency.
+   * Returns a delta (positive for recovery, negative for decay).
+   */
+  public static calculateFatigueDelta(
+    intensity: number, // 0 to 100
+    attributes: { cellVitality: number; muscleStrength: number; immunity: number },
+    isResting: boolean = false
+  ): number {
+    const cv = attributes.cellVitality || 20;
+    const ms = attributes.muscleStrength || 20;
+    const im = attributes.immunity || 20;
+
+    if (isResting) {
+      const efficiency = (cv + im) / 40;
+      const baseRecovery = 15; // Standard rest recovery
+      return Math.round(baseRecovery * Math.max(0.5, efficiency));
+    } else {
+      const efficiency = (cv + ms) / 40;
+      // Map intensity 0-100 to base decay 2-25
+      const baseDecay = 2 + (intensity * 0.23); 
+      return -Math.round(baseDecay / Math.max(0.5, efficiency));
+    }
   }
 }

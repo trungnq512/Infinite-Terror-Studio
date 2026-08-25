@@ -41,10 +41,25 @@ export class NewCampaignComponent implements OnInit {
     bgOrigin: ['', Validators.required],
     bgPersonality: ['', Validators.required],
     bgTurningPoint: [''],
-    humanTalents: ['', [(c: AbstractControl) => {
-      const res = this.validateHumanTalents(c.value || '');
-      return res.valid ? null : { invalidTalent: res.reason };
-    }]],
+    humanTalents: ['', {
+      validators: [(c: AbstractControl) => {
+        const res = this.validateHumanTalents(c.value || '');
+        return res.valid ? null : { invalidTalent: res.reason };
+      }],
+      asyncValidators: [async (c: AbstractControl) => {
+        const val = (c.value || '').trim();
+        if (!val || val.length < 3) return null;
+        const profile = this.prefs.getActiveProfile();
+        if (!profile || !profile.apiKey) return null;
+        try {
+          const res = await this.api.validateTalentAI(val, profile);
+          return res.valid ? null : { invalidTalent: res.reason };
+        } catch {
+          return null;
+        }
+      }],
+      updateOn: 'blur'
+    }],
     basicItems: [''],
     adultConfirmed: [false],
     isHellMode: [false],
@@ -197,12 +212,12 @@ export class NewCampaignComponent implements OnInit {
     // Supernatural powers, magic, sci-fi superpowers
     const illegalPowers = [
       'phép thuật', 'ma pháp', 'ma thuật', 'nội lực', 'tu tiên', 'bất tử', 'toàn năng',
-      'phun lửa', 'bắn tia', 'laser', 'plasma', 'bay', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí',
+      'phun lửa', 'bắn tia', 'laser', 'plasma', 'bay', 'lượn', 'lơ lửng', 'không trung', 'trên trời', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí',
       'thôi miên điều khiển', 'di chuyển tức thời', 'xuyên tường', 'điều khiển thời gian',
       'biến hình', 'thấu thị', 'thiên nhãn', 'chữa lành mọi', 'hồi máu', 'pháp bảo', 'hệ thống',
       'siêu năng lực', 'sức mạnh thần', 'bất hoại', 'phân thân', 'huyết thống', 'mangekyou',
       'sharingan', 'death note', 'teleport', 'telekinesis', 'spider-man', 'superman',
-      'iron man', 'batman', 'triệu hồi'
+      'iron man', 'batman', 'triệu hồi', 'ngoài hành tinh', 'vũ trụ'
     ];
 
     for (const kw of illegalPowers) {

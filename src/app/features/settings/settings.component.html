@@ -129,35 +129,32 @@
         <button
           *ngFor="let p of profiles()"
           type="button"
-          [disabled]="!envKeys()[p.providerId]"
           (click)="selectProfile(p.profileId)"
-          class="p-4 rounded-xl border text-left transition-all flex flex-col justify-between"
+          class="p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer"
           [ngClass]="
-            !envKeys()[p.providerId]
-              ? 'opacity-45 bg-[var(--background)] border-[var(--border)] cursor-not-allowed pointer-events-none'
-              : (selectedProfile()?.profileId === p.profileId
-                  ? 'border-[var(--accent)] bg-[var(--surface-hover)] ring-2 ring-[var(--accent)]/30 cursor-pointer'
-                  : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)] cursor-pointer')
+            selectedProfile()?.profileId === p.profileId
+              ? 'border-[var(--accent)] bg-[var(--surface-hover)] ring-2 ring-[var(--accent)]/30'
+              : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)]'
           "
         >
           <div>
             <strong class="block text-sm text-[var(--foreground)] mb-1">
               {{ p.label }}
-              <span *ngIf="!envKeys()[p.providerId]" class="text-[10px] font-sans px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 ml-1.5 font-normal">
-                Tạm khóa
+              <span *ngIf="envKeys()[p.providerId]" class="text-[10px] font-sans px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ml-1.5 font-normal">
+                Server Key OK
               </span>
             </strong>
             <span class="text-xs font-mono text-[var(--muted)]">
-              {{ p.providerId.toUpperCase() }}<span *ngIf="p.apiKey"> · {{ p.modelId }}</span>
+              {{ p.providerId.toUpperCase() }}<span *ngIf="p.modelId"> · {{ p.modelId }}</span>
             </span>
           </div>
           <div class="mt-3 flex items-center gap-1.5">
             <span
               class="w-2 h-2 rounded-full"
-              [ngClass]="p.apiKey ? 'bg-emerald-400' : 'bg-amber-400'"
+              [ngClass]="p.apiKey ? 'bg-emerald-400' : (envKeys()[p.providerId] ? 'bg-blue-400' : 'bg-amber-400')"
             ></span>
             <span class="text-xs text-[var(--muted)]">
-              {{ p.apiKey ? 'Đã có API Key' : 'Chưa có Key' }}
+              {{ p.apiKey ? 'Tùy chỉnh Key' : (envKeys()[p.providerId] ? 'Sử dụng Server Key' : 'Chưa có Key') }}
             </span>
           </div>
         </button>

@@ -1,5 +1,5 @@
-import { CharacterSetupFormValue } from '../../types';
-import { SYSTEM_NARRATIVE_WRITER_PROMPT } from '../prompts/prompt-templates';
+import { CharacterSetupFormValue } from '../../types.js';
+import { SYSTEM_NARRATIVE_WRITER_PROMPT } from '../prompts/prompt-templates.js';
 
 export class PromptBuilderService {
   public static buildGenesisSimulationPrompt(
@@ -7,10 +7,13 @@ export class PromptBuilderService {
     isHellMode: boolean,
     writingStyle: string
   ): string {
+    const magicNumber = Math.floor(Math.random() * 1000) + 1;
+
     return `Bạn là Game Master tối cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11.
 Hãy khởi tạo thông số, nhóm tân binh theo PIPELINE THỰC THI và bối cảnh khởi đầu cho chiến dịch.
 
 === QUY TRÌNH KỊCH BẢN PIPELINE KHỞI TẠO ĐỘI HÌNH ===
+Số hiệu ngẫu nhiên (Magic Number): ${magicNumber}
 
 BƯỚC 1: RANDOMIZE SỐ LƯỢNG VÀ THUỘC TÍNH TÂN BINH (NEWBIES)
 - Randomize số lượng tân binh cùng nhập cảnh dựa theo thế giới phim và độ khó chiến dịch (thường từ 3 đến 10 người; trong thế giới đại thảm họa hoặc Hell Mode có thể từ 6 đến 15 người).
@@ -24,24 +27,30 @@ BƯỚC 1: RANDOMIZE SỐ LƯỢNG VÀ THUỘC TÍNH TÂN BINH (NEWBIES)
 
 BƯỚC 2: TÍNH TOÁN NĂNG LỰC ĐỘI & CHỌN THẾ GIỚI PHIM (BAO GỒM CẢ NGƯỜI DẪN NHẬP - GUIDER)
 - Đội hình tính gồm: Nhân vật chính + Toàn bộ Tân binh + NGƯỜI DẪN NHẬP (Lưu ý: Người Dẫn Nhập hiện tại cực kỳ mạnh, là cựu binh đã sống sót qua ít nhất 3 thế giới).
-- Tổng hợp kỹ năng, nghề nghiệp và hỏa lực của cả đội (kể cả sức mạnh gánh đội của Người Dẫn Nhập) để lựa chọn THẾ GIỚI PHIM phù hợp (ví dụ: Resident Evil, Alien, Silent Hill, Predator, Jurassic Park, The Thing, Deep Blue Sea, Starship Troopers...).
+- Tổng hợp kỹ năng, nghề nghiệp và hỏa lực của cả đội (kể cả sức mạnh gánh đội của Người Dẫn Nhập) để lựa chọn THẾ GIỚI PHIM phù hợp.
 
 BƯỚC 3: SÀO LỌC / ĐÀO THẢI THÀNH VIÊN (CUT OUT MEMBERS)
-- Ngay khi nhập cảnh hoặc dịch chuyển, Chủ Thần hoặc môi trường khắc nghiệt có thể lập tức loại bỏ / phân tách một vài thành viên không đủ khả năng thích nghi (ví dụ: 1-2 tân binh hoảng loạn tháo chạy ra khỏi bán kính 100m của Chủ Thần bị nổ tung đầu, hoặc ngất xỉu không chịu nổi áp lực không gian).
+- Ngay khi nhập cảnh hoặc dịch chuyển, Chủ Thần hoặc môi trường khắc nghiệt có thể lập tức loại bỏ / phân tách một vài thành viên không đủ khả năng thích nghi.
 - Ghi nhận chi tiết quy trình này vào trường squadPipelineLog và openingFacts.
 
 === QUY TẮC VỀ BẢO MẬT DANH TÍNH TẤT CẢ NGƯỜI LẠ (GUIDER VÀ TÂN BINH) ===
 - TUYỆT ĐỐI KHÔNG DÙNG NÊU TÊN "Người Dẫn Đường" HAY "Cựu binh bí ẩn".
 - BẮT BUỘC miêu tả Người Dẫn Nhập và các Tân binh bằng diện mạo/độ tuổi/xưng hô đời thường của những NGƯỜI LẠ MẶT ngẫu nhiên mà nhân vật chính nhìn thấy khi mới tỉnh dậy.
-- Trong trường scenario.guideName: Đặt tên theo xưng hô diện mạo đó (ví dụ: "Người đàn ông trung niên", "Phụ nữ trung niên tóc ngắn").
+- Trong trường scenario.guideName: Đặt tên theo xưng hô diện mạo đó.
 - Trong trường scenario.guideDesc: Mô tả chi tiết trang phục, khí chất lạnh lùng, vết sẹo và khẩu súng trên tay.
-- TUYỆT ĐỐI KHÔNG TIẾT LỘ TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HOẶC TÀI NĂNG CỦA CÁC TÂN BINH VÀ NGƯỜI DẪN NHẬP TRONG DẪN TRUYỆN MỞ ĐẦU. Nhân vật chính và các tân binh khi mới tỉnh dậy KHÔNG HỂ BIẾT GÌ VỀ NHAU trừ khi mở lời hỏi hoặc được tự giới thiệu trong hội thoại về sau.
+- TUYỆT ĐỐI KHÔNG TIẾT LỘ TÊN THẬT, NGHỀ NGHIỆP, BỐI CẢNH HOẶC TÀI NĂNG CỦA CÁC TÂN BINH VÀ NGƯỜI DẪN NHẬP TRONG DẪN TRUYỆN MỞ ĐẦU.
 
 === YÊU CẦU THÔNG SỐ VÀ NHIỆM VỤ ===
-- Phân tích Nhân vật chính để trích xuất mentalState, bodyState, extractedStatuses, Thể lực fatigue (50-150) và 6 chỉ số (15-35).
-- Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng. Phần thưởng (reward) tuân thủ Canon v6.11: "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D". Cấm các từ meta "Thẻ biến số", "Bia biến số".
-- 3-4 gạch đầu dòng openingFacts phản ánh khoảnh khắc nhân vật chính cùng nhóm tân binh tỉnh dậy under sự giám sát của gã người lạ tay lăm lăm khẩu súng.
-- LƯU Ý QUAN TRỌNG: TUYỆT ĐỐI KHÔNG ĐƯỢC chứa các từ meta "Hell Mode", "Chế độ địa ngục", "Normal Mode", "Game Master", "Người chơi", "Chế độ game" trong bất kỳ trường dữ liệu nào.
+- BẮT BUỘC TÍNH TOÁN VÀ PHÂN BỔ 6 CHỈ SỐ (intelligence, mentalForce, neuralReflex, muscleStrength, cellVitality, immunity) THỰC TẾ VÀ RIÊNG BIỆT DỰA TRÊN TUỔI, NGHỀ NGHIỆP, BỐI CẢNH, TÍNH CÁCH VÀ SỞ TRƯỜNG CỦA NHÂN VẬT CHÍNH! 
+- Sử dụng Magic Number ${magicNumber} như một hạt giống ngẫu nhiên để điều chỉnh các chỉ số này một cách thực tế nhất.
+- Mỗi chỉ số từ 15 đến 35 (mức người bình thường dao động 18-24; chuyên môn cao từ 25-35). BẮT BUỘC CÁC CHỈ SỐ ĐỀU PHẢI CÓ GIÁ TRỊ KHÁC NHAU.
+- Phân tích và quyết định Cấp độ thông thạo (Proficiency Tier) cho các Kỹ năng/Sở trường đời thường:
+  + Basic (Cơ bản): +5 Bonus vào Thể lực tối đa.
+  + Proficient (Thành thạo): +15 Bonus vào Thể lực tối đa.
+  + Master (Bậc thầy): +30 Bonus vào Thể lực tối đa.
+- Trích xuất mentalState, bodyState, extractedStatuses.
+- Fatigue (Thể lực): Chỉ trả về giá trị "current" (thường là 100 hoặc thấp hơn nếu mới tỉnh dậy mệt mỏi). Hệ thống sẽ tự tính Max Fatigue dựa trên Chỉ số và Kỹ năng.
+- Tạo DUY NHẤT một NHIỆM VỤ CHÍNH (Main Mission) rõ ràng.
 
 THÔNG TIN NHÂN VẬT CHÍNH:
 Tên: ${character.name}
@@ -59,14 +68,14 @@ Phong cách văn phong: ${writingStyle}
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
 {
   "attributes": {
-    "intelligence": 20,
-    "mentalForce": 20,
-    "neuralReflex": 20,
-    "muscleStrength": 20,
-    "cellVitality": 20,
-    "immunity": 20
+    "intelligence": 25,
+    "mentalForce": 22,
+    "neuralReflex": 27,
+    "muscleStrength": 21,
+    "cellVitality": 23,
+    "immunity": 19
   },
-  "fatigue": { "current": 100, "max": 100 },
+  "fatigue": { "current": 100 },
   "mentalState": { "label": "Hoang mang", "description": "Vừa tỉnh dậy..." },
   "bodyState": { "label": "Choáng váng", "description": "Đầu óc ê ẩm..." },
   "extractedStatuses": [
@@ -106,6 +115,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
 }`;
   }
 
+
   public static buildSinglePhaseWriterPrompt(
     character: CharacterSetupFormValue,
     scenario: any,
@@ -140,6 +150,68 @@ NHẮC LẠI NGUYÊN TẮC QUAN TRỌNG:
 3. TUYỆT ĐỐI CẤM đặt câu hỏi ở cuối đoạn văn tự sự (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Bắt đầu và kết thúc bằng cảnh mở hoàn toàn tự nhiên, miêu tả chi tiết cảm giác hoặc tình thế căng thẳng mà TUYỆT ĐỐI KHÔNG CÓ CÂU HỎI hay dấu '?' ở cuối bài.
 4. VÒNG BẢO HỘ TÂN THỦ: BẮT BUỘC miêu tả một màng chắn ánh sáng mờ nhạt (vòng bảo hộ) bao bọc nhóm người mới tỉnh dậy, ngăn cách họ với hiểm nguy của thế giới phim bên ngoài. Vòng bảo hộ này đang có đồng hồ đếm ngược (ví dụ 5 phút hoặc 10 phút) trước khi biến mất.
 5. THÔNG BÁO CHỦ THẦN: BẮT BUỘC chèn lời thông báo lạnh lẽo, vô cảm của Chủ Thần vang lên trong đầu nhân vật chính hoặc hiển thị trên đồng hồ đen, trích dẫn chính xác nội dung nhiệm vụ: "${mission.title} - ${mission.goal} (Thưởng: ${mission.reward})". Đây là ngoại lệ duy nhất được phép dùng từ ngữ hệ thống trong narrative.`
+  }
+
+  public static buildSinglePhaseBriefPrompt(assembledContext: any): string {
+    return `Bạn là Game Master / Đạo diễn kịch bản tối cao của hệ thống Infinite Terror. 
+Hãy phân tích tình huống hiện tại và hành động của người chơi để đưa ra MỘT BẢN TÓM TẮT DIỄN BIẾN (STORY BRIEF) ngắn gọn.
+
+Bản tóm tắt này sẽ được dùng làm căn cứ để viết chương truyện chi tiết sau đó.
+Yêu cầu tóm tắt bao gồm:
+1. Kết quả hành động (Thành công/Thất bại/Biến cố).
+2. Phản ứng của môi trường và các NPC xung quanh.
+3. Thay đổi về trạng thái nhân vật (Thể lực, vết thương, tâm lý).
+4. Các thông tin cốt lõi cần được Chủ Thần thông báo (nếu có).
+
+DỮ LIỆU ĐẦU VÀO:
+- Hành động: ${assembledContext.currentPlayerAction}
+- Bối cảnh: ${assembledContext.fullAssembledText}
+
+HÃY TRẢ VỀ DUY NHẤT VĂN BẢN TÓM TẮT NGẮN GỌN (Dưới 300 từ).`;
+  }
+
+  public static buildStructuredNarrativePrompt(
+    brief: string,
+    assembledContext: any,
+    campaign: any
+  ): string {
+    return `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu kinh dị đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement Contract v1.4.
+Dựa trên BẢN TÓM TẮT DIỄN BIẾN (Brief) được cung cấp, hãy viết chương truyện tiếp theo chi tiết, sống động và đầy kịch tính.
+
+=== BẢN TÓM TẮT DIỄN BIẾN (STORY BRIEF) ===
+${brief}
+
+NHIỆM VỤ CỦA BẠN:
+Tạo ra một phản hồi JSON cấu trúc chứa các phần riêng biệt để hệ thống hiển thị một cách UX/UI tối ưu.
+
+CẤU TRÚC JSON YÊU CẦU:
+{
+  "narrativeProse": "Đoạn văn tự sự tiểu thuyết trau chuốt, giàu hình ảnh giác quan, mô tả diễn biến câu chuyện.",
+  "godSystemAnnouncement": "Lời thông báo cơ giới, lạnh lẽo của Chủ Thần (nếu có sự kiện quan trọng, phần thưởng, nhiệm vụ hoặc cảnh báo). Trả về null nếu không có.",
+  "characterReflection": "Đoạn mô tả ngắn về cảm nhận nội tâm hoặc trạng thái cơ thể hiện tại của nhân vật (mệt mỏi, đau đớn, hưng phấn).",
+  "statePatch": {
+    "fatigueChange": 0, // Thay đổi thể lực (-15 đến +15)
+    "rewardPointsChange": 0,
+    "mentalState": { "label": "...", "description": "..." },
+    "bodyState": { "label": "...", "description": "..." },
+    "newStatuses": [],
+    "removedStatusNames": [],
+    "missionUpdates": [],
+    "newMissions": [],
+    "discoveredCodex": [],
+    "narrativeBeats": [], // Nhãn tóm tắt ngắn gọn các bước ngoặt/điểm nhấn trong cảnh (ví dụ: ["Máu đầu tiên", "Thoát hiểm ngoạn mục"])
+    "backgroundEcho": { "title": "Hồi ức...", "content": "..." } // (Tùy chọn) Một đoạn ký ức hoặc dư âm từ bối cảnh nhân vật trỗi dậy dựa trên tình huống hiện tại. Trả về null nếu không có.
+  }
+}
+
+QUY TẮC NARRATIVE ENHANCEMENT:
+1. Văn phong: Cinematic, dồn dập, tiếng Việt trau chuốt. 
+2. Tuyệt đối không dùng từ ngữ Meta (HP, Mana, Level, Game) trong narrativeProse.
+3. "godSystemAnnouncement" phải mang âm hưởng máy móc, vô cảm của một thực thể tối cao.
+4. "characterReflection" tập trung vào cảm giác vật lý (nhịp tim, hơi thở, sự nhức nhối của vết thương).
+5. KẾT THÚC CẢNH MỞ: Dừng ở cao trào, KHÔNG đặt câu hỏi ở cuối đoạn văn.
+
+Văn phong mong muốn: ${campaign.isHellMode ? 'canon_strict' : 'creative_free'}`;
   }
 
   public static getWriterSystemInstruction(): string {

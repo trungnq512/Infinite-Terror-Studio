@@ -28,9 +28,8 @@ class ProviderApiError extends Error {
 const providerRouteAliases: Record<string, ProviderId> = {
   gemini: 'google',
   google: 'google',
-  openrouter: 'openrouter',
-  'open-router': 'openrouter',
-  openai: 'openrouter',
+  groq: 'groq',
+  groqcloud: 'groq',
   'agnes-ai': 'agnes-ai',
   agnes: 'agnes-ai',
 };
@@ -47,8 +46,8 @@ function getProviderApiKey(providerId: ProviderId): string | undefined {
   switch (providerId) {
     case 'google':
       return process.env.GEMINI_API_KEY?.trim();
-    case 'openrouter':
-      return process.env.OPENROUTER_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
+    case 'groq':
+      return process.env.GROQ_API_KEY?.trim();
     case 'agnes-ai':
       return process.env.AGNES_API_KEY?.trim();
   }
@@ -58,8 +57,8 @@ function getProviderDisplayName(providerId: ProviderId): string {
   switch (providerId) {
     case 'google':
       return 'Google Gemini';
-    case 'openrouter':
-      return 'OpenRouter';
+    case 'groq':
+      return 'GroqCloud';
     case 'agnes-ai':
       return 'Agnes AI';
   }
@@ -129,7 +128,7 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
         normalizedModelId.startsWith('text-') ||
         normalizedModelId.startsWith('chat-')
       );
-    case 'openrouter':
+    case 'groq':
       return true;
     case 'agnes-ai':
       return normalizedModelId.startsWith('agnes-') || normalizedModelId.startsWith('agnes_');
@@ -170,58 +169,26 @@ function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: s
   }, []);
 }
 
-interface OpenRouterRawModel {
-  id?: string;
-  name?: string;
-  pricing?: {
-    prompt?: string | number;
-    completion?: string | number;
-  };
-}
-
-function isOpenRouterFreeModel(model: OpenRouterRawModel): boolean {
-  const id = (model.id || '').toLowerCase();
-  const name = (model.name || '').toLowerCase();
-
-  if (id.includes(':free') || name.includes(':free') || id.endsWith(':free')) {
-    return true;
-  }
-
-  if (model.pricing) {
-    const promptCost = typeof model.pricing.prompt === 'string' ? parseFloat(model.pricing.prompt) : Number(model.pricing.prompt ?? 0);
-    const completionCost = typeof model.pricing.completion === 'string' ? parseFloat(model.pricing.completion) : Number(model.pricing.completion ?? 0);
-    if (!isNaN(promptCost) && !isNaN(completionCost) && promptCost === 0 && completionCost === 0) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function normalizeOpenRouterModels(rawModels: OpenRouterRawModel[]): ModelCapabilityDescriptor[] {
+function normalizeGroqModels(rawModels: Array<{ id?: string }>): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
-    const normalizedId = (model.id || model.name || '').trim();
-    if (!normalizedId || !isTextGenerationCandidate('openrouter', normalizedId)) {
-      return descriptors;
-    }
-
-    if (!isOpenRouterFreeModel(model)) {
+    const normalizedId = (model.id || '').trim();
+    if (!normalizedId || !isTextGenerationCandidate('groq', normalizedId)) {
       return descriptors;
     }
 
     descriptors.push({
       id: normalizedId,
       modelId: normalizedId,
-      providerId: 'openrouter',
-      providerName: getProviderDisplayName('openrouter'),
-      label: model.name || normalizedId,
-      name: model.name || normalizedId,
-      displayName: model.name || normalizedId,
+      providerId: 'groq',
+      providerName: getProviderDisplayName('groq'),
+      label: normalizedId,
+      name: normalizedId,
+      displayName: normalizedId,
       supportsTextGeneration: true,
       supportsStructuredOutput: true,
       supportsSystemInstructions: true,
       supportsStreaming: true,
-      source: 'openrouter-models',
+      source: 'groq-models',
     });
     return descriptors;
   }, []);
@@ -301,19 +268,19 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
     };
   }
 
-  if (providerId === 'openrouter') {
-    const response = await fetch('https://openrouter.ai/api/v1/models', {
+  if (providerId === 'groq') {
+    const response = await fetch('https://api.groq.com/openai/v1/models', {
       headers: {
         Authorization: 'Bearer ' + apiKey,
       },
     });
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string }> };
     if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `OpenRouter API rejected the request (HTTP ${response.status}).`);
+      throw new ProviderApiError(response.status, parsed.error?.message || `Groq API rejected the request (HTTP ${response.status}).`);
     }
 
     return {
-      models: normalizeOpenRouterModels(parsed.data || []),
+      models: normalizeGroqModels(parsed.data || []),
     };
   }
 
@@ -377,19 +344,19 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
     };
   }
 
-  if (providerId === 'openrouter') {
-    const response = await fetch('https://openrouter.ai/api/v1/models', {
+  if (providerId === 'groq') {
+    const response = await fetch('https://api.groq.com/openai/v1/models', {
       headers: {
         Authorization: 'Bearer ' + apiKey,
       },
     });
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string }> };
     if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `OpenRouter API rejected the request (HTTP ${response.status}).`);
+      throw new ProviderApiError(response.status, parsed.error?.message || `Groq API rejected the request (HTTP ${response.status}).`);
     }
 
     return {
-      models: normalizeOpenRouterModels(parsed.data || []),
+      models: normalizeGroqModels(parsed.data || []),
     };
   }
 
@@ -411,7 +378,7 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
   const providers = await Promise.all([
     getProviderCatalogEntry('google'),
-    getProviderCatalogEntry('openrouter'),
+    getProviderCatalogEntry('groq'),
     getProviderCatalogEntry('agnes-ai'),
   ]);
 

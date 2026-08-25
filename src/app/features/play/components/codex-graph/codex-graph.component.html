@@ -1,0 +1,49 @@
+<div 
+  class="relative w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col transition-all"
+  [style.height.px]="height"
+>
+  <!-- Toolbar / Legend -->
+  <div 
+    class="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 bg-[var(--surface-hover)]/95 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-[var(--border)]"
+    [ngClass]="compact ? 'text-[10px]' : 'text-xs'"
+  >
+    <span class="font-semibold text-[var(--foreground)] mr-0.5">Phân loại:</span>
+    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-500"></span>NPC</span>
+    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Vật phẩm</span>
+    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Địa danh</span>
+    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Nhiệm vụ</span>
+    <span *ngIf="!compact" class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-500"></span>Lore</span>
+    <span *ngIf="!compact" class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Chủ Thần</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+    <button 
+      (click)="resetZoom()"
+      type="button"
+      class="px-2 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-md text-[10px] sm:text-xs hover:bg-[var(--surface-hover)] text-[var(--foreground)] cursor-pointer shadow-sm transition-colors flex items-center gap-1"
+      title="Khôi phục kích thước ban đầu"
+    >
+      <span>🔄</span>
+      <span *ngIf="!compact">Reset</span>
+    </button>
+  </div>
+
+  <!-- SVG Container -->
+  <div #svgContainer class="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-0">
+    <svg #svgEl class="w-full h-full block"></svg>
+  </div>
+
+  <!-- Hover Tooltip / Detail overlay -->
+  @if (hoveredNode()) {
+    <div class="absolute bottom-2 left-2 right-2 z-20 bg-[var(--surface-hover)]/95 border border-[var(--border)] p-2.5 rounded-xl shadow-lg backdrop-blur-md pointer-events-none animate-fade-in text-xs">
+      <div class="flex items-center gap-2 mb-0.5">
+        <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] text-[var(--accent)] border border-[var(--accent)]">
+          {{ hoveredNode().kind }}
+        </span>
+        <span class="font-bold text-xs sm:text-sm text-[var(--foreground)] font-serif truncate">{{ hoveredNode().name }}</span>
+      </div>
+      <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-tight">{{ hoveredNode().description }}</p>
+    </div>
+  }
+</div>

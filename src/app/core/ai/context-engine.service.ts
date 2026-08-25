@@ -3,6 +3,7 @@ import { CampaignSnapshot } from '../../../types';
 import { TokenBudgetService } from './token-budget.service';
 import { RagRetrievalService } from './rag-retrieval.service';
 import { StoryMemoryService } from '../services/story-memory.service';
+import { EntityRegistryService } from '../services/entity-registry.service';
 import { GeminiContextCacheAdapter } from './gemini-context-cache.adapter';
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import {
@@ -23,6 +24,7 @@ export class ContextEngineService {
   private tokenBudgetService = inject(TokenBudgetService);
   private ragRetrievalService = inject(RagRetrievalService);
   private storyMemoryService = inject(StoryMemoryService);
+  private entityRegistryService = inject(EntityRegistryService);
   private cacheAdapter = inject(GeminiContextCacheAdapter);
 
   /**
@@ -45,10 +47,10 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
      + "name": Tên của vật phẩm.
      + "description": Mô tả chi tiết vật phẩm (vật liệu, hình dáng, công năng), nguồn gốc của vật phẩm (đến từ đâu, làm thế nào để có nó), và hướng dẫn sử dụng (cách dùng, tác dụng khi kích hoạt/sử dụng).
    - Kỹ năng (kind: "skill"):
-     + "name": Tên kỹ năng. Hãy phân tích nội dung tài năng/sở trường (Talent) thô, trích xuất cấu trúc chức năng then chốt của nó, rồi tổng hợp thành một tiêu đề cao cấp, đầy sáng tạo và đậm chất RPG/Infinity (ví dụ: thay vì "sử dụng súng tốt" hãy đặt tên "Xạ Thủ Thượng Thừa / Master Marksman", thay vì "bơi tốt" hãy đặt tên "Kình Ngư Sinh Tồn / Survival Swimmer").
-     + "description": Tuyệt đối KHÔNG ĐƯỢC giữ nguyên văn bản mô tả tài năng gốc hay từ ngữ thô sơ. Bạn phải biên soạn lại hoàn toàn thành một mô tả chi tiết, chất lượng cao, dồi dào thuật ngữ chiến thuật RPG bối cảnh Infinite Terror (mô tả cách hoạt động dã chiến, cơ chế, chỉ số giả định hoặc hiệu ứng chiến đấu cụ thể).
-     + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Tuyệt đối KHÔNG ĐƯỢC nhầm lẫn với Buff/Debuff. Buff/Debuff là các trạng thái ngoại cảnh hoặc chấn thương tạm thời (trúng độc, chảy máu, màn sáng bảo vệ) và phải đưa vào newStatuses, bodyState hoặc mentalState chứ không phải kỹ năng.
-   - PHÂN TÍCH TÀI NĂNG ĐỜI THƯỜNG (TALENT CONVERSION): Hãy liên tục giám sát bối cảnh hành động của người chơi. Nếu họ vận dụng một tài năng đời thường (humanTalents) chưa được ghi nhận chính thức, hãy thực hiện phân tích sâu, trích xuất tính năng cốt lõi, đặt tên tiêu đề sáng tạo/RPG chất lượng cao (ví dụ: "Bậc Thầy Khí Giới / Master of Arms" hoặc "Khứu Giác Đồng Cảm / Synesthetic Olfaction"), phân loại chính xác thành "active", "passive" hoặc "buff_debuff", rồi lập tức thêm vào discoveredCodex (kind: "skill") với "name" là tiêu đề sáng tạo và "description" là mô tả giàu tính RPG, cơ chế chiến đấu hoành tráng thay thế hoàn toàn mô tả thô gốc.
+     + "name": Tên kỹ năng. BẮT BUỘC DỰA VÀO CHỈ SỐ (STATS) VÀ TRÌNH ĐỘ CỦA NHÂN VẬT, tuyệt đối KHÔNG ĐƯỢC tự động phong làm Bậc Thầy / Master nếu chỉ số ở mức bình thường (Thấp <22: "Khả Năng Sử Dụng Súng / Basic Marksmanship", "Able to..."; Trung bình 22-28: "Thành Thạo Xạ Kích / Proficient Marksman", "Might / Proficient..."; Cao >=29: "Bậc Thầy Khí Giới / Master of Arms").
+     + "description": Biên soạn mô tả chi tiết, phản ánh đúng trình độ thực tế tương ứng với chỉ số của nhân vật.
+     + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Buff/Debuff (newStatuses) CHỈ LÀ các trạng thái hoặc chấn thương tạm thời TÁC ĐỘNG TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, chảy máu, nhiễm độc, gãy xương, adrenaline surge). TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường (như Màn sáng bảo hộ Chủ Thần) hay trạng thái NPC.
+   - PHÂN TÍCH TÀI NĂNG ĐỜI THƯỜNG (TALENT CONVERSION): Hãy liên tục giám sát bối cảnh hành động của người chơi. Nếu họ vận dụng một tài năng đời thường (humanTalents) chưa được ghi nhận chính thức, hãy thực hiện phân tích dựa theo chỉ số của nhân vật để đặt tên tiêu đề phù hợp cấp độ (Cơ bản/Khả năng vs Thành thạo vs Bậc thầy), phân loại chính xác thành "active", "passive" hoặc "buff_debuff", rồi lập tức thêm vào discoveredCodex (kind: "skill") với "name" và "description" tương ứng với trình độ đó.
 9. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
 {
   "narrative": "Đoạn văn xuôi tiểu thuyết tiếng Việt sống động, ngôi thứ ba, miêu tả chi tiết cảm giác và diễn biến...",
@@ -92,15 +94,20 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
       actionTokens
     );
 
-    // Layer 2: Authoritative State Snapshot
+    // Layer 2: Authoritative State Snapshot & Primary Keys
     const sidebar = campaign.sidebar || ({} as any);
     const carriedItems = (campaign.codexEntries || [])
       .filter((e) => e.kind === 'item')
-      .map((item) => ({ name: item.name, description: item.description }));
+      .map((item) => ({
+        id: item.id.includes('_') ? item.id : `item_${item.id}`,
+        name: item.name,
+        description: item.description
+      }));
 
     const activeStatuses = (campaign.codexEntries || [])
       .filter((e) => e.kind === 'status')
       .map((st) => ({
+        id: st.id.includes('_') ? st.id : `status_${st.id}`,
         name: st.name,
         severity: (st as any).severity || 'neutral',
         description: st.description,
@@ -116,21 +123,34 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
         status: m.status,
       }));
 
-    const rawSnapshot: AuthoritativeStateSnapshot = {
+    // Check Boss / Sub-Boss presencia in location for Hell Mode
+    const locationLower = (sidebar.sceneContext?.locationLabel || '').toLowerCase();
+    const isBossEncounter =
+      locationLower.includes('tyrant') ||
+      locationLower.includes('nemesis') ||
+      locationLower.includes('trùm') ||
+      locationLower.includes('boss');
+
+    // Retrieve active World Registry info for sequel/series consequences
+    const worldEntity = this.entityRegistryService.getWorldById('world_hive_01');
+
+    const rawSnapshot: AuthoritativeStateSnapshot & { worldMode?: string; sequelConsequences?: string[] } = {
       player: {
         name: sidebar.character?.name || campaign.name,
         publicIdentity: sidebar.character?.publicIdentity,
         fatigue: sidebar.character?.fatigue || { current: 100, max: 100 },
       },
       scene: {
-        worldId: 'the-hive',
+        worldId: worldEntity?.id || 'world_hive_01',
         locationLabel: sidebar.sceneContext?.locationLabel || 'The Hive',
         locationDetail: sidebar.sceneContext?.locationDetail,
         timeLabel: sidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:00',
       },
+      worldMode: isBossEncounter ? 'HELL_MODE_BOSS_ACTIVE' : 'NORMAL_MODE',
+      sequelConsequences: worldEntity?.hasSequelConsequences ? worldEntity.consequencesFromPrevious : [],
       activeMissions,
-      carriedInventory: carriedItems,
-      activeStatuses,
+      carriedInventory: carriedItems as any,
+      activeStatuses: activeStatuses as any,
       assets: {
         rewardPoints: sidebar.assets?.rewardPoints || 0,
         sidePlotDetails: sidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
