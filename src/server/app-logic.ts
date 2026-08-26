@@ -6,7 +6,7 @@ import { loadInitializedDocsData } from './docs-loader.js';
 import { GenesisController } from "./controllers/genesis.controller.js";
 import { AIJsonParser } from "./utils/ai-json-parser.util.js";
 import { CodexController } from "./controllers/codex.controller.js";
-import { PromptBuilderService } from "./services/prompt-builder.service.js";
+import { PromptBuilderService, ResolvedTurnPacket } from "./services/prompt-builder.service.js";
 import { StatusResolverUtil } from '../app/core/utils/status-resolver.util.js';
 import { CANONICAL_ENTITIES } from '../app/core/domain/canonical-entities.js';
 import { FuzzyMatcherUtil, CanonicalEntity } from './utils/fuzzy-matcher.util.js';
@@ -583,98 +583,7 @@ app.post('/api/submit-turn', async (req, res) => {
     let geminiCallCount = 0;
     let timeToFirstTokenMs = 0;
 
-    // Check if client supplied compact AssembledContext
-    if (assembledContext?.fullAssembledText) {
-      try {
-        console.log(`[Multi-phase Story Generation] Phase 1: Generating Story Brief...`);
-        
-        const briefPrompt = PromptBuilderService.buildSinglePhaseBriefPrompt(assembledContext);
-        const storyBrief = await callAIProvider({
-          providerId,
-          modelId,
-          apiKey: cleanKey,
-          prompt: briefPrompt,
-          isJsonMode: false,
-          temperature: 0.7,
-        });
 
-        if (!storyBrief) throw new Error('Failed to generate story brief');
-
-        console.log(`[Multi-phase Story Generation] Phase 2: Generating Structured Narrative...`);
-        const structuredPrompt = PromptBuilderService.buildStructuredNarrativePrompt(storyBrief, assembledContext, campaign);
-        
-        const startGeminiCall = Date.now();
-        const writerResponseText = await callAIProvider({
-          providerId,
-          modelId,
-          apiKey: cleanKey,
-          prompt: structuredPrompt,
-          isJsonMode: true,
-          temperature: 0.85,
-        });
-        const geminiCallDuration = Date.now() - startGeminiCall;
-        
-        geminiCallCount = 2; // Two calls in this pipeline
-        timeToFirstTokenMs = Math.round(geminiCallDuration * 0.35);
-
-        if (writerResponseText) {
-          const turnResult = AIJsonParser.parse(writerResponseText);
-
-          // Combine structured parts into a cohesive narrative text
-          const prose = turnResult.narrativeProse || '';
-          const reflection = turnResult.characterReflection || '';
-          const announcement = turnResult.godSystemAnnouncement || null;
-
-          let combinedNarrative = prose;
-          if (reflection) {
-            combinedNarrative += `\n\n*${reflection}*`;
-          }
-
-          narrativeText = NarrativeSanitizerUtil.sanitizeProse(combinedNarrative);
-          lordGodAnnouncement = announcement;
-          const narrativeSummary = storyBrief; // The Phase 1 brief acts as the concise summary
-
-          const patch = turnResult.statePatch || {};
-          sidebarDelta = {
-            fatigueChange: patch.fatigueChange ?? 0,
-            rewardPointsChange: patch.rewardPointsChange ?? 0,
-            sidePlotChange: patch.sidePlotChange || {},
-            mentalState: patch.mentalState,
-            bodyState: patch.bodyState,
-            newStatuses: patch.newStatuses || [],
-            removedStatusNames: patch.removedStatusNames || [],
-            removedItems: patch.removedItems || [],
-          };
-          missionDelta = {
-            update: patch.missionUpdates || [],
-            add: (patch.newMissions || []).map((m: any) => ({
-              title: m.title,
-              goal: m.goal,
-              reward: m.reward,
-              status: 'active',
-            })),
-          };
-          codexDelta = {
-            add: (patch.discoveredCodex || []).map((c: any) => ({
-              name: c.name,
-              description: c.description,
-              kind: c.kind || 'lore',
-            })),
-          };
-
-          // Update the final return structure later to include narrativeSummary
-          // For now, I'll store it to be used in the response.
-          (req as any).narrativeSummary = narrativeSummary;
-          (req as any).narrativeBeats = turnResult.statePatch?.narrativeBeats || [];
-          (req as any).backgroundEcho = turnResult.statePatch?.backgroundEcho || null;
-        }
-      } catch (err: any) {
-        console.warn('Multi-phase narrative flow failed, falling back to standard pass:', err?.message);
-      }
-    }
-
-    // Fallback: If narrativeText is still empty, execute classic simulation
-    if (!narrativeText) {
       // PASS 1: SIMULATION & LEDGER DELTA GENERATION (JSON Mode)
       const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
 Hãy phân tích hành động của người chơi và xác định hậu quả mô phỏng vật lý, thay đổi trạng thái, túi đồ và nhiệm vụ.
@@ -790,54 +699,84 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       missionDelta = turnResult.missionDelta || { update: [], add: [] };
       sidebarDelta = turnResult.sidebarDelta || {};
 
-      // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation)
-      const narrativePrompt = `Bạn là Đại Văn Hào / Tác giả tiểu thuyết vô hạn lưu kinh dị đỉnh cao, tuân thủ Infinite Terror Narrative Enhancement Contract v1.4.
-Hãy viết chương truyện tiếp theo miêu tả diễn biến hành động vừa xảy ra một cách sống động, dồn dập, căng thẳng và đậm chất điện ảnh.
+      // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation via single-call Narrative Writer)
+      console.log(`[Unified Narrative Generation] Preparing ResolvedTurnPacket...`);
+      const writingStyle = campaign.sidebar?.writingStyle || 'flexible';
+      const packet: ResolvedTurnPacket = {
+        turnKind: 'action',
+        playerAction: trimmedAction,
+        styleMode: writingStyle === 'serious' || writingStyle === 'canon_strict' ? 'serious' : 'flexible',
+        contentMode: 'non_18_plus',
+        observableScene: {
+          worldName: campaign.sidebar?.sceneContext?.locationLabel || 'Bối cảnh Phim',
+          location: campaign.sidebar?.sceneContext?.locationLabel || '',
+          timeLabel: nextFormattedTime,
+          visibleContext: eventSummary,
+        },
+        knowledgeBoundary: {
+          playerKnows: [
+            'Những gì đang trực tiếp quan sát được trong cảnh.',
+            'Vật phẩm hiện có trong Túi đồ.',
+          ],
+          playerDoesNotKnow: [
+            'Ý đồ thực sự của NPC hoặc hành động mờ ám ngoài tầm mắt.',
+            'Các quy tắc ẩn và bí mật chưa được khai phá.',
+          ],
+        },
+        approvedFacts: [eventSummary, actionConsequences],
+        visibleEntities: (campaign.newbies || []).map((newb: any) => ({
+          entityId: newb.entityId || newb.id || 'newbie',
+          descriptor: newb.publicProfile?.appearance || newb.appearance || 'người lạ',
+          visibleStatus: newb.publicProfile?.status || newb.status || 'active',
+          relation: 'unknown_person',
+        })),
+        officialRosterProjection: (campaign.newbies || []).map((newb: any) => ({
+          entityId: newb.entityId || newb.id || 'newbie',
+          membership: 'official',
+          playerVisibleLabel: newb.publicProfile?.appearance || newb.appearance || 'người lạ',
+        })),
+        operationalGroups: [],
+        sceneAssociations: [],
+        stopPoint: 'Dừng khi hành động đã giải quyết xong và người chơi cần phải đưa ra quyết định tiếp theo.',
+        targetWordRange: { min: 250, max: 600 },
+        approvedStatePatch: {
+          fatigueChange: Number(sidebarDelta.fatigueChange || 0),
+          rewardPointsChange: Number(sidebarDelta.rewardPointsChange || 0),
+          sidePlotChange: sidebarDelta.sidePlotChange || {},
+          mentalState: sidebarDelta.mentalState || null,
+          bodyState: sidebarDelta.bodyState || null,
+          newStatuses: sidebarDelta.newStatuses || [],
+          removedStatusNames: sidebarDelta.removedStatusNames || [],
+          removedItems: sidebarDelta.removedItems || [],
+          missionUpdates: missionDelta.update || [],
+          newMissions: missionDelta.add || [],
+          discoveredCodex: codexDelta.add || [],
+        },
+        approvedGodSystemAnnouncement: lordGodAnnouncement,
+      };
 
-BỐI CẢNH & HÀNH ĐỘNG:
-- Nhân vật: ${campaign.sidebar?.character?.name || campaign.name} tại ${campaign.sidebar?.sceneContext?.locationLabel}.
-- Thời gian: ${nextFormattedTime}.
-- Đang mang theo các vật phẩm: ${inventoryListStr}.
-- Trạng thái hiện tại: ${statusesListStr}.
-- Hành động người chơi vừa thực hiện: "${trimmedAction}".
-- Tóm tắt kết quả mô phỏng sự kiện: ${eventSummary}.
-- Hậu quả cụ thể: ${actionConsequences}.
-${lordGodAnnouncement ? `- Thông báo Chủ Thần cơ giới kèm theo: ${lordGodAnnouncement}` : ''}
-
-NHIỆM VỤ CỦA BẠN:
-Trả về duy nhất một JSON cấu trúc:
-{
-  "narrativeProse": "Đoạn văn tự sự tiểu thuyết trau chuốt...",
-  "characterReflection": "Đoạn ngắn về cảm giác vật lý/nội tâm nhân vật (nếu cần)...",
-  "godSystemAnnouncement": "Lời thông báo của Chủ Thần (nếu có)..."
-}
-
-QUY TẮC BẮT BUỘC:
-1. Viết văn xuôi tiểu thuyết tiếng Việt chất lượng cao, ngôi thứ ba, trau chuốt từng giác quan.
-2. TUYỆT ĐỐI KHÔNG DÙNG CÁC TỪ META: "Hell Mode", "Game Master", "Người chơi", "UI".
-3. KẾT THÚC CẢNH MỞ: Không đặt câu hỏi ở cuối.`;
-
+      const narrativePrompt = PromptBuilderService.buildTurnWriterPrompt(packet);
+      const startGeminiCall = Date.now();
       const writerResponseText = await callAIProvider({
         providerId,
         modelId,
         apiKey: cleanKey,
         prompt: narrativePrompt,
+        systemInstruction: PromptBuilderService.getWriterSystemInstruction(),
         isJsonMode: true,
         temperature: 0.85,
       });
+      const geminiCallDuration = Date.now() - startGeminiCall;
+      geminiCallCount = 2; // Two calls total in this unified pipeline (Simulation + Writer)
+      timeToFirstTokenMs = Math.round(geminiCallDuration * 0.35);
 
       if (writerResponseText) {
         try {
           const turnResult = AIJsonParser.parse(writerResponseText);
-          const prose = turnResult.narrativeProse || '';
-          const reflection = turnResult.characterReflection || '';
+          const prose = turnResult.narrative || '';
           const announcement = turnResult.godSystemAnnouncement || lordGodAnnouncement;
 
-          let combinedNarrative = prose;
-          if (reflection) combinedNarrative += `\n\n*${reflection}*`;
-          if (announcement) combinedNarrative += `\n\n[CHỦ THẦN: ${announcement}]`;
-          
-          narrativeText = NarrativeSanitizerUtil.sanitizeProse(combinedNarrative);
+          narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
           lordGodAnnouncement = announcement;
         } catch (e) {
           narrativeText = writerResponseText; // Fallback if JSON parsing fails
@@ -847,7 +786,6 @@ QUY TẮC BẮT BUỘC:
       if (!narrativeText) {
         narrativeText = `${trimmedAction}.\n\nKhông khí xung quanh đặc quánh mùi lưu huỳnh và rỉ sét. Những âm thanh cào cấu rợn người từ bên ngoài vách sắt ngày một dồn dập hơn...`;
       }
-    }
 
     const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
       id: `codex-${nextEventSeq}-${i}`,
@@ -865,8 +803,6 @@ QUY TẮC BẮT BUỘC:
       playerAction: trimmedAction,
       narrative: narrativeText,
       narrativeSummary: (req as any).narrativeSummary || null,
-      narrativeBeats: (req as any).narrativeBeats || [],
-      backgroundEcho: (req as any).backgroundEcho || null,
       createdAt: now,
       openSceneRef: `scene-${nextEventSeq}`,
       lordGodAnnouncement: lordGodAnnouncement || null,
@@ -1103,8 +1039,7 @@ QUY TẮC BẮT BUỘC:
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
       missions: updatedMissions,
-      codexEntries: updatedCodexEntries,
-      narrativeBeatsHistory: Array.from(new Set([...(campaign.narrativeBeatsHistory || []), ...(nextNarrative.narrativeBeats || [])]))
+      codexEntries: updatedCodexEntries
     };
 
     const totalMs = Date.now() - startTurnExecution;
