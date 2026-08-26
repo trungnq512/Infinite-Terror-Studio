@@ -58,13 +58,19 @@ export class GenesisController {
       genesisData.mission = {};
     }
     if (!genesisData.mission.title) {
-      genesisData.mission.title = 'Nhiệm vụ sinh tồn';
+      genesisData.mission.title = 'Nhiệm vụ chính: Sinh tồn trong thế giới phim';
     }
     if (!genesisData.mission.goal) {
-      genesisData.mission.goal = 'Sống sót';
+      genesisData.mission.goal = 'Sống sót trong 7 ngày hoặc hoàn thành mục tiêu sinh tồn';
     }
     if (!genesisData.mission.reward) {
-      genesisData.mission.reward = '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D';
+      genesisData.mission.reward = '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D';
+    }
+    if (!genesisData.mission.failurePenalty) {
+      genesisData.mission.failurePenalty = 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ';
+    }
+    if (!genesisData.mission.deadline) {
+      genesisData.mission.deadline = '7 ngày (168 giờ)';
     }
 
     // Step 2: Sanitize Squad & Guider
@@ -222,10 +228,13 @@ export class GenesisController {
       missions: [
         {
           id: 'm-1',
-          title: genesisData.mission?.title || 'Nhiệm vụ sinh tồn',
-          description: genesisData.mission?.goal || 'Sống sót',
-          goal: genesisData.mission?.goal || 'Sống sót',
-          reward: genesisData.mission?.reward || '1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D',
+          title: genesisData.mission?.title || 'Nhiệm vụ chính: Sinh tồn trong thế giới phim',
+          description: genesisData.scenario?.context || genesisData.mission?.goal || 'Sống sót trong 7 ngày',
+          goal: genesisData.mission?.goal || 'Sống sót trong 7 ngày',
+          reward: genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D',
+          failurePenalty: genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ',
+          deadline: genesisData.mission?.deadline || '7 ngày (168 giờ)',
+          isMainMission: true,
           status: 'active',
         },
       ],

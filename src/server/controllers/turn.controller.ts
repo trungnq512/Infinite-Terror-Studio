@@ -104,9 +104,12 @@ export class TurnController {
         updatedMissions.push({
           id: newM.id || `mission-side-${nextEventSeq}-${idx + 1}`,
           title: newM.title,
-          description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
+          description: newM.description || newM.goal || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
           goal: newM.goal || 'Hoàn thành chỉ thị.',
-          reward: newM.reward || 'Điểm thưởng',
+          reward: newM.reward || '500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F',
+          failurePenalty: newM.failurePenalty || 'Trừ 500 điểm thưởng',
+          deadline: newM.deadline || '',
+          isMainMission: newM.isMainMission ?? false,
           status: newM.status || 'active',
         });
       }

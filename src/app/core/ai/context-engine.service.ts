@@ -51,7 +51,10 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
      + "description": Biên soạn mô tả chi tiết, phản ánh đúng trình độ thực tế tương ứng với chỉ số của nhân vật.
      + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Buff/Debuff (newStatuses) CHỈ LÀ các trạng thái hoặc chấn thương tạm thời TÁC ĐỘNG TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, chảy máu, nhiễm độc, gãy xương, adrenaline surge). TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường (như Màn sáng bảo hộ Chủ Thần) hay trạng thái NPC.
    - PHÂN TÍCH TÀI NĂNG ĐỜI THƯỜNG (TALENT CONVERSION): Hãy liên tục giám sát bối cảnh hành động của người chơi. Nếu họ vận dụng một tài năng đời thường (humanTalents) chưa được ghi nhận chính thức, hãy thực hiện phân tích dựa theo chỉ số của nhân vật để đặt tên tiêu đề phù hợp cấp độ (Cơ bản/Khả năng vs Thành thạo vs Bậc thầy), phân loại chính xác thành "active", "passive" hoặc "buff_debuff", rồi lập tức thêm vào discoveredCodex (kind: "skill") với "name" và "description" tương ứng với trình độ đó.
-9. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
+9. PHÂN BIỆT RÕ THỰC THỂ & TÔN TRỌNG CHỦ SỞ HỮU (NO MISMATCH): TUYỆT ĐỐI KHÔNG NHẦM LẪN HOẶC ĐỔI CHỖ VẬT PHẨM, KỸ NĂNG, VẾT THƯƠNG HOẶC TRẠNG THÁI CỦA NGƯỜI CHƠI (NHÂN VẬT CHÍNH) VỚI NPC / TÂN BINH / KẺ ĐỊCH KHÁC.
+   - Mọi kind: 'item', kind: 'skill', kind: 'status' trong statePatch và discoveredCodex CHỈ ĐƯỢC ÁP DỤNG VÀ THÊM VÀO TÚI ĐỒ / HỒ SƠ CỦA BẢN THÂN NGƯỜI CHƠI.
+   - Trang bị, kỹ năng hay thương tích của NPC chỉ được miêu tả trong đoạn tự sự (narrative prose), TUYỆT ĐỐI KHÔNG được thêm các vật phẩm, kỹ năng hay trạng thái đó vào statePatch/discoveredCodex của người chơi (vật phẩm của NPC nếu trích xuất chỉ phân loại là kind: 'lore').
+10. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
 {
   "narrative": "Đoạn văn xuôi tiểu thuyết tiếng Việt sống động, ngôi thứ ba, miêu tả chi tiết cảm giác và diễn biến...",
   "statePatch": {

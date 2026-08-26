@@ -2,6 +2,7 @@ import { Component, inject, signal, computed, OnInit, effect } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
@@ -38,8 +39,163 @@ export class PlayComponent implements OnInit {
   private validationEngine = inject(ValidationEngineService);
   private worldEventBus = inject(WorldEventBusService);
   private entityRegistry = inject(EntityRegistryService);
+  private sanitizer = inject(DomSanitizer);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
+
+  /**
+   * Visual 'Fear Meter' computed signal that fluctuates based on narrative intensity,
+   * fatigue, health/statuses, Hell mode, and threat keywords.
+   */
+  readonly fearMeter = computed(() => {
+    const camp = this.campaign();
+    if (!camp) {
+      return {
+        value: 15,
+        label: 'Bình Yên',
+        icon: '🟢',
+        desc: 'Môi trường ổn định',
+        colorClass: 'text-emerald-400 font-medium',
+        barClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.3)]'
+      };
+    }
+
+    let score = 20;
+
+    // Hell Mode boost
+    if (camp.isHellMode) {
+      score += 15;
+    }
+
+    // Fatigue impact: lower fatigue = higher fear/threat
+    const fatigueCurrent = camp.sidebar?.character?.fatigue?.current ?? 100;
+    const fatigueMax = camp.sidebar?.character?.fatigue?.max ?? 100;
+    const fatiguePercent = fatigueMax > 0 ? (fatigueCurrent / fatigueMax) * 100 : 100;
+    if (fatiguePercent < 30) {
+      score += 25;
+    } else if (fatiguePercent < 60) {
+      score += 15;
+    }
+
+    // Highest severity status impact
+    const highestSev = camp.sidebar?.statusSummary?.highestSeverity;
+    if (highestSev === 'critical') score += 35;
+    else if (highestSev === 'severe') score += 25;
+    else if (highestSev === 'moderate') score += 15;
+    else if (highestSev === 'minor') score += 5;
+
+    // Active issues count impact
+    const issues = camp.sidebar?.statusSummary?.activeIssueCount || 0;
+    score += Math.min(15, issues * 5);
+
+    // Latest narrative sentiment & keyword analysis
+    const latestNarrative = camp.narratives && camp.narratives.length > 0 
+      ? camp.narratives[camp.narratives.length - 1].narrative 
+      : '';
+
+    if (latestNarrative) {
+      const textLower = latestNarrative.toLowerCase();
+      const horrorKeywords = [
+        'quái vật', 'zombie', 'biến dị', 'thảm họa', 'chết', 'máu', 'sợ hãi', 
+        'đuổi theo', 'tấn công', 'vũ khí', 'bị thương', 'cảnh báo', 'gầm', 
+        'bóng tối', 'nguy hiểm', 'sát khí', 'thất bại', 'chết chóc', 'trùm', 
+        'tử thần', 'tiêu diệt', 'khủng bố', 'vụ nổ', 'ác mộng', 'nhập cảnh', 'rên rỉ'
+      ];
+      let matchCount = 0;
+      horrorKeywords.forEach(kw => {
+        if (textLower.includes(kw)) matchCount++;
+      });
+      score += Math.min(30, matchCount * 5);
+    }
+
+    // Dead status override
+    if (camp.status === 'dead') {
+      score = 100;
+    }
+
+    // Clamp score between 5 and 100
+    const finalValue = Math.min(100, Math.max(5, Math.round(score)));
+
+    if (finalValue >= 85) {
+      return {
+        value: finalValue,
+        label: 'Tuyệt Vọng / Sinh Tử',
+        icon: '💀',
+        desc: 'Mức độ đe dọa tối cao, ranh giới sinh tử',
+        colorClass: 'text-purple-400 font-bold',
+        barClass: 'bg-gradient-to-r from-red-600 via-purple-600 to-pink-600 animate-pulse shadow-[0_0_12px_rgba(168,85,247,0.6)]'
+      };
+    } else if (finalValue >= 65) {
+      return {
+        value: finalValue,
+        label: 'Báo Động / Khủng Bố',
+        icon: '🔴',
+        desc: 'Môi trường cực kỳ nguy hiểm & đe dọa',
+        colorClass: 'text-red-400 font-bold',
+        barClass: 'bg-red-600 animate-pulse shadow-[0_0_10px_rgba(239,68,68,0.5)]'
+      };
+    } else if (finalValue >= 45) {
+      return {
+        value: finalValue,
+        label: 'Căng Thẳng / Nguy Hiểm',
+        icon: '🟠',
+        desc: 'Áp lực tăng cao, nguy cơ phát sinh sự cố',
+        colorClass: 'text-orange-400 font-semibold',
+        barClass: 'bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.4)]'
+      };
+    } else if (finalValue >= 25) {
+      return {
+        value: finalValue,
+        label: 'Cảnh Giác / Nghi Ngờ',
+        icon: '🟡',
+        desc: 'Tâm trí đề phòng, không khí âm u',
+        colorClass: 'text-amber-300 font-medium',
+        barClass: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.3)]'
+      };
+    } else {
+      return {
+        value: finalValue,
+        label: 'An Toàn / Bình Yên',
+        icon: '🟢',
+        desc: 'Chưa phát hiện mối đe dọa trực tiếp',
+        colorClass: 'text-emerald-400 font-medium',
+        barClass: 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.3)]'
+      };
+    }
+  });
+
+  /**
+   * Markdown parser method supporting bold emphasis, italicized inner thoughts,
+   * inline code badges, strikethrough, and headers.
+   */
+  formatMarkdown(text: string): SafeHtml {
+    if (!text) return '';
+
+    let html = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // Bold & Italic combined: ***text*** or ___text___
+    html = html.replace(/(\*\*\*|___)(.*?)\1/g, '<strong class="font-bold italic text-amber-300">$2</strong>');
+
+    // Bold: **text** or __text__
+    html = html.replace(/(\*\*|__)(.*?)\1/g, '<strong class="font-bold text-[var(--foreground)]">$2</strong>');
+
+    // Italic (inner thoughts / subtle emphasis): *text* or _text_
+    html = html.replace(/(\*|_)(.*?)\1/g, '<em class="italic text-amber-200/90 font-serif">$2</em>');
+
+    // Code: `text`
+    html = html.replace(/`(.*?)`/g, '<code class="font-mono text-xs px-1.5 py-0.5 bg-black/40 border border-emerald-500/30 text-emerald-300 rounded font-normal">$1</code>');
+
+    // Strikethrough: ~~text~~
+    html = html.replace(/~~(.*?)~~/g, '<del class="line-through opacity-60">$1</del>');
+
+    // Convert newlines to breaks for safe html string rendering
+    html = html.replace(/\n/g, '<br>');
+
+    return this.sanitizer.bypassSecurityTrustHtml(html);
+  }
 
   constructor() {
     // Narrative Hook: Triggers a re-parsing of active items and skills whenever the story phase or narratives change
@@ -140,10 +296,75 @@ export class PlayComponent implements OnInit {
     this.storyMemory.saveCampaign(updatedCamp);
   }
 
+  selectedSidebarItem = signal<any | null>(null);
+  selectedModalItem = signal<any | null>(null);
+  sidebarInventoryCategoryFilter = signal<'all' | 'quest' | 'survival' | 'weapon' | 'medical'>('all');
+  modalInventoryCategoryFilter = signal<'all' | 'quest' | 'survival' | 'weapon' | 'medical'>('all');
+
+  getItemCategory(item: any): 'quest' | 'weapon' | 'survival' | 'medical' | 'clue' | 'gear' {
+    if (!item) return 'gear';
+    const name = (item.name || '').toLowerCase();
+    const tags = (item.tags || []).map((t: string) => (t || '').toLowerCase());
+    
+    if (item.isQuestItem || tags.includes('quest') || name.includes('chìa khóa') || name.includes('thẻ từ') || name.includes('mật mã') || name.includes('nhật ký')) {
+      return 'quest';
+    }
+    if (name.includes('súng') || name.includes('đạn') || name.includes('dao') || name.includes('rìu') || name.includes('kiếm') || name.includes('búa') || name.includes('lựu đạn')) {
+      return 'weapon';
+    }
+    if (name.includes('băng gạc') || name.includes('thuốc') || name.includes('spray') || name.includes('y tế') || name.includes('huyết thanh') || name.includes('nước sát trùng')) {
+      return 'medical';
+    }
+    if (name.includes('đèn pin') || name.includes('bật lửa') || name.includes('dây thừng') || name.includes('la bàn') || name.includes('mặt nạ') || name.includes('bình khí')) {
+      return 'survival';
+    }
+    if (name.includes('bản đồ') || name.includes('tài liệu') || name.includes('hồ sơ') || name.includes('ảnh') || name.includes('băng đĩa')) {
+      return 'clue';
+    }
+    return 'gear';
+  }
+
+  getItemIcon(item: any): string {
+    const cat = this.getItemCategory(item);
+    switch (cat) {
+      case 'quest': return '⭐';
+      case 'weapon': return '⚔️';
+      case 'medical': return '💊';
+      case 'survival': return '🛠️';
+      case 'clue': return '📜';
+      default: return '📦';
+    }
+  }
+
+  getItemCategoryLabel(item: any): string {
+    const cat = this.getItemCategory(item);
+    switch (cat) {
+      case 'quest': return 'Vật phẩm nhiệm vụ';
+      case 'weapon': return 'Vũ khí & Cận chiến';
+      case 'medical': return 'Y tế & Tiêu hao';
+      case 'survival': return 'Công cụ sinh tồn';
+      case 'clue': return 'Manh mối & Hồ sơ';
+      default: return 'Trang bị sinh tồn';
+    }
+  }
+
+  private isNpcOwned(entry: any): boolean {
+    if (!entry) return false;
+    const combined = ((entry.name || '') + ' ' + (entry.description || '')).toLowerCase();
+    return combined.includes('của trương kiệt') ||
+           combined.includes('của chiêm lam') ||
+           combined.includes('của sở hiên') ||
+           combined.includes('của tân binh') ||
+           combined.includes('của npc') ||
+           combined.includes('của kẻ địch') ||
+           combined.includes('của quái vật') ||
+           combined.includes('thuộc về npc');
+  }
+
   readonly inventoryItems = computed(() => {
     const camp = this.campaign();
     if (!camp) return [];
-    const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item') : [];
+    const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item' && !this.isNpcOwned(e)) : [];
     
     // Automatically extract items from the story feed
     const narratives = camp.narratives || [];
@@ -154,8 +375,62 @@ export class PlayComponent implements OnInit {
       !explicitItems.some(exp => exp.name.toLowerCase() === item.name.toLowerCase())
     );
     
-    return [...explicitItems, ...filteredExtracted];
+    const allRaw = [...explicitItems, ...filteredExtracted];
+
+    return allRaw.map(item => {
+      const itemAny = item as any;
+      const formatted = StoryParserUtil.formatItem(item.name, item.description || '');
+      return {
+        ...item,
+        name: formatted.name || item.name,
+        description: (item.description && item.description.length > 10) ? item.description : formatted.description,
+        source: itemAny.source || formatted.source,
+        usageInstructions: itemAny.usageInstructions || formatted.usageInstructions,
+        isQuestItem: itemAny.isQuestItem ?? (itemAny.tags?.includes('quest') || item.name?.toLowerCase().includes('chìa khóa') || item.name?.toLowerCase().includes('thẻ từ')),
+        condition: itemAny.condition || 'Hoàn hảo (100%)'
+      };
+    });
   });
+
+  readonly sidebarInventoryList = computed(() => {
+    const items = this.inventoryItems();
+    const filter = this.sidebarInventoryCategoryFilter();
+    if (filter === 'all') return items;
+    return items.filter(item => {
+      const cat = this.getItemCategory(item);
+      if (filter === 'quest') return cat === 'quest' || item.isQuestItem;
+      if (filter === 'survival') return cat === 'survival' || cat === 'gear';
+      if (filter === 'weapon') return cat === 'weapon';
+      if (filter === 'medical') return cat === 'medical';
+      return true;
+    });
+  });
+
+  readonly modalInventoryList = computed(() => {
+    const items = this.inventoryItems();
+    const filter = this.modalInventoryCategoryFilter();
+    if (filter === 'all') return items;
+    return items.filter(item => {
+      const cat = this.getItemCategory(item);
+      if (filter === 'quest') return cat === 'quest' || item.isQuestItem;
+      if (filter === 'survival') return cat === 'survival' || cat === 'gear';
+      if (filter === 'weapon') return cat === 'weapon';
+      if (filter === 'medical') return cat === 'medical';
+      return true;
+    });
+  });
+
+  selectSidebarItem(item: any) {
+    if (this.selectedSidebarItem()?.name === item?.name) {
+      this.selectedSidebarItem.set(null);
+    } else {
+      this.selectedSidebarItem.set(item);
+    }
+  }
+
+  selectModalItem(item: any) {
+    this.selectedModalItem.set(item);
+  }
 
   readonly inventoryPlaceholders = computed(() => {
     const items = this.inventoryItems();
@@ -166,7 +441,7 @@ export class PlayComponent implements OnInit {
   readonly actualSkills = computed(() => {
     const camp = this.campaign();
     if (!camp) return [];
-    const explicitSkills = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'skill') : [];
+    const explicitSkills = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'skill' && !this.isNpcOwned(e)) : [];
     
     // Automatically extract skills from the story feed
     const narratives = camp.narratives || [];
@@ -174,6 +449,7 @@ export class PlayComponent implements OnInit {
     
     const filteredExtracted = extracted.filter(skill => 
       skill.kind === 'skill' &&
+      !this.isNpcOwned(skill) &&
       !explicitSkills.some(exp => exp.name.toLowerCase() === skill.name.toLowerCase())
     );
     
@@ -192,6 +468,9 @@ export class PlayComponent implements OnInit {
     return camp.codexEntries.filter((e: any) => {
       // Only include active status effects (buffs/debuffs) affecting the player directly
       if (e.kind !== 'status' && e.kind !== 'buff_temporary' && !e.tags?.includes('active-status')) {
+        return false;
+      }
+      if (this.isNpcOwned(e)) {
         return false;
       }
       // Exclude environmental lore or scene markers if misclassified
@@ -440,35 +719,56 @@ export class PlayComponent implements OnInit {
       const bracketRegex = /(\[[^\]]+\])/g;
       const narrativeParts = item.narrative.split(bracketRegex);
 
-      const finalParsedParts: { type: 'text' | 'codex' | 'notification', content: string, entry?: any }[] = [];
+      const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog', content: string, entry?: any }[] = [];
+
+      const processCodexInner = (text: string, type: 'text' | 'dialog') => {
+        if (!regex) {
+          finalParsedParts.push({ type, content: text });
+        } else {
+          const codexParts = text.split(regex);
+          codexParts.forEach(codexPart => {
+            if (!codexPart) return;
+            const partLower = codexPart.toLowerCase();
+            const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
+            if (found) {
+              finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
+            } else {
+              finalParsedParts.push({ type, content: codexPart });
+            }
+          });
+        }
+      };
 
       const parseCodexInText = (text: string) => {
         if (!text) return;
-        // Split by bracket regex inside non-notification parts to find [...] first
+
+        // Step 1: Detect brackets inside this text (though usually notifications are handled line-by-line, small ones might be here)
         const bracketParts = text.split(/(\[[^\]]+\])/g);
+        
         bracketParts.forEach(bracketPart => {
           if (!bracketPart) return;
+          
           if (bracketPart.startsWith('[') && bracketPart.endsWith(']')) {
-            // Strip brackets for cleaner display inside the specialized notification box
             const cleanContent = bracketPart.slice(1, -1).trim();
             finalParsedParts.push({ type: 'notification', content: cleanContent });
           } else {
-            // Process codex highlights in plain text
-            if (!regex) {
-              finalParsedParts.push({ type: 'text', content: bracketPart });
-            } else {
-              const codexParts = bracketPart.split(regex);
-              codexParts.forEach(codexPart => {
-                if (!codexPart) return;
-                const partLower = codexPart.toLowerCase();
-                const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
-                if (found) {
-                  finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
-                } else {
-                  finalParsedParts.push({ type: 'text', content: codexPart });
-                }
-              });
-            }
+            // Step 2: Detect Dialog inside non-bracketed text
+            // Detect quotes and lines starting with long dashes or hyphens
+            const dialogRegex = /("[^"]*"|“[^”]*”|«[^»]*»)/g;
+            const dialogParts = bracketPart.split(dialogRegex);
+            
+            dialogParts.forEach(dialogPart => {
+              if (!dialogPart) return;
+              
+              const isQuoted = dialogPart.match(/^("[^"]*"|“[^”]*”|«[^»]*»)$/);
+              const isDashDialog = dialogPart.trim().startsWith('- ') || dialogPart.trim().startsWith('— ');
+              
+              if (isQuoted || isDashDialog) {
+                processCodexInner(dialogPart, 'dialog');
+              } else {
+                processCodexInner(dialogPart, 'text');
+              }
+            });
           }
         });
       };

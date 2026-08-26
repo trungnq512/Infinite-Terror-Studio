@@ -43,15 +43,15 @@ export class CodexController {
 NHIỆM VỤ CỦA BẠN:
 Đọc kỹ đoạn văn bản tự sự cốt truyện và trích xuất TẤT CẢ các thực thể mới (Nhân vật NPC, Vật phẩm, Tri thức/Lore, Địa điểm, Nhiệm vụ, Kỹ năng) và các mối quan hệ liên kết.
 
-QUY TẮC PHÂN LOẠI "kind":
+QUY TẮC PHÂN LOẠI "kind" VÀ TÔN TRỌNG CHỦ SỞ HỮU (ENTITY ISOLATION):
 - "npc" : Nhân vật quan trọng, người dẫn đường, tân binh, quái vật, đối thủ có danh xưng hoặc diện mạo rõ rệt.
-- "item" : Vật phẩm, vũ khí, trang bị vật chất cụ thể mà nhân vật chính hoặc người khác đang cầm/sở hữu.
+- "item" : BẮT BUỘC CHỈ DÀNH CHO vật phẩm, vũ khí, trang bị vật chất mà NHÂN VẬT CHÍNH (NGƯỜI CHƠI) đang thực sự cầm, sở hữu hoặc mang trong túi đồ. Nếu là súng đạn, trang bị hay đồ đạc CỦA NPC / TÂN BINH / KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" (TUYỆT ĐỐI KHÔNG dùng kind: "item" để tránh làm nhầm lẫn Túi đồ của người chơi).
 - "location" : Địa điểm, căn phòng, tầng lầu, bối cảnh thế giới cụ thể.
-- "skill" : Kỹ năng đặc biệt, pháp thuật, huyết thống, phản xạ võ thuật hoặc gen khóa.
+- "skill" : BẮT BUỘC CHỈ DÀNH CHO Kỹ năng, pháp thuật, huyết thống, phản xạ hoặc gen khóa CỦA CHÍNH NHÂN VẬT CHÍNH (NGƯỜI CHƠI). Nếu là năng lực/kỹ năng CỦA NPC HỢC KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" hoặc "npc".
 - "quest" : Nhiệm vụ, mục tiêu sinh tồn, chỉ thị từ Chủ Thần hoặc nhiệm vụ phụ tuyến.
-- "lore" : Bối cảnh lịch sử, tri thức bí mật, thông tin tài liệu, nghiên cứu, thế lực ngầm.
+- "lore" : Bối cảnh lịch sử, tri thức bí mật, tài liệu, vũ khí/trang bị thuộc sở hữu của NPC, kỹ năng của NPC, thế lực ngầm.
 - "god_system" : Thông báo, giọng nói cơ giới, quy tắc bắt buộc trực tiếp từ Hệ thống Chủ Thần.
-- "status" : Buff hoặc Debuff (hiệu ứng/trạng thái cá nhân) tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (ví dụ: gãy xương, trúng độc, bão adrenaline, kiệt sức, nhiễm virus T, sốc nhiệt). TUYỆT ĐỐI KHÔNG trích xuất hiệu ứng môi trường (như Màn sáng bảo vệ, thời tiết) hay trạng thái NPC làm status.
+- "status" : Buff hoặc Debuff (hiệu ứng/trạng thái cá nhân) tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (ví dụ: gãy xương, trúng độc, bão adrenaline, kiệt sức, nhiễm virus T, sốc nhiệt). TUYỆT ĐỐI KHÔNG trích xuất hiệu ứng môi trường hay trạng thái của NPC làm status.
 
 QUY TẮC ĐỘ TIN CẬY (confidence_score):
 - Đánh giá từ 0.0 đến 1.0.

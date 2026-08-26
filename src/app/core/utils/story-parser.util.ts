@@ -560,6 +560,8 @@ export class StoryParserUtil {
       const text = entry.narrative || '';
       if (!text) continue;
 
+      const npcSubjectRegex = /(?:trương kiệt|chiêm lam|sở hiên|tân binh|người dẫn đường|người lạ|quái vật|kẻ địch|hắn|gã|y|nàng|cậu ta|họ|đồng đội|tên|bọn|kẻ|npc|quái)\b/i;
+
       for (const regex of itemRegexes) {
         regex.lastIndex = 0;
         let match;
@@ -568,6 +570,19 @@ export class StoryParserUtil {
             const rawName = match[1].trim();
             const clean = this.cleanName(rawName);
             const lower = clean.toLowerCase();
+
+            // Check if sentence prefix indicates an NPC subject performed the action
+            const sentenceStart = Math.max(0, text.lastIndexOf('.', match.index));
+            const sentencePrefix = text.substring(sentenceStart, match.index);
+            if (npcSubjectRegex.test(sentencePrefix)) {
+              continue;
+            }
+
+            // Exclude items explicitly marked as belonging to an NPC
+            if (lower.includes('của trương kiệt') || lower.includes('của chiêm lam') || lower.includes('của sở hiên') || lower.includes('của tân binh') || lower.includes('của npc') || lower.includes('của kẻ địch')) {
+              continue;
+            }
+
             if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
               newlyExtracted.push(this.formatItem(clean, `Phát hiện tự động từ câu chuyện: "${clean}"`));
             }
@@ -583,6 +598,19 @@ export class StoryParserUtil {
             const rawName = match[1].trim();
             const clean = this.cleanName(rawName);
             const lower = clean.toLowerCase();
+
+            // Check if sentence prefix indicates an NPC subject performed the action
+            const sentenceStart = Math.max(0, text.lastIndexOf('.', match.index));
+            const sentencePrefix = text.substring(sentenceStart, match.index);
+            if (npcSubjectRegex.test(sentencePrefix)) {
+              continue;
+            }
+
+            // Exclude skills belonging to NPCs
+            if (lower.includes('của trương kiệt') || lower.includes('của chiêm lam') || lower.includes('của sở hiên') || lower.includes('của tân binh') || lower.includes('của npc') || lower.includes('của kẻ địch')) {
+              continue;
+            }
+
             if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
               newlyExtracted.push(this.formatSkill(clean, `Kỹ năng được phát hiện từ bối cảnh chiến đấu hoặc huấn luyện.`));
             }

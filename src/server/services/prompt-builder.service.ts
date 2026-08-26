@@ -95,8 +95,11 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
   },
   "mission": {
     "title": "Nhiệm vụ chính: Sinh tồn trong Biệt thự Spencer",
-    "goal": "Sống sót trong 7 ngày hoặc tiêu diệt Boss sinh học",
-    "reward": "1000 điểm thưởng + 1 Chi tiết phụ tuyến cấp D"
+    "goal": "Sống sót trong 7 ngày hoặc tiêu diệt Boss sinh học T-002 Tyrant",
+    "reward": "1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D",
+    "failurePenalty": "Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ.",
+    "deadline": "7 ngày (168 giờ)",
+    "isMainMission": true
   },
   "newbies": [
     {
@@ -144,7 +147,7 @@ DỮ LIỆU ĐẦU VÀO:
 - Danh sách những người lạ cùng tỉnh dậy (Tân binh):
 ${newbiesSummary || 'Không có tân binh khác.'}
 - Vật phẩm nhân vật đang mang theo: ${character.basicItems || 'Điện thoại, ví tiền'}.
-- Nhiệm vụ Chủ Thần: ${mission.title} - ${mission.goal} (Thưởng: ${mission.reward}).
+- Nhiệm vụ Chủ Thần: ${mission.title} - ${mission.goal} (Thưởng: ${mission.reward}; Phạt: ${mission.failurePenalty || 'Trừ 1.000 điểm thưởng. Âm điểm bị XÓA SỔ'}).
 - Các tình tiết cốt lõi: ${(genesisData.openingFacts || []).join('; ')}.
 - Văn phong mong muốn: ${writingStyle || 'creative_free'}.
 
@@ -153,7 +156,7 @@ NHẮC LẠI NGUYÊN TẮC QUAN TRỌNG:
 2. FILM NATIVE: Cư dân thế giới phim hoàn toàn không biết gì về hệ thống hay Chủ Thần.
 3. TUYỆT ĐỐI CẤM đặt câu hỏi ở cuối đoạn văn tự sự (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Bắt đầu và kết thúc bằng cảnh mở hoàn toàn tự nhiên, miêu tả chi tiết cảm giác hoặc tình thế căng thẳng mà TUYỆT ĐỐI KHÔNG CÓ CÂU HỎI hay dấu '?' ở cuối bài.
 4. VÒNG BẢO HỘ TÂN THỦ: BẮT BUỘC miêu tả một màng chắn ánh sáng mờ nhạt (vòng bảo hộ) bao bọc nhóm người mới tỉnh dậy, ngăn cách họ với hiểm nguy của thế giới phim bên ngoài. Vòng bảo hộ này đang có đồng hồ đếm ngược (ví dụ 5 phút hoặc 10 phút) trước khi biến mất.
-5. THÔNG BÁO CHỦ THẦN: BẮT BUỘC chèn lời thông báo lạnh lẽo, vô cảm của Chủ Thần vang lên trong đầu nhân vật chính hoặc hiển thị trên đồng hồ đen, trích dẫn chính xác nội dung nhiệm vụ: "${mission.title} - ${mission.goal} (Thưởng: ${mission.reward})". Đây là ngoại lệ duy nhất được phép dùng từ ngữ hệ thống trong narrative.`
+5. THÔNG BÁO CHỦ THẦN: BẮT BUỘC chèn lời thông báo lạnh lẽo, vô cảm của Chủ Thần vang lên trong đầu nhân vật chính hoặc hiển thị trên đồng hồ đen, trích dẫn chính xác nội dung nhiệm vụ bao gồm cả mức phạt: "[Thông báo Chủ Thần: ${mission.title}] [Mục tiêu: ${mission.goal}] [Thưởng: ${mission.reward}] [Phạt thất bại: ${mission.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]". Đây là ngoại lệ duy nhất được phép dùng từ ngữ hệ thống trong narrative.`
   }
 
   public static buildSinglePhaseBriefPrompt(assembledContext: any): string {
@@ -201,7 +204,7 @@ CẤU TRÚC JSON YÊU CẦU:
     "newStatuses": [],
     "removedStatusNames": [],
     "missionUpdates": [],
-    "newMissions": [],
+    "newMissions": [], // Nếu kích hoạt Nhiệm vụ phụ tuyến (Side Mission Seed), trả về mảng object gồm: { "id": "mission-side-...", "title": "Nhiệm vụ phụ: ...", "description": "...", "goal": "...", "reward": "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F", "failurePenalty": "Trừ 500 điểm thưởng", "deadline": "24 giờ", "isMainMission": false }
     "discoveredCodex": [],
     "narrativeBeats": [], // Nhãn tóm tắt ngắn gọn các bước ngoặt/điểm nhấn trong cảnh (ví dụ: ["Máu đầu tiên", "Thoát hiểm ngoạn mục"])
     "backgroundEcho": { "title": "Hồi ức...", "content": "..." } // (Tùy chọn) Một đoạn ký ức hoặc dư âm từ bối cảnh nhân vật trỗi dậy dựa trên tình huống hiện tại. Trả về null nếu không có.

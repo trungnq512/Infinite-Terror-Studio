@@ -103,6 +103,8 @@ export interface MissionCard {
   description: string;
   goal: string;
   reward: string;
+  failurePenalty?: string;
+  isMainMission?: boolean;
   status: 'active' | 'completed' | 'failed' | 'hidden';
   deadline?: string;
   difficulty?: string;
