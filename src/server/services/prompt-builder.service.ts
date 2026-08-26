@@ -69,7 +69,8 @@ export class PromptBuilderService {
     const seed = sessionSeed ?? Math.floor(Math.random() * 1_000_000) + 1;
     const normalizedStyle = this.normalizeWritingStyle(writingStyle);
 
-    return `Bạn là Genesis Resolver của chiến dịch Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT hiện hành.
+    return `VAI TRÒ: Bạn là một tiểu thuyết gia mạng (webnovel author) bậc thầy.
+    NHIỆM VỤ: Nâng cao chất lượng tường thuật lên mức độ chuyên nghiệp.
 
 Nhiệm vụ của bạn chỉ là tạo state khởi đầu có cấu trúc. Không viết chương truyện, không viết prose, không tự giải thích lore và không thêm thông báo Chủ Thần vào narrative.
 
