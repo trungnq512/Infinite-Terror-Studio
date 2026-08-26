@@ -509,15 +509,13 @@ export class PlayComponent implements OnInit {
 
   private isNpcOwned(entry: any): boolean {
     if (!entry) return false;
-    const combined = ((entry.name || '') + ' ' + (entry.description || '')).toLowerCase();
-    return combined.includes('của trương kiệt') ||
-           combined.includes('của chiêm lam') ||
-           combined.includes('của sở hiên') ||
-           combined.includes('của tân binh') ||
-           combined.includes('của npc') ||
-           combined.includes('của kẻ địch') ||
-           combined.includes('của quái vật') ||
-           combined.includes('thuộc về npc');
+    if (entry.isNpcOwned !== undefined) return !!entry.isNpcOwned;
+    if (entry.npcOwned !== undefined) return !!entry.npcOwned;
+    if (entry.isNpc !== undefined) return !!entry.isNpc;
+    if (entry.belongsToNpc !== undefined) return !!entry.belongsToNpc;
+    if (entry.owner && entry.owner.toLowerCase() !== 'player') return true;
+    if (entry.tags && (entry.tags.includes('npc_owned') || entry.tags.includes('npc'))) return true;
+    return false;
   }
 
   readonly inventoryItems = computed(() => {
@@ -878,7 +876,7 @@ export class PlayComponent implements OnInit {
       const bracketRegex = /(\[[^\]]+\])/g;
       const narrativeParts = item.narrative.split(bracketRegex);
 
-      const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog', content: string, entry?: any }[] = [];
+      const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog' | 'lord-god-announcement', content: string, entry?: any }[] = [];
 
       const processCodexInner = (text: string, type: 'text' | 'dialog') => {
         if (!regex) {
@@ -932,110 +930,22 @@ export class PlayComponent implements OnInit {
         });
       };
 
-      const lines = item.narrative.split('\n');
-      let currentTextAccumulator = '';
-      let currentNotificationAccumulator = '';
-
-      const flushText = () => {
-        if (currentTextAccumulator) {
-          parseCodexInText(currentTextAccumulator);
-          currentTextAccumulator = '';
-        }
-      };
-
-      const flushNotification = () => {
-        if (currentNotificationAccumulator) {
-          let cleanContent = currentNotificationAccumulator.trim();
-          if (cleanContent.startsWith('[') && cleanContent.endsWith(']') && !cleanContent.slice(1, -1).includes('[')) {
-            cleanContent = cleanContent.slice(1, -1).trim();
-          }
-          finalParsedParts.push({ type: 'notification', content: cleanContent });
-          currentNotificationAccumulator = '';
-        }
-      };
-
-      lines.forEach((line) => {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          if (currentTextAccumulator) currentTextAccumulator += '\n';
-          if (currentNotificationAccumulator) currentNotificationAccumulator += '\n';
-          return;
-        }
-
-        const lower = trimmed.toLowerCase();
-        
-        // Check for telepathic voice / voice directly in head keywords
-        const hasVoiceKw = lower.includes('giọng nói') || lower.includes('âm thanh') || lower.includes('tiếng nói') || lower.includes('lời thông báo') || lower.includes('tiếng vang') || lower.includes('thông báo') || lower.includes('lời nhắc');
-        const hasHeadKw = lower.includes('trong đầu') || lower.includes('trực tiếp trong đầu') || lower.includes('trong tâm trí') || lower.includes('vào thần kinh') || lower.includes('vào trí óc') || lower.includes('cơ giới') || lower.includes('vô cảm') || lower.includes('lạnh lẽo') || lower.includes('hệ thống');
-        const isVoiceInHead = hasVoiceKw && hasHeadKw;
-
-        const isDirectTrigger = 
-          lower.includes('chủ thần') || 
-          lower.includes('lord god') || 
-          lower.includes('thần không gian') || 
-          lower.includes('đồng hồ đen') ||
-          lower.startsWith('nhiệm vụ') || 
-          lower.startsWith('tiêu diệt') || 
-          lower.startsWith('cảnh báo') ||
-          lower.startsWith('thưởng') ||
-          lower.startsWith('phạt') ||
-          lower.startsWith('hoàn thành') ||
-          lower.startsWith('thất bại') ||
-          lower.startsWith('mục tiêu') ||
-          lower.startsWith('yêu cầu') ||
-          lower.startsWith('thời gian') ||
-          lower.startsWith('quy tắc') ||
-          lower.startsWith('bán kính') ||
-          lower.startsWith('chi tiết phụ tuyến') ||
-          lower.startsWith('điểm thưởng') ||
-          lower.startsWith('khóa gen') ||
-          trimmed.includes('Biệt thự Spencer') ||
-          (trimmed.startsWith('[') && (trimmed.endsWith(']') || trimmed.includes(']'))) ||
-          /\[\d{2}:\d{2}:\d{2}\]/.test(trimmed) ||
-          trimmed.startsWith('▶');
-
-        // Check continuation for open notification accumulators (e.g., quotes or detail bullets following a header)
-        const isContinuationLine = currentNotificationAccumulator.length > 0 && (
-          trimmed.startsWith('"') || trimmed.startsWith('“') || trimmed.startsWith('«') || trimmed.startsWith("'") ||
-          trimmed.startsWith('-') || trimmed.startsWith('+') || trimmed.startsWith('*') ||
-          lower.startsWith('phần thưởng:') || lower.startsWith('thời gian:') || lower.startsWith('bán kính:') || lower.startsWith('mục tiêu:') ||
-          currentNotificationAccumulator.trim().endsWith(':')
-        );
-
-        const isNotificationLine = isVoiceInHead || isDirectTrigger || isContinuationLine;
-
-        if (isNotificationLine) {
-          flushText();
-          if (currentNotificationAccumulator) {
-            currentNotificationAccumulator += '\n';
-          }
-          currentNotificationAccumulator += trimmed;
-        } else {
-          flushNotification();
-          if (currentTextAccumulator) {
-            currentTextAccumulator += '\n';
-          }
-          currentTextAccumulator += line;
-        }
-      });
-
-      flushText();
-      flushNotification();
+      parseCodexInText(item.narrative);
 
       if (item.lordGodAnnouncement) {
         let cleanAnnouncement = item.lordGodAnnouncement.trim();
         if (cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
           cleanAnnouncement = cleanAnnouncement.substring(10, cleanAnnouncement.length - 1).trim();
         }
-        if (!finalParsedParts.some(p => p.type === 'notification' && p.content === cleanAnnouncement)) {
-          finalParsedParts.push({ type: 'notification', content: cleanAnnouncement });
+        if (!finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === cleanAnnouncement)) {
+          finalParsedParts.push({ type: 'lord-god-announcement', content: cleanAnnouncement });
         }
       }
 
       return { 
         ...item, 
         parsedText: finalParsedParts,
-        conciseSummary: item.narrativeSummary || null
+        conciseSummary: null
       };
     });
   });

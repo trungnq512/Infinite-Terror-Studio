@@ -206,8 +206,7 @@ CẤU TRÚC JSON YÊU CẦU:
     "missionUpdates": [],
     "newMissions": [], // Nếu kích hoạt Nhiệm vụ phụ tuyến (Side Mission Seed), trả về mảng object gồm: { "id": "mission-side-...", "title": "Nhiệm vụ phụ: ...", "description": "...", "goal": "...", "reward": "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F", "failurePenalty": "Trừ 500 điểm thưởng", "deadline": "24 giờ", "isMainMission": false }
     "discoveredCodex": [],
-    "narrativeBeats": [], // Nhãn tóm tắt ngắn gọn các bước ngoặt/điểm nhấn trong cảnh (ví dụ: ["Máu đầu tiên", "Thoát hiểm ngoạn mục"])
-    "backgroundEcho": { "title": "Hồi ức...", "content": "..." } // (Tùy chọn) Một đoạn ký ức hoặc dư âm từ bối cảnh nhân vật trỗi dậy dựa trên tình huống hiện tại. Trả về null nếu không có.
+    "narrativeBeats": [] // Nhãn tóm tắt ngắn gọn các bước ngoặt/điểm nhấn trong cảnh (ví dụ: ["Máu đầu tiên", "Thoát hiểm ngoạn mục"])
   }
 }
 

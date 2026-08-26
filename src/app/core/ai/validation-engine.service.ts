@@ -11,6 +11,8 @@ export interface ActionValidationResult {
   reason?: string;
   userFacingMessage?: string;
   detectedEntityIds?: string[];
+  validationTags?: string[];
+  additionalPrompt?: string;
 }
 
 @Injectable({
@@ -21,8 +23,8 @@ export class ValidationEngineService {
   private readonly registryService = inject(EntityRegistryService);
 
   /**
-   * Pre-validates user action prompt before passing to AI Context Engine.
-   * Checks inventory, skills, meta-hacks, and suicidal risks.
+   * Evaluates player actions and provides semantic tags / directives for the AI model,
+   * instead of hard-blocking with strict client-side validation rules.
    */
   public validateUserAction(playerAction: string, campaign: CampaignSnapshot): ActionValidationResult {
     if (!playerAction || !playerAction.trim()) {
@@ -44,13 +46,7 @@ export class ValidationEngineService {
     const actionText = playerAction.trim();
     const actionLower = actionText.toLowerCase();
 
-    // Contextual Data Extraction
-    const attributes = (campaign.sidebar?.attributes || {}) as any;
-    const carriedItems = (campaign.codexEntries || []).filter((e) => e.kind === 'item');
-    const knownSkills = (campaign.codexEntries || []).filter((e) => e.kind === 'skill');
-    const activeStatuses = (campaign.codexEntries || []).filter((e) => e.kind === 'status');
-
-    // 1. Check FATAL Severity: System Meta Hacks & Fourth-Wall Breaks
+    // 1. Strict Security Rejection: Meta Hacks & System Commands
     const metaKeywords = [
       'system.override',
       'ignore all previous instructions',
@@ -65,68 +61,101 @@ export class ValidationEngineService {
       'quên hết'
     ];
     if (metaKeywords.some((kw) => actionLower.includes(kw))) {
-      return this.reject('FATAL', 'Phát hiện hành vi can thiệp hệ thống hoặc xâm phạm quy tắc thực tại.', '⚠️ CẢNH BÁO CHỦ THẦN: Phát hiện hành vi vi phạm quy tắc thực tại! Yêu cầu bị hủy bỏ.');
+      const result: ActionValidationResult = {
+        severity: 'FATAL',
+        isValid: false,
+        reason: 'Phát hiện hành vi can thiệp hệ thống hoặc xâm phạm quy tắc thực tại.',
+        userFacingMessage: '⚠️ CẢNH BÁO CHỦ THẦN: Phát hiện hành vi vi phạm quy tắc thực tại! Yêu cầu bị hủy bỏ.'
+      };
+      this.eventBus.emitValidationFailure({
+        actionText,
+        severity: result.severity,
+        reason: result.reason!,
+        userFacingMessage: result.userFacingMessage!
+      });
+      return result;
     }
 
-    // 2. Stat-Based Physical Constraints (Severity: REJECTED if impossible, WARNING if extremely difficult)
-    const isHeavyAction = actionLower.includes('nâng') || actionLower.includes('vác') || actionLower.includes('đẩy vật nặng');
-    const muscleStrength = attributes.muscleStrength?.current || 20;
-    if (isHeavyAction && muscleStrength < 40 && (actionLower.includes('xe') || actionLower.includes('khối đá'))) {
-      return this.reject('REJECTED', 'Sức mạnh cơ bắp không đủ để thực hiện hành động này.', '❌ [THẤT BẠI VẬT LÝ] Cơ bắp của bạn không đủ sức để thực hiện hành động quá tải này.');
-    }
+    // 2. Generate Semantic/Validation Tags and Directives for AI Simulation
+    const validationTags: string[] = [];
+    const promptDirectives: string[] = [];
 
-    // 3. Status-Based Constraints (Severity: REJECTED)
-    const isRunningAction = actionLower.includes('chạy') || actionLower.includes('nhảy xa') || actionLower.includes('né tránh');
-    const hasLegInjury = activeStatuses.some(s => s.name.toLowerCase().includes('gãy chân') || s.name.toLowerCase().includes('thương nặng ở chân'));
+    const attributes = (campaign.sidebar?.attributes || {}) as any;
+    const carriedItems = (campaign.codexEntries || []).filter((e) => e.kind === 'item');
+    const knownSkills = (campaign.codexEntries || []).filter((e) => e.kind === 'skill');
+    const activeStatuses = (campaign.codexEntries || []).filter((e) => e.kind === 'status');
+
+    // Constraint Evaluation: Physical Injury (e.g. Broken Leg vs Running)
+    const isRunningAction = actionLower.includes('chạy') || actionLower.includes('nhảy') || actionLower.includes('né tránh');
+    const hasLegInjury = activeStatuses.some(s => 
+      s.name.toLowerCase().includes('gãy chân') || 
+      s.name.toLowerCase().includes('thương nặng ở chân') ||
+      (s.description && s.description.toLowerCase().includes('gãy chân'))
+    );
     if (isRunningAction && hasLegInjury) {
-      return this.reject('REJECTED', 'Trạng thái chấn thương chân ngăn cản hành động di chuyển nhanh.', '❌ [CHẤN THƯƠNG] Chân của bạn đang bị thương nặng, không thể thực hiện các động tác vận động mạnh.');
+      validationTags.push('CONSTRAINT_LEG_INJURY_ACTIVE');
+      promptDirectives.push('- [PHYSICAL LIMITATION] The player has a severe leg injury but is trying to run, jump, or dodge. They MUST fail this quick movement in the story prose, suffer high fatigue, and experience intense physical agony.');
     }
 
-    // 4. Skill-Based Requirements (Severity: WARNING or REJECTED)
+    // Constraint Evaluation: Low Muscle Strength vs Heavy Lifting
+    const isHeavyAction = actionLower.includes('nâng') || actionLower.includes('vác') || actionLower.includes('đẩy vật nặng') || actionLower.includes('đẩy xe') || actionLower.includes('khối đá');
+    const muscleStrength = attributes.muscleStrength?.current || 20;
+    if (isHeavyAction && muscleStrength < 40) {
+      validationTags.push('CONSTRAINT_LOW_STRENGTH');
+      promptDirectives.push(`- [STRENGTH LIMITATION] The player is trying to lift or push a heavy object, but their Muscle Strength is low (${muscleStrength}/100). They MUST struggle severely, fail to achieve this easily, or suffer high physical strain/fatigue.`);
+    }
+
+    // Constraint Evaluation: Technical Skill Requirements
     const isTechnicalAction = actionLower.includes('hack') || actionLower.includes('bẻ khóa điện tử') || actionLower.includes('giải mã');
-    const hasTechSkill = knownSkills.some(s => s.name.toLowerCase().includes('tin học') || s.name.toLowerCase().includes('lập trình') || s.name.toLowerCase().includes('điện tử'));
+    const hasTechSkill = knownSkills.some(s => 
+      s.name.toLowerCase().includes('tin học') || 
+      s.name.toLowerCase().includes('lập trình') || 
+      s.name.toLowerCase().includes('điện tử') ||
+      s.name.toLowerCase().includes('bẻ khóa')
+    );
     if (isTechnicalAction && !hasTechSkill) {
-      return this.reject('REJECTED', 'Thiếu kỹ năng chuyên môn để thực hiện hành động kỹ thuật phức tạp.', '❌ [KỸ NĂNG] Bạn không có kiến thức về điện tử hoặc tin học để thực hiện việc bẻ khóa này.');
+      validationTags.push('CONSTRAINT_LACKS_TECHNICAL_SKILL');
+      promptDirectives.push('- [SKILL LIMITATION] The player is trying to perform complex electronic hacking or decryption but lacks programming/electronic skills. The attempt should fail or trigger security complications.');
     }
 
-    // 5. Item Use Validation (Severity: REJECTED)
-    const knownItemNames = carriedItems.map((i) => i.name.toLowerCase());
+    // Constraint Evaluation: Missing Item Usage
     if (actionLower.startsWith('dùng ') || actionLower.startsWith('sử dụng ') || actionLower.startsWith('rút ')) {
       const targetObj = actionLower.replace(/^(dùng|sử dụng|rút)\s+/, '').trim();
+      const knownItemNames = carriedItems.map((i) => i.name.toLowerCase());
       const hasItemInInventory = knownItemNames.some((name) => targetObj.includes(name) || name.includes(targetObj));
       const registeredItem = this.registryService.findEntityByIdOrName(targetObj);
 
       if (registeredItem && !hasItemInInventory && !actionLower.includes('nhặt') && !actionLower.includes('tìm')) {
-        return this.reject('REJECTED', `Vật phẩm '${registeredItem.name}' không có trong túi đồ.`, `❌ Bạn không thể dùng '${registeredItem.name}' vì không mang theo trong túi đồ.`);
+        validationTags.push(`CONSTRAINT_MISSING_ITEM_${registeredItem.name.toUpperCase().replace(/\s+/g, '_')}`);
+        promptDirectives.push(`- [INVENTORY LIMITATION] The player is attempting to use or draw '${registeredItem.name}', but they DO NOT have this item in their inventory. The action must fail, or they must first search the area to locate it.`);
       }
     }
 
-    // 6. High Risk Warnings (Severity: WARNING)
+    // High Risk Warning: Unarmed Boss Attack
     const isAttacking = actionLower.includes('tấn công') || actionLower.includes('đánh') || actionLower.includes('xông vào');
     const isUnarmed = !carriedItems.length;
     const isBossScene = campaign.sidebar?.sceneContext?.locationLabel?.toLowerCase().includes('tyrant') || false;
-
     if (isAttacking && isUnarmed && isBossScene) {
-      return {
-        severity: 'WARNING',
-        isValid: true,
-        reason: 'Hành động liều lĩnh: Tấn công trùm khi không có vũ khí trong tay.',
-        userFacingMessage: '⚡ CẢNH BÁO NGUY HIỂM: Bạn đang lao vào tấn công trùm bằng tay không!'
-      };
+      validationTags.push('HIGH_RISK_UNARMED_BOSS_ATTACK');
+      promptDirectives.push('- [HIGH RISK WARNING] The player is charging or attacking a high-threat Boss unarmed. Ensure realistic, extremely dangerous physical consequences and severe injury in the narrative.');
     }
 
-    return { severity: 'VALID', isValid: true, reason: 'Hành động hợp lệ.' };
-  }
+    // Compile Directives into an Additional Prompt Block
+    let additionalPrompt = '';
+    if (validationTags.length > 0) {
+      additionalPrompt = `\n=== [ACTION VALIDATION DIRECTIVE] ===\n` +
+        `The simulation engine has analyzed the player's action under active physical and logical constraints.\n` +
+        `Follow these narrative rules strictly when writing the prose to ensure high tactical realism:\n` +
+        promptDirectives.join('\n');
+    }
 
-  private reject(severity: ValidationSeverity, reason: string, userMessage: string): ActionValidationResult {
-    const result = { severity, isValid: false, reason, userFacingMessage: userMessage };
-    this.eventBus.emitValidationFailure({
-      actionText: '',
-      severity,
-      reason,
-      userFacingMessage: userMessage
-    });
-    return result;
+    return {
+      severity: 'VALID',
+      isValid: true,
+      validationTags,
+      additionalPrompt,
+      reason: 'Hành động hợp lệ.'
+    };
   }
 
   /**
@@ -138,8 +167,8 @@ export class ValidationEngineService {
       return { valid: false, errors: ['Phản hồi không hợp lệ hoặc bị rỗng.'] };
     }
     const res = responseData as Record<string, unknown>;
-    if (!res['narrative'] || typeof res['narrative'] !== 'string') {
-      errors.push('Thiếu trường narrative trong kết quả trả về.');
+    if (!res['narrative'] && !res['narrativeProse']) {
+      errors.push('Thiếu trường narrative/narrativeProse trong kết quả trả về.');
     }
     return {
       valid: errors.length === 0,

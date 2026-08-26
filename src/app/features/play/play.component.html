@@ -203,16 +203,6 @@
           </span>
         </div>
 
-        <!-- Concise Summary Briefing -->
-        <div *ngIf="item.conciseSummary" class="mb-4 p-3 bg-amber-950/20 border border-amber-900/30 rounded-xl">
-          <div class="text-[10px] uppercase tracking-widest text-amber-400 font-bold mb-1 flex items-center gap-1.5">
-            <span>📋</span> Tóm lược diễn biến
-          </div>
-          <p class="text-xs text-amber-200/80 leading-relaxed italic">
-            {{ item.conciseSummary }}
-          </p>
-        </div>
-
         <!-- Narrative Text Body -->
         <div class="text-[var(--foreground)] font-serif leading-relaxed text-sm sm:text-base whitespace-pre-wrap">
           <ng-container *ngFor="let part of item.parsedText">
@@ -224,7 +214,17 @@
                   class="codex-highlight transition-all" 
                   (click)="openCodexEntry(part.entry)"
                   [innerHTML]="formatMarkdown(part.content)"></span>
+            <!-- Standard inline notification/readout (e.g. timestamps, simple system alerts) -->
             <div *ngIf="part.type === 'notification'" 
+                 class="my-3 p-3 bg-zinc-950/40 border border-zinc-800/40 rounded-lg font-mono text-xs text-zinc-400 leading-relaxed">
+              <div class="flex items-start gap-1.5">
+                <span class="text-zinc-600 select-none">▪</span>
+                <div class="flex-1 whitespace-pre-wrap" [innerHTML]="formatMarkdown(part.content)"></div>
+              </div>
+            </div>
+
+            <!-- Lord God Announcement (Official System Notices) -->
+            <div *ngIf="part.type === 'lord-god-announcement'" 
                  class="god-system-notification my-4 p-4 bg-black/85 border border-emerald-500/30 border-l-4 border-l-emerald-500 rounded-lg font-mono text-xs text-emerald-400 leading-relaxed tracking-wide shadow-[0_0_15px_rgba(16,185,129,0.12)] relative overflow-hidden">
               <div class="absolute top-0 right-0 px-2 py-0.5 bg-emerald-950/85 border-b border-l border-emerald-500/20 text-[8px] uppercase tracking-widest text-emerald-500 font-bold select-none">
                 Chủ Thần / God System
@@ -237,15 +237,7 @@
           </ng-container>
         </div>
 
-        <!-- Background Echo (Flashback) -->
-        <div *ngIf="item.backgroundEcho" class="mt-4 p-4 bg-indigo-950/10 border-l-2 border-indigo-500/30 rounded-r-lg italic">
-          <div class="text-[10px] uppercase tracking-widest text-indigo-400/80 font-bold mb-1">
-            ✧ {{ item.backgroundEcho.title }}
-          </div>
-          <p class="text-xs text-[var(--muted)] leading-relaxed">
-            {{ item.backgroundEcho.content }}
-          </p>
-        </div>
+
         </ng-container>
       </div>
     </div>

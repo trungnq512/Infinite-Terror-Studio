@@ -33,7 +33,10 @@ export class CodexController {
   ): Promise<ExtractionResult> {
     if (!apiKey) throw new Error('Missing API Key for Entity & Codex Extraction');
 
-    const existingNamesList = existingEntities.map(e => e.name).slice(-40);
+    const existingNamesList = (existingEntities || [])
+      .map(e => e?.name)
+      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .slice(-40);
     const existingSummary = existingNamesList.length > 0
       ? `DANH SÁCH THỰC THỂ ĐÃ BIẾT (KHÔNG TRÙNG LẶP HOẶC TẠO LẠI NẾU KHÔNG CÓ THÔNG TIN MỚI): [${existingNamesList.join(', ')}]`
       : 'CHƯA CÓ THỰC THỂ NÀO TRONG BÁCH KHOA TOÀN THƯ.';
@@ -229,17 +232,19 @@ ${existingSummary}`;
       const rawRelationships = Array.isArray(parsed?.relationships) ? parsed.relationships : [];
 
       // Convert existing to Canonical format
-      const canonicalLedger: CanonicalEntity[] = existingEntities.map(e => ({
-        id: e.id || `entity-${e.name.toLowerCase().replace(/\s+/g, '-')}`,
-        name: e.name,
-        aliases: e.aliases || [],
-        kind: e.kind || 'lore',
-        description: e.description || '',
-        confidence: 1.0,
-        tags: [e.kind || 'lore'],
-        weight: 3,
-        sourceEventSeq: currentEventSeq,
-      }));
+      const canonicalLedger: CanonicalEntity[] = (existingEntities || [])
+        .filter(e => e && typeof e.name === 'string' && e.name.trim().length > 0)
+        .map(e => ({
+          id: e.id || `entity-${e.name.toLowerCase().replace(/\s+/g, '-')}`,
+          name: e.name,
+          aliases: e.aliases || [],
+          kind: e.kind || 'lore',
+          description: e.description || '',
+          confidence: 1.0,
+          tags: [e.kind || 'lore'],
+          weight: 3,
+          sourceEventSeq: currentEventSeq,
+        }));
 
       // Apply Canonical Deduplication & Confidence Filtering (threshold >= 0.85)
       const mergeResult = FuzzyMatcherUtil.mergeIntoLedger(
@@ -344,7 +349,8 @@ ${existingSummary}`;
     currentEventSeq?: number,
     providerId: string = 'google'
   ): Promise<any[]> {
-    const existingEntities = existingNames.map(name => ({
+    const validNames = (existingNames || []).filter(name => name && typeof name === 'string' && name.trim().length > 0);
+    const existingEntities = validNames.map(name => ({
       id: `codex-${name.toLowerCase().replace(/\s+/g, '-')}`,
       name,
       kind: 'lore',
@@ -361,7 +367,7 @@ ${existingSummary}`;
     );
 
     // Return only newly added or updated entries
-    const existingSet = new Set(existingNames.map(n => FuzzyMatcherUtil.normalize(n)));
+    const existingSet = new Set(validNames.map(n => FuzzyMatcherUtil.normalize(n)));
     return result.codexEntries.filter(e => !existingSet.has(FuzzyMatcherUtil.normalize(e.name)));
   }
 }

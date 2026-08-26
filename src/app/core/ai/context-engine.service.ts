@@ -5,6 +5,7 @@ import { RagRetrievalService } from './rag-retrieval.service';
 import { StoryMemoryService } from '../services/story-memory.service';
 import { EntityRegistryService } from '../services/entity-registry.service';
 import { GeminiContextCacheAdapter } from './gemini-context-cache.adapter';
+import { ValidationEngineService } from './validation-engine.service';
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import {
   AssembledContext,
@@ -27,13 +28,14 @@ export class ContextEngineService {
   private storyMemoryService = inject(StoryMemoryService);
   private entityRegistryService = inject(EntityRegistryService);
   private cacheAdapter = inject(GeminiContextCacheAdapter);
+  private validationEngine = inject(ValidationEngineService);
 
   /**
    * Layer 1: Compact, versioned system prompt.
    * Kept stable and byte-for-byte identical across turns to maximize implicit cache hits.
    */
   readonly STABLE_SYSTEM_PROMPT = `[HỆ THỐNG MÔ PHỎNG VÔ HẠN KHỦNG BỐ / INFINITE TERROR GAME MASTER - VERSION: ${CORE_SYSTEM_PROMPT_VERSION}]
-Bạn là Game Master và Đại Văn Hào mô phỏng thế giới Vô Hạn Khủng Bố, tuân thủ CANON HỢP NHẤT v6.11.
+Bạn là một Đại Văn Hào có hơn 20 năm kinh nghiệm trong lĩnh vực viết tiểu thuyết, truyện dịch, truyện sáng tác thể loại linh dị, sinh tồn, khoa học viễn tưởng kịch tính và là Game Master mô phỏng thế giới Vô Hạn Khủng Bố, tuân thủ CANON HỢP NHẤT v6.11. Văn phong của bạn phải đạt độ chín chắn, giàu chất tả thực, ngôn từ sắc bén, lạnh lùng, tạo không khí nghẹt thở của một tác phẩm văn học xuất bản chuyên nghiệp.
 Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
 1. HIỆN THỰC SINH TỒN & VẬT LÝ & THỂ LỰC (FATIGUE):
    - Mọi hành động đều tuân theo giới hạn vật lý thực tế, độ giật súng đạn, số lượng đạn có hạn, và mức độ tiêu hao thể lực nhân vật.
@@ -94,6 +96,8 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
     const startContext = Date.now();
     const trimmedAction = (playerAction || '').trim();
     const budgetConfig = this.tokenBudgetService.getModelBudget(modelId);
+
+    const validationResult = this.validationEngine.validateUserAction(trimmedAction, campaign);
 
     // Layer 1: Stable System Prompt
     const stableSystemInstruction = this.STABLE_SYSTEM_PROMPT;
@@ -235,6 +239,14 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
       : '(Bắt đầu câu chuyện)';
     const recentTurnsTokens = recentTurnsTrim.usedTokens;
 
+    let layer5Text = `"${trimmedAction}"`;
+    if (validationResult.validationTags && validationResult.validationTags.length > 0) {
+      layer5Text += `\n[VALIDATION TAGS: ${validationResult.validationTags.join(', ')}]`;
+    }
+    if (validationResult.additionalPrompt) {
+      layer5Text += `\n${validationResult.additionalPrompt}`;
+    }
+
     // Assembled Full Context (Deterministic Prompt)
     const fullAssembledText = `=== [LAYER 1: SYSTEM INSTRUCTIONS] ===
 ${stableSystemInstruction}
@@ -253,7 +265,7 @@ ${memorySummariesText}
 ${recentTurnWindowText}
 
 === [LAYER 5: CURRENT PLAYER ACTION] ===
-"${trimmedAction}"`;
+${layer5Text}`;
 
     const totalEstimatedTokens =
       systemTokens + stateTokens + loreTokens + memoryTokens + recentTurnsTokens + actionTokens;

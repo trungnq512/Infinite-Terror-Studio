@@ -332,7 +332,11 @@ export class FuzzyMatcherUtil {
         const existing = ledger[bestMatchIdx];
         const mergedAliases = Array.from(
           new Set([...(existing.aliases || []), cleanName, ...aliases])
-        ).filter(a => a.toLowerCase() !== existing.name.toLowerCase());
+        ).filter(a => {
+          if (!a || typeof a !== 'string') return false;
+          if (!existing.name || typeof existing.name !== 'string') return true;
+          return a.toLowerCase() !== existing.name.toLowerCase();
+        });
 
         const mergedTags = Array.from(new Set([...(existing.tags || []), ...tags]));
 
