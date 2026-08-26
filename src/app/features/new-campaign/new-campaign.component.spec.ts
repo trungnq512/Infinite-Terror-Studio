@@ -97,6 +97,7 @@ describe('NewCampaignComponent', () => {
       bgOrigin: '',
       bgPersonality: '',
     });
+    await fixture.whenStable();
 
     expect(fixture.componentInstance.form.invalid).toBe(true);
   });
@@ -109,6 +110,7 @@ describe('NewCampaignComponent', () => {
       bgOrigin: 'Xuất thân tốt',
       bgPersonality: 'Vui vẻ',
     });
+    await fixture.whenStable();
 
     expect(fixture.componentInstance.form.valid).toBe(true);
   });
@@ -149,6 +151,7 @@ describe('NewCampaignComponent', () => {
       occupation: '',
       background: '',
     });
+    await fixture.whenStable();
 
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
@@ -225,6 +228,7 @@ describe('NewCampaignComponent', () => {
       bgOrigin: 'Xuất thân tốt',
       bgPersonality: 'Vui vẻ',
     });
+    await fixture.whenStable();
 
     expect(fixture.componentInstance.form.invalid).toBe(true);
 
@@ -241,6 +245,7 @@ describe('NewCampaignComponent', () => {
       bgPersonality: 'Vui vẻ',
       humanTalents: 'Khả năng tàng hình và bay',
     });
+    await fixture.whenStable();
 
     expect(fixture.componentInstance.form.invalid).toBe(true);
 

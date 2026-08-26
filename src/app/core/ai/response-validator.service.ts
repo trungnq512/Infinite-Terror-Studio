@@ -19,6 +19,38 @@ function consolidateSidePlotDetails(current: Record<string, number>, change?: Re
   return SidePlotConsolidatorUtil.consolidate(current, change);
 }
 
+export function sanitizeMissionReward(reward: string | undefined): string {
+  if (!reward || typeof reward !== 'string' || !reward.trim()) {
+    return '500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F';
+  }
+
+  let str = reward.trim()
+    .replace(/thẻ biến số/gi, 'Chi tiết phụ tuyến')
+    .replace(/bia biến số/gi, 'Chi tiết phụ tuyến');
+
+  // Extract points (handles 1000, 1.000, 1,000, 500 etc.)
+  const pointsMatch = str.match(/([\d\.,]+)\s*(?:điểm thưởng|điểm)/i);
+  const points = pointsMatch ? pointsMatch[1] : '500';
+
+  // Extract side plot rank (F, D, C, B, A, S, SS, SSS)
+  const rankMatch = str.match(/(?:chi tiết phụ tuyến|cấp|hạng|rank)[^\w]*([FDCBASS]+|F|D|C|B|A|S|SS|SSS)\b/i);
+  let rank = rankMatch ? rankMatch[1].toUpperCase() : null;
+
+  if (!rank) {
+    const standaloneRankMatch = str.match(/\b(SSS|SS|S|A|B|C|D|F)\b/);
+    if (standaloneRankMatch) {
+      rank = standaloneRankMatch[1].toUpperCase();
+    }
+  }
+
+  const validRanks = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+  if (!rank || !validRanks.includes(rank)) {
+    rank = 'F';
+  }
+
+  return `${points} điểm thưởng; 1 Chi tiết phụ tuyến cấp ${rank}`;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -77,8 +109,8 @@ export class ResponseValidatorService {
     if (!patch) return {};
     if (patch.newMissions && Array.isArray(patch.newMissions)) {
       patch.newMissions = patch.newMissions.map((nm: any) => {
-        if (nm && nm.reward) {
-          nm.reward = this.sanitizeForbiddenTerms(nm.reward);
+        if (nm) {
+          nm.reward = sanitizeMissionReward(nm.reward);
         }
         return nm;
       });
@@ -219,9 +251,7 @@ export class ResponseValidatorService {
 
     for (const nm of candidateNewMissions) {
       if (nm && nm.title) {
-        let rewardStr = String(nm.reward || 'Điểm thưởng');
-        // Cleanse forbidden legacy phrases
-        rewardStr = rewardStr.replace(/thẻ biến số/gi, 'Chi tiết phụ tuyến').replace(/bia biến số/gi, 'Chi tiết phụ tuyến');
+        let rewardStr = sanitizeMissionReward(nm.reward);
         newMissions.push({
           id: nm.id ? String(nm.id).trim() : undefined,
           title: String(nm.title).trim(),

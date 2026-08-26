@@ -156,7 +156,7 @@ NHẮC LẠI NGUYÊN TẮC QUAN TRỌNG:
 2. FILM NATIVE: Cư dân thế giới phim hoàn toàn không biết gì về hệ thống hay Chủ Thần.
 3. TUYỆT ĐỐI CẤM đặt câu hỏi ở cuối đoạn văn tự sự (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Bắt đầu và kết thúc bằng cảnh mở hoàn toàn tự nhiên, miêu tả chi tiết cảm giác hoặc tình thế căng thẳng mà TUYỆT ĐỐI KHÔNG CÓ CÂU HỎI hay dấu '?' ở cuối bài.
 4. VÒNG BẢO HỘ TÂN THỦ: BẮT BUỘC miêu tả một màng chắn ánh sáng mờ nhạt (vòng bảo hộ) bao bọc nhóm người mới tỉnh dậy, ngăn cách họ với hiểm nguy của thế giới phim bên ngoài. Vòng bảo hộ này đang có đồng hồ đếm ngược (ví dụ 5 phút hoặc 10 phút) trước khi biến mất.
-5. THÔNG BÁO CHỦ THẦN: BẮT BUỘC chèn lời thông báo lạnh lẽo, vô cảm của Chủ Thần vang lên trong đầu nhân vật chính hoặc hiển thị trên đồng hồ đen, trích dẫn chính xác nội dung nhiệm vụ bao gồm cả mức phạt: "[Thông báo Chủ Thần: ${mission.title}] [Mục tiêu: ${mission.goal}] [Thưởng: ${mission.reward}] [Phạt thất bại: ${mission.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]". Đây là ngoại lệ duy nhất được phép dùng từ ngữ hệ thống trong narrative.`
+5. THÔNG BÁO CHỦ THẦN: Tuyệt đối KHÔNG lồng ghép hay chèn trực tiếp thông báo Chủ Thần vào trường "narrative". Thay vào đó, hãy trả về nó trong trường JSON riêng biệt "godSystemAnnouncement" ở gốc với nội dung định dạng đầy đủ: "[Thông báo Chủ Thần: ${mission.title}] [Mục tiêu: ${mission.goal}] [Thưởng: ${mission.reward}] [Phạt thất bại: ${mission.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]".`
   }
 
   public static buildSinglePhaseBriefPrompt(assembledContext: any): string {
@@ -217,6 +217,7 @@ QUY TẮC NARRATIVE ENHANCEMENT:
 3. "godSystemAnnouncement" phải mang âm hưởng máy móc, vô cảm của một thực thể tối cao.
 4. "characterReflection" tập trung vào cảm giác vật lý (nhịp tim, hơi thở, sự nhức nhối của vết thương).
 5. KẾT THÚC CẢNH MỞ: Dừng ở cao trào, KHÔNG đặt câu hỏi ở cuối đoạn văn.
+6. QUY ĐỊNH PHẦN THƯỞNG CHỦ THẦN: Mọi phần thưởng nhiệm vụ/sự kiện từ Chủ Thần phải tuân thủ nghiêm ngặt tài liệu hệ thống (/docs). Chỉ được phép sử dụng hai loại tài nguyên: "điểm thưởng" (Reward Points) và "Chi tiết phụ tuyến cấp [Rank]" (Side Plot Details, với các cấp F, D, C, B, A, S, SS, SSS). TUYỆT ĐỐI NGHIÊM CẤM sử dụng các từ ngữ sai lệch như "Mảnh vỡ ký ức", "Mảnh ghép gen", "Mảnh vỡ", "Mảnh ghép", hoặc trực tiếp ban thưởng vật phẩm/trang bị/chỉ số trong thông báo của Chủ Thần.
 
 Văn phong mong muốn: ${campaign.isHellMode ? 'canon_strict' : 'creative_free'}`;
   }

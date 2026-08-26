@@ -15,25 +15,34 @@ export class ThemeService {
     this.initPreferences();
   }
 
+  private safeParseJson<T>(raw: string | null): T | null {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return null;
+    }
+  }
+
   private initPreferences() {
     try {
       const saved = localStorage.getItem(this.STORAGE_KEY);
-      if (saved && saved !== 'undefined' && saved !== 'null') {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') {
-          if (parsed.theme === 'light' || parsed.theme === 'dark') {
-            this.applyTheme(parsed.theme);
-          } else {
-            this.applyTheme('dark');
-          }
-
-          if (['calm', 'tense', 'apocalyptic'].includes(parsed.intensity)) {
-            this.applyHorrorIntensity(parsed.intensity);
-          } else {
-            this.applyHorrorIntensity('tense');
-          }
-          return;
+      const parsed = this.safeParseJson<any>(saved);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.theme === 'light' || parsed.theme === 'dark') {
+          this.applyTheme(parsed.theme);
+        } else {
+          this.applyTheme('dark');
         }
+
+        if (['calm', 'tense', 'apocalyptic'].includes(parsed.intensity)) {
+          this.applyHorrorIntensity(parsed.intensity);
+        } else {
+          this.applyHorrorIntensity('tense');
+        }
+        return;
       }
     } catch {
       // ignore

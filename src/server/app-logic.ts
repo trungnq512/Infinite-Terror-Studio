@@ -69,6 +69,7 @@ app.get('/api/settings/env-keys', (_req, res) => {
     google: !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
     groq: !!(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY.trim()),
     'agnes-ai': !!(process.env.AGNES_API_KEY && process.env.AGNES_API_KEY.trim()),
+    devMode: process.env.DEV_MODE === 'true',
   });
 });
 
@@ -628,10 +629,6 @@ app.post('/api/submit-turn', async (req, res) => {
           if (reflection) {
             combinedNarrative += `\n\n*${reflection}*`;
           }
-          if (announcement) {
-            // Using the specialized tag that the UI parser understands
-            combinedNarrative += `\n\n[CHỦ THẦN: ${announcement}]`;
-          }
 
           narrativeText = NarrativeSanitizerUtil.sanitizeProse(combinedNarrative);
           lordGodAnnouncement = announcement;
@@ -850,10 +847,6 @@ QUY TẮC BẮT BUỘC:
       if (!narrativeText) {
         narrativeText = `${trimmedAction}.\n\nKhông khí xung quanh đặc quánh mùi lưu huỳnh và rỉ sét. Những âm thanh cào cấu rợn người từ bên ngoài vách sắt ngày một dồn dập hơn...`;
       }
-
-      if (lordGodAnnouncement) {
-        narrativeText = `${narrativeText}\n\n[CHỦ THẦN: ${lordGodAnnouncement}]`;
-      }
     }
 
     const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
@@ -876,6 +869,7 @@ QUY TẮC BẮT BUỘC:
       backgroundEcho: (req as any).backgroundEcho || null,
       createdAt: now,
       openSceneRef: `scene-${nextEventSeq}`,
+      lordGodAnnouncement: lordGodAnnouncement || null,
     };
 
     // Calculate fatigue safely based on real-world human exertion utility

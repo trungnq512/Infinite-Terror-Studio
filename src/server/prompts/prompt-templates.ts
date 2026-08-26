@@ -20,11 +20,13 @@ STRICT NARRATIVE & CANON RULES:
 - Use **bold emphasis** for sudden impact, high threat warnings, loud noises, or key combat actions (e.g. **XOẢNG!**, **[CẢNH BÁO TỐI CAO]**).
 - Use inline code formatting (backticks) for technical readouts, system parameters, or item codes.
 8. ENTITY ISOLATION & USER OWNERSHIP: Never mismatch or transfer items, skills, wounds, or statuses of NPCs/squad members/enemies to the Player Character. statePatch updates apply exclusively to the Player Character. Items, weapons, skills, or injuries belonging to NPCs must stay strictly inside narrative prose and MUST NOT be added to the Player Character's statePatch or inventory.
+9. STRICT MISSION REWARDS & LORE CONFORMITY: Mission rewards (reward) granted by the Lord God MUST ONLY consist of two elements: Reward Points (Điểm thưởng) and Side Plot Details (Chi tiết phụ tuyến with rank from F to SSS depending on world and mission difficulty, e.g. "1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D" or "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F" or "5.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp S"). You are STICTLY FORBIDDEN from using incorrect terms like "Mảnh vỡ ký ức", "Mảnh ghép gen", "mảnh ghép", "mảnh vỡ" or unapproved items/weapons/stats in mission rewards.
 
 OUTPUT CONTRACT:
 You MUST output a single valid JSON object containing exactly these fields:
 {
-  "narrative": "Đoạn văn tự sự tiểu thuyết đầy kịch tính bằng tiếng Việt...",
+  "narrative": "Đoạn văn tự sự tiểu thuyết đầy kịch tính bằng tiếng Việt. Tuyệt đối KHÔNG chèn bất kỳ lời thông báo Chủ Thần dạng [...] hay [Thông báo Chủ Thần: ...] nào trực tiếp bên trong đoạn văn này.",
+  "godSystemAnnouncement": "Lời thông báo cơ giới, lạnh lẽo của Chủ Thần phản ánh đúng nhiệm vụ (ví dụ: '[Thông báo Chủ Thần: Nhiệm vụ chính: Sự cô lập tại Nam Cực] [Mục tiêu: Sống sót qua đợt càn quét của thực thể ngoài hành tinh và tìm ra kẻ bị nhiễm trước khi rời trạm.] [Thưởng: 1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C.] [Phạt thất bại: Trừ 2.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.]'). Trả về null nếu không có sự kiện/thông báo Chủ Thần đặc biệt ở lượt này.",
   "statePatch": {
     "fatigueChange": 0,
     "rewardPointsChange": 0,

@@ -101,6 +101,7 @@ export class GenesisController {
     const writerResult = AIJsonParser.parse(writerText || '{}');
 
     const openingNarrative = NarrativeSanitizerUtil.sanitizeProse(writerResult.narrative || '');
+    const openingAnnouncement = writerResult.godSystemAnnouncement || `[Thông báo Chủ Thần: ${genesisData.mission?.title || 'Sinh tồn trong thế giới phim'}] [Mục tiêu: ${genesisData.mission?.goal || 'Sống sót'}] [Thưởng: ${genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D'}] [Phạt thất bại: ${genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]`;
     const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
     const now = new Date().toISOString();
 
@@ -221,6 +222,7 @@ export class GenesisController {
           eventSeq: 1,
           playerAction: 'Tỉnh dậy',
           narrative: openingNarrative,
+          lordGodAnnouncement: openingAnnouncement,
           createdAt: now,
           openSceneRef: genesisData.scenario.location || 'Khu vực nhập cảnh',
         },

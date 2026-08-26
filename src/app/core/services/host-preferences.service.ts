@@ -18,11 +18,22 @@ export class HostPreferencesService {
     this.loadInitial();
   }
 
+  private safeParseJson<T>(raw: string | null): T | null {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return null;
+    }
+  }
+
   private loadInitial() {
     try {
       const devRaw = localStorage.getItem(this.DEV_MODE_KEY);
-      if (devRaw !== null) {
-        this.devModeEnabled.set(devRaw === 'true');
+      if (devRaw !== null && devRaw.trim() !== 'undefined') {
+        this.devModeEnabled.set(devRaw.trim() === 'true');
       } else {
         this.devModeEnabled.set(true);
       }
@@ -68,37 +79,33 @@ export class HostPreferencesService {
 
     try {
       const raw = localStorage.getItem(this.STORAGE_KEY);
-      if (raw && raw !== 'undefined' && raw !== 'null') {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const migrated = parsed.map((p) => {
-            if (p.providerId === 'google') {
-              p.label = 'Google Gemini';
-            } else if (p.providerId === 'openai' || p.providerId === 'openrouter') {
-              p.providerId = 'groq';
-              p.profileId = (p.profileId === 'openai-default' || p.profileId === 'openrouter-default') ? 'groq-default' : p.profileId;
-              p.label = 'GroqCloud (Fast)';
-              if (!p.modelId || p.modelId.includes(':free') || p.modelId.includes('openrouter')) {
-                p.modelId = 'llama-3.3-70b-versatile';
-              }
-            } else if (p.providerId === 'agnes-ai' || p.providerId === 'xai') {
-              p.providerId = 'agnes-ai';
-              p.label = 'Agnes AI';
-              if (p.modelId === 'grok-2' || p.modelId === 'grok-2-mini') {
-                p.modelId = 'agnes-1';
-              }
+      const parsed = this.safeParseJson<any[]>(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const migrated = parsed.map((p) => {
+          if (p.providerId === 'google') {
+            p.label = 'Google Gemini';
+          } else if (p.providerId === 'openai' || p.providerId === 'openrouter') {
+            p.providerId = 'groq';
+            p.profileId = (p.profileId === 'openai-default' || p.profileId === 'openrouter-default') ? 'groq-default' : p.profileId;
+            p.label = 'GroqCloud (Fast)';
+            if (!p.modelId || p.modelId.includes(':free') || p.modelId.includes('openrouter')) {
+              p.modelId = 'llama-3.3-70b-versatile';
             }
-            return p;
-          });
-          this.profiles.set(migrated);
-        } else {
-          this.profiles.set(defaultProfiles);
-        }
+          } else if (p.providerId === 'agnes-ai' || p.providerId === 'xai') {
+            p.providerId = 'agnes-ai';
+            p.label = 'Agnes AI';
+            if (p.modelId === 'grok-2' || p.modelId === 'grok-2-mini') {
+              p.modelId = 'agnes-1';
+            }
+          }
+          return p;
+        });
+        this.profiles.set(migrated);
       } else {
         this.profiles.set(defaultProfiles);
       }
 
-      const activeId = localStorage.getItem(this.ACTIVE_KEY);
+      const activeId = localStorage.getItem(this.ACTIVE_KEY)?.trim();
       if (activeId && activeId !== 'undefined' && activeId !== 'null' && this.profiles().some((p) => p.profileId === activeId)) {
         this.activeProfileId.set(activeId);
       } else if (this.profiles().length > 0) {

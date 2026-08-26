@@ -4,8 +4,19 @@ import { SidePlotWallet } from './side-plot-wallet.value-object';
 export class CampaignEntity {
   public snapshot: CampaignSnapshot;
 
+  private static safeClone<T>(obj: T): T {
+    if (!obj) return ({} as any);
+    try {
+      const str = JSON.stringify(obj);
+      if (!str || str === 'undefined' || str === 'null') return ({} as any);
+      return JSON.parse(str);
+    } catch {
+      return ({} as any);
+    }
+  }
+
   constructor(snapshot?: CampaignSnapshot | null) {
-    this.snapshot = snapshot ? JSON.parse(JSON.stringify(snapshot)) : ({} as any);
+    this.snapshot = snapshot ? CampaignEntity.safeClone(snapshot) : ({} as any);
   }
 
   public get id(): string {
@@ -38,6 +49,6 @@ export class CampaignEntity {
   }
 
   public toSnapshot(): CampaignSnapshot {
-    return this.snapshot ? JSON.parse(JSON.stringify(this.snapshot)) : ({} as any);
+    return this.snapshot ? CampaignEntity.safeClone(this.snapshot) : ({} as any);
   }
 }

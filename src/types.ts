@@ -80,6 +80,7 @@ export interface NarrativeEntry {
   backgroundEcho?: { title: string; content: string }; // Optional flashback/echo from character background
   createdAt: string;
   openSceneRef: string;
+  lordGodAnnouncement?: string | null;
 }
 
 export interface ProviderProfile {

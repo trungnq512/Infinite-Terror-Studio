@@ -215,13 +215,13 @@ export class HostApiService {
     }
   }
 
-  async fetchEnvKeys(): Promise<{ google: boolean; groq: boolean; 'agnes-ai': boolean }> {
+  async fetchEnvKeys(): Promise<{ google: boolean; groq: boolean; 'agnes-ai': boolean; devMode?: boolean }> {
     try {
       return await firstValueFrom(
-        this.http.get<{ google: boolean; groq: boolean; 'agnes-ai': boolean }>('/api/settings/env-keys')
+        this.http.get<{ google: boolean; groq: boolean; 'agnes-ai': boolean; devMode?: boolean }>('/api/settings/env-keys')
       );
     } catch {
-      return { google: false, groq: false, 'agnes-ai': false };
+      return { google: false, groq: false, 'agnes-ai': false, devMode: false };
     }
   }
 

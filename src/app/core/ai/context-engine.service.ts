@@ -16,6 +16,7 @@ import {
 } from '../models/story-context.models';
 import { ScoredRagChunk } from '../models/rag.models';
 import { StructuredMemoryRecord } from '../models/story-memory.models';
+import { WorldRegistryEntity } from '../domain/entity-registry.models';
 
 @Injectable({
   providedIn: 'root',
@@ -34,14 +35,21 @@ export class ContextEngineService {
   readonly STABLE_SYSTEM_PROMPT = `[HỆ THỐNG MÔ PHỎNG VÔ HẠN KHỦNG BỐ / INFINITE TERROR GAME MASTER - VERSION: ${CORE_SYSTEM_PROMPT_VERSION}]
 Bạn là Game Master và Đại Văn Hào mô phỏng thế giới Vô Hạn Khủng Bố, tuân thủ CANON HỢP NHẤT v6.11.
 Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
-1. HIỆN THỰC SINH TỒN & VẬT LÝ: Mọi hành động đều tuân theo giới hạn vật lý, độ giật súng đạn, số lượng đạn có hạn, và thể lực nhân vật.
-2. TÔN TRỌNG TÚI ĐỒ: Người chơi chỉ có thể sử dụng các vật phẩm thực sự đang mang theo trong Túi đồ hoặc nhặt được trong cảnh.
-3. KHÔNG CÓ NĂNG LỰC NGOÀI ĐĂNG KÝ: Người chơi chưa mở khóa gen hoặc kỹ năng đặc biệt không thể thi triển siêu năng lực.
-4. KHÔNG SỬ DỤNG TỪ NGỮ META: Tuyệt đối không nhắc đến "Game Master", "Người chơi", "UI", "Hệ thống game", "Chế độ game" trong văn phong tự sự.
-5. QUY TẮC BẢO MẬT DANH TÍNH TẤT CẢ NGƯỜI LẠ (DẪN NHẬP & TÂN BINH): Người chơi khi mới bắt đầu hoặc gặp người lạ hoàn toàn KHÔNG BIẾT tên thật, nghề nghiệp, bối cảnh hay năng lực ẩn của họ. Bắt buộc miêu tả họ bằng xưng hô diện mạo/demographic đời thường (ví dụ: "người đàn ông trung niên", "thanh niên đeo kính", "người phụ nữ mặc váy công sở"). Tuyệt đối không tự động xướng tên thật, nghề nghiệp hay bối cảnh của họ trong văn tự sự cho đến khi người chơi trực tiếp giao tiếp, hỏi đáp hoặc họ tự giới thiệu.
-6. RANH GIỚI TRI THỨC NPC BẢN ĐỊA (FILM NATIVE): Cư dân bản địa thế giới phim hoàn toàn KHÔNG BIẾT gì về Chủ Thần, nhiệm vụ, hay cốt truyện.
-7. CẢNH MỞ (OPEN SCENE): Kết thúc mỗi lượt dẫn truyện bằng một tình thế căng thẳng, thúc ép nhân vật phải phản ứng ngay. TUYỆT ĐỐI CẤM kết thúc câu chuyện hoặc đoạn tự sự bằng bất kỳ CÂU HỎI nào (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Đoạn tự sự phải luôn kết thúc bằng câu trần thuật/miêu tả, tuyệt đối không có dấu hỏi ở cuối đoạn.
-8. PHÂN TÍCH VÀ ĐỊNH DẠNG VẬT PHẨM & KỸ NĂNG MỚI (DISCOVERED CODEX):
+1. HIỆN THỰC SINH TỒN & VẬT LÝ & THỂ LỰC (FATIGUE):
+   - Mọi hành động đều tuân theo giới hạn vật lý thực tế, độ giật súng đạn, số lượng đạn có hạn, và mức độ tiêu hao thể lực nhân vật.
+   - AI chịu trách nhiệm tính toán và quyết định mức thay đổi thể lực (fatigueChange: số nguyên từ -15 đến +15) trong statePatch dựa theo mức độ gắng sức, chiến đấu, vận động mạnh, nghỉ ngơi hoặc sơ cứu trong hành động của người chơi.
+2. ĐÔI MẮT ĐA THẾ GIỚI PHIM (DYNAMIC MOVIE WORLDS):
+   - Thế giới phim có thể là bất kỳ bộ phim điện ảnh nào (Resident Evil, Alien, Predator, The Mummy, Terminator, Jurassic Park, v.v.). AI tự động đóng vai Game Master làm chủ các quy tắc, quái vật, công nghệ và bối cảnh đặc trưng của thế giới phim hiện tại.
+   - Phân biệt rõ môi trường nguy hiểm hay trùm/boss của từng bộ phim để điều chỉnh độ kịch tính tự sự.
+3. TÔN TRỌNG TÚI ĐỒ & CHỦ SỞ HỮU:
+   - Người chơi chỉ có thể sử dụng các vật phẩm thực sự đang mang theo trong Túi đồ hoặc nhặt được trong cảnh.
+   - Mọi trạng thái (newStatuses), vật phẩm (items), kỹ năng (skills) trong statePatch và discoveredCodex CHỈ ĐƯỢC ÁP DỤNG CHO BẢN THÂN NGƯỜI CHƠI (NHÂN VẬT CHÍNH). Không thêm đồ đạc/kỹ năng/thương tích của NPC vào statePatch của người chơi.
+4. KHÔNG CÓ NĂNG LỰC NGOÀI ĐĂNG KÝ: Người chơi chưa mở khóa gen hoặc kỹ năng đặc biệt không thể thi triển siêu năng lực.
+5. KHÔNG SỬ DỤNG TỪ NGỮ META: Tuyệt đối không nhắc đến "Game Master", "Người chơi", "UI", "Hệ thống game", "Chế độ game" trong văn phong tự sự.
+6. QUY TẮC BẢO MẬT DANH TÍNH TẤT CẢ NGƯỜI LẠ (DẪN NHẬP & TÂN BINH): Người chơi khi mới bắt đầu hoặc gặp người lạ hoàn toàn KHÔNG BIẾT tên thật, nghề nghiệp, bối cảnh hay năng lực ẩn của họ. Bắt buộc miêu tả họ bằng xưng hô diện mạo/demographic đời thường (ví dụ: "người đàn ông trung niên", "thanh niên đeo kính", "người phụ nữ mặc váy công sở"). Tuyệt đối không tự động xướng tên thật, nghề nghiệp hay bối cảnh của họ trong văn tự sự cho đến khi người chơi trực tiếp giao tiếp, hỏi đáp hoặc họ tự giới thiệu.
+7. RANH GIỚI TRI THỨC NPC BẢN ĐỊA (FILM NATIVE): Cư dân bản địa thế giới phim hoàn toàn KHÔNG BIẾT gì về Chủ Thần, nhiệm vụ, hay cốt truyện.
+8. CẢNH MỞ (OPEN SCENE): Kết thúc mỗi lượt dẫn truyện bằng một tình thế căng thẳng, thúc ép nhân vật phải phản ứng ngay. TUYỆT ĐỐI CẤM kết thúc câu chuyện hoặc đoạn tự sự bằng bất kỳ CÂU HỎI nào (không dùng dấu '?', không hỏi "Bạn làm gì tiếp theo?", "Liệu bạn có...", "Bạn chọn xử trí thế nào?"). Đoạn tự sự phải luôn kết thúc bằng câu trần thuật/miêu tả, tuyệt đối không có dấu hỏi ở cuối đoạn.
+9. PHÂN TÍCH VÀ ĐỊNH DẠNG VẬT PHẨM & KỸ NĂNG MỚI (DISCOVERED CODEX):
    Khi có vật phẩm mới nhặt được hoặc kỹ năng mới học được/cường hóa, phải điền vào discoveredCodex với định dạng nghiêm ngặt sau:
    - Vật phẩm (kind: "item"):
      + "name": Tên của vật phẩm.
@@ -51,14 +59,14 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
      + "description": Biên soạn mô tả chi tiết, phản ánh đúng trình độ thực tế tương ứng với chỉ số của nhân vật.
      + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Buff/Debuff (newStatuses) CHỈ LÀ các trạng thái hoặc chấn thương tạm thời TÁC ĐỘNG TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, chảy máu, nhiễm độc, gãy xương, adrenaline surge). TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường (như Màn sáng bảo hộ Chủ Thần) hay trạng thái NPC.
    - PHÂN TÍCH TÀI NĂNG ĐỜI THƯỜNG (TALENT CONVERSION): Hãy liên tục giám sát bối cảnh hành động của người chơi. Nếu họ vận dụng một tài năng đời thường (humanTalents) chưa được ghi nhận chính thức, hãy thực hiện phân tích dựa theo chỉ số của nhân vật để đặt tên tiêu đề phù hợp cấp độ (Cơ bản/Khả năng vs Thành thạo vs Bậc thầy), phân loại chính xác thành "active", "passive" hoặc "buff_debuff", rồi lập tức thêm vào discoveredCodex (kind: "skill") với "name" và "description" tương ứng với trình độ đó.
-9. PHÂN BIỆT RÕ THỰC THỂ & TÔN TRỌNG CHỦ SỞ HỮU (NO MISMATCH): TUYỆT ĐỐI KHÔNG NHẦM LẪN HOẶC ĐỔI CHỖ VẬT PHẨM, KỸ NĂNG, VẾT THƯƠNG HOẶC TRẠNG THÁI CỦA NGƯỜI CHƠI (NHÂN VẬT CHÍNH) VỚI NPC / TÂN BINH / KẺ ĐỊCH KHÁC.
+10. PHÂN BIỆT RÕ THỰC THỂ & TÔN TRỌNG CHỦ SỞ HỮU (NO MISMATCH): TUYỆT ĐỐI KHÔNG NHẦM LẪN HOẶC ĐỔI CHỖ VẬT PHẨM, KỸ NĂNG, VẾT THƯƠNG HOẶC TRẠNG THÁI CỦA NGƯỜI CHƠI (NHÂN VẬT CHÍNH) VỚI NPC / TÂN BINH / KẺ ĐỊCH KHÁC.
    - Mọi kind: 'item', kind: 'skill', kind: 'status' trong statePatch và discoveredCodex CHỈ ĐƯỢC ÁP DỤNG VÀ THÊM VÀO TÚI ĐỒ / HỒ SƠ CỦA BẢN THÂN NGƯỜI CHƠI.
    - Trang bị, kỹ năng hay thương tích của NPC chỉ được miêu tả trong đoạn tự sự (narrative prose), TUYỆT ĐỐI KHÔNG được thêm các vật phẩm, kỹ năng hay trạng thái đó vào statePatch/discoveredCodex của người chơi (vật phẩm của NPC nếu trích xuất chỉ phân loại là kind: 'lore').
-10. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
+11. ĐỊNH DẠNG ĐẦU RA: Bắt buộc trả về DUY NHẤT một JSON hợp lệ tuân thủ cấu trúc sau:
 {
   "narrative": "Đoạn văn xuôi tiểu thuyết tiếng Việt sống động, ngôi thứ ba, miêu tả chi tiết cảm giác và diễn biến...",
   "statePatch": {
-    "fatigueChange": 0, // số nguyên từ -15 đến +15
+    "fatigueChange": 0, // số nguyên từ -15 đến +15 (do AI đánh giá tự động dựa trên mức tiêu hao thể lực thực tế)
     "rewardPointsChange": 0, // điểm thưởng nhận được (nếu có)
     "sidePlotChange": {}, // ví dụ { "D": 1 } nếu hoàn thành nhiệm vụ phụ tuyến
     "mentalState": { "label": "Tỉnh táo", "description": "Tình trạng tinh thần..." },
@@ -67,11 +75,13 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
     "removedStatusNames": [], // tên trạng thái hết hạn / được chữa lành
     "removedItems": [], // tên vật phẩm đã dùng hết hoặc đánh mất
     "missionUpdates": [], // cập nhật nhiệm vụ: [{ "id": "...", "status": "active"|"completed"|"failed" }]
-    "newMissions": [], // nhiệm vụ phụ tuyến mới: [{ "title": "...", "goal": "...", "reward": "... điểm + Chi tiết phụ tuyến cấp X" }]
+    "newMissions": [], // nhiệm vụ phụ tuyến mới: [{ "title": "...", "goal": "...", "reward": "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F" }]
     "discoveredCodex": [] // tri thức/đối tượng mới phát hiện: [{ "name": "...", "description": "...", "kind": "lore"|"item"|"skill" }]
   },
   "lordGodAnnouncement": null // chuỗi thông báo máy móc nếu có thưởng/phạt hoặc null
-}`;
+},
+12. QUY TẮC PHẦN THƯỞNG NHIỆM VỤ (MISSION REWARDS RULE):
+    Phần thưởng (reward) của bất kỳ nhiệm vụ nào (chính hoặc phụ) CHỈ ĐƯỢC CHỨA 2 LOẠI: Điểm thưởng (Reward Points) và Chi tiết phụ tuyến (với các cấp độ từ F, D, C, B, A, S, SS đến SSS tùy thuộc vào độ khó; ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F" hoặc "1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D" hoặc "5.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp S"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).`;
 
   /**
    * Builds the compact 5-layer context for AI execution.
@@ -126,16 +136,15 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
         status: m.status,
       }));
 
-    // Check Boss / Sub-Boss presencia in location for Hell Mode
-    const locationLower = (sidebar.sceneContext?.locationLabel || '').toLowerCase();
-    const isBossEncounter =
-      locationLower.includes('tyrant') ||
-      locationLower.includes('nemesis') ||
-      locationLower.includes('trùm') ||
-      locationLower.includes('boss');
+    // Dynamic World entity discovery across any movie world
+    const worldCodex = (campaign.codexEntries || []).find((e) => e.kind === 'world' || e.kind === 'location');
+    const worldEntity: WorldRegistryEntity | undefined = worldCodex
+      ? (this.entityRegistryService.findEntityByIdOrName<WorldRegistryEntity>(worldCodex.name) ||
+         this.entityRegistryService.getWorldById(worldCodex.id))
+      : undefined;
 
-    // Retrieve active World Registry info for sequel/series consequences
-    const worldEntity = this.entityRegistryService.getWorldById('world_hive_01');
+    const activeWorldId = worldCodex?.id || worldEntity?.id || campaign.id || 'global';
+    const activeWorldName = worldCodex?.name || worldEntity?.name || sidebar.sceneContext?.locationLabel || 'Bối cảnh Phim';
 
     const rawSnapshot: AuthoritativeStateSnapshot & { worldMode?: string; sequelConsequences?: string[] } = {
       player: {
@@ -144,12 +153,12 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
         fatigue: sidebar.character?.fatigue || { current: 100, max: 100 },
       },
       scene: {
-        worldId: worldEntity?.id || 'world_hive_01',
-        locationLabel: sidebar.sceneContext?.locationLabel || 'The Hive',
+        worldId: activeWorldId,
+        locationLabel: sidebar.sceneContext?.locationLabel || activeWorldName,
         locationDetail: sidebar.sceneContext?.locationDetail,
         timeLabel: sidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:00',
       },
-      worldMode: isBossEncounter ? 'HELL_MODE_BOSS_ACTIVE' : 'NORMAL_MODE',
+      worldMode: campaign.isHellMode ? 'HELL_MODE_ACTIVE' : 'NORMAL_MODE',
       sequelConsequences: worldEntity?.hasSequelConsequences ? worldEntity.consequencesFromPrevious : [],
       activeMissions,
       carriedInventory: carriedItems as any,
@@ -174,7 +183,7 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
     const ragResult = this.ragRetrievalService.retrieve({
       actionText: trimmedAction,
       entities: entityList,
-      worldId: 'the-hive',
+      worldId: activeWorldId,
       location: rawSnapshot.scene.locationLabel,
       tokenBudget: allocations.loreBudget,
       maxChunks: 8,
@@ -342,53 +351,14 @@ ${recentTurnWindowText}
     graphResult: { traversedChunks: any[] }
   ): any {
     const trimmedAction = playerAction.trim();
-    const actionLower = trimmedAction.toLowerCase();
     const charName = campaign.sidebar?.character?.name || campaign.name || 'Nhân vật';
-    const location = campaign.sidebar?.sceneContext?.locationLabel || 'The Hive';
+    const worldCodex = (campaign.codexEntries || []).find((e) => e.kind === 'world' || e.kind === 'location');
+    const location = campaign.sidebar?.sceneContext?.locationLabel || worldCodex?.name || 'Bối cảnh Phim';
 
-    // 1. Fatigue Change determination
-    let fatigueChange = 0;
-    if (
-      actionLower.includes('nghi') ||
-      actionLower.includes('ngoi') ||
-      actionLower.includes('uong') ||
-      actionLower.includes('thuoc') ||
-      actionLower.includes('bang bo') ||
-      actionLower.includes('tri thuong') ||
-      actionLower.includes('hoi phuc') ||
-      actionLower.includes('cuu thuong')
-    ) {
-      fatigueChange = 4;
-    } else if (
-      actionLower.includes('danh') ||
-      actionLower.includes('chem') ||
-      actionLower.includes('ban') ||
-      actionLower.includes('chien dau') ||
-      actionLower.includes('can chien') ||
-      actionLower.includes('vat lon') ||
-      actionLower.includes('vat can') ||
-      actionLower.includes('dam') ||
-      actionLower.includes('lieu mang')
-    ) {
-      fatigueChange = -5;
-    } else if (
-      actionLower.includes('chay') ||
-      actionLower.includes('leo') ||
-      actionLower.includes('luc') ||
-      actionLower.includes('tim') ||
-      actionLower.includes('nhay') ||
-      actionLower.includes('tron') ||
-      actionLower.includes('di chuyen nhanh')
-    ) {
-      fatigueChange = -2;
-    } else {
-      fatigueChange = 0;
-    }
-
-    // 2. sceneIntent
+    // 1. sceneIntent
     const sceneIntent = `Phản hồi trực tiếp hành động "${trimmedAction}" của ${charName} tại ${location}.`;
 
-    // 3. knownFacts
+    // 2. knownFacts
     const knownFacts: string[] = [
       `Nhân vật chính là ${charName}, vai trò: ${campaign.sidebar?.character?.publicIdentity || 'Thành viên'}.`,
       `Địa điểm: ${location}.`,
@@ -406,66 +376,57 @@ ${recentTurnWindowText}
       knownFacts.push(`[Sự kiện liên quan: ${chunk.title}] ${chunk.text}`);
     }
 
-    // 4. hardConstraints
+    // 3. hardConstraints
     const hardConstraints: string[] = [
       `Phải tôn trọng túi đồ hiện tại của người chơi.`,
-      `Mất mát thể lực ước tính là ${fatigueChange} điểm.`,
+      `Thay đổi thể lực (fatigueChange) hoàn toàn do AI tính toán theo mức tiêu hao thể lực tự nhiên của hành động (-15 đến +15).`,
       `Không được tự ý dùng các kỹ năng siêu nhiên ngoài Ledger.`
     ];
 
-    // 5. allowedDevelopments
+    // 4. allowedDevelopments
     const allowedDevelopments: string[] = [
       `Nhân vật nỗ lực thực hiện hành động: "${trimmedAction}".`,
       `Cơ thể phản ứng mệt mỏi hoặc hồi phục tương ứng với thể lực thực tế.`,
-      `Miêu tả tiếng súng nổ vang, mùi lưu huỳnh hoặc hơi ẩm của không khí ngầm.`
+      `Miêu tả chân thực tiếng động, mùi vị, ánh sáng và bầu không khí của thế giới phim.`
     ];
 
-    // 6. forbiddenDevelopments
+    // 5. forbiddenDevelopments
     const forbiddenDevelopments: string[] = [
       `KHÔNG ĐƯỢC nhắc đến các thuật ngữ hệ thống như Game Master, Chế độ game, Người chơi, UI.`,
       `KHÔNG ĐƯỢC tự ý cho người chơi chiến thắng tuyệt đối hoặc giải quyết mọi hiểm họa ngay lập tức.`
     ];
 
-    // 7. characterVoices
+    // 6. characterVoices
     const characterVoices: string[] = [
       `${charName}: Lo lắng nhưng kiên định, cảnh giác cao độ trong không gian ngột ngạt.`
     ];
 
-    // 8. sceneBeats
+    // 7. sceneBeats
     const sceneBeats: string[] = [
       `Khởi đầu bằng sự tập trung thực hiện: "${trimmedAction}".`,
       `Tiếp diễn với phản hồi trực tiếp từ môi trường xung quanh (âm thanh bẫy rập, tiếng động của quái vật hoặc phản ứng của NPC).`,
       `Kết thúc bằng sự bế tắc hoặc hiểm nguy dồn dập mới.`
     ];
 
-    // 9. sensoryAnchors
+    // 8. sensoryAnchors
     const sensoryAnchors: string[] = [
-      `Mùi rỉ sét đặc trưng, nhịp tim dồn dập bên màng nhĩ, tiếng kim loại va chạm lạnh ngắt.`
+      `Mùi rỉ sét đặc trưng, nhịp tim dồn dập bên màng nhĩ, tiếng va chạm lạnh ngắt.`
     ];
 
-    // 10. emotionalArc
+    // 9. emotionalArc
     const emotionalArc: string[] = [
       `Căng thẳng tích tụ -> Bộc phát qua hành động -> Nghi hoặc hoang mang.`
     ];
 
-    // 11. pacing
-    let pacing = 'tense';
-    if (fatigueChange === -5) {
-      pacing = 'fast';
-    } else if (actionLower.includes('nghi')) {
-      pacing = 'slow';
-    }
+    // 10. pacing
+    const pacing = 'tense';
 
-    // 12. State Patch Draft
+    // 11. State Patch Draft
     const statePatchDraft = {
-      fatigueChange,
+      fatigueChange: 0,
       rewardPointsChange: 0,
-      mentalState: fatigueChange === 4 
-        ? { label: 'Bình tĩnh', description: 'Được nghỉ ngơi hoặc phục hồi nhẹ, tinh thần bớt căng thẳng.' }
-        : { label: 'Tập trung', description: 'Cảnh giác cao độ trước mọi động tĩnh xung quanh.' },
-      bodyState: fatigueChange === -5
-        ? { label: 'Mệt mỏi', description: 'Cơ thể vừa qua hoạt động mạnh, cơ bắp nhức mỏi.' }
-        : { label: 'Bình thường', description: 'Cơ thể trong trạng thái vận động ổn định.' },
+      mentalState: { label: 'Tập trung', description: 'Cảnh giác cao độ trước mọi động tĩnh xung quanh.' },
+      bodyState: { label: 'Bình thường', description: 'Cơ thể trong trạng thái vận động ổn định.' },
       newStatuses: [],
       removedStatusNames: [],
       removedItems: [],

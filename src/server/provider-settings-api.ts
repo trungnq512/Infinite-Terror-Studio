@@ -129,6 +129,9 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
         normalizedModelId.startsWith('chat-')
       );
     case 'groq':
+      if (normalizedModelId.includes('/') && !normalizedModelId.includes(':free')) {
+        return false;
+      }
       return true;
     case 'agnes-ai':
       return normalizedModelId.startsWith('agnes-') || normalizedModelId.startsWith('agnes_');

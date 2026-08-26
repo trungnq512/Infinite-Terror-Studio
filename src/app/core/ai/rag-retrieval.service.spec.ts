@@ -6,11 +6,74 @@ import { RagChunk } from '../models/rag.models';
 describe('RagRetrievalService', () => {
   let service: RagRetrievalService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const mockChunks = [
+      {
+        id: 'canon-lord-god-space-1',
+        title: 'Quy tắc Không gian Chủ Thần & Điểm thưởng',
+        text: 'Chủ Thần (Lord God) thưởng Điểm thưởng...',
+        type: 'canon_rule',
+        tags: ['lord_god', 'rules'],
+        entities: ['Chủ Thần'],
+        worldId: 'global',
+        priority: 10,
+        isHardRule: true,
+        tokenEstimate: 95,
+        updatedAt: '2026-08-20T00:00:00Z',
+      },
+      {
+        id: 'canon-physics-survival',
+        title: 'Vật lý và sinh tồn',
+        text: 'Sinh tồn và các quy tắc vật lý thực tế...',
+        type: 'world_lore',
+        tags: ['survival', 'physics'],
+        entities: ['Vật lý'],
+        worldId: 'global',
+        priority: 8,
+        isHardRule: false,
+        tokenEstimate: 50,
+        updatedAt: '2026-08-20T00:00:00Z',
+      },
+      {
+        id: 'mock-3',
+        title: 'Mock 3',
+        text: 'Some other lore...',
+        type: 'world_lore',
+        tags: ['mock'],
+        entities: [],
+        worldId: 'global',
+        priority: 5,
+        isHardRule: false,
+        tokenEstimate: 40,
+        updatedAt: '2026-08-20T00:00:00Z',
+      },
+      {
+        id: 'mock-4',
+        title: 'Mock 4',
+        text: 'Another lore...',
+        type: 'world_lore',
+        tags: ['mock'],
+        entities: [],
+        worldId: 'global',
+        priority: 5,
+        isHardRule: false,
+        tokenEstimate: 40,
+        updatedAt: '2026-08-20T00:00:00Z',
+      }
+    ];
+
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ chunks: mockChunks }),
+      } as any)
+    );
+
     TestBed.configureTestingModule({
       providers: [RagRetrievalService, TokenBudgetService],
     });
     service = TestBed.inject(RagRetrievalService);
+    await service.initializeFromDocs();
   });
 
   it('should initialize with built-in canon and knowledge chunks', () => {

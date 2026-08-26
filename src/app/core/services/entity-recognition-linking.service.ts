@@ -74,21 +74,25 @@ export class EntityRecognitionLinkingService {
     }
   }
 
+  private safeParseJson<T>(raw: string | null): T | null {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Retrieves all logged extraction reports for the campaign.
    */
   getExtractionHistory(campaignId: string): EntityExtractionReport[] {
     if (!campaignId || campaignId === 'undefined' || campaignId === 'null') return [];
-    try {
-      const raw = localStorage.getItem(this.AUDIT_PREFIX + campaignId);
-      if (raw && raw !== 'undefined' && raw !== 'null') {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      }
-    } catch {
-      // ignore
-    }
-    return [];
+    const raw = localStorage.getItem(this.AUDIT_PREFIX + campaignId);
+    const parsed = this.safeParseJson<EntityExtractionReport[]>(raw);
+    return Array.isArray(parsed) ? parsed : [];
   }
 
   /**
@@ -403,21 +407,15 @@ export class EntityRecognitionLinkingService {
     };
     if (!campaignId || campaignId === 'undefined' || campaignId === 'null') return fallback;
 
-    try {
-      const raw = localStorage.getItem(this.GRAPH_PREFIX + campaignId);
-      if (raw && raw !== 'undefined' && raw !== 'null') {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            ...fallback,
-            ...parsed,
-            nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
-            edges: Array.isArray(parsed.edges) ? parsed.edges : [],
-          };
-        }
-      }
-    } catch {
-      // ignore
+    const raw = localStorage.getItem(this.GRAPH_PREFIX + campaignId);
+    const parsed = this.safeParseJson<any>(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        ...fallback,
+        ...parsed,
+        nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
+        edges: Array.isArray(parsed.edges) ? parsed.edges : [],
+      };
     }
     return fallback;
   }

@@ -12,7 +12,7 @@ import { ValidationEngineService } from '../../core/ai/validation-engine.service
 import { WorldEventBusService } from '../../core/services/world-event-bus.service';
 import { EntityRegistryService } from '../../core/services/entity-registry.service';
 import { AssembledContext } from '../../core/models/story-context.models';
-import { CampaignSnapshot } from '../../../types';
+import { CampaignSnapshot, NarrativeEntry } from '../../../types';
 import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
 import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
@@ -226,10 +226,169 @@ export class PlayComponent implements OnInit {
   });
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
+  readonly isDevMode = signal(false);
   readonly isSubmitting = signal(false);
   readonly activeDialog = signal<ActiveDialog>('none');
   readonly inspectedContext = signal<AssembledContext | null>(null);
   readonly copyStatus = signal<string | null>(null);
+
+  // Story Narrative Editing State
+  readonly editingNarrativeIndex = signal<number | null>(null);
+  readonly editingNarrativeMode = signal<'json' | 'form'>('json');
+  readonly editingJsonError = signal<string | null>(null);
+  editingNarrativeText = '';
+  editingPlayerAction = '';
+  editingNarrativeJson = '';
+  readonly narrativeJsonPlaceholder = '{ "eventSeq": 1, "playerAction": "...", "narrative": "..." }';
+
+  startEditNarrative(index: number) {
+    const camp = this.campaign();
+    if (!camp || !camp.narratives || !camp.narratives[index]) return;
+    const item = camp.narratives[index];
+    this.editingNarrativeIndex.set(index);
+    this.editingNarrativeMode.set('json');
+    this.editingNarrativeText = item.narrative || '';
+    this.editingPlayerAction = item.playerAction || '';
+    const jsonStr = item ? JSON.stringify(item, null, 2) : '{}';
+    this.editingNarrativeJson = jsonStr && jsonStr !== 'undefined' ? jsonStr : '{}';
+    this.editingJsonError.set(null);
+  }
+
+  setEditingMode(mode: 'json' | 'form') {
+    if (mode === 'form' && this.editingNarrativeMode() === 'json') {
+      const rawStr = (this.editingNarrativeJson || '').trim();
+      if (!rawStr || rawStr === 'undefined' || rawStr === 'null') {
+        this.editingJsonError.set('JSON không được để trống.');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(rawStr);
+        if (parsed && typeof parsed === 'object') {
+          if (typeof parsed.narrative === 'string') {
+            this.editingNarrativeText = parsed.narrative;
+          }
+          if (typeof parsed.playerAction === 'string') {
+            this.editingPlayerAction = parsed.playerAction;
+          }
+        }
+        this.editingJsonError.set(null);
+      } catch (e: any) {
+        this.editingJsonError.set('JSON không hợp lệ: ' + (e?.message || 'Lỗi cú pháp'));
+        return;
+      }
+    } else if (mode === 'json' && this.editingNarrativeMode() === 'form') {
+      const index = this.editingNarrativeIndex();
+      const camp = this.campaign();
+      if (index !== null && camp?.narratives?.[index]) {
+        const item = { ...camp.narratives[index] };
+        item.narrative = this.editingNarrativeText;
+        item.playerAction = this.editingPlayerAction;
+        this.editingNarrativeJson = JSON.stringify(item, null, 2);
+      }
+      this.editingJsonError.set(null);
+    }
+    this.editingNarrativeMode.set(mode);
+  }
+
+  formatNarrativeJson() {
+    const rawStr = (this.editingNarrativeJson || '').trim();
+    if (!rawStr || rawStr === 'undefined' || rawStr === 'null') {
+      this.editingJsonError.set('Lỗi định dạng: JSON rỗng.');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(rawStr);
+      this.editingNarrativeJson = JSON.stringify(parsed, null, 2);
+      this.editingJsonError.set(null);
+    } catch (e: any) {
+      this.editingJsonError.set('Lỗi định dạng JSON: ' + (e?.message || 'Lỗi cú pháp'));
+    }
+  }
+
+  onNarrativeJsonChange() {
+    const rawStr = (this.editingNarrativeJson || '').trim();
+    if (!rawStr || rawStr === 'undefined' || rawStr === 'null') {
+      this.editingJsonError.set('JSON không được để trống.');
+      return;
+    }
+    try {
+      JSON.parse(rawStr);
+      this.editingJsonError.set(null);
+    } catch (e: any) {
+      this.editingJsonError.set(e?.message || 'JSON không hợp lệ');
+    }
+  }
+
+  cancelEditNarrative() {
+    this.editingNarrativeIndex.set(null);
+    this.editingNarrativeText = '';
+    this.editingPlayerAction = '';
+    this.editingNarrativeJson = '';
+    this.editingJsonError.set(null);
+  }
+
+  saveEditNarrative() {
+    const index = this.editingNarrativeIndex();
+    const camp = this.campaign();
+    if (index === null || !camp || !camp.narratives || !camp.narratives[index]) return;
+
+    let updatedItem: NarrativeEntry;
+
+    if (this.editingNarrativeMode() === 'json') {
+      const rawStr = (this.editingNarrativeJson || '').trim();
+      if (!rawStr || rawStr === 'undefined' || rawStr === 'null') {
+        this.editingJsonError.set('Không thể lưu! JSON không được để trống.');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(rawStr);
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('JSON phải là một đối tượng (Object).');
+        }
+        if (typeof parsed.narrative !== 'string') {
+          throw new Error('Trường "narrative" bắt buộc phải là chuỗi văn bản.');
+        }
+        updatedItem = parsed as NarrativeEntry;
+        this.editingJsonError.set(null);
+      } catch (e: any) {
+        this.editingJsonError.set('Không thể lưu! ' + (e?.message || 'Lỗi JSON'));
+        return;
+      }
+    } else {
+      const newText = this.editingNarrativeText.trim();
+      const newAction = this.editingPlayerAction.trim();
+
+      if (!newText) {
+        this.statusMessage.set('Nội dung tự sự không được để trống.');
+        setTimeout(() => this.statusMessage.set(null), 3000);
+        return;
+      }
+
+      updatedItem = {
+        ...camp.narratives[index],
+        narrative: newText,
+        playerAction: newAction || camp.narratives[index].playerAction
+      };
+    }
+
+    const updatedNarratives = [...camp.narratives];
+    updatedNarratives[index] = updatedItem;
+
+    const updatedCamp: CampaignSnapshot = {
+      ...camp,
+      narratives: updatedNarratives
+    };
+
+    this.campaign.set(updatedCamp);
+    this.storyMemory.saveCampaign(updatedCamp);
+    this.editingNarrativeIndex.set(null);
+    this.editingNarrativeText = '';
+    this.editingPlayerAction = '';
+    this.editingNarrativeJson = '';
+    this.editingJsonError.set(null);
+    this.statusMessage.set(`Đã lưu thay đổi cho đoạn tự sự lượt #${updatedItem.eventSeq}!`);
+    setTimeout(() => this.statusMessage.set(null), 3000);
+  }
 
   // Codex & Entity Graph State
   readonly codexViewMode = signal<'list' | 'graph'>('list');
@@ -863,6 +1022,16 @@ export class PlayComponent implements OnInit {
       flushText();
       flushNotification();
 
+      if (item.lordGodAnnouncement) {
+        let cleanAnnouncement = item.lordGodAnnouncement.trim();
+        if (cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
+          cleanAnnouncement = cleanAnnouncement.substring(10, cleanAnnouncement.length - 1).trim();
+        }
+        if (!finalParsedParts.some(p => p.type === 'notification' && p.content === cleanAnnouncement)) {
+          finalParsedParts.push({ type: 'notification', content: cleanAnnouncement });
+        }
+      }
+
       return { 
         ...item, 
         parsedText: finalParsedParts,
@@ -908,6 +1077,9 @@ export class PlayComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.api.fetchEnvKeys().then((keys) => {
+      this.isDevMode.set(!!keys.devMode);
+    });
     this.route.paramMap.subscribe((params) => {
       const id = params.get('campaignId');
       if (id) {

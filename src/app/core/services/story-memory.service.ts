@@ -24,36 +24,32 @@ export class StoryMemoryService {
     this.refreshList();
   }
 
+  private safeParseJson<T>(raw: string | null): T | null {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return null;
+    }
+  }
+
   // --- EXISTING BACKWARD-COMPATIBLE CAMPAIGN STORAGE ---
 
   refreshList(): CampaignSnapshot[] {
     const list: CampaignSnapshot[] = [];
     try {
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      let ids: string[] = [];
-      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
-        try {
-          const parsed = JSON.parse(rawIndex);
-          if (Array.isArray(parsed)) {
-            ids = parsed;
-          }
-        } catch {
-          ids = [];
-        }
-      }
+      const parsedIds = this.safeParseJson<string[]>(rawIndex);
+      const ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
 
       for (const id of ids) {
         if (!id || id === 'undefined' || id === 'null') continue;
         const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-        if (raw && raw !== 'undefined' && raw !== 'null') {
-          try {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.id) {
-              list.push(parsed);
-            }
-          } catch {
-            // ignore corrupt entry
-          }
+        const parsed = this.safeParseJson<CampaignSnapshot>(raw);
+        if (parsed && parsed.id) {
+          list.push(parsed);
         }
       }
     } catch {
@@ -67,16 +63,9 @@ export class StoryMemoryService {
 
   getCampaign(id: string): CampaignSnapshot | null {
     if (!id || id === 'undefined' || id === 'null') return null;
-    try {
-      const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-      if (raw && raw !== 'undefined' && raw !== 'null') {
-        const parsed = JSON.parse(raw);
-        return parsed && parsed.id ? parsed : null;
-      }
-    } catch {
-      // ignore
-    }
-    return null;
+    const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
+    const parsed = this.safeParseJson<CampaignSnapshot>(raw);
+    return parsed && parsed.id ? parsed : null;
   }
 
   saveCampaign(campaign: CampaignSnapshot) {
@@ -85,17 +74,9 @@ export class StoryMemoryService {
       localStorage.setItem(this.STORAGE_PREFIX + campaign.id, JSON.stringify(campaign));
 
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      let ids: string[] = [];
-      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
-        try {
-          const parsed = JSON.parse(rawIndex);
-          if (Array.isArray(parsed)) {
-            ids = parsed;
-          }
-        } catch {
-          ids = [];
-        }
-      }
+      const parsedIds = this.safeParseJson<string[]>(rawIndex);
+      const ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
+
       if (!ids.includes(campaign.id)) {
         ids.push(campaign.id);
         localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
@@ -113,17 +94,9 @@ export class StoryMemoryService {
       localStorage.removeItem(this.STORAGE_PREFIX + id);
       localStorage.removeItem(this.MEMORY_PREFIX + id);
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
-      let ids: string[] = [];
-      if (rawIndex && rawIndex !== 'undefined' && rawIndex !== 'null') {
-        try {
-          const parsed = JSON.parse(rawIndex);
-          if (Array.isArray(parsed)) {
-            ids = parsed;
-          }
-        } catch {
-          ids = [];
-        }
-      }
+      const parsedIds = this.safeParseJson<string[]>(rawIndex);
+      let ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
+
       ids = ids.filter((i) => i !== id && i !== 'undefined' && i !== 'null');
       localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
 
@@ -189,24 +162,18 @@ export class StoryMemoryService {
 
     if (!campaignId || campaignId === 'undefined' || campaignId === 'null') return fallback;
 
-    try {
-      const raw = localStorage.getItem(this.MEMORY_PREFIX + campaignId);
-      if (raw && raw !== 'undefined' && raw !== 'null') {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            ...fallback,
-            ...parsed,
-            permanentFacts: Array.isArray(parsed.permanentFacts) ? parsed.permanentFacts : [],
-            characterRelationships: Array.isArray(parsed.characterRelationships) ? parsed.characterRelationships : [],
-            unresolvedThreads: Array.isArray(parsed.unresolvedThreads) ? parsed.unresolvedThreads : [],
-            worldChanges: Array.isArray(parsed.worldChanges) ? parsed.worldChanges : [],
-            missionHistory: Array.isArray(parsed.missionHistory) ? parsed.missionHistory : [],
-          };
-        }
-      }
-    } catch {
-      // ignore
+    const raw = localStorage.getItem(this.MEMORY_PREFIX + campaignId);
+    const parsed = this.safeParseJson<any>(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        ...fallback,
+        ...parsed,
+        permanentFacts: Array.isArray(parsed.permanentFacts) ? parsed.permanentFacts : [],
+        characterRelationships: Array.isArray(parsed.characterRelationships) ? parsed.characterRelationships : [],
+        unresolvedThreads: Array.isArray(parsed.unresolvedThreads) ? parsed.unresolvedThreads : [],
+        worldChanges: Array.isArray(parsed.worldChanges) ? parsed.worldChanges : [],
+        missionHistory: Array.isArray(parsed.missionHistory) ? parsed.missionHistory : [],
+      };
     }
     return fallback;
   }
@@ -253,8 +220,9 @@ export class StoryMemoryService {
     const startSeq = unsummarized[0].eventSeq;
     const endSeq = unsummarized[unsummarized.length - 1].eventSeq;
     const now = new Date().toISOString();
-    const location = campaign.sidebar?.sceneContext?.locationLabel || 'The Hive';
-    const worldId = 'the-hive';
+    const worldCodex = (campaign.codexEntries || []).find((e) => e.kind === 'world' || e.kind === 'location');
+    const location = campaign.sidebar?.sceneContext?.locationLabel || worldCodex?.name || 'Bối cảnh Phim';
+    const worldId = worldCodex?.id || campaign.id || 'global';
 
     // 1. Create a scene summary
     const sceneSummaryText = unsummarized
