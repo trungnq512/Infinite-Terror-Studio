@@ -28,6 +28,9 @@ BƯỚC 1: RANDOMIZE SỐ LƯỢNG VÀ THUỘC TÍNH TÂN BINH (NEWBIES)
 BƯỚC 2: TÍNH TOÁN NĂNG LỰC ĐỘI & CHỌN THẾ GIỚI PHIM (BAO GỒM CẢ NGƯỜI DẪN NHẬP - GUIDER)
 - Đội hình tính gồm: Nhân vật chính + Toàn bộ Tân binh + NGƯỜI DẪN NHẬP (Lưu ý: Người Dẫn Nhập hiện tại cực kỳ mạnh, là cựu binh đã sống sót qua ít nhất 3 thế giới).
 - Tổng hợp kỹ năng, nghề nghiệp và hỏa lực của cả đội (kể cả sức mạnh gánh đội của Người Dẫn Nhập) để lựa chọn THẾ GIỚI PHIM phù hợp.
+- THẾ GIỚI PHIM (Movie World) BẮT BUỘC phải là một bộ phim thực tế thuộc thể loại kinh dị/giật gân/sinh tồn (có thể là phim có thật trong đời thực hoặc một bộ phim giả tưởng/AI generated nhưng phải có đầy đủ thông tin như một tác phẩm thực thụ). 
+- BẮT BUỘC phải cung cấp Tên phim (worldName) và Năm sản xuất (releaseYear).
+- Thế giới phim phải mang đậm tính chất khủng bố, nguy hiểm và có quy luật sinh tồn khắc nghiệt.
 
 BƯỚC 3: SÀO LỌC / ĐÀO THẢI THÀNH VIÊN (CUT OUT MEMBERS)
 - Ngay khi nhập cảnh hoặc dịch chuyển, Chủ Thần hoặc môi trường khắc nghiệt có thể lập tức loại bỏ / phân tách một vài thành viên không đủ khả năng thích nghi.
@@ -82,7 +85,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
     { "name": "Choáng nhẹ", "description": "Do thay đổi không gian đột ngột", "severity": "minor" }
   ],
   "scenario": {
-    "worldName": "Resident Evil 1",
+    "worldName": "Resident Evil",
+    "releaseYear": "2002",
     "location": "Toà biệt thự Spencer - Hành lang tầng 1",
     "worldRole": "Nạn nhân vô danh bị kéo vào thế giới phim",
     "context": "Không khí ẩm mốc, mùi máu tanh thoang thoảng...",
@@ -133,7 +137,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown):
 DỮ LIỆU ĐẦU VÀO:
 - Nhân vật chính: ${character.name} (${character.age} tuổi, ${character.occupation}).
 - Xuất thân & Tính cách: ${character.bgOrigin || 'Chưa rõ'}, ${character.bgPersonality || 'Điềm tĩnh'}.
-- Thế giới phim: ${scenario.worldName}.
+- Thế giới phim: ${scenario.worldName}${scenario.releaseYear ? ' (' + scenario.releaseYear + ')' : ''}.
 - Địa điểm bắt đầu: ${scenario.location}.
 - Thời gian in-world: ${initialTimeLabel}.
 - Người dẫn nhập (mô tả diện mạo người lạ): ${scenario.guideName || 'Người đàn ông trung niên'} (${scenario.guideDesc || 'mang vết sẹo dài trên má, ánh mắt lạnh như băng'}).

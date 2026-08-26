@@ -36,6 +36,12 @@ export class GenesisController {
     if (!genesisData.scenario.worldName) {
       genesisData.scenario.worldName = 'Khủng Bố Chi Dạ';
     }
+    
+    // Combine World Name and Release Year for display
+    const worldDisplayTitle = genesisData.scenario.releaseYear 
+      ? `${genesisData.scenario.worldName} (${genesisData.scenario.releaseYear})`
+      : genesisData.scenario.worldName;
+
     if (!genesisData.scenario.location) {
       genesisData.scenario.location = 'Khu vực nhập cảnh';
     }
@@ -141,8 +147,8 @@ export class GenesisController {
     const initialCodexEntries = [
       {
         id: 'c-1',
-        name: genesisData.scenario?.worldName || 'Thế giới Phim',
-        title: genesisData.scenario?.worldName || 'Thế giới Phim',
+        name: worldDisplayTitle,
+        title: worldDisplayTitle,
         description: genesisData.scenario?.context || 'Bối cảnh phim',
         kind: 'world',
         tags: ['world'],
@@ -161,7 +167,7 @@ export class GenesisController {
 
     const initialCampaign = {
       id: campaignId,
-      name: genesisData.scenario.worldName || 'Khủng Bố Chi Dạ',
+      name: worldDisplayTitle,
       status: 'active',
       isHellMode: !!isHellMode,
       eventSeq: 1,
