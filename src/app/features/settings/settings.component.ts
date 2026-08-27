@@ -45,6 +45,7 @@ export class SettingsComponent implements OnInit {
     google: false,
     groq: false,
     'agnes-ai': false,
+    puter: false,
   });
 
   inputApiKey = '';
@@ -70,6 +71,13 @@ export class SettingsComponent implements OnInit {
       'gemma2-9b-it',
     ],
     'agnes-ai': ['agnes-1', 'agnes-pro'],
+    puter: [
+      'gpt-4o-mini',
+      'gpt-4o',
+      'claude-3-5-sonnet',
+      'llama-3-1-8b',
+      'gemma-2'
+    ],
   };
 
   async ngOnInit() {
@@ -322,6 +330,8 @@ export class SettingsComponent implements OnInit {
         return true;
       case 'agnes-ai':
         return lower.startsWith('agnes-') || lower.startsWith('agnes_');
+      case 'puter':
+        return true;
     }
   }
 }

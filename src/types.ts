@@ -1,7 +1,7 @@
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
-export type ProviderId = 'google' | 'groq' | 'agnes-ai';
+export type ProviderId = 'google' | 'groq' | 'agnes-ai' | 'puter';
 export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
 
 export interface CharacterSetupFormValue {
@@ -80,7 +80,7 @@ export interface NarrativeEntry {
   backgroundEcho?: { title: string; content: string }; // Optional flashback/echo from character background
   createdAt: string;
   openSceneRef: string;
-  lordGodAnnouncement?: string | null;
+  lordGodAnnouncement?: any;
 }
 
 export interface ProviderProfile {
@@ -109,6 +109,7 @@ export interface MissionCard {
   status: 'active' | 'completed' | 'failed' | 'hidden';
   deadline?: string;
   difficulty?: string;
+  progressPercentage?: number;
 }
 
 export type CodexEntry = {

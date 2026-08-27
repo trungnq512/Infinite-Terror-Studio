@@ -255,9 +255,9 @@ export class ResponseValidatorService {
         newMissions.push({
           id: nm.id ? String(nm.id).trim() : undefined,
           title: String(nm.title).trim(),
-          goal: String(nm.goal || 'Hoàn thành chỉ thị').trim(),
+          goal: String(nm.goal || nm.description || 'Hoàn thành chỉ thị').trim(),
           reward: rewardStr,
-          description: nm.description ? String(nm.description).trim() : undefined,
+          description: nm.description ? String(nm.description).trim() : (nm.goal ? String(nm.goal).trim() : undefined),
         });
       }
     }
@@ -511,8 +511,8 @@ export class ResponseValidatorService {
         updatedMissions.push({
           id: nm.id || `mission-side-${nextEventSeq}-${idx + 1}`,
           title: nm.title,
-          description: nm.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
-          goal: nm.goal,
+          description: nm.description || nm.goal || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
+          goal: nm.goal || nm.description || 'Hoàn thành chỉ thị.',
           reward: nm.reward,
           status: 'active',
         });

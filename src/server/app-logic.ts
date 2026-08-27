@@ -14,6 +14,7 @@ import { SidePlotConsolidatorUtil } from '../app/core/utils/side-plot-consolidat
 import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util.js';
 import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util.js';
 import { StoryParserUtil } from '../app/core/utils/story-parser.util.js';
+import { parseMissionFromAnnouncement, extractMissionsFromAnnouncement } from '../app/core/utils/mission-parser.util.js';
 import { callAIProvider, resolveApiKeyRobustly, getFallbackKey } from './services/ai-provider-runner.service.js';
 
 const __filename = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
@@ -932,6 +933,51 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       }
       return m;
     });
+
+    // Optionally parse any newly returned lordGodAnnouncement to update missions
+    if (lordGodAnnouncement) {
+      const parsedMissions = extractMissionsFromAnnouncement(lordGodAnnouncement);
+      parsedMissions.forEach((parsedM: any) => {
+        if (parsedM.isMainMission) {
+          const mainM = updatedMissions.find(m => m.isMainMission !== false || m.id === 'm-1');
+          if (mainM) {
+            mainM.title = parsedM.title;
+            mainM.goal = parsedM.goal;
+            if (parsedM.description) mainM.description = parsedM.description;
+            if (parsedM.deadline) mainM.deadline = parsedM.deadline;
+            if (parsedM.reward) mainM.reward = parsedM.reward;
+            if (parsedM.failurePenalty) mainM.failurePenalty = parsedM.failurePenalty;
+            if (parsedM.status) mainM.status = parsedM.status;
+            if (parsedM.progressPercentage !== undefined) mainM.progressPercentage = parsedM.progressPercentage;
+          }
+        } else {
+          const titleLower = parsedM.title.toLowerCase().trim();
+          const existingM = updatedMissions.find(m => m.title?.toLowerCase().trim() === titleLower);
+          if (existingM) {
+            existingM.goal = parsedM.goal;
+            if (parsedM.description) existingM.description = parsedM.description;
+            if (parsedM.deadline) existingM.deadline = parsedM.deadline;
+            if (parsedM.reward) existingM.reward = parsedM.reward;
+            if (parsedM.failurePenalty) existingM.failurePenalty = parsedM.failurePenalty;
+            if (parsedM.status) existingM.status = parsedM.status;
+            if (parsedM.progressPercentage !== undefined) existingM.progressPercentage = parsedM.progressPercentage;
+          } else {
+            updatedMissions.push({
+              id: parsedM.id || `mission-parsed-side-${nextEventSeq}-${Math.random().toString(36).substr(2, 4)}`,
+              title: parsedM.title,
+              description: parsedM.description || 'Nhiệm vụ phụ từ thông cáo Chủ Thần.',
+              goal: parsedM.goal,
+              reward: parsedM.reward || 'Điểm thưởng',
+              failurePenalty: parsedM.failurePenalty || 'Trừ 1.000 điểm thưởng (Xóa sổ nếu âm)',
+              deadline: parsedM.deadline,
+              isMainMission: false,
+              status: parsedM.status || 'active',
+              progressPercentage: parsedM.progressPercentage
+            });
+          }
+        }
+      });
+    }
 
     const existingMissionTitles = new Set(updatedMissions.map((m: any) => (m.title || '').trim().toLowerCase()));
 

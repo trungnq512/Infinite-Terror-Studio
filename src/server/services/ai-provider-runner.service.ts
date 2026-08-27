@@ -22,14 +22,17 @@ export function getFallbackKey(providerId: string | undefined): string | undefin
   if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
     return process.env.AGNES_API_KEY?.trim();
   }
+  if (normProvider === 'puter') {
+    return process.env.PUTER_API_KEY?.trim();
+  }
   return process.env.GEMINI_API_KEY?.trim();
 }
 
 export function resolveApiKeyRobustly(apiKey: any, providerId: string | undefined): string | undefined {
-  if (!apiKey) return getFallbackKey(providerId);
+  if (!apiKey) return undefined;
   const trimmed = String(apiKey).trim();
   if (!trimmed || trimmed === 'null' || trimmed === 'undefined' || trimmed === 'placeholder') {
-    return getFallbackKey(providerId);
+    return undefined;
   }
   return trimmed;
 }
@@ -142,6 +145,36 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         if (!response.ok) {
           const errData = (await response.json().catch(() => ({}))) as any;
           throw new Error(`Agnes AI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+        }
+
+        const data = (await response.json()) as any;
+        return data?.choices?.[0]?.message?.content || '';
+      } else if (normProvider === 'puter') {
+        const targetModel = activeModelId || 'gpt-4o-mini';
+        const messages: any[] = [];
+        if (systemInstruction) {
+          messages.push({ role: 'system', content: systemInstruction });
+        }
+        messages.push({ role: 'user', content: prompt });
+
+        const response = await fetch('https://api.puter.com/puterai/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cleanKey}`,
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages,
+            ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
+            temperature: temp,
+            ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
+          }),
+        });
+
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          throw new Error(`Puter.js AI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
         }
 
         const data = (await response.json()) as any;

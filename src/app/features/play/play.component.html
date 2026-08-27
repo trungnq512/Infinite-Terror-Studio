@@ -514,7 +514,7 @@
           class="px-2 py-0.5 rounded-md transition-all whitespace-nowrap cursor-pointer text-[10px]"
           [ngClass]="sidebarCategoryFilter() === 'quest' ? 'bg-[var(--accent)] text-white font-medium' : 'bg-[var(--surface-hover)] text-[var(--muted)] hover:text-[var(--foreground)] border border-[var(--border)]'"
         >
-          🎯 Nhiệm vụ ({{ discoveredStats().quests }})
+          ⭐ Đạo cụ NV ({{ discoveredStats().quests }})
         </button>
       </div>
 
@@ -673,7 +673,7 @@
     <!-- 5. Quick Panel Buttons -->
     <div class="grid grid-cols-2 gap-2">
       <button (click)="openDialog('missions')" class="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-        <span>🎯 Nhiệm vụ</span>
+        <span>🎯 Nhiệm vụ ({{ activeMissions().length }})</span>
       </button>
       <button (click)="openDialog('codex')" class="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
         <span>📖 Từ điển Codex</span>
@@ -748,30 +748,56 @@
             </div>
             <div 
               *ngFor="let mission of activeMissions()" 
-              (click)="selectedMission.set(mission)"
-              class="p-4 bg-[var(--surface)] border rounded-xl cursor-pointer transition-all hover:bg-[var(--surface-hover)] relative"
+              (click)="selectedMissionId.set(mission.id)"
+              class="p-4 bg-[var(--surface)] border rounded-xl cursor-pointer transition-all hover:bg-[var(--surface-hover)] relative flex flex-col justify-between min-h-[110px]"
               [ngClass]="selectedMission()?.id === mission.id ? 'border-[var(--accent)] shadow-sm' : 'border-[var(--border)]'"
             >
-              <div class="flex items-center justify-between mb-2">
-                <strong class="text-sm text-[var(--foreground)] truncate pr-2">{{ mission.title }}</strong>
+              <div>
+                <div class="flex items-start justify-between mb-2">
+                  <strong class="text-sm font-semibold text-[var(--foreground)] line-clamp-2 pr-1 font-serif leading-tight">{{ mission.title }}</strong>
+                </div>
+                
+                <!-- Related tags/badges -->
+                <div class="flex items-center gap-1 flex-wrap mb-3">
+                  <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border font-medium"
+                        [ngClass]="mission.isMainMission !== false ? 'bg-amber-950/40 text-amber-300 border-amber-600/30' : 'bg-blue-950/40 text-blue-300 border-blue-600/30'">
+                    {{ mission.isMainMission !== false ? '⭐ Nhiệm vụ chính' : '🔹 Nhiệm vụ phụ' }}
+                  </span>
+                  <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border font-medium bg-purple-950/30 text-purple-300 border-purple-600/30" *ngIf="mission.deadline">
+                    ⏱️ {{ mission.deadline.split(' ')[0] }}
+                  </span>
+                  <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]"
+                        [ngClass]="{
+                          'text-emerald-400 border-emerald-900/50': mission.status === 'completed',
+                          'text-red-400 border-red-900/50': mission.status === 'failed',
+                          'text-blue-400 border-blue-900/50': mission.status === 'active'
+                        }">
+                    <ng-container [ngSwitch]="mission.status">
+                      <span *ngSwitchCase="'active'">Đang thực hiện</span>
+                      <span *ngSwitchCase="'completed'">Hoàn thành</span>
+                      <span *ngSwitchCase="'failed'">Thất bại</span>
+                    </ng-container>
+                  </span>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border font-medium"
-                      [ngClass]="mission.isMainMission !== false ? 'bg-amber-950/50 text-amber-300 border-amber-600/40' : 'bg-blue-950/50 text-blue-300 border-blue-600/40'">
-                  {{ mission.isMainMission !== false ? '⭐ Nhiệm vụ chính' : '🔹 Nhiệm vụ phụ' }}
-                </span>
-                <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]"
-                      [ngClass]="{
-                        'text-emerald-400 border-emerald-900/50': mission.status === 'completed',
-                        'text-red-400 border-red-900/50': mission.status === 'failed',
-                        'text-blue-400 border-blue-900/50': mission.status === 'active'
-                      }">
-                  <ng-container [ngSwitch]="mission.status">
-                    <span *ngSwitchCase="'active'">Đang thực hiện</span>
-                    <span *ngSwitchCase="'completed'">Hoàn thành</span>
-                    <span *ngSwitchCase="'failed'">Thất bại</span>
-                  </ng-container>
-                </span>
+
+              <!-- Visual Progress Bar -->
+              <div class="space-y-1 mt-auto pt-1 border-t border-white/5">
+                <div class="flex items-center justify-between text-[9px] font-mono text-[var(--muted)]">
+                  <span>Tiến trình mục tiêu</span>
+                  <span class="text-emerald-400 font-semibold font-mono">{{ getMissionProgress(mission) }}%</span>
+                </div>
+                <div class="w-full bg-black/40 h-1.5 rounded-full overflow-hidden border border-white/5">
+                  <div 
+                    class="h-full rounded-full transition-all duration-500"
+                    [ngClass]="{
+                      'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]': mission.status === 'completed',
+                      'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]': mission.status === 'failed',
+                      'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]': mission.status === 'active'
+                    }"
+                    [style.width.%]="getMissionProgress(mission)"
+                  ></div>
+                </div>
               </div>
             </div>
           </div>
@@ -797,32 +823,48 @@
                   </ng-container>
                 </span>
               </div>
-              <h4 class="font-bold text-xl text-[var(--foreground)] mb-4 font-serif">{{ selectedMission().title }}</h4>
               
+              <!-- Title mapping -->
+              <h4 class="font-bold text-xl text-[var(--foreground)] mb-4 font-serif">
+                {{ selectedMission().title }}
+              </h4>
+
               <div class="space-y-5">
-                <div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div *ngIf="campaign()?.name">
+                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Thế giới nhiệm vụ</strong>
+                    <div class="p-3 bg-blue-950/20 border border-blue-500/30 rounded-xl text-blue-300 font-mono text-xs font-semibold flex items-center gap-2">
+                      <span>🎬</span>
+                      <span>{{ campaign()?.name }}</span>
+                    </div>
+                  </div>
+
+                  <div *ngIf="selectedMission().deadline">
+                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Thời hạn</strong>
+                    <div class="p-3 bg-amber-950/20 border border-amber-500/30 rounded-xl text-amber-300 font-mono text-xs font-semibold flex items-center gap-2">
+                      <span>⏱️</span>
+                      <span>{{ selectedMission().deadline }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div *ngIf="selectedMission().description">
                   <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Mô tả bối cảnh</strong>
                   <p class="text-sm text-[var(--foreground)] leading-relaxed">{{ selectedMission().description }}</p>
                 </div>
-                
+
+                <!-- Goal mapping -->
                 <div>
-                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Mục tiêu cụ thể</strong>
+                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Mục tiêu</strong>
                   <div class="p-3.5 bg-[var(--background)] border border-[var(--border)] rounded-xl text-emerald-300 font-mono text-xs leading-relaxed">
                     {{ selectedMission().goal }}
                   </div>
                 </div>
 
-                <div *ngIf="selectedMission().deadline">
-                  <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Thời hạn thực hiện</strong>
-                  <div class="text-xs text-amber-300 font-mono flex items-center gap-1.5">
-                    <span>⏱️</span>
-                    <span>{{ selectedMission().deadline }}</span>
-                  </div>
-                </div>
-
+                <!-- Reward and Penalty mapping -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border)]">
                   <div>
-                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Phần thưởng Chủ Thần</strong>
+                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Thưởng</strong>
                     <div class="p-3 bg-emerald-950/20 border border-emerald-500/30 rounded-xl text-emerald-300 font-mono text-xs font-semibold flex items-center gap-2">
                       <span>🏆</span>
                       <span>{{ selectedMission().reward }}</span>
@@ -830,7 +872,7 @@
                   </div>
 
                   <div>
-                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Hình phạt thất bại</strong>
+                    <strong class="text-[10px] uppercase tracking-wider text-[var(--muted)] font-mono block mb-1.5">Phạt thất bại</strong>
                     <div class="p-3 bg-red-950/20 border border-red-500/30 rounded-xl text-red-300 font-mono text-xs font-semibold flex items-center gap-2">
                       <span>💀</span>
                       <span>{{ selectedMission().failurePenalty || 'Trừ 1.000 điểm thưởng (Xóa sổ nếu âm điểm)' }}</span>
@@ -1097,7 +1139,7 @@
               class="px-2.5 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer text-xs"
               [ngClass]="codexCategoryFilter() === 'quest' ? 'bg-[var(--accent)] text-white font-medium' : 'bg-[var(--surface-hover)] text-[var(--muted)] hover:text-[var(--foreground)] border border-[var(--border)]'"
             >
-              🎯 Nhiệm vụ ({{ discoveredStats().quests }})
+              ⭐ Đạo cụ NV ({{ discoveredStats().quests }})
             </button>
           </div>
         </div>

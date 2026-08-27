@@ -6,6 +6,7 @@ import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer
 import { AIJsonParser } from '../utils/ai-json-parser.util.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
+import { parseMissionFromAnnouncement } from '../../app/core/utils/mission-parser.util.js';
 
 export class GenesisController {
   public static async initializeCampaign(
@@ -101,7 +102,7 @@ export class GenesisController {
     const writerResult = AIJsonParser.parse(writerText || '{}');
 
     const openingNarrative = NarrativeSanitizerUtil.sanitizeProse(writerResult.narrative || '');
-    const openingAnnouncement = writerResult.godSystemAnnouncement || `[Thông báo Chủ Thần: ${genesisData.mission?.title || 'Sinh tồn trong thế giới phim'}] [Mục tiêu: ${genesisData.mission?.goal || 'Sống sót'}] [Thưởng: ${genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D'}] [Phạt thất bại: ${genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]`;
+    const openingAnnouncement = writerResult.godSystemAnnouncement || `[Thông báo Chủ Thần: ${genesisData.mission?.title || 'Sinh tồn trong thế giới phim'}] [Thế giới phim: ${worldDisplayTitle}] [Mục tiêu: ${genesisData.mission?.goal || 'Sống sót'}] [Thưởng: ${genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D'}] [Phạt thất bại: ${genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ'}]`;
     const campaignId = `cmp-${Math.random().toString(36).slice(2, 10)}`;
     const now = new Date().toISOString();
 
@@ -227,19 +228,31 @@ export class GenesisController {
           openSceneRef: genesisData.scenario.location || 'Khu vực nhập cảnh',
         },
       ],
-      missions: [
-        {
-          id: 'm-1',
-          title: genesisData.mission?.title || 'Nhiệm vụ chính: Sinh tồn trong thế giới phim',
-          description: genesisData.scenario?.context || genesisData.mission?.goal || 'Sống sót trong 7 ngày',
-          goal: genesisData.mission?.goal || 'Sống sót trong 7 ngày',
-          reward: genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D',
-          failurePenalty: genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ',
-          deadline: genesisData.mission?.deadline || '7 ngày (168 giờ)',
-          isMainMission: true,
-          status: 'active',
-        },
-      ],
+      missions: (() => {
+        const parsedInitMission = parseMissionFromAnnouncement(openingAnnouncement);
+        const firstM = Array.isArray(genesisData.missions) && genesisData.missions.length > 0 ? genesisData.missions[0] : null;
+
+        const title = parsedInitMission?.title || firstM?.title || genesisData.mission?.title || 'Nhiệm vụ chính: Sinh tồn trong thế giới phim';
+        const goal = parsedInitMission?.goal || firstM?.goal || genesisData.mission?.goal || 'Sống sót trong 7 ngày';
+        const description = firstM?.description || parsedInitMission?.description || genesisData.scenario?.context || 'Mô tả bối cảnh nhiệm vụ sinh tồn.';
+        const reward = parsedInitMission?.reward || firstM?.reward || genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D';
+        const failurePenalty = parsedInitMission?.failurePenalty || firstM?.failurePenalty || genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ';
+        const deadline = parsedInitMission?.deadline || firstM?.deadline || genesisData.mission?.deadline || '7 ngày (168 giờ)';
+
+        return [
+          {
+            id: 'm-1',
+            title,
+            description,
+            goal,
+            reward,
+            failurePenalty,
+            deadline,
+            isMainMission: parsedInitMission !== null ? parsedInitMission.isMainMission : true,
+            status: 'active' as const,
+          }
+        ];
+      })(),
       codexEntries: initialCodexEntries,
     };
 

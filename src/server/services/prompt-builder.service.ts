@@ -149,6 +149,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     {
       "id": "main-1",
       "title": "Nhiệm vụ chính: ...",
+      "description": "Mô tả chi tiết bối cảnh, nguyên nhân và hoàn cảnh diễn ra nhiệm vụ này...",
       "goal": "...",
       "reward": "... điểm thưởng; ... Chi tiết phụ tuyến cấp ...",
       "failurePenalty": "...",
@@ -204,6 +205,10 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       'đứng tách khỏi đám đông',
     );
 
+    const worldName = this.asText(scenario.worldName, 'Chưa xác định');
+    const releaseYear = scenario.releaseYear ? String(scenario.releaseYear) : null;
+    const worldDisplayTitle = releaseYear ? `${worldName} (${releaseYear})` : worldName;
+
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
       playerAction:
@@ -211,8 +216,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       styleMode: this.normalizeWritingStyle(writingStyle),
       contentMode,
       observableScene: {
-        worldName: scenario.worldName ?? 'Chưa xác định',
-        releaseYear: scenario.releaseYear ?? null,
+        worldName,
+        releaseYear,
         location: scenario.entryLocation ?? scenario.location ?? 'Chưa xác định',
         timeLabel: initialTimeLabel,
         visibleContext: scenario.visibleContext ?? scenario.context ?? '',
@@ -248,7 +253,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         'Dừng khi tình thế mở đầu đã hiện rõ và người chơi có thể tự quyết định hành động đầu tiên.',
       targetWordRange: { ...this.DEFAULT_TARGET_WORD_RANGE },
       approvedStatePatch,
-      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(missions),
+      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(missions, worldDisplayTitle),
     };
 
     return this.buildTurnWriterPrompt(packet);
@@ -360,7 +365,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     return Object.keys(legacyMission).length > 0 ? [legacyMission] : [];
   }
 
-  private static createOpeningAnnouncement(missions: JsonRecord[]): string | null {
+  private static createOpeningAnnouncement(missions: JsonRecord[], worldName?: string): string | null {
     const mainMissions = missions.filter((mission) => mission.isMainMission !== false);
 
     if (mainMissions.length === 0) {
@@ -374,7 +379,13 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       const penalty = this.asText(mission.failurePenalty, 'Chưa xác định');
       const deadline = this.asText(mission.deadline, 'Không giới hạn');
 
-      return `[${title}] [Mục tiêu: ${goal}] [Thời hạn: ${deadline}] [Thưởng: ${reward}] [Phạt thất bại: ${penalty}]`;
+      const parts = [`[${title}]`];
+      if (worldName) {
+        parts.push(`[Thế giới phim: ${worldName}]`);
+      }
+      parts.push(`[Mục tiêu: ${goal}]`, `[Thời hạn: ${deadline}]`, `[Thưởng: ${reward}]`, `[Phạt thất bại: ${penalty}]`);
+
+      return parts.join(' ');
     });
 
     return `[Thông báo Chủ Thần: ${sections.join(' ')}]`;

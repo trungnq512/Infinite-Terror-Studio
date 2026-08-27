@@ -32,6 +32,7 @@ const providerRouteAliases: Record<string, ProviderId> = {
   groqcloud: 'groq',
   'agnes-ai': 'agnes-ai',
   agnes: 'agnes-ai',
+  puter: 'puter',
 };
 
 function normalizeProviderId(providerId: string | undefined | null): ProviderId | null {
@@ -43,14 +44,7 @@ function normalizeProviderId(providerId: string | undefined | null): ProviderId 
 }
 
 function getProviderApiKey(providerId: ProviderId): string | undefined {
-  switch (providerId) {
-    case 'google':
-      return process.env.GEMINI_API_KEY?.trim();
-    case 'groq':
-      return process.env.GROQ_API_KEY?.trim();
-    case 'agnes-ai':
-      return process.env.AGNES_API_KEY?.trim();
-  }
+  return undefined;
 }
 
 function getProviderDisplayName(providerId: ProviderId): string {
@@ -61,6 +55,8 @@ function getProviderDisplayName(providerId: ProviderId): string {
       return 'GroqCloud';
     case 'agnes-ai':
       return 'Agnes AI';
+    case 'puter':
+      return 'Puter.js (Cloud & AI)';
   }
 }
 
@@ -135,6 +131,8 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
       return true;
     case 'agnes-ai':
       return normalizedModelId.startsWith('agnes-') || normalizedModelId.startsWith('agnes_');
+    case 'puter':
+      return true;
   }
 }
 
@@ -222,6 +220,31 @@ function normalizeAgnesModels(rawModels: Array<{ id?: string; name?: string }>):
   }, []);
 }
 
+function normalizePuterModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
+  return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
+    const normalizedId = (model.id || model.name || '').trim();
+    if (!normalizedId || !isTextGenerationCandidate('puter', normalizedId)) {
+      return descriptors;
+    }
+
+    descriptors.push({
+      id: normalizedId,
+      modelId: normalizedId,
+      providerId: 'puter',
+      providerName: getProviderDisplayName('puter'),
+      label: normalizedId,
+      name: normalizedId,
+      displayName: normalizedId,
+      supportsTextGeneration: true,
+      supportsStructuredOutput: true,
+      supportsSystemInstructions: true,
+      supportsStreaming: true,
+      source: 'puter-models',
+    });
+    return descriptors;
+  }, []);
+}
+
 function buildProviderCatalogEntry(providerId: ProviderId, models: ModelCapabilityDescriptor[], error?: string, technicalError?: string): ProviderCatalogEntryV1 {
   return {
     providerId,
@@ -287,19 +310,39 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
     };
   }
 
-  const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
-    headers: {
-      Authorization: 'Bearer ' + apiKey,
-    },
-  });
-  const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
-  if (!response.ok) {
-    throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
+  if (providerId === 'agnes-ai') {
+    const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizeAgnesModels(parsed.data || []),
+    };
   }
 
-  return {
-    models: normalizeAgnesModels(parsed.data || []),
-  };
+  if (providerId === 'puter') {
+    const response = await fetch('https://api.puter.com/puterai/openai/v1/models', {
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `Puter API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizePuterModels(parsed.data || []),
+    };
+  }
+
+  throw new ProviderApiError(400, `Provider "${providerId}" chưa được hỗ trợ.`);
 }
 
 export async function getProviderCatalogEntry(providerId: ProviderId): Promise<ProviderCatalogEntryV1> {
@@ -363,19 +406,39 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
     };
   }
 
-  const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
-    headers: {
-      Authorization: 'Bearer ' + apiKey,
-    },
-  });
-  const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
-  if (!response.ok) {
-    throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
+  if (providerId === 'agnes-ai') {
+    const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizeAgnesModels(parsed.data || []),
+    };
   }
 
-  return {
-    models: normalizeAgnesModels(parsed.data || []),
-  };
+  if (providerId === 'puter') {
+    const response = await fetch('https://api.puter.com/puterai/openai/v1/models', {
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+      },
+    });
+    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string }> };
+    if (!response.ok) {
+      throw new ProviderApiError(response.status, parsed.error?.message || `Puter API rejected the request (HTTP ${response.status}).`);
+    }
+
+    return {
+      models: normalizePuterModels(parsed.data || []),
+    };
+  }
+
+  throw new ProviderApiError(400, `Provider "${providerId}" chưa được hỗ trợ.`);
 }
 
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
@@ -383,6 +446,7 @@ export async function getProviderCatalogResponse(): Promise<ProviderCatalogRespo
     getProviderCatalogEntry('google'),
     getProviderCatalogEntry('groq'),
     getProviderCatalogEntry('agnes-ai'),
+    getProviderCatalogEntry('puter'),
   ]);
 
   return {

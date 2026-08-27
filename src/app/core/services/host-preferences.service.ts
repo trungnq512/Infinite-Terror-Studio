@@ -75,6 +75,17 @@ export class HostPreferencesService {
         revision: 1,
         updatedAt: new Date().toISOString(),
       },
+      {
+        profileId: 'puter-default',
+        label: 'Puter.js (Cloud & AI)',
+        providerId: 'puter',
+        modelId: 'gpt-4o-mini',
+        latencyMode: 'low_latency',
+        intelligenceMode: 'auto',
+        credentialState: 'missing',
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+      },
     ];
 
     try {
@@ -100,6 +111,21 @@ export class HostPreferencesService {
           }
           return p;
         });
+
+        if (!migrated.some((p) => p.providerId === 'puter')) {
+          migrated.push({
+            profileId: 'puter-default',
+            label: 'Puter.js (Cloud & AI)',
+            providerId: 'puter',
+            modelId: 'gpt-4o-mini',
+            latencyMode: 'low_latency',
+            intelligenceMode: 'auto',
+            credentialState: 'missing',
+            revision: 1,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+
         this.profiles.set(migrated);
       } else {
         this.profiles.set(defaultProfiles);

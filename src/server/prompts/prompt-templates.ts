@@ -262,7 +262,19 @@ Không thêm lời giải thích, lời chào, checklist hoặc text ngoài JSON
 JSON phải có đúng ba field:
 {
   "narrative": "Đoạn văn tự sự tiểu thuyết đầy kịch tính bằng tiếng Việt. Tuyệt đối KHÔNG chèn bất kỳ lời thông báo Chủ Thần dạng [...] hay [Thông báo Chủ Thần: ...] nào trực tiếp bên trong đoạn văn này.",
-  "godSystemAnnouncement": "Lời thông báo cơ giới, lạnh lẽo của Chủ Thần phản ánh đúng nhiệm vụ (ví dụ: '[Thông báo Chủ Thần: Nhiệm vụ chính: Sự cô lập tại Nam Cực] [Mục tiêu: Sống sót qua đợt càn quét của thực thể ngoài hành tinh và tìm ra kẻ bị nhiễm trước khi rời trạm.] [Thưởng: 1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C.] [Phạt thất bại: Trừ 2.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.]'). Trả về null nếu không có sự kiện/thông báo Chủ Thần đặc biệt ở lượt này.",
+  "godSystemAnnouncement": [ {
+  "id": "", // ID của nhiệm vụ
+  "title": "", // Tiêu đề nhiệm vụ
+  "description": "", // Mô tả bối cảnh chi tiết nhiệm vụ
+  "goal": "", // Mục tiêu cụ thể của nhiệm vụ
+  "reward": "1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C", // đối với nhiệm vụ chính: luôn là 1000 điểm thưởng, đối với nhiệm vụ phụ: chỉ có điểm thưởng và chi tiết phụ tuyến cấp F đến S tùy thuộc vào độ khó.
+  "failurePenalty": "Toàn bộ thành viên sống sót bị trừ 500 điểm thưởng.", // đối với nhiệm vụ chính: luôn bị xóa sổ, đối với nhiệm vụ phụ: chỉ giảm điểm thưởng, nếu độ khó từ cấp A đến S trở lên: xóa sổ sau khi hết thời hạn.
+  "isMainMission": true/false, // chỉ có duy nhất một nhiệm vụ chính và có thể có hoặc không có nhiệm vụ phụ tùy thuộc vào tình huống.
+  "status": "", // "active" (đang thực hiện), "completed" (hoàn thành), "failed" (thất bại)
+  "deadline": "", // Thời hạn nhiệm vụ
+  "progressPercentage": "0" // Phần trăm tiến độ (0 khi bắt đầu)
+}, 
+  ] //"Lời thông báo cơ giới, lạnh lẽo của Chủ Thần phản ánh đúng nhiệm vụ (ví dụ: '[Thông báo Chủ Thần: Nhiệm vụ chính: Sự cô lập tại Nam Cực] [Thế giới phim: The Thing (1982)] [Mục tiêu: Sống sót qua đợt càn quét của thực thể ngoài hành tinh và tìm ra kẻ bị nhiễm trước khi rời trạm.] [Thưởng: 1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C.] [Phạt thất bại: Trừ 2.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.]'). Trả về null nếu không có sự kiện/thông báo Chủ Thần đặc biệt ở lượt này.",
   "statePatch": {
     "fatigueChange": 0,
     "rewardPointsChange": 0,

@@ -115,6 +115,6 @@ export interface StatePatch {
 export interface TurnExecutionResponse {
   narrative: string;
   statePatch: StatePatch;
-  lordGodAnnouncement?: string | null;
+  lordGodAnnouncement?: any;
   metadata?: Record<string, unknown>;
 }

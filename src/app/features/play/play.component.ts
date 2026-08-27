@@ -645,7 +645,16 @@ export class PlayComponent implements OnInit {
 
   searchCodexText = signal('');
   selectedCodexEntry = signal<any | null>(null);
-  selectedMission = signal<any | null>(null);
+  selectedMissionId = signal<string | null>(null);
+  readonly selectedMission = computed(() => {
+    const id = this.selectedMissionId();
+    const missions = this.campaign()?.missions || [];
+    const active = missions.filter(m => m.status !== 'hidden');
+    if (!id) {
+      return active.length > 0 ? active[0] : null;
+    }
+    return missions.find(m => m.id === id);
+  });
 
   /**
    * Unified list of all discovered entities across codex, missions, and story state
@@ -933,7 +942,53 @@ export class PlayComponent implements OnInit {
       parseCodexInText(item.narrative);
 
       if (item.lordGodAnnouncement) {
-        let cleanAnnouncement = item.lordGodAnnouncement.trim();
+        let cleanAnnouncement = '';
+        if (typeof item.lordGodAnnouncement === 'string') {
+          cleanAnnouncement = item.lordGodAnnouncement.trim();
+        } else if (Array.isArray(item.lordGodAnnouncement)) {
+          cleanAnnouncement = item.lordGodAnnouncement.map((m: any) => {
+            const missionType = m.isMainMission !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
+            let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
+            if (m.description) {
+              msg += `* **Mô tả**: ${m.description}\n`;
+            }
+            msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
+            if (m.deadline) {
+              msg += `* **Thời hạn**: ${m.deadline}\n`;
+            }
+            if (m.reward) {
+              msg += `* **Thưởng**: ${m.reward}\n`;
+            }
+            if (m.failurePenalty) {
+              msg += `* **Phạt thất bại**: ${m.failurePenalty}`;
+            }
+            return msg;
+          }).join('\n\n');
+        } else if (typeof item.lordGodAnnouncement === 'object' && item.lordGodAnnouncement !== null) {
+          const m = item.lordGodAnnouncement as any;
+          const missionType = m.isMainMission !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
+          let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
+          if (m.description) {
+            msg += `* **Mô tả**: ${m.description}\n`;
+          }
+          msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
+          if (m.deadline) {
+            msg += `* **Thời hạn**: ${m.deadline}\n`;
+          }
+          if (m.reward) {
+            msg += `* **Thưởng**: ${m.reward}\n`;
+          }
+          if (m.failurePenalty) {
+            msg += `* **Phạt thất bại**: ${m.failurePenalty}`;
+          }
+          cleanAnnouncement = msg;
+        } else {
+          try {
+            cleanAnnouncement = JSON.stringify(item.lordGodAnnouncement);
+          } catch (e) {
+            cleanAnnouncement = String(item.lordGodAnnouncement);
+          }
+        }
         if (cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
           cleanAnnouncement = cleanAnnouncement.substring(10, cleanAnnouncement.length - 1).trim();
         }
@@ -951,8 +1006,24 @@ export class PlayComponent implements OnInit {
   });
 
   readonly activeMissions = computed(() => {
-    return this.campaign()?.missions || [];
+    const missions = this.campaign()?.missions || [];
+    return missions.filter(m => m.status !== 'hidden');
   });
+
+  getMissionProgress(mission: any): number {
+    if (!mission) return 0;
+    if (mission.progressPercentage !== undefined && mission.progressPercentage !== null) {
+      return mission.progressPercentage;
+    }
+    if (mission.status === 'completed') return 100;
+    if (mission.status === 'failed') return 0;
+    
+    // Deterministic progress based on character stats and event sequence
+    const seq = this.campaign()?.eventSeq || 1;
+    const titleSum = (mission.title || '').split('').reduce((acc: number, c: string) => acc + c.charCodeAt(0), 0);
+    const progress = Math.min(95, Math.max(10, ((titleSum + seq * 17) % 8) * 11 + 12));
+    return progress;
+  }
 
   actionText = '';
 
@@ -1135,7 +1206,7 @@ export class PlayComponent implements OnInit {
       this.selectedCodexEntry.set(null);
     } else if (d === 'missions') {
       const missions = this.activeMissions();
-      this.selectedMission.set(missions.length > 0 ? missions[0] : null);
+      this.selectedMissionId.set(missions.length > 0 ? missions[0].id : null);
     }
   }
 
