@@ -81,6 +81,30 @@ import {
  */
 
 export const CANONICAL_ENTITIES: BaseRegistryEntity[] = [
-  // This registry is initially empty to avoid hardcoding entities, 
-  // encouraging dynamic entity registration or loading via system prompt instructions.
+  {
+    id: 'status_clear_mind_01',
+    kind: 'status',
+    name: 'Tĩnh Tâm / Clear Mind',
+    aliases: ['Clear Mind', 'Tĩnh Tâm'],
+    description: 'Tăng khả năng kháng tinh thần, giảm sát thương hoảng loạn.',
+    category: 'buff',
+    defaultDurationTurns: 5
+  } as StatusRegistryEntity,
+  {
+    id: 'item_survival_knife_01',
+    kind: 'item',
+    name: 'Dao Găm Sinh Tồn M9',
+    aliases: ['Dao M9', 'Dao găm'],
+    description: 'Dao sinh tồn bằng hợp kim titan cực kỳ sắc bén.',
+    durability: 100,
+    maxDurability: 100,
+    canFragment: true,
+    fragmentResultIds: ['item_frag_knife_blade_01']
+  } as ItemRegistryEntity,
+  {
+    id: 'item_frag_knife_blade_01',
+    kind: 'item_fragment',
+    name: 'Mảnh vỡ lưỡi dao găm',
+    description: 'Mảnh vỡ lưỡi thép từ Dao Găm Sinh Tồn M9.'
+  } as ItemRegistryEntity
 ];

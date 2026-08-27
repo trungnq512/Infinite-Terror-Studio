@@ -84,6 +84,7 @@ describe('PlayComponent', () => {
     };
     const mockApi = {
       submitTurn: vi.fn().mockResolvedValue({ kind: 'success', campaign: foundCampaign ?? makeCampaign() }),
+      fetchEnvKeys: vi.fn().mockResolvedValue({ google: false, groq: false, 'agnes-ai': false, devMode: false }),
     };
     const mockContextEngine = {
       assembleContext: vi.fn(() => ({
