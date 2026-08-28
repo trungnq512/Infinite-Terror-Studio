@@ -51,10 +51,16 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
   const normProvider = providerId ? String(providerId).trim().toLowerCase() : 'google';
   const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
+  const effectiveMaxTokens = maxOutputTokens ?? (isJsonMode ? 8192 : undefined);
 
   let activeModelId = options.modelId?.trim() || (normProvider === 'google' || normProvider === 'gemini' ? 'gemini-2.5-flash' : undefined);
   const maxAttempts = 5;
   let attempt = 0;
+
+  const jsonSystemDirective = 'YÊU CẦU BẮT BUỘC KHÔNG THỂ VI PHẠM: Phản hồi BẮT BUỘC BẮT ĐẦU bằng dấu "{" và KẾT THÚC bằng dấu "}". BẮT BUỘC chỉ trả về duy nhất một JSON object hợp lệ, tuyệt đối không xuất văn bản tự do, không xuất vai trò roleplay, không xuất bullet points và không bọc markdown.';
+  const effectiveSystemInstruction = isJsonMode
+    ? (systemInstruction ? `${systemInstruction}\n\n${jsonSystemDirective}` : jsonSystemDirective)
+    : systemInstruction;
 
   while (attempt < maxAttempts) {
     attempt++;
@@ -75,13 +81,13 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             generationConfig: {
               responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
               temperature: temp,
-              ...(maxOutputTokens ? { maxOutputTokens } : {}),
+              ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
             },
           };
 
-          if (systemInstruction) {
+          if (effectiveSystemInstruction) {
             bodyObj.systemInstruction = {
-              parts: [{ text: systemInstruction }],
+              parts: [{ text: effectiveSystemInstruction }],
             };
           }
 
@@ -98,7 +104,9 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             }
 
             const data = (await response.json()) as any;
-            return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const resText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            console.log(`[AI Raw Response] (google/${activeModelId}):\n${resText}`);
+            return resText;
           } catch (err: any) {
             console.error(`[callAIProvider] Lỗi khi sử dụng key thứ ${keyIdx + 1}/${geminiKeys.length} với model ${activeModelId}:`, err?.message || err);
             lastError = err;
@@ -111,8 +119,8 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       } else if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
         const targetModel = activeModelId || 'agnes-1';
         const messages: any[] = [];
-        if (systemInstruction) {
-          messages.push({ role: 'system', content: systemInstruction });
+        if (effectiveSystemInstruction) {
+          messages.push({ role: 'system', content: effectiveSystemInstruction });
         }
         messages.push({ role: 'user', content: prompt });
 
@@ -127,7 +135,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             messages,
             ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
             temperature: temp,
-            ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
+            ...(effectiveMaxTokens ? { max_tokens: effectiveMaxTokens } : {}),
           }),
         });
 
@@ -137,7 +145,9 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         }
 
         const data = (await response.json()) as any;
-        return data?.choices?.[0]?.message?.content || '';
+        const resText = data?.choices?.[0]?.message?.content || '';
+        console.log(`[AI Raw Response] (agnes-ai/${targetModel}):\n${resText}`);
+        return resText;
       } else if (normProvider === 'openrouter') {
         const openrouterKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
         if (openrouterKeys.length === 0) {
@@ -146,8 +156,8 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
         const targetModel = activeModelId || 'google/gemini-2.5-flash';
         const messages: any[] = [];
-        if (systemInstruction) {
-          messages.push({ role: 'system', content: systemInstruction });
+        if (effectiveSystemInstruction) {
+          messages.push({ role: 'system', content: effectiveSystemInstruction });
         }
         messages.push({ role: 'user', content: prompt });
 
@@ -161,14 +171,14 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${currentKey}`,
                 'HTTP-Referer': 'http://localhost:3000',
-                'X-Title': 'Infinite Terror',
+                'X-Title': 'Infinite World',
               },
               body: JSON.stringify({
                 model: targetModel,
                 messages,
                 ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
                 temperature: temp,
-                ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
+                ...(effectiveMaxTokens ? { max_tokens: effectiveMaxTokens } : {}),
               }),
             });
 
@@ -178,7 +188,9 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             }
 
             const data = (await response.json()) as any;
-            return data?.choices?.[0]?.message?.content || '';
+            const resText = data?.choices?.[0]?.message?.content || '';
+            console.log(`[AI Raw Response] (openrouter/${targetModel}):\n${resText}`);
+            return resText;
           } catch (err: any) {
             console.error(`[callAIProvider] Lỗi OpenRouter khi sử dụng key thứ ${keyIdx + 1}/${openrouterKeys.length}:`, err?.message || err);
             lastError = err;

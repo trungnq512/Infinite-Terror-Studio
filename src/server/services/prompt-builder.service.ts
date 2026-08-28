@@ -95,8 +95,8 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 3. Nhân vật chính
 - Phân bổ sáu chỉ số: intelligence, mentalForce, neuralReflex, muscleStrength, cellVitality, immunity dựa trên tuổi, nghề nghiệp, bối cảnh và tài năng đời thường đã khai báo.
 - Dùng thang khởi tạo của ứng dụng: người bình thường thường nằm trong khoảng 18-24, chuyên môn đã được dữ liệu chứng minh có thể nằm trong khoảng 25-35. Không cho chỉ số vượt 35 ở Genesis.
-- Không bắt buộc sáu chỉ số phải khác nhau. Không tự tạo siêu năng lực, khóa gen, huyết thống, kỹ năng chiến đấu hoặc cấp bậc Master khi dữ liệu nhân vật không chứng minh điều đó.
-- Không tự quy đổi tài năng đời thường thành skill/cường hóa. Chỉ lưu humanTalents hợp lý làm fact ban đầu.
+- Không bắt buộc sáu chỉ số phải khác nhau. Không tự tạo siêu năng lực, khóa gen, huyết thống siêu nhiên khi dữ liệu nhân vật không chứng minh điều đó.
+- Phân tích 'Tài năng đời thường', 'Bối cảnh' và 'Nghề nghiệp' để trực tiếp khởi tạo danh sách skills (SkillModel). Mỗi kỹ năng bao gồm { name, description, category ('active'|'passive'|'buff_debuff'), rarity ('F'|'D'|'C'|'B'|'A'|'S'), action: 'add' }.
 
 4. Nhiệm vụ
 - Một thế giới có thể có một hoặc nhiều nhiệm vụ chính. Mỗi thành viên nhận cùng nhiệm vụ chính; cả đội phải hoàn thành ít nhất một nhiệm vụ chính.
@@ -132,12 +132,21 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     "cellVitality": 20,
     "immunity": 20
   },
+  "skills": [
+    {
+      "name": "Tên kỹ năng",
+      "description": "Mô tả tác dụng thực tế của kỹ năng",
+      "category": "active",
+      "rarity": "F",
+      "action": "add"
+    }
+  ],
   "fatigue": { "current": 100 },
   "mentalState": { "label": "...", "description": "..." },
   "bodyState": { "label": "...", "description": "..." },
   "extractedStatuses": [],
   "scenario": {
-    "worldName": "...",
+    "worldName": "Tên thế giới phim có thật (ví dụ: Resident Evil)",
     "releaseYear": 2000,
     "entryLocation": "...",
     "timelinePosition": "...",

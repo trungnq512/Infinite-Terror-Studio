@@ -155,27 +155,19 @@ export class ResponseValidatorService {
         parsed = JSON.parse(repairedStr);
         repaired = true;
       } catch (err: any) {
-        // Fallback: If it's pure prose or severely broken JSON, wrap as narrative
-        const sanitizedProse = this.sanitizeForbiddenTerms(rawOutput.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, ''));
         return {
-          valid: true,
-          data: {
-            narrative: sanitizedProse,
-            statePatch: { fatigueChange: 0, rewardPointsChange: 0 },
-          },
-          repaired: true,
+          valid: false,
+          error: 'Phản hồi từ AI không đúng cấu trúc JSON hợp lệ.',
+          repaired: false,
         };
       }
     }
 
     if (!parsed || typeof parsed !== 'object') {
       return {
-        valid: true,
-        data: {
-          narrative: this.sanitizeForbiddenTerms(rawOutput),
-          statePatch: { fatigueChange: 0, rewardPointsChange: 0 },
-        },
-        repaired: true,
+        valid: false,
+        error: 'Phản hồi từ AI không phải cấu trúc đối tượng hợp lệ.',
+        repaired: false,
       };
     }
 

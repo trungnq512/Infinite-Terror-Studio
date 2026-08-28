@@ -1,5 +1,6 @@
 import { Type } from '@google/genai';
 import { AIJsonParser } from '../utils/ai-json-parser.util.js';
+import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { FuzzyMatcherUtil, CanonicalEntity } from '../utils/fuzzy-matcher.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
 
@@ -19,6 +20,23 @@ export class CodexController {
   public static readonly MIN_CONFIDENCE_THRESHOLD = 0.85;
 
   /**
+   * Resolves the target modelId based on the provider profile if modelId is not explicitly provided.
+   */
+  public static resolveModelIdForProvider(providerId?: string, modelId?: string): string {
+    if (modelId && typeof modelId === 'string' && modelId.trim().length > 0 && modelId !== 'gemini-2.5-flash') {
+      return modelId.trim();
+    }
+    const normProvider = (providerId || 'google').trim().toLowerCase();
+    if (normProvider === 'openrouter') {
+      return modelId?.trim() || 'google/gemini-2.5-flash';
+    }
+    if (normProvider === 'agnes-ai') {
+      return modelId?.trim() || 'agnes-standard';
+    }
+    return modelId?.trim() || 'gemini-2.5-flash';
+  }
+
+  /**
    * Two-pass Extraction Pass:
    * Analyzes narrative text to extract newly introduced or referenced characters, items, lore fragments,
    * active quests, and relationships with strict JSON schema enforcement, few-shot examples, and confidence scoring.
@@ -27,11 +45,13 @@ export class CodexController {
     narrative: string,
     existingEntities: Array<{ name: string; aliases?: string[]; kind?: string; description?: string; id?: string }>,
     apiKey: string,
-    modelId: string = 'gemini-2.5-flash',
+    modelId?: string,
     currentEventSeq?: number,
     providerId: string = 'google'
   ): Promise<ExtractionResult> {
     if (!apiKey) throw new Error('Missing API Key for Entity & Codex Extraction');
+
+    const resolvedModelId = this.resolveModelIdForProvider(providerId, modelId);
 
     const existingNamesList = (existingEntities || [])
       .map(e => e?.name)
@@ -41,7 +61,7 @@ export class CodexController {
       ? `DANH SÁCH THỰC THỂ ĐÃ BIẾT (KHÔNG TRÙNG LẶP HOẶC TẠO LẠI NẾU KHÔNG CÓ THÔNG TIN MỚI): [${existingNamesList.join(', ')}]`
       : 'CHƯA CÓ THỰC THỂ NÀO TRONG BÁCH KHOA TOÀN THƯ.';
 
-    const systemPrompt = `Bạn là Trợ lý AI Cấp cao chuyên phân tích văn bản & Trích xuất Thực thể Đồ hình (Entity Recognition & Knowledge Graph Extractor) cho Infinite Terror (Vô Hạn Khủng Bố).
+    const systemPrompt = `Bạn là Trợ lý AI Cấp cao chuyên phân tích văn bản & Trích xuất Thực thể Đồ hình (Entity Recognition & Knowledge Graph Extractor) cho Thế Giới Vô Hạn (Infinite World).
 
 NHIỆM VỤ CỦA BẠN:
 Đọc kỹ đoạn văn bản tự sự cốt truyện và trích xuất TẤT CẢ các thực thể mới (Nhân vật NPC, Vật phẩm, Tri thức/Lore, Địa điểm, Nhiệm vụ, Kỹ năng) và các mối quan hệ liên kết.
@@ -123,13 +143,13 @@ Kết quả:
 }
 
 [MẪU 3 - Giới thiệu NPC & Vũ khí]:
-Văn bản: "Người đàn ông trung niên mang vết sẹo dài khẽ thở hắt ra, tự xưng là Trương Kiệt - cựu binh từng vượt qua ba bộ phim kinh dị, tay rút khẩu súng Desert Eagle mạ bạc nhắm thẳng cửa thoát hiểm."
+Văn bản: "Người đàn ông trung niên mang vết sẹo dài khẽ thở hắt ra, tự xưng là Lâm Kiệt - cựu binh từng vượt qua ba thế giới sinh tồn, tay rút khẩu súng Desert Eagle mạ bạc nhắm thẳng cửa thoát hiểm."
 Kết quả:
 {
   "entities": [
     {
-      "name": "Trương Kiệt",
-      "aliases": ["Người đàn ông trung niên", "Lão Trương", "Cựu binh sẹo"],
+      "name": "Lâm Kiệt",
+      "aliases": ["Người đàn ông trung niên", "Lão Lâm", "Cựu binh sẹo"],
       "kind": "npc",
       "description": "Cựu binh dày dạn kinh nghiệm, người dẫn nhập tân binh trong thế giới Chủ Thần.",
       "status": "active",
@@ -144,7 +164,7 @@ Kết quả:
       "kind": "item",
       "description": "Súng lục cỡ đạn lớn mạ bạc, hỏa lực tầm gần uy lực khủng khiếp.",
       "status": "active",
-      "significance": "Vũ khí chính của Trương Kiệt.",
+      "significance": "Vũ khí chính của Lâm Kiệt.",
       "isQuestItem": false,
       "confidence_score": 0.94,
       "tags": ["item", "weapon", "firearm"]
@@ -152,7 +172,7 @@ Kết quả:
   ],
   "relationships": [
     {
-      "sourceName": "Trương Kiệt",
+      "sourceName": "Lâm Kiệt",
       "targetName": "Súng Desert Eagle mạ bạc",
       "relationship": "sở hữu",
       "strength": 8,
@@ -226,7 +246,7 @@ ${existingSummary}`;
         temperature: 0.2,
       });
 
-      const parsed = AIJsonParser.parse(text || '{"entities":[], "relationships":[]}');
+      const parsed = CommonJsonParser.parse(text, { contextName: 'Codex Extraction' });
 
       const rawEntities = Array.isArray(parsed?.entities) ? parsed.entities : [];
       const rawRelationships = Array.isArray(parsed?.relationships) ? parsed.relationships : [];

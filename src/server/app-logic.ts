@@ -5,6 +5,7 @@ import { getProviderCatalogResponse, getProviderModelsResponse, testProviderConn
 import { loadInitializedDocsData } from './docs-loader.js';
 import { GenesisController } from "./controllers/genesis.controller.js";
 import { AIJsonParser } from "./utils/ai-json-parser.util.js";
+import { CommonJsonParser } from "./utils/common-json-parser.util.js";
 import { CodexController } from "./controllers/codex.controller.js";
 import { PromptBuilderService, ResolvedTurnPacket } from "./services/prompt-builder.service.js";
 import { StatusResolverUtil } from '../app/core/utils/status-resolver.util.js';
@@ -103,7 +104,7 @@ app.post('/api/generate-character', async (req, res) => {
       });
     }
 
-    const promptText = `Bạn là Game Master của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy tạo ngẫu nhiên một hồ sơ nhân vật con người bình thường (người trần mắt thịt, không có siêu năng lực trước khi vào không gian Chủ Thần).
+    const promptText = `Bạn là Game Master của Thế Giới Vô Hạn (Infinite World). Hãy tạo ngẫu nhiên một hồ sơ nhân vật con người bình thường (người trần mắt thịt, không có siêu năng lực trước khi vào không gian Chủ Thần).
 Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kèm lời dẫn, không bọc markdown \`\`\`json) có đầy đủ các trường sau:
 {
   "name": "Họ và tên nhân vật thực tế (người Việt)",
@@ -186,12 +187,11 @@ app.post('/api/validate-item-ai', async (req, res) => {
       return res.status(200).json({ valid: false, reason: 'Tên vật dụng không được bỏ trống.' });
     }
 
-    // If key is missing, return fallback valid: true to rely on local regex
     if (!resolvedApiKey) {
-      return res.status(200).json({ valid: true });
+      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra vật phẩm.' });
     }
 
-    const promptText = `Bạn là Game Master tối cao của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy phân tích xem một con người bình thường (người trần mắt thịt trong thế giới thực, kể cả một tỷ phú giàu nhất thế giới) có thể thực sự sở hữu hoặc mua/mang theo vật phẩm này bên mình một cách hợp pháp/thực tế hay không.
+    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người bình thường (người trần mắt thịt trong thế giới thực, kể cả một tỷ phú giàu nhất thế giới) có thể thực sự sở hữu hoặc mua/mang theo vật phẩm này bên mình một cách hợp pháp/thực tế hay không.
 Vật phẩm cần kiểm tra: "${cleanItemName}"
 
 Các quy tắc bác bỏ (TRẢ VỀ "valid": false):
@@ -249,10 +249,10 @@ app.post('/api/validate-talent-ai', async (req, res) => {
     }
 
     if (!resolvedApiKey) {
-      return res.status(200).json({ valid: true });
+      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra tài năng.' });
     }
 
-    const promptText = `Bạn là Game Master tối cao của thế giới Vô Hạn Khủng Bố (Infinity Terror). Hãy phân tích xem một con người bình thường trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên) có thể thực sự sở hữu "Sở trường/Tài năng" này hay không.
+    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người bình thường trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên) có thể thực sự sở hữu "Sở trường/Tài năng" này hay không.
 Sở trường cần kiểm tra: "${cleanTalent}"
 
 Các quy tắc bác bỏ (TRẢ VỀ "valid": false):
@@ -590,7 +590,7 @@ app.post('/api/submit-turn', async (req, res) => {
 
 
       // PASS 1: SIMULATION & LEDGER DELTA GENERATION (JSON Mode)
-      const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Infinite Terror (Vô Hạn Khủng Bố), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
+      const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Thế Giới Vô Hạn (Infinite World), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
 Hãy phân tích hành động của người chơi và xác định hậu quả mô phỏng vật lý, thay đổi trạng thái, túi đồ và nhiệm vụ.
 
 QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
@@ -695,8 +695,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về dữ liệu mô phỏng. Vui lòng thử lại.' });
       }
 
-      const cleaned = jsonResponseText.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
-      const turnResult = AIJsonParser.parse(cleaned);
+      const turnResult = CommonJsonParser.parse(jsonResponseText, { contextName: 'Turn Simulation' });
       const eventSummary = turnResult.eventSummary || '';
       const actionConsequences = turnResult.actionConsequences || '';
       lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
@@ -775,22 +774,15 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       geminiCallCount = 2; // Two calls total in this unified pipeline (Simulation + Writer)
       timeToFirstTokenMs = Math.round(geminiCallDuration * 0.35);
 
-      if (writerResponseText) {
-        try {
-          const turnResult = AIJsonParser.parse(writerResponseText);
-          const prose = turnResult.narrative || '';
-          const announcement = turnResult.godSystemAnnouncement || lordGodAnnouncement;
+      const writerResult = CommonJsonParser.parse(writerResponseText, { contextName: 'Turn Writer' });
+      const prose = writerResult.narrative || '';
+      const announcement = writerResult.godSystemAnnouncement !== undefined ? writerResult.godSystemAnnouncement : lordGodAnnouncement;
 
-          narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
-          lordGodAnnouncement = announcement;
-        } catch (e) {
-          narrativeText = writerResponseText; // Fallback if JSON parsing fails
-        }
-      }
-
+      narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
       if (!narrativeText) {
-        narrativeText = `${trimmedAction}.\n\nKhông khí xung quanh đặc quánh mùi lưu huỳnh và rỉ sét. Những âm thanh cào cấu rợn người từ bên ngoài vách sắt ngày một dồn dập hơn...`;
+        throw new Error("AI response was missing valid 'narrative' prose.");
       }
+      lordGodAnnouncement = announcement;
 
     const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
       id: `codex-${nextEventSeq}-${i}`,

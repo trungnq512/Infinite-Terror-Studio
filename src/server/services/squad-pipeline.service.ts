@@ -26,7 +26,7 @@ export class SquadPipelineService {
   public static sanitizeGuideName(scenario: ScenarioGuideData): void {
     if (!scenario) return;
     const nameLower = (scenario.guideName || '').toLowerCase();
-    const bannedTitles = ['trương kiệt', 'dẫn đường', 'cựu binh bí ẩn', 'guide', 'người dẫn đường'];
+    const bannedTitles = ['dẫn đường', 'cựu binh bí ẩn', 'guide', 'người dẫn đường'];
     
     if (!scenario.guideName || bannedTitles.some(banned => nameLower.includes(banned))) {
       scenario.guideName = 'Người đàn ông trung niên';

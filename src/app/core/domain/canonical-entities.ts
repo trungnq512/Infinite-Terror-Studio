@@ -10,7 +10,7 @@ import {
 
 /**
  * ============================================================================
- * INFINITE TERROR SYSTEM GUIDE: HOW TO REGISTER CANONICAL ENTITIES
+ * INFINITE WORLD SYSTEM GUIDE: HOW TO REGISTER CANONICAL ENTITIES
  * ============================================================================
  * 
  * To ensure consistent game simulation across the client and AI models, 
@@ -19,7 +19,7 @@ import {
  * ----------------------------------------------------------------------------
  * 1. REGISTRY DATA ARCHITECTURE
  * ----------------------------------------------------------------------------
- * Every entity in the Infinite Terror simulation must adhere to the models
+ * Every entity in the Infinite World simulation must adhere to the models
  * defined in 'entity-registry.models.ts'. The supported entity kinds are:
  * - 'status'      : Dynamic player buffs, debuffs, or injuries (e.g. bleeding, clear mind).
  * - 'item'        : Useable weapons, items, consumables (e.g. survival knife, herbs).

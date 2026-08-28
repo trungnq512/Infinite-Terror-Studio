@@ -26,7 +26,7 @@ function normalize(str: string): string {
 }
 
 /**
- * Domain entity dictionary for Infinite Terror.
+ * Domain entity dictionary for Infinite World.
  */
 const ENTITY_DICTIONARY: Record<string, string[]> = {
   'Chủ Thần': ['chu than', 'lord god', 'he thong', 'god system'],

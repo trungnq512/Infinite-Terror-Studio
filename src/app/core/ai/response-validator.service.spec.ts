@@ -54,11 +54,10 @@ describe('ResponseValidatorService', () => {
     expect(mission?.reward).toContain('Chi tiết phụ tuyến');
   });
 
-  it('should repair broken or prose-only response gracefully without crashing', () => {
+  it('should reject prose-only response gracefully without crashing when JSON is expected', () => {
     const prose = 'Đột nhiên có tiếng bước chân từ xa. Bạn nép vào góc tường tối.';
     const result = service.parseAndValidate(prose);
-    expect(result.isValid).toBe(true);
-    expect(result.parsed?.narrative).toContain('tiếng bước chân');
-    expect(result.repaired).toBe(true);
+    expect(result.isValid).toBe(false);
+    expect(result.error).toBeDefined();
   });
 });

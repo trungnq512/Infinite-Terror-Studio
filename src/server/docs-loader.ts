@@ -35,7 +35,7 @@ function extractEntitiesFromText(text: string, title: string): string[] {
     'Chủ Thần', 'Lord God', 'Điểm thưởng', 'Chi tiết phụ tuyến',
     'Gene Lock', 'Mở khóa gen', 'T-Virus', 'Red Queen', 'Nữ Hoàng Đỏ',
     'The Hive', 'Laser Corridor', 'Hành lang Laser', 'Licker', 'Trảo kích thú',
-    'Zombie', 'Nostromo', 'Xenomorph', 'Airlock', 'Trương Kiệt', 'Trịnh Xá',
+    'Zombie', 'Nostromo', 'Xenomorph', 'Airlock',
     'Preflight', 'State Patch', 'Data Format Gate', 'Response QA',
     'Open-Scene', 'Causality Frame', 'Truth Packet', 'OfficialRoster'
   ];
