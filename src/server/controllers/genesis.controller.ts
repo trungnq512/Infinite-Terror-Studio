@@ -9,6 +9,7 @@ import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { SkillUtil } from '../../app/core/models/Skill.js';
 import { NPCUtil } from '../../app/core/models/NPC.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
+import { MissionUtil } from '../../app/core/models/mission.js';
 import { parseMissionFromAnnouncement } from '../../app/core/utils/mission-parser.util.js';
 import { GenesisRagService } from '../services/genesis-rag.service.js';
 
@@ -317,29 +318,25 @@ export class GenesisController {
         },
       ],
       missions: (() => {
-        const parsedInitMission = parseMissionFromAnnouncement(openingAnnouncement);
+        const parsedInitMission = MissionUtil.parseFromAnnouncementString(openingAnnouncement);
         const firstM = Array.isArray(genesisData.missions) && genesisData.missions.length > 0 ? genesisData.missions[0] : null;
 
         const title = parsedInitMission?.title || firstM?.title || genesisData.mission?.title || 'Nhiệm vụ chính: Sinh tồn trong thế giới phim';
         const goal = parsedInitMission?.goal || firstM?.goal || genesisData.mission?.goal || 'Sống sót trong 7 ngày';
         const description = firstM?.description || parsedInitMission?.description || genesisData.scenario?.context || 'Mô tả bối cảnh nhiệm vụ sinh tồn.';
-        const reward = parsedInitMission?.reward || firstM?.reward || genesisData.mission?.reward || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D';
-        const failurePenalty = parsedInitMission?.failurePenalty || firstM?.failurePenalty || genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị Chủ Thần tiến hành XÓA SỔ';
+        const failurePenalty = parsedInitMission?.penalty || firstM?.failurePenalty || genesisData.mission?.failurePenalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ';
         const deadline = parsedInitMission?.deadline || firstM?.deadline || genesisData.mission?.deadline || '7 ngày (168 giờ)';
 
-        return [
-          {
-            id: 'm-1',
-            title,
-            description,
-            goal,
-            reward,
-            failurePenalty,
-            deadline,
-            isMainMission: parsedInitMission !== null ? parsedInitMission.isMainMission : true,
-            status: 'active' as const,
-          }
-        ];
+        const mainMission = MissionUtil.createMainMission({
+          id: 'm-1',
+          title,
+          description,
+          goal,
+          deadline,
+          penalty: failurePenalty
+        });
+
+        return [mainMission];
       })(),
       codexEntries: initialCodexEntries,
     };
@@ -445,7 +442,7 @@ export class GenesisController {
     if (root.mission) {
       root.mission.title = root.mission.title || root.mission.name || root.mission.missionTitle || 'Nhiệm vụ chính: Sinh tồn trong thế giới phim';
       root.mission.goal = root.mission.goal || root.mission.objective || root.mission.target || 'Sống sót và hoàn thành mục tiêu sinh tồn';
-      root.mission.reward = root.mission.reward || root.mission.rewards || '1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D';
+      root.mission.reward = '1.000 điểm thưởng';
       root.mission.failurePenalty = root.mission.failurePenalty || root.mission.failure_penalty || root.mission.penalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ';
       root.mission.deadline = root.mission.deadline || root.mission.timeLimit || root.mission.time_limit || '7 ngày';
     }

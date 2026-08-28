@@ -16,6 +16,7 @@ import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util.js';
 import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util.js';
 import { StoryParserUtil } from '../app/core/utils/story-parser.util.js';
 import { NPCUtil } from '../app/core/models/NPC.js';
+import { MissionUtil } from '../app/core/models/mission.js';
 import { parseMissionFromAnnouncement, extractMissionsFromAnnouncement } from '../app/core/utils/mission-parser.util.js';
 import { callAIProvider, resolveApiKeyRobustly, getFallbackKey } from './services/ai-provider-runner.service.js';
 
@@ -626,10 +627,11 @@ QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 - sidebarDelta.removedStatusNames: tên các hiệu ứng hết hạn hoặc được chữa lành.
 
 QUY TẮC NHIỆM VỤ (MISSION DELTA):
+- Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (Main Mission). Phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
 - Cập nhật tiến độ nhiệm vụ cũ: missionDelta.update = [{ "id": "id-nhiem-vu", "status": "active"|"completed"|"failed" }].
 - TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
-- Chỉ thêm nhiệm vụ phụ tuyến (Side Quest) khi thực sự kích hoạt một nhánh rẽ đặc biệt. Nếu có nhiệm vụ mới:
-  Phần thưởng (reward) BẮT BUỘC chỉ gồm Điểm thưởng và Chi tiết phụ tuyến cấp F -> D -> C -> B -> A (vd: "500 điểm thưởng + 1 Chi tiết phụ tuyến cấp F"). TUYỆT ĐỐI CẤM từ "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
+- Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ tuyến (Side Mission).
+- Phần thưởng (reward) của Nhiệm vụ phụ chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F -> Rank S (vd: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM từ "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
 
 QUY TẮC THUỘC TÍNH (ATTRIBUTE CHANGES):
 - Nếu Chủ Thần ban thưởng nâng cấp thuộc tính (vd: 'Cường hóa 10 điểm Sức mạnh cơ bắp', 'Tăng 20 điểm Sức sống tế bào') hoặc nhân vật đạt được sự tiến hóa huyết thống/gen đặc biệt:
@@ -933,17 +935,17 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       }
     }
 
-    // Process Missions with Deduplication
+    // Process Missions with Deduplication and MissionUtil normalization
     const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
       const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
       if (update) {
-        return {
+        return MissionUtil.createMission({
           ...m,
           status: update.status || m.status,
           rewardClaimed: update.rewardClaimed !== undefined ? update.rewardClaimed : m.rewardClaimed
-        };
+        });
       }
-      return m;
+      return MissionUtil.createMission(m);
     });
 
     // Optionally parse any newly returned lordGodAnnouncement to update missions
@@ -951,41 +953,48 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       const parsedMissions = extractMissionsFromAnnouncement(lordGodAnnouncement);
       parsedMissions.forEach((parsedM: any) => {
         if (parsedM.isMainMission) {
-          const mainM = updatedMissions.find(m => m.isMainMission !== false || m.id === 'm-1');
+          const mainM = updatedMissions.find(m => m.isMain !== false || m.id === 'm-1');
           if (mainM) {
-            mainM.title = parsedM.title;
-            mainM.goal = parsedM.goal;
+            mainM.title = parsedM.title || mainM.title;
+            mainM.goal = parsedM.goal || mainM.goal;
             if (parsedM.description) mainM.description = parsedM.description;
             if (parsedM.deadline) mainM.deadline = parsedM.deadline;
-            if (parsedM.reward) mainM.reward = parsedM.reward;
-            if (parsedM.failurePenalty) mainM.failurePenalty = parsedM.failurePenalty;
+            if (parsedM.failurePenalty) mainM.penalty = parsedM.failurePenalty;
             if (parsedM.status) mainM.status = parsedM.status;
             if (parsedM.progressPercentage !== undefined) mainM.progressPercentage = parsedM.progressPercentage;
+            // Always enforce Main Mission reward (1000 points, 0 side plots)
+            mainM.reward = '1.000 điểm thưởng';
+            mainM.rewardPoints = 1000;
+            mainM.sidePlotDetails = {};
           }
         } else {
           const titleLower = parsedM.title.toLowerCase().trim();
           const existingM = updatedMissions.find(m => m.title?.toLowerCase().trim() === titleLower);
           if (existingM) {
-            existingM.goal = parsedM.goal;
+            existingM.goal = parsedM.goal || existingM.goal;
             if (parsedM.description) existingM.description = parsedM.description;
             if (parsedM.deadline) existingM.deadline = parsedM.deadline;
-            if (parsedM.reward) existingM.reward = parsedM.reward;
-            if (parsedM.failurePenalty) existingM.failurePenalty = parsedM.failurePenalty;
+            if (parsedM.reward) {
+              existingM.reward = MissionUtil.formatRewardString(parsedM.reward);
+              const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward, false);
+              existingM.rewardPoints = rewardPoints;
+              existingM.sidePlotDetails = sidePlotDetails;
+            }
+            if (parsedM.failurePenalty) existingM.penalty = parsedM.failurePenalty;
             if (parsedM.status) existingM.status = parsedM.status;
             if (parsedM.progressPercentage !== undefined) existingM.progressPercentage = parsedM.progressPercentage;
           } else {
-            updatedMissions.push({
-              id: parsedM.id || `mission-parsed-side-${nextEventSeq}-${Math.random().toString(36).substr(2, 4)}`,
+            updatedMissions.push(MissionUtil.createSideMission({
+              id: parsedM.id || `mission-parsed-side-${nextEventSeq}-${Math.random().toString(36).substring(2, 6)}`,
               title: parsedM.title,
               description: parsedM.description || 'Nhiệm vụ phụ từ thông cáo Chủ Thần.',
               goal: parsedM.goal,
-              reward: parsedM.reward || 'Điểm thưởng',
-              failurePenalty: parsedM.failurePenalty || 'Trừ 1.000 điểm thưởng (Xóa sổ nếu âm)',
+              reward: parsedM.reward,
+              penalty: parsedM.failurePenalty || 'Trừ 500 điểm thưởng',
               deadline: parsedM.deadline,
-              isMainMission: false,
               status: parsedM.status || 'active',
               progressPercentage: parsedM.progressPercentage
-            });
+            }));
           }
         }
       });
@@ -1007,14 +1016,16 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 
       if (!alreadyExists && !existingMissionTitles.has(titleLower)) {
         existingMissionTitles.add(titleLower);
-        updatedMissions.push({
+        updatedMissions.push(MissionUtil.createSideMission({
           id: newM.id || `mission-side-${nextEventSeq}-${idx + 1}`,
           title: newM.title,
           description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
           goal: newM.goal || 'Hoàn thành chỉ thị.',
-          reward: newM.reward || 'Điểm thưởng',
+          reward: newM.reward,
+          penalty: newM.failurePenalty || newM.penalty,
+          deadline: newM.deadline || '',
           status: newM.status || 'active',
-        });
+        }));
       }
     });
 

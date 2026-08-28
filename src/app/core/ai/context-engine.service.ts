@@ -82,8 +82,9 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
   },
   "lordGodAnnouncement": null // chuỗi thông báo máy móc nếu có thưởng/phạt hoặc null
 },
-12. QUY TẮC PHẦN THƯỞNG NHIỆM VỤ (MISSION REWARDS RULE):
-    Phần thưởng (reward) của bất kỳ nhiệm vụ nào (chính hoặc phụ) CHỈ ĐƯỢC CHỨA 2 LOẠI: Điểm thưởng (Reward Points) và Chi tiết phụ tuyến (với các cấp độ từ F, D, C, B, A, S, SS đến SSS tùy thuộc vào độ khó; ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp F" hoặc "1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D" hoặc "5.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp S"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).`;
+12. QUY TẮC NHIỆM VỤ VÀ PHẦN THƯỞNG (MISSION RULES):
+    - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (isMainMission: true), phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" và TUYỆT ĐỐI KHÔNG có Chi tiết phụ tuyến.
+    - Tùy thuộc tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (isMainMission: false). Phần thưởng của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).`;
 
   /**
    * Builds the compact 5-layer context for AI execution.

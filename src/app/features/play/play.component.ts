@@ -18,6 +18,7 @@ import { CodexGraphComponent } from './components/codex-graph/codex-graph.compon
 import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
+import { MissionUtil } from '../../core/models/mission';
 
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
 
@@ -957,11 +958,34 @@ export class PlayComponent implements OnInit {
 
       if (item.lordGodAnnouncement) {
         let cleanAnnouncement = '';
-        if (typeof item.lordGodAnnouncement === 'string') {
-          cleanAnnouncement = item.lordGodAnnouncement.trim();
-        } else if (Array.isArray(item.lordGodAnnouncement)) {
-          cleanAnnouncement = item.lordGodAnnouncement.map((m: any) => {
-            const missionType = m.isMainMission !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
+        const campaignMissions = this.campaign()?.missions || [];
+        const activeAnnData = MissionUtil.filterActiveAnnouncements(item.lordGodAnnouncement, campaignMissions);
+
+        if (activeAnnData) {
+          if (typeof activeAnnData === 'string') {
+            cleanAnnouncement = activeAnnData.trim();
+          } else if (Array.isArray(activeAnnData)) {
+            cleanAnnouncement = activeAnnData.map((m: any) => {
+              const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
+              let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
+              if (m.description) {
+                msg += `* **Mô tả**: ${m.description}\n`;
+              }
+              msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
+              if (m.deadline) {
+                msg += `* **Thời hạn**: ${m.deadline}\n`;
+              }
+              if (m.reward) {
+                msg += `* **Thưởng**: ${m.reward}\n`;
+              }
+              if (m.failurePenalty || m.penalty) {
+                msg += `* **Phạt thất bại**: ${m.failurePenalty || m.penalty}`;
+              }
+              return msg;
+            }).join('\n\n');
+          } else if (typeof activeAnnData === 'object' && activeAnnData !== null) {
+            const m = activeAnnData as any;
+            const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
             let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
             if (m.description) {
               msg += `* **Mô tả**: ${m.description}\n`;
@@ -973,35 +997,10 @@ export class PlayComponent implements OnInit {
             if (m.reward) {
               msg += `* **Thưởng**: ${m.reward}\n`;
             }
-            if (m.failurePenalty) {
-              msg += `* **Phạt thất bại**: ${m.failurePenalty}`;
+            if (m.failurePenalty || m.penalty) {
+              msg += `* **Phạt thất bại**: ${m.failurePenalty || m.penalty}`;
             }
-            return msg;
-          }).join('\n\n');
-        } else if (typeof item.lordGodAnnouncement === 'object' && item.lordGodAnnouncement !== null) {
-          const m = item.lordGodAnnouncement as any;
-          const missionType = m.isMainMission !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
-          let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
-          if (m.description) {
-            msg += `* **Mô tả**: ${m.description}\n`;
-          }
-          msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
-          if (m.deadline) {
-            msg += `* **Thời hạn**: ${m.deadline}\n`;
-          }
-          if (m.reward) {
-            msg += `* **Thưởng**: ${m.reward}\n`;
-          }
-          if (m.failurePenalty) {
-            msg += `* **Phạt thất bại**: ${m.failurePenalty}`;
-          }
-          cleanAnnouncement = msg;
-        } else {
-          try {
-            const rawJson = JSON.stringify(item.lordGodAnnouncement);
-            cleanAnnouncement = rawJson && rawJson !== 'undefined' ? rawJson : String(item.lordGodAnnouncement || '');
-          } catch (e) {
-            cleanAnnouncement = String(item.lordGodAnnouncement || '');
+            cleanAnnouncement = msg;
           }
         }
         if (cleanAnnouncement && cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {

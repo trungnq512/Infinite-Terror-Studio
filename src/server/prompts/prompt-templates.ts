@@ -249,9 +249,9 @@ approvedGodSystemAnnouncement:
 - nếu có giá trị, copy nguyên văn vào godSystemAnnouncement;
 - không sửa số, thuật ngữ, phần thưởng hoặc định dạng.
 
-Phần thưởng nhiệm vụ Chủ Thần chỉ gồm:
-- Điểm thưởng;
-- Chi tiết phụ tuyến cấp F, D, C, B, A, S, SS hoặc SSS.
+Phần thưởng nhiệm vụ Chủ Thần tuân thủ quy tắc:
+- Nhiệm vụ chính: Mỗi thế giới chỉ có duy nhất 1 Nhiệm vụ chính, phần thưởng cố định là "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
+- Nhiệm vụ phụ: Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ, phần thưởng chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D").
 
 Vật phẩm, sinh vật kịch bản, trang bị, kỹ năng, chỉ số hoặc huyết thống không tự động là phần thưởng nhiệm vụ.
 
@@ -272,14 +272,14 @@ JSON phải có đúng ba field:
   "title": "", // Tiêu đề nhiệm vụ
   "description": "", // Mô tả bối cảnh chi tiết nhiệm vụ
   "goal": "", // Mục tiêu cụ thể của nhiệm vụ
-  "reward": "1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C", // đối với nhiệm vụ chính: luôn là 1000 điểm thưởng, đối với nhiệm vụ phụ: chỉ có điểm thưởng và chi tiết phụ tuyến cấp F đến S tùy thuộc vào độ khó.
-  "failurePenalty": "Toàn bộ thành viên sống sót bị trừ 500 điểm thưởng.", // đối với nhiệm vụ chính: luôn bị xóa sổ, đối với nhiệm vụ phụ: chỉ giảm điểm thưởng, nếu độ khó từ cấp A đến S trở lên: xóa sổ sau khi hết thời hạn.
-  "isMainMission": true/false, // chỉ có duy nhất một nhiệm vụ chính và có thể có hoặc không có nhiệm vụ phụ tùy thuộc vào tình huống.
+  "reward": "1.000 điểm thưởng", // đối với nhiệm vụ chính: luôn cố định là 1.000 điểm thưởng (không có chi tiết phụ tuyến), đối với nhiệm vụ phụ: điểm thưởng và chi tiết phụ tuyến ngẫu nhiên từ rank F đến rank S.
+  "failurePenalty": "Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.", // đối với nhiệm vụ chính: trừ 1.000 điểm thưởng và xóa sổ nếu âm, đối với nhiệm vụ phụ: trừ điểm thưởng.
+  "isMainMission": true/false, // mỗi thế giới chỉ có duy nhất 1 nhiệm vụ chính (isMainMission: true), và tùy tình hình có thể có hoặc không có nhiệm vụ phụ (isMainMission: false).
   "status": "", // "active" (đang thực hiện), "completed" (hoàn thành), "failed" (thất bại)
   "deadline": "", // Thời hạn nhiệm vụ
   "progressPercentage": "0" // Phần trăm tiến độ (0 khi bắt đầu)
 }, 
-  ] //"Lời thông báo cơ giới, lạnh lẽo của Chủ Thần phản ánh đúng nhiệm vụ (ví dụ: '[Thông báo Chủ Thần: Nhiệm vụ chính: Sự cô lập tại Nam Cực] [Thế giới phim: The Thing (1982)] [Mục tiêu: Sống sót qua đợt càn quét của thực thể ngoài hành tinh và tìm ra kẻ bị nhiễm trước khi rời trạm.] [Thưởng: 1.500 điểm thưởng; 1 Chi tiết phụ tuyến cấp C.] [Phạt thất bại: Trừ 2.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.]'). Trả về null nếu không có sự kiện/thông báo Chủ Thần đặc biệt ở lượt này.",
+  ] //"Lời thông báo cơ giới, lạnh lẽo của Chủ Thần phản ánh đúng nhiệm vụ (ví dụ: '[Thông báo Chủ Thần: Nhiệm vụ chính: Sự cô lập tại Nam Cực] [Thế giới phim: The Thing (1982)] [Mục tiêu: Sống sót qua đợt càn quét...] [Thưởng: 1.000 điểm thưởng] [Phạt thất bại: Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ.]'). Trả về null nếu không có sự kiện/thông báo Chủ Thần đặc biệt ở lượt này.",
   "statePatch": {
     "fatigueChange": 0,
     "rewardPointsChange": 0,

@@ -99,9 +99,10 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 - Phân tích 'Tài năng đời thường', 'Bối cảnh' và 'Nghề nghiệp' để trực tiếp khởi tạo danh sách skills (SkillModel). Mỗi kỹ năng bao gồm { name, description, category ('active'|'passive'|'buff_debuff'), rarity ('F'|'D'|'C'|'B'|'A'|'S'), action: 'add' }.
 
 4. Nhiệm vụ
-- Một thế giới có thể có một hoặc nhiều nhiệm vụ chính. Mỗi thành viên nhận cùng nhiệm vụ chính; cả đội phải hoàn thành ít nhất một nhiệm vụ chính.
-- Nhiệm vụ phụ chỉ tồn tại khi có nguyên nhân từ canon/campaign hoặc event được xác minh.
-- Reward của nhiệm vụ chỉ chứa Điểm thưởng và Chi tiết phụ tuyến cấp F, D, C, B, A, S, SS hoặc SSS.
+- Mỗi thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (Main Mission, isMainMission: true). Cả đội nhận cùng nhiệm vụ chính này.
+- Reward của Nhiệm vụ chính CỐ ĐỊNH LÀ "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
+- Tùy vào tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (Side Mission, isMainMission: false).
+- Reward của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D").
 
 5. Tính nhất quán
 - Canon nguyên tác, trạng thái Campaign và knowledge của nhân vật là ba tầng riêng biệt.
@@ -161,7 +162,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       "title": "Nhiệm vụ chính: ...",
       "description": "Mô tả chi tiết bối cảnh, nguyên nhân và hoàn cảnh diễn ra nhiệm vụ này...",
       "goal": "...",
-      "reward": "... điểm thưởng; ... Chi tiết phụ tuyến cấp ...",
+      "reward": "1.000 điểm thưởng",
       "failurePenalty": "...",
       "deadline": "...",
       "isMainMission": true
