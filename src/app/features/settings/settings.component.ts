@@ -41,11 +41,11 @@ export class SettingsComponent implements OnInit {
   });
   readonly isLoadingModels = signal(false);
   readonly modelLoadError = signal<string | null>(null);
+  readonly isDropdownOpen = signal(false);
   readonly envKeys = signal<Record<string, boolean>>({
     google: false,
-    groq: false,
     'agnes-ai': false,
-    puter: false,
+    openrouter: false,
   });
 
   inputApiKey = '';
@@ -64,19 +64,13 @@ export class SettingsComponent implements OnInit {
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-    groq: [
-      'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
-      'mixtral-8x7b-32768',
-      'gemma2-9b-it',
-    ],
     'agnes-ai': ['agnes-1', 'agnes-pro'],
-    puter: [
-      'gpt-4o-mini',
-      'gpt-4o',
-      'claude-3-5-sonnet',
-      'llama-3-1-8b',
-      'gemma-2'
+    openrouter: [
+      'google/gemini-2.5-flash',
+      'google/gemini-2.5-pro',
+      'deepseek/deepseek-chat',
+      'meta-llama/llama-3.3-70b-instruct',
+      'anthropic/claude-3.5-sonnet',
     ],
   };
 
@@ -127,7 +121,17 @@ export class SettingsComponent implements OnInit {
     this.modelSearchQuery.set('');
     this.statusMessage.set(null);
     this.modelLoadError.set(null);
+    this.isDropdownOpen.set(false);
     void this.loadAvailableModels(nextProfile);
+  }
+
+  selectModel(modelId: string) {
+    const p = this.selectedProfile();
+    if (p) {
+      p.modelId = modelId;
+      this.selectedProfile.set({ ...p });
+    }
+    this.isDropdownOpen.set(false);
   }
 
   getMaskedKey(key?: string): string {
@@ -326,11 +330,9 @@ export class SettingsComponent implements OnInit {
           lower.startsWith('text-') ||
           lower.startsWith('chat-')
         );
-      case 'groq':
-        return true;
       case 'agnes-ai':
-        return lower.startsWith('agnes-') || lower.startsWith('agnes_');
-      case 'puter':
+        return true;
+      case 'openrouter':
         return true;
     }
   }

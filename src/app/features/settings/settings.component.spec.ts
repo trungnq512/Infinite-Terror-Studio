@@ -9,8 +9,7 @@ import { SettingsComponent } from './settings.component';
 describe('SettingsComponent', () => {
   const profiles = [
     makeProfile('google-default', 'Google Gemini Flash'),
-    makeProfile('groq-default', 'GroqCloud (Fast)', 'groq', 'llama-3.3-70b-versatile'),
-    makeProfile('agnes-ai-default', 'Agnes AI 2.5', 'agnes-ai', 'agnes-2.5-flash'),
+    makeProfile('agnes-ai-default', 'Agnes AI 2.5', 'agnes-ai', 'agnes-1'),
   ];
   let mockPrefs: any;
   let mockApi: any;
@@ -46,7 +45,7 @@ describe('SettingsComponent', () => {
     mockApi = {
       testConnection: vi.fn().mockResolvedValue({ success: true }),
       fetchAvailableModels: vi.fn().mockResolvedValue(['gemini-2.5-flash', 'gemini-2.5-pro']),
-      fetchEnvKeys: vi.fn().mockResolvedValue({ google: false, groq: false, 'agnes-ai': false }),
+      fetchEnvKeys: vi.fn().mockResolvedValue({ google: false, 'agnes-ai': false }),
     };
 
     await TestBed.configureTestingModule({
@@ -59,12 +58,11 @@ describe('SettingsComponent', () => {
     }).compileComponents();
   });
 
-  it('Renders 3 provider profile cards', () => {
+  it('Renders 2 provider profile cards', () => {
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Google Gemini Flash');
-    expect(fixture.nativeElement.textContent).toContain('GroqCloud');
     expect(fixture.nativeElement.textContent).toContain('Agnes AI 2.5');
   });
 
@@ -96,19 +94,19 @@ describe('SettingsComponent', () => {
   it('refreshes the model list for the newly selected profile', async () => {
     mockApi.fetchAvailableModels
       .mockResolvedValueOnce(['gemini-2.5-flash', 'gemini-2.5-pro'])
-      .mockResolvedValueOnce(['llama-3.3-70b-versatile', 'mixtral-8x7b-32768']);
+      .mockResolvedValueOnce(['agnes-1', 'agnes-pro']);
 
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.selectProfile('google-default');
     await Promise.resolve();
-    fixture.componentInstance.selectProfile('groq-default');
+    fixture.componentInstance.selectProfile('agnes-ai-default');
     await Promise.resolve();
 
     expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(1, expect.objectContaining({ profileId: 'google-default' }));
-    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(2, expect.objectContaining({ profileId: 'groq-default', providerId: 'groq' }));
-    expect(fixture.componentInstance.availableModels()).toEqual(['llama-3.3-70b-versatile', 'mixtral-8x7b-32768']);
+    expect(mockApi.fetchAvailableModels).toHaveBeenNthCalledWith(2, expect.objectContaining({ profileId: 'agnes-ai-default', providerId: 'agnes-ai' }));
+    expect(fixture.componentInstance.availableModels()).toEqual(['agnes-1', 'agnes-pro']);
   });
 
   it('saveCurrentProfile() calls prefs.saveProfile', () => {
@@ -136,18 +134,18 @@ describe('SettingsComponent', () => {
   });
 
   it('filters available models based on search query', async () => {
-    mockApi.fetchAvailableModels.mockResolvedValueOnce(['llama-3.3-70b-versatile', 'mixtral-8x7b-32768', 'gemma2-9b-it']);
+    mockApi.fetchAvailableModels.mockResolvedValueOnce(['agnes-1', 'agnes-pro', 'agnes-extra']);
 
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance.selectProfile('groq-default');
+    fixture.componentInstance.selectProfile('agnes-ai-default');
     await Promise.resolve();
 
-    expect(fixture.componentInstance.filteredModels()).toEqual(['llama-3.3-70b-versatile', 'mixtral-8x7b-32768', 'gemma2-9b-it']);
+    expect(fixture.componentInstance.filteredModels()).toEqual(['agnes-1', 'agnes-pro', 'agnes-extra']);
 
-    fixture.componentInstance.modelSearchQuery.set('mixtral');
-    expect(fixture.componentInstance.filteredModels()).toEqual(['mixtral-8x7b-32768']);
+    fixture.componentInstance.modelSearchQuery.set('pro');
+    expect(fixture.componentInstance.filteredModels()).toEqual(['agnes-pro']);
   });
 
   it('Status message is shown when set', () => {

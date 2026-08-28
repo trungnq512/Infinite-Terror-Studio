@@ -54,17 +54,6 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'groq-default',
-        label: 'GroqCloud (Fast)',
-        providerId: 'groq',
-        modelId: 'llama-3.3-70b-versatile',
-        latencyMode: 'low_latency',
-        intelligenceMode: 'auto',
-        credentialState: 'missing',
-        revision: 1,
-        updatedAt: new Date().toISOString(),
-      },
-      {
         profileId: 'agnes-ai-default',
         label: 'Agnes AI',
         providerId: 'agnes-ai',
@@ -76,10 +65,10 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'puter-default',
-        label: 'Puter.js (Cloud & AI)',
-        providerId: 'puter',
-        modelId: 'gpt-4o-mini',
+        profileId: 'openrouter-default',
+        label: 'OpenRouter',
+        providerId: 'openrouter',
+        modelId: 'google/gemini-2.5-flash',
         latencyMode: 'low_latency',
         intelligenceMode: 'auto',
         credentialState: 'missing',
@@ -92,41 +81,40 @@ export class HostPreferencesService {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       const parsed = this.safeParseJson<any[]>(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const migrated = parsed.map((p) => {
+        const cleaned = parsed.filter((p) => p && (p.providerId === 'google' || p.providerId === 'agnes-ai' || p.providerId === 'openrouter'));
+        const migrated = cleaned.map((p) => {
           if (p.providerId === 'google') {
             p.label = 'Google Gemini';
-          } else if (p.providerId === 'openai' || p.providerId === 'openrouter') {
-            p.providerId = 'groq';
-            p.profileId = (p.profileId === 'openai-default' || p.profileId === 'openrouter-default') ? 'groq-default' : p.profileId;
-            p.label = 'GroqCloud (Fast)';
-            if (!p.modelId || p.modelId.includes(':free') || p.modelId.includes('openrouter')) {
-              p.modelId = 'llama-3.3-70b-versatile';
-            }
-          } else if (p.providerId === 'agnes-ai' || p.providerId === 'xai') {
-            p.providerId = 'agnes-ai';
+          } else if (p.providerId === 'agnes-ai') {
             p.label = 'Agnes AI';
-            if (p.modelId === 'grok-2' || p.modelId === 'grok-2-mini') {
-              p.modelId = 'agnes-1';
+            p.profileId = 'agnes-ai-default';
+            p.modelId = 'agnes-1';
+          } else if (p.providerId === 'openrouter') {
+            p.label = 'OpenRouter';
+            p.profileId = 'openrouter-default';
+            if (!p.modelId) {
+              p.modelId = 'google/gemini-2.5-flash';
             }
           }
           return p;
         });
 
-        if (!migrated.some((p) => p.providerId === 'puter')) {
-          migrated.push({
-            profileId: 'puter-default',
-            label: 'Puter.js (Cloud & AI)',
-            providerId: 'puter',
-            modelId: 'gpt-4o-mini',
-            latencyMode: 'low_latency',
-            intelligenceMode: 'auto',
-            credentialState: 'missing',
-            revision: 1,
-            updatedAt: new Date().toISOString(),
-          });
-        }
+        // Ensure unique by profileId
+        const uniqueProfilesMap = new Map<string, ProviderProfile>();
+        migrated.forEach((p) => {
+          if (p.profileId === 'google-default' || p.profileId === 'agnes-ai-default' || p.profileId === 'openrouter-default') {
+            uniqueProfilesMap.set(p.profileId, p);
+          }
+        });
 
-        this.profiles.set(migrated);
+        // Ensure all defaultProfiles exist in uniqueProfilesMap
+        defaultProfiles.forEach((dp) => {
+          if (!uniqueProfilesMap.has(dp.profileId)) {
+            uniqueProfilesMap.set(dp.profileId, dp);
+          }
+        });
+
+        this.profiles.set(Array.from(uniqueProfilesMap.values()));
       } else {
         this.profiles.set(defaultProfiles);
       }

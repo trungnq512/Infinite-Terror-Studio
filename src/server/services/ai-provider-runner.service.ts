@@ -16,14 +16,11 @@ export function getFallbackKey(providerId: string | undefined): string | undefin
   if (normProvider === 'google' || normProvider === 'gemini') {
     return process.env.GEMINI_API_KEY?.trim();
   }
-  if (normProvider === 'groq' || normProvider === 'groqcloud') {
-    return process.env.GROQ_API_KEY?.trim();
-  }
   if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
     return process.env.AGNES_API_KEY?.trim();
   }
-  if (normProvider === 'puter') {
-    return process.env.PUTER_API_KEY?.trim();
+  if (normProvider === 'openrouter') {
+    return process.env.OPENROUTER_API_KEY?.trim();
   }
   return process.env.GEMINI_API_KEY?.trim();
 }
@@ -60,65 +57,53 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
     attempt++;
     try {
       if (normProvider === 'google' || normProvider === 'gemini') {
-        const geminiUrl = buildGoogleGenerateContentUrl(activeModelId, cleanKey);
-        const bodyObj: any = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
-            temperature: temp,
-            ...(maxOutputTokens ? { maxOutputTokens } : {}),
-          },
-        };
+        const geminiKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+        if (geminiKeys.length === 0) {
+          throw new Error('Không tìm thấy API key Google Gemini hợp lệ.');
+        }
 
-        if (systemInstruction) {
-          bodyObj.systemInstruction = {
-            parts: [{ text: systemInstruction }],
+        let lastError: Error | null = null;
+        for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
+          const currentKey = geminiKeys[keyIdx];
+          const geminiUrl = buildGoogleGenerateContentUrl(activeModelId, currentKey);
+          const bodyObj: any = {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
+              temperature: temp,
+              ...(maxOutputTokens ? { maxOutputTokens } : {}),
+            },
           };
+
+          if (systemInstruction) {
+            bodyObj.systemInstruction = {
+              parts: [{ text: systemInstruction }],
+            };
+          }
+
+          try {
+            const response = await fetch(geminiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(bodyObj),
+            });
+
+            if (!response.ok) {
+              const errData = (await response.json().catch(() => ({}))) as any;
+              throw new Error(`Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+            }
+
+            const data = (await response.json()) as any;
+            return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          } catch (err: any) {
+            console.error(`[callAIProvider] Lỗi khi sử dụng key thứ ${keyIdx + 1}/${geminiKeys.length}:`, err?.message || err);
+            lastError = err;
+            if (keyIdx === geminiKeys.length - 1) {
+              throw err;
+            }
+          }
         }
-
-        const response = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(bodyObj),
-        });
-
-        if (!response.ok) {
-          const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`Google Gemini lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
-        }
-
-        const data = (await response.json()) as any;
-        return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      } else if (normProvider === 'groq' || normProvider === 'groqcloud') {
-        const targetModel = activeModelId || 'llama-3.3-70b-versatile';
-        const messages: any[] = [];
-        if (systemInstruction) {
-          messages.push({ role: 'system', content: systemInstruction });
-        }
-        messages.push({ role: 'user', content: prompt });
-
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${cleanKey}`,
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages,
-            ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
-            temperature: temp,
-            ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
-          }),
-        });
-
-        if (!response.ok) {
-          const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`GroqCloud lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
-        }
-
-        const data = (await response.json()) as any;
-        return data?.choices?.[0]?.message?.content || '';
+        throw lastError || new Error('Không thể gọi Google Gemini với bất kỳ key nào.');
       } else if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
         const targetModel = activeModelId || 'agnes-1';
         const messages: any[] = [];
@@ -149,36 +134,56 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
         const data = (await response.json()) as any;
         return data?.choices?.[0]?.message?.content || '';
-      } else if (normProvider === 'puter') {
-        const targetModel = activeModelId || 'gpt-4o-mini';
+      } else if (normProvider === 'openrouter') {
+        const openrouterKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+        if (openrouterKeys.length === 0) {
+          throw new Error('Không tìm thấy API key OpenRouter hợp lệ.');
+        }
+
+        const targetModel = activeModelId || 'google/gemini-2.5-flash';
         const messages: any[] = [];
         if (systemInstruction) {
           messages.push({ role: 'system', content: systemInstruction });
         }
         messages.push({ role: 'user', content: prompt });
 
-        const response = await fetch('https://api.puter.com/puterai/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${cleanKey}`,
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages,
-            ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
-            temperature: temp,
-            ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
-          }),
-        });
+        let lastError: Error | null = null;
+        for (let keyIdx = 0; keyIdx < openrouterKeys.length; keyIdx++) {
+          const currentKey = openrouterKeys[keyIdx];
+          try {
+            const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${currentKey}`,
+                'HTTP-Referer': 'http://localhost:3000',
+                'X-Title': 'Infinite Terror',
+              },
+              body: JSON.stringify({
+                model: targetModel,
+                messages,
+                ...(isJsonMode ? { response_format: { type: 'json_object' } } : {}),
+                temperature: temp,
+                ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
+              }),
+            });
 
-        if (!response.ok) {
-          const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`Puter.js AI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+            if (!response.ok) {
+              const errData = (await response.json().catch(() => ({}))) as any;
+              throw new Error(`OpenRouter lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+            }
+
+            const data = (await response.json()) as any;
+            return data?.choices?.[0]?.message?.content || '';
+          } catch (err: any) {
+            console.error(`[callAIProvider] Lỗi OpenRouter khi sử dụng key thứ ${keyIdx + 1}/${openrouterKeys.length}:`, err?.message || err);
+            lastError = err;
+            if (keyIdx === openrouterKeys.length - 1) {
+              throw err;
+            }
+          }
         }
-
-        const data = (await response.json()) as any;
-        return data?.choices?.[0]?.message?.content || '';
+        throw lastError || new Error('Không thể gọi OpenRouter với bất kỳ key nào.');
       } else {
         throw new Error(`Provider "${normProvider}" chưa được hỗ trợ.`);
       }
