@@ -300,7 +300,11 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
 
 app.post('/api/initialize-campaign', async (req, res) => {
   try {
-    const { character, providerId, modelId, apiKey, contentMode, writingStyle, isHellMode } = req.body;
+    const { character, providerId, modelId, apiKey, contentMode, writingStyle, isHellMode, ragStrategy } = req.body;
+
+    if (character && ragStrategy && !character.ragStrategy) {
+      character.ragStrategy = ragStrategy;
+    }
 
     if (!character || !character.name || !character.occupation || !character.background) {
       return res.status(400).json({
@@ -448,7 +452,7 @@ app.post("/api/extract-entities", async (req, res) => {
       narrative,
       existingEntities || [],
       resolvedApiKey,
-      modelId || 'gemini-3.7-flash',
+      modelId || 'gemini-2.5-flash',
       currentEventSeq,
       providerId
     );

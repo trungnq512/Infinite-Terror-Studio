@@ -66,6 +66,7 @@ export class NewCampaignComponent implements OnInit {
     writingStyle: ['creative_free', Validators.required],
   });
 
+
   ngOnInit() {
     // Sync sub-controls to main background control on value changes
     this.form.valueChanges.subscribe(() => {

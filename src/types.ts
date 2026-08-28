@@ -1,4 +1,5 @@
 export type WritingStyle = 'creative_free' | 'canon_strict';
+export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
 export type ProviderId = 'google' | 'agnes-ai' | 'openrouter';
@@ -18,6 +19,7 @@ export interface CharacterSetupFormValue {
   adultConfirmed: boolean;
   writingStyle: WritingStyle;
   isHellMode?: boolean;
+  ragStrategy?: RagStrategy;
 }
 
 export interface SceneContextSnapshot {
@@ -132,6 +134,8 @@ export interface CampaignSnapshot {
   name: string;
   status: 'active' | 'paused' | 'resurrection_intermission' | 'dead' | 'won';
   isHellMode?: boolean;
+  ragStrategy?: RagStrategy;
+  ragTelemetry?: any;
   eventSeq: number;
   sidebar: SidebarSnapshot;
   narratives: NarrativeEntry[];

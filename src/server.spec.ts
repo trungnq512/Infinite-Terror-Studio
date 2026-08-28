@@ -55,7 +55,7 @@ describe('getProviderCatalogResponse', () => {
           data: [
             { id: 'google/gemini-2.5-flash:free', name: 'Google: Gemini Flash 2.5 (free)' },
             { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B Instruct (free)' },
-            { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o' }, // Should be filtered out because it is paid
+            { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o', pricing: { prompt: '0.01', completion: '0.02' } }, // Should be filtered out because it is paid
           ],
         }),
       })

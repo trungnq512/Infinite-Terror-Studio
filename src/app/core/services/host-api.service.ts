@@ -79,6 +79,7 @@ export class HostApiService {
         contentMode: form.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
         writingStyle: form.writingStyle,
         isHellMode: form.isHellMode,
+        ragStrategy: form.ragStrategy || 'hybrid',
       })
     );
     return res;
@@ -121,7 +122,7 @@ export class HostApiService {
   }> {
     let apiKey = '';
     let providerId: string | undefined;
-    let selectedModel = modelId || 'gemini-3.7-flash';
+    let selectedModel = modelId || 'gemini-2.5-flash';
 
     if (typeof apiKeyOrProfile === 'string') {
       apiKey = apiKeyOrProfile;

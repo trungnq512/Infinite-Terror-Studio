@@ -984,15 +984,16 @@ export class PlayComponent implements OnInit {
           cleanAnnouncement = msg;
         } else {
           try {
-            cleanAnnouncement = JSON.stringify(item.lordGodAnnouncement);
+            const rawJson = JSON.stringify(item.lordGodAnnouncement);
+            cleanAnnouncement = rawJson && rawJson !== 'undefined' ? rawJson : String(item.lordGodAnnouncement || '');
           } catch (e) {
-            cleanAnnouncement = String(item.lordGodAnnouncement);
+            cleanAnnouncement = String(item.lordGodAnnouncement || '');
           }
         }
-        if (cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
+        if (cleanAnnouncement && cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
           cleanAnnouncement = cleanAnnouncement.substring(10, cleanAnnouncement.length - 1).trim();
         }
-        if (!finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === cleanAnnouncement)) {
+        if (cleanAnnouncement && !finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === cleanAnnouncement)) {
           finalParsedParts.push({ type: 'lord-god-announcement', content: cleanAnnouncement });
         }
       }

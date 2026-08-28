@@ -195,7 +195,7 @@ function normalizeAgnesModels(rawModels: Array<{ id?: string; name?: string }>):
   }, []);
 }
 
-function normalizeOpenRouterModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
+function normalizeOpenRouterModels(rawModels: Array<{ id?: string; name?: string; pricing?: { prompt?: string | number; completion?: string | number } }>): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
     const normalizedId = (model.id || model.name || '').trim();
     if (!normalizedId || !isTextGenerationCandidate('openrouter', normalizedId)) {
@@ -204,6 +204,17 @@ function normalizeOpenRouterModels(rawModels: Array<{ id?: string; name?: string
 
     const lower = normalizedId.toLowerCase();
     if (lower.includes('embedding') || lower.includes('moderation') || lower.includes('whisper') || lower.includes('image-to-') || lower.includes('stable-diffusion') || lower.includes('midjourney') || lower.includes('flux')) {
+      return descriptors;
+    }
+
+    // Filter paid models when free tier is expected (or model ID contains :free)
+    if (model.pricing) {
+      const promptPrice = Number(model.pricing.prompt ?? 0);
+      const completionPrice = Number(model.pricing.completion ?? 0);
+      if (promptPrice > 0 || completionPrice > 0) {
+        return descriptors;
+      }
+    } else if (!lower.endsWith(':free') && !lower.includes(':free')) {
       return descriptors;
     }
 
@@ -402,8 +413,8 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
   const providers = await Promise.all([
     getProviderCatalogEntry('google'),
-    getProviderCatalogEntry('agnes-ai'),
     getProviderCatalogEntry('openrouter'),
+    getProviderCatalogEntry('agnes-ai'),
   ]);
 
   return {
@@ -421,7 +432,7 @@ export async function getProviderModelsResponse(
     return {
       statusCode: 400,
       body: {
-        error: `Provider \"${providerRouteId || 'unknown'}\" chưa được hỗ trợ.`,
+        error: `Provider "${providerRouteId || 'unknown'}" chưa được hỗ trợ.`,
       },
     };
   }
@@ -429,12 +440,12 @@ export async function getProviderModelsResponse(
   const apiKey = userApiKey?.trim() || getProviderApiKey(providerId);
   if (!apiKey) {
     return {
-      statusCode: 200,
+      statusCode: 503,
       body: buildProviderCatalogEntry(
         providerId,
         [],
         `Chưa cấu hình API key cho ${getProviderDisplayName(providerId)}. Vui lòng điền và lưu để hiển thị danh sách Model ID.`,
-        'Missing API key.'
+        'Missing server environment variable.'
       ),
     };
   }

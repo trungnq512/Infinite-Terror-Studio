@@ -83,7 +83,7 @@ export class RagRetrievalService {
       }
     }
 
-    // Build map of chunk ID -> sibling chunk IDs sharing any entities (1 hop)
+    // Build map of chunk ID -> sibling chunk IDs sharing any entities or explicit graph edges (1 hop)
     for (const chunk of allChunks) {
       const entities = chunk.entities || [];
       const connected = new Set<string>();
@@ -93,6 +93,13 @@ export class RagRetrievalService {
         for (const sibId of siblings) {
           if (sibId !== chunk.id) {
             connected.add(sibId);
+          }
+        }
+      }
+      if (chunk.graphEdges && Array.isArray(chunk.graphEdges)) {
+        for (const edge of chunk.graphEdges) {
+          if (edge.targetId && edge.targetId !== chunk.id) {
+            connected.add(edge.targetId);
           }
         }
       }

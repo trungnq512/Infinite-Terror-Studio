@@ -7,6 +7,7 @@ import { AIJsonParser } from '../utils/ai-json-parser.util.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { parseMissionFromAnnouncement } from '../../app/core/utils/mission-parser.util.js';
+import { GenesisRagService } from '../services/genesis-rag.service.js';
 
 export class GenesisController {
   public static async initializeCampaign(
@@ -17,8 +18,28 @@ export class GenesisController {
     writingStyle: string = 'creative_free',
     providerId: string = 'google'
   ): Promise<any> {
-    // Step 1: Run Simulation Prompt (Pass 1)
-    const simPrompt = PromptBuilderService.buildGenesisSimulationPrompt(character, isHellMode, writingStyle);
+    // Step 0: RAG Context Retrieval using Agentic GraphRAG (hybrid)
+    const ragStrategy = 'hybrid';
+    const ragResult = await GenesisRagService.retrieveGenesisContext(
+      character,
+      apiKey,
+      ragStrategy,
+      isHellMode,
+      writingStyle
+    );
+
+    console.log(
+      `[GenesisController] RAG Retrieval complete. Strategy: ${ragStrategy}, Selected chunks: ${ragResult.selectedChunks.length}, Tokens: ${ragResult.telemetry.tokenEstimate}, Graph hops: ${ragResult.telemetry.graphHops}`
+    );
+
+    // Step 1: Run Simulation Prompt (Pass 1) with RAG Knowledge
+    const simPrompt = PromptBuilderService.buildGenesisSimulationPrompt(
+      character,
+      isHellMode,
+      writingStyle,
+      undefined,
+      ragResult.simulationPromptBlock
+    );
     const simText = await callAIProvider({
       providerId,
       modelId,
@@ -86,7 +107,10 @@ export class GenesisController {
       genesisData.mission,
       initialTimeLabel,
       genesisData,
-      writingStyle
+      writingStyle,
+      'non_18_plus',
+      PromptBuilderService.EMPTY_APPROVED_STATE_PATCH,
+      ragResult.openingWriterFacts
     );
 
     const writerText = await callAIProvider({
@@ -178,6 +202,8 @@ export class GenesisController {
       name: worldDisplayTitle,
       status: 'active',
       isHellMode: !!isHellMode,
+      ragStrategy,
+      ragTelemetry: ragResult.telemetry,
       eventSeq: 1,
       sidebar: {
         eventSeq: 1,

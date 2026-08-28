@@ -10,23 +10,23 @@ describe('GeneralInfoComponent', () => {
     }).compileComponents();
   });
 
-  it('Renders the h1 heading "Thông tin chung & Luật vận hành"', () => {
+  it('Renders the h1 heading "Cẩm Nang Chủ Thần & Quy Luật Vận Hành"', () => {
     const fixture = TestBed.createComponent(GeneralInfoComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Thông tin chung & Luật vận hành');
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Quy Luật Vận Hành');
   });
 
   it('Displays the 6 attribute cards (Trí lực, Tinh thần lực, etc.)', () => {
     const fixture = TestBed.createComponent(GeneralInfoComponent);
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Trí lực');
-    expect(text).toContain('Tinh thần lực');
-    expect(text).toContain('Phản xạ thần kinh');
-    expect(text).toContain('Sức mạnh cơ bắp');
-    expect(text).toContain('Tế bào hoạt lực');
-    expect(text).toContain('Miễn dịch lực');
+    const text = fixture.nativeElement.textContent.toLowerCase();
+    expect(text).toContain('trí lực');
+    expect(text).toContain('tinh thần lực');
+    expect(text).toContain('phản xạ thần kinh');
+    expect(text).toContain('sức mạnh cơ bắp');
+    expect(text).toContain('tế bào hoạt lực');
+    expect(text).toContain('miễn dịch lực');
   });
 });

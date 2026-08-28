@@ -27,7 +27,7 @@ export class CodexController {
     narrative: string,
     existingEntities: Array<{ name: string; aliases?: string[]; kind?: string; description?: string; id?: string }>,
     apiKey: string,
-    modelId: string = 'gemini-3.7-flash',
+    modelId: string = 'gemini-2.5-flash',
     currentEventSeq?: number,
     providerId: string = 'google'
   ): Promise<ExtractionResult> {
@@ -345,7 +345,7 @@ ${existingSummary}`;
     narrative: string,
     existingNames: string[],
     apiKey: string,
-    modelId: string = 'gemini-3.7-flash',
+    modelId: string = 'gemini-2.5-flash',
     currentEventSeq?: number,
     providerId: string = 'google'
   ): Promise<any[]> {

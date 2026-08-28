@@ -45,7 +45,7 @@ export class PromptBuilderService {
    * initial body/mental state must be committed from the parsed genesis result,
    * not invented again by the narrative model.
    */
-  private static readonly EMPTY_APPROVED_STATE_PATCH: JsonRecord = {
+  public static readonly EMPTY_APPROVED_STATE_PATCH: JsonRecord = {
     fatigueChange: 0,
     rewardPointsChange: 0,
     sidePlotChange: {},
@@ -64,6 +64,7 @@ export class PromptBuilderService {
     isHellMode: boolean,
     writingStyle: string,
     sessionSeed?: number,
+    ragSimulationPromptBlock?: string,
   ): string {
     // The caller must persist the returned sessionSeed in Saved JSON.
     const seed = sessionSeed ?? Math.floor(Math.random() * 1_000_000) + 1;
@@ -77,7 +78,7 @@ Nhiệm vụ của bạn chỉ là tạo state khởi đầu có cấu trúc. Kh
 SESSION SEED: ${seed}
 HELL MODE: ${isHellMode ? 'Bật. Chỉ tăng độ khắc nghiệt hợp lý của thế giới, không cho phép nhân vật hoặc tân binh phá giới hạn con người/canon.' : 'Tắt.'}
 
-QUY TẮC KHỞI TẠO
+${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KHỞI TẠO
 
 1. Tân binh và người dẫn nhập
 - Tạo số tân binh phù hợp với trạng thái đội mới. Phần lớn là người bình thường; tài năng đời thường, nếu có, phải hợp lý và không phải siêu năng lực.
@@ -191,6 +192,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     writingStyle: string,
     contentMode = 'non_18_plus',
     approvedStatePatch: JsonRecord = PromptBuilderService.EMPTY_APPROVED_STATE_PATCH,
+    ragOpeningFacts?: string[],
   ): string {
     const scenario = this.asRecord(scenarioInput);
     const genesisData = this.asRecord(genesisDataInput);
@@ -208,6 +210,11 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     const worldName = this.asText(scenario.worldName, 'Chưa xác định');
     const releaseYear = scenario.releaseYear ? String(scenario.releaseYear) : null;
     const worldDisplayTitle = releaseYear ? `${worldName} (${releaseYear})` : worldName;
+
+    const combinedApprovedFacts = [
+      ...this.asArray(genesisData.openingFacts),
+      ...(ragOpeningFacts || []),
+    ];
 
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
@@ -233,7 +240,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
           'Canon phim, bí mật kịch bản và knowledge nội bộ của NPC.',
         ],
       },
-      approvedFacts: this.asArray(genesisData.openingFacts),
+      approvedFacts: combinedApprovedFacts,
       visibleEntities: [
         {
           entityId: 'guide',
@@ -270,6 +277,9 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     initialTimeLabel: string,
     genesisData: unknown,
     writingStyle: string,
+    contentMode = 'non_18_plus',
+    approvedStatePatch: JsonRecord = PromptBuilderService.EMPTY_APPROVED_STATE_PATCH,
+    ragOpeningFacts?: string[],
   ): string {
     return this.buildOpeningWriterPrompt(
       character,
@@ -278,6 +288,9 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       initialTimeLabel,
       genesisData,
       writingStyle,
+      contentMode,
+      approvedStatePatch,
+      ragOpeningFacts,
     );
   }
 

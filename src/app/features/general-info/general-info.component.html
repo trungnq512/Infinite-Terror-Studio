@@ -1,184 +1,769 @@
-<div class="max-w-4xl mx-auto p-4 sm:p-6 animate-fade-in">
-  <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
-    <app-back-button to="/" label="Về trang chủ"></app-back-button>
-    <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
-      Thông tin chung &amp; Luật vận hành
-    </h1>
+<div class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 animate-fade-in space-y-6">
+  <!-- Top Navigation Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+    <div class="flex items-center gap-3">
+      <app-back-button to="/" label="Về trang chủ"></app-back-button>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)] tracking-tight">
+          Cẩm Nang Chủ Thần &amp; Quy Luật Vận Hành
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--muted)]">
+          Định chế chính thức của Thế giới Vô Hạn Khủng Bố · Bản quy chuẩn Canon &amp; Cơ chế Hệ thống
+        </p>
+      </div>
+    </div>
+
+    <!-- Quick Search Input -->
+    <div class="relative w-full sm:w-72">
+      <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--muted)]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+      </div>
+      <input
+        id="general-info-search-input"
+        type="text"
+        [value]="searchQuery()"
+        (input)="onSearch($event)"
+        placeholder="Tìm kiếm điều luật, từ khóa..."
+        class="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+      />
+      @if (searchQuery()) {
+        <button
+          id="general-info-clear-search-btn"
+          (click)="clearSearch()"
+          class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer"
+          title="Xóa tìm kiếm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      }
+    </div>
   </div>
 
-  <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 space-y-8 text-sm sm:text-base leading-relaxed text-[var(--foreground)] shadow-sm">
-    
-    <!-- Section 1: Bản Sắc Thế Giới & Nguyên Tắc Hệ Thống -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">01</span>
-        Bản Sắc Thế Giới &amp; Nguyên Tắc Hệ Thống
-      </h2>
-      <p class="text-[var(--muted)]">
-        <strong>Vô Hạn Khủng Bố (Infinite Terror)</strong> là một mô phỏng sinh tồn khắc nghiệt dựa trên các vũ trụ phim ảnh (Movie World). Đây không phải là một câu chuyện có nhân vật chính bất tử; đây là hiện thực hiện tại của bạn.
-      </p>
-      <ul class="list-disc pl-5 space-y-2 text-[var(--muted)]">
-        <li><strong>Chủ Thần (The God System):</strong> Là một hệ thống duy nhất, lạnh lùng và trung lập. Nó không phải thần thánh, không mặc cả, không an ủi và không sửa sai. Nó chỉ vận hành theo các luật định đã xác lập.</li>
-        <li><strong>Hell Difficulty:</strong> Thế giới tồn tại khách quan và tàn khốc. Kẻ địch, môi trường, thời gian và vết thương đều có thể giết người. Không có "hào quang nhân vật chính" để cứu bạn khỏi những sai lầm chết người.</li>
-        <li><strong>Nhân quả tuyệt đối:</strong> Mọi diễn biến tuân theo logic nhân quả. Một khi cảnh đã bắt đầu, kết quả phụ thuộc vào năng lực, dữ kiện và sự lựa chọn của bạn, không phụ thuộc vào ý muốn của người kể chuyện.</li>
-      </ul>
-    </section>
+  <!-- Category Filter Pills / Navigation Bar -->
+  <div class="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-[var(--border)]">
+    @for (tab of tabs; track tab.id) {
+      <button
+        [id]="'tab-btn-' + tab.id"
+        (click)="setTab(tab.id)"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer border"
+        [class.bg-[var(--accent)]]="activeTab() === tab.id"
+        [class.text-white]="activeTab() === tab.id"
+        [class.border-[var(--accent)]]="activeTab() === tab.id"
+        [class.shadow-sm]="activeTab() === tab.id"
+        [class.bg-[var(--surface)]]="activeTab() !== tab.id"
+        [class.text-[var(--muted)]]="activeTab() !== tab.id"
+        [class.border-[var(--border)]]="activeTab() !== tab.id"
+        [class.hover:text-[var(--foreground)]]="activeTab() !== tab.id"
+        [class.hover:bg-[var(--surface-hover)]]="activeTab() !== tab.id"
+      >
+        <span class="font-mono opacity-80">{{ tab.number }}</span>
+        <span>{{ tab.shortLabel }}</span>
+      </button>
+    }
+  </div>
 
-    <!-- Section 2: Quyền Hạn Trong Lượt Chơi -->
-    <section class="space-y-4">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">02</span>
-        Quyền Hạn Trong Lượt Chơi
-      </h2>
-      <p class="text-[var(--muted)]">
-        Người chơi điều khiển suy nghĩ, lời nói và hành động của <strong>nhân vật mình</strong>. Hệ thống điều khiển toàn bộ phần còn lại của vũ trụ.
-      </p>
-      
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Được làm -->
-        <div class="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-2">
-          <strong class="text-emerald-500 font-serif block text-base">✓ Bạn có quyền:</strong>
-          <ul class="list-disc pl-5 text-xs sm:text-sm text-[var(--muted)] space-y-1">
-            <li>Tuyên bố nỗ lực và ý định (Ví dụ: "Tôi cố gắng chạy thật nhanh qua hành lang").</li>
-            <li>Sử dụng tri thức nhân vật đã học được trong campaign hoặc background hợp lý.</li>
-            <li>Quan sát dữ kiện môi trường để đưa ra phán đoán.</li>
-            <li>Sử dụng trang bị đã có sẵn trong hồ sơ hoặc túi đồ.</li>
+  <!-- Main Content Container -->
+  <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 space-y-12 text-sm sm:text-base leading-relaxed text-[var(--foreground)] shadow-sm">
+
+    <!-- ==========================================
+         SECTION 01: BẢN SẮC THẾ GIỚI & CANON
+         ========================================== -->
+    @if (isSectionVisible('canon', 'bản sắc thế giới phim canon divergence rẽ nhánh cánh bướm butterfly foreign entity purge bí mật thực thể ngoại lai')) {
+      <section id="section-canon" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">01</span>
+            Bản Sắc Thế Giới Phim &amp; Nguyên Tắc Canon
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Canon &amp; World Principles</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          <strong>Vô Hạn Khủng Bố (Infinite Terror)</strong> đưa người luân hồi bước vào các thế giới phim ảnh (Movie World). Đây không phải là trò chơi mô phỏng hay thước phim phát lại, mà là các <strong>thực tại vật lý sống động</strong> với quy luật tự nhiên, xã hội và nhân quả độc lập.
+        </p>
+
+        <!-- 3 Core Tenets Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <div class="flex items-center gap-2 text-emerald-500 font-serif font-bold text-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <span>Thực Tại Vật Lý Cụ Thể</span>
+            </div>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Mọi không gian, đồ vật, áp suất, nhiệt độ, giải phẫu cơ thể và độc tố đều tuân theo logic vật lý học. Một phát đạn xuyên ngực gây tử vong tức thì, không có thanh máu ảo hay cơ chế miễn dịch nhân đạo.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <div class="flex items-center gap-2 text-amber-500 font-serif font-bold text-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+              </svg>
+              <span>Canon Phân Nhánh (Divergence)</span>
+            </div>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Kịch bản phim gốc chỉ là trạng thái ban đầu. Ngay khi tiểu đội giáng lâm và hành động, hiệu ứng cánh bướm (Butterfly Effect) lập tức làm thế giới rẽ nhánh. Không được dựa vào kịch bản phim để tiên tri tương lai.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <div class="flex items-center gap-2 text-red-400 font-serif font-bold text-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+              </svg>
+              <span>Không Plot Armor</span>
+            </div>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Cả nhân vật người chơi lẫn các nhân vật chính trong nguyên tác phim đều không sở hữu hào quang bất tử. Nếu Alice, Ripley hay Sarah Connor trúng đòn chí mạng, họ sẽ chết thật sự và vĩnh viễn.
+            </p>
+          </div>
+        </div>
+
+        <!-- Callout Box: Luật Che Giấu & Foreign Entity Purge -->
+        <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5 space-y-2.5 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 text-red-400 font-serif font-bold">
+            <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-300">ĐIỀU LỆ TỐI KỴ</span>
+            <span>Luật Che Giấu &amp; Tiêu Diệt Thực Thể Ngoại Lai (Foreign Entity Purge)</span>
+          </div>
+          <ul class="list-disc pl-5 space-y-1.5 text-[var(--muted)]">
+            <li><strong>Bảo mật tuyệt đối:</strong> Người bản địa không được phép biết về sự tồn tại của Chủ Thần, Không Gian Luân Hồi hay Điểm Thưởng. Bất kỳ hành vi nào cố tình hay vô ý tiết lộ bí mật này cho NPC bản địa sẽ bị <strong>Chủ Thần Xóa Sổ (Erasure) ngay lập tức</strong>, không có ngoại lệ.</li>
+            <li><strong>Cấm mang NPC bản địa:</strong> Khi nhiệm vụ hoàn thành và vòng truyền tống kích hoạt, Chủ Thần sẽ quét và tiêu diệt mọi sinh vật sống, NPC phim hoặc thực thể ngoại lai cố tình mang theo về Không Gian Chủ Thần. Linh hồn đối tượng bị tiêu hủy lập tức.</li>
+            <li><strong>Vật phẩm bản địa (Movie-World Items):</strong> Vũ khí, đạn dược hoặc vật phẩm nhặt được trong thế giới phim là tài nguyên bản địa. Chúng không tự động đổi thành điểm thưởng trừ khi được dùng làm chất xúc tác (Catalyst) tại Cửa Hàng Chủ Thần.</li>
           </ul>
         </div>
+      </section>
+    }
 
-        <!-- Không được làm -->
-        <div class="p-4 rounded-xl border border-red-500/20 bg-red-500/5 space-y-2">
-          <strong class="text-red-400 font-serif block text-base">✗ Bạn không được quyền:</strong>
-          <ul class="list-disc pl-5 text-xs sm:text-sm text-[var(--muted)] space-y-1">
-            <li>Tuyên bố kết quả đòn đánh, vật phẩm xuất hiện hay NPC đồng ý.</li>
-            <li>Hồi tố lợi thế: "Thật ra tôi có mang...", "tôi đã học từ trước...".</li>
-            <li>Sử dụng kiến thức meta (ngoài đời) mà nhân vật không thể biết.</li>
-            <li>Tiết lộ bí mật Chủ Thần cho NPC bản địa (vi phạm sẽ bị xóa sổ).</li>
+    <!-- ==========================================
+         SECTION 02: 8 TỐI CAO NGUYÊN TẮC CỦA THẾ GIỚI
+         ========================================== -->
+    @if (isSectionVisible('principles', 'nguyên tắc tối cao dungeon master dm plot armor sinh tồn nhân quả thất bại cái chết vĩnh viễn công bằng tàn nhẫn')) {
+      <section id="section-principles" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">02</span>
+            8 Nguyên Tắc Tối Cao &amp; Bản Chất Dungeon Master
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Supreme Principles</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          Dungeon Master (DM) là thực thể mô phỏng thế giới trung lập, lạnh lùng, tuyệt đối công bằng và không nhân từ. DM không phải là trợ lý AI, không phải người kể chuyện vuốt ve cảm xúc, và không phải đồng tác giả hạ thấp độ khó để cứu vớt người chơi.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+          <!-- Principle 1 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">01</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Sinh Tồn Là Trên Hết (Survival First)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Thế giới không sinh ra để giúp người chơi chiến thắng, cũng không cố tình gài bẫy để sát hại. Mọi quyết định liều lĩnh, phi logic đều phải trả giá bằng chấn thương vĩnh viễn hoặc cái chết ngay lập tức.
+            </p>
+          </div>
+
+          <!-- Principle 2 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">02</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Thế Giới Trước Người Chơi (World Before Player)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Logic của thế giới luôn được ưu tiên hơn mong muốn của người chơi. Không thay đổi quy luật, không biến đổi tính cách NPC, không bẻ cong sự kiện chỉ để phù hợp với nhân vật chính.
+            </p>
+          </div>
+
+          <!-- Principle 3 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">03</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tuyệt Đối Không Plot Armor (No Plot Armor)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Không tồn tại hào quang nhân vật chính, may mắn miễn phí, viện trợ vô cớ hay cơ hội thứ hai. Nếu một người bình thường sẽ chết trong tình huống đó, nhân vật chính cũng phải chết.
+            </p>
+          </div>
+
+          <!-- Principle 4 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">04</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Nhân Quả Là Tuyệt Đối (Consequence is Absolute)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Mọi hành động đều để lại hậu quả: tức thời, chậm trễ, tâm lý, sinh lý, chiến thuật hoặc dây chuyền. Tiếng súng, vết máu hay sự thương xót ngây thơ đều được thế giới tiếp nhận và phản ứng.
+            </p>
+          </div>
+
+          <!-- Principle 5 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">05</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Thất Bại Là Một Phần Cốt Truyện (Failure is Natural)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Thất bại, mất đồng đội, mất trang bị, tàn tật hay hy sinh là diễn biến tự nhiên của chiến dịch sinh tồn. Không sửa chữa kết quả để tạo ra một chiến thắng gượng gạo thiếu thuyết phục.
+            </p>
+          </div>
+
+          <!-- Principle 6 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">06</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Công Bằng Nhưng Không Nhân Từ (Fair but Merciless)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Tuyệt đối trung lập. Không thương hại, không mềm lòng, không cố tình cứu người chơi, cũng không cố tình hạ độc thủ. Kết quả chỉ do logic, hoàn cảnh, xác suất và sự lựa chọn định đoạt.
+            </p>
+          </div>
+
+          <!-- Principle 7 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">07</span>
+              <strong class="text-[var(--foreground)] text-sm font-serif">Thế Giới Không Nợ Bạn Bất Cứ Điều Gì</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Không nợ chiến thắng, lời giải đố, thông tin cứu mạng hay tài nguyên miễn phí. Mọi quyền lực, tri thức hay sự sống sót đều phải đánh đổi bằng hành động hợp lý, năng lực và máu.
+            </p>
+          </div>
+
+          <!-- Principle 8 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded">08</span>
+              <strong class="text-red-400 text-sm font-serif">Cái Chết Là Vĩnh Viễn (Death is Final)</strong>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Một khi tình thế dẫn tới tử vong theo logic thực tại, nhân vật chết ngay. Không có nút đảo ngược thời gian, không có đàm phán lại hiện thực và không có cơ hội làm lại miễn phí.
+            </p>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 03: QUYỀN HẠN & CHU KỲ HÀNH ĐỘNG
+         ========================================== -->
+    @if (isSectionVisible('agency', 'quyền hạn người chơi agency tuyên bố kết quả outcome world building npc control meta sai phạm chu kỳ phản hồi')) {
+      <section id="section-agency" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">03</span>
+            Quyền Hạn Người Chơi &amp; Chu Kỳ Phản Hồi Thế Giới
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Player Agency &amp; Response Loop</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          Trong mỗi lượt chơi, người chơi chỉ nắm quyền kiểm soát <strong>nhân vật chính của mình</strong>. Toàn bộ phần còn lại của vũ trụ do Dungeon Master mô phỏng theo vòng lặp nhân quả.
+        </p>
+
+        <!-- Do vs Don't Comparison Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Authority -->
+          <div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-2">
+            <div class="flex items-center gap-2 text-emerald-500 font-serif font-bold text-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+              </svg>
+              <span>Quyền Hạn Hợp Lệ Của Người Chơi (Agency)</span>
+            </div>
+            <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1.5">
+              <li><strong>Tuyên bố ý định và nỗ lực:</strong> Bạn mô tả hành động nhân vật cố gắng thực hiện (chạy, ngắm bắn, né, đàm phán).</li>
+              <li><strong>Suy nghĩ, cảm xúc &amp; lời nói:</strong> Hoàn toàn tự do thể hiện nội tâm, phản ứng tâm lý và lời thoại của bản thân.</li>
+              <li><strong>Sử dụng tài nguyên đã xác lập:</strong> Khai thác trang bị, vũ khí, kỹ năng đã có trong hồ sơ hoặc nhặt được trước đó.</li>
+              <li><strong>Phán đoán dựa trên quan sát:</strong> Đưa ra kế hoạch chiến thuật dựa trên những dữ kiện nhân vật tận mắt thấy hoặc nghe.</li>
+            </ul>
+          </div>
+
+          <!-- Violations -->
+          <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5 space-y-2">
+            <div class="flex items-center gap-2 text-red-400 font-serif font-bold text-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+              <span>Những Hành Vi Bị Bác Bỏ (Violations)</span>
+            </div>
+            <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1.5">
+              <li><strong>Tuyên bố kết quả (Outcome Claim):</strong> Khẳng định đòn đánh trúng đích, quái vật chết, hay ổ khóa mở thành công.</li>
+              <li><strong>Tự tạo thế giới (World Building):</strong> Tự ý thêm thắt địa điểm an toàn, hòm vũ khí, hay xe cộ chưa được xác lập.</li>
+              <li><strong>Điều khiển NPC (NPC Control):</strong> Tự quyết định NPC tin tưởng, sợ hãi, tuân lệnh, hay bị trượt chân ngã.</li>
+              <li><strong>Hồi tố tài sản &amp; bối cảnh:</strong> Tự nhận có mang theo đồ quý trong túi hay có võ công gia truyền chưa đăng ký.</li>
+              <li><strong>Lạm dụng Meta-Knowledge:</strong> Dùng tri thức từ phim ngoài đời mà nhân vật chưa trải nghiệm thực tế.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 5 Practical Examples of Rejected Actions -->
+        <div class="space-y-2.5 pt-2">
+          <h3 class="text-xs font-mono uppercase tracking-wider text-[var(--muted)] font-bold">5 Sai Phạm Thường Gặp &amp; Cách Sửa Chuẩn Mực:</h3>
+          
+          <div class="p-3 bg-[var(--surface-hover)] border-l-4 border-l-red-500 border border-[var(--border)] rounded-r-xl text-xs space-y-1">
+            <strong class="text-[var(--foreground)] block">1. Khẳng định kết quả (Outcome Claim)</strong>
+            <span class="text-red-400 block">❌ Sai: "Tôi vung gậy đập nát đầu con thây ma, nó ngã xuống chết ngay tức khắc."</span>
+            <span class="text-emerald-500 block">✔️ Đúng: "Tôi siết chặt cây gậy sắt, nhắm thẳng vào đầu con thây ma và vung một cú toàn lực."</span>
+          </div>
+
+          <div class="p-3 bg-[var(--surface-hover)] border-l-4 border-l-red-500 border border-[var(--border)] rounded-r-xl text-xs space-y-1">
+            <strong class="text-[var(--foreground)] block">2. Tự ý kiến tạo thế giới (World Building)</strong>
+            <span class="text-red-400 block">❌ Sai: "Tôi chạy vào con ngõ cụt và thấy một chiếc môtô phân khối lớn còn cắm sẵn chìa khóa."</span>
+            <span class="text-emerald-500 block">✔️ Đúng: "Tôi liều mình lao vào con ngõ cụt, đảo mắt tìm kiếm bất kỳ phương tiện hoặc lối thoát nào."</span>
+          </div>
+
+          <div class="p-3 bg-[var(--surface-hover)] border-l-4 border-l-red-500 border border-[var(--border)] rounded-r-xl text-xs space-y-1">
+            <strong class="text-[var(--foreground)] block">3. Điều khiển ý chí NPC (NPC Control)</strong>
+            <span class="text-red-400 block">❌ Sai: "Tôi giải thích chân tướng, khiến người lính lập tức tin tưởng và trao khẩu súng trường cho tôi."</span>
+            <span class="text-emerald-500 block">✔️ Đúng: "Tôi giơ hai tay tỏ ý thiện chí, nói nhanh với người lính về hiểm họa và khẩn khoản xin hỗ trợ hỏa lực."</span>
+          </div>
+
+          <div class="p-3 bg-[var(--surface-hover)] border-l-4 border-l-red-500 border border-[var(--border)] rounded-r-xl text-xs space-y-1">
+            <strong class="text-[var(--foreground)] block">4. Hồi tố kỹ năng &amp; tài sản (Unrecorded Asset/Background)</strong>
+            <span class="text-red-400 block">❌ Sai: "Vì tôi từng theo học mật tông Tây Tạng từ nhỏ nên tôi dễ dàng định thần đẩy lùi ảo giác này."</span>
+            <span class="text-emerald-500 block">✔️ Đúng: "Tôi cắn chặt môi đến ứa máu, dùng cơn đau thể xác để cố gắng bám víu lấy chút lý trí cuối cùng."</span>
+          </div>
+
+          <div class="p-3 bg-[var(--surface-hover)] border-l-4 border-l-red-500 border border-[var(--border)] rounded-r-xl text-xs space-y-1">
+            <strong class="text-[var(--foreground)] block">5. Lạm dụng tri thức ngoài đời (Meta-Knowledge / Spoilers)</strong>
+            <span class="text-red-400 block">❌ Sai: "Tôi biết đây là quái vật trong phim Alien, máu của nó là acid nên tôi hét lên bảo cả đội lùi lại."</span>
+            <span class="text-emerald-500 block">✔️ Đúng: "Thấy dịch nhờn chảy từ móng vuốt quái vật bốc khói làm xèo xèo sàn kim loại, tôi kinh hãi hét lên cảnh báo mọi người."</span>
+          </div>
+        </div>
+
+        <!-- World Response Loop -->
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2 text-xs sm:text-sm">
+          <strong class="text-[var(--accent)] font-serif block text-sm">Vòng Phản Hồi Của Thế Giới (World Response Loop):</strong>
+          <p class="text-[var(--muted)]">
+            Sau mỗi hành động của bạn, thế giới sẽ phản ứng tuần tự: <strong>Tiếp nối trạng thái trước</strong> ➔ <strong>Tính toán hệ quả vật lý trực tiếp</strong> ➔ <strong>Cập nhật phản ứng môi trường &amp; NPC</strong> ➔ <strong>Mô tả giới hạn giác quan nhân vật nhận thức được</strong> ➔ <strong>Dừng lại ở thời khắc nguy hiểm đòi hỏi quyết định tiếp theo</strong>. Tuyệt đối không nhảy cảnh hay tua thời gian để né tránh hệ quả.
+          </p>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 04: HỆ THỐNG 7 CHỈ SỐ SINH TỒN
+         ========================================== -->
+    @if (isSectionVisible('attributes', 'thể lực fatigue trí lực tinh thần lực phản xạ cơ bắp tế bào miễn dịch thuộc tính 7 chỉ số sinh mệnh')) {
+      <section id="section-attributes" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">04</span>
+            Hệ Thống 7 Chỉ Số Tố Chất &amp; Sinh Tồn
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Attributes &amp; Metrics</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          Năng lực sinh học và giới hạn chịu đựng của nhân vật được đo lường chính xác qua 7 thông số cốt lõi. Mức cơ bản của người bình thường là 100 điểm, biến thiên theo bối cảnh nghề nghiệp ban đầu và sự tôi luyện sinh tử.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <!-- Fatigue / Thể lực -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-emerald-500 border border-[var(--border)] rounded-r-xl col-span-1 sm:col-span-2 lg:col-span-4 space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif flex items-center gap-2">
+                <span class="text-emerald-500">⚡</span>
+                Thể Lực &amp; Sức Bền (Fatigue / Stamina)
+              </strong>
+              <span class="text-xs font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded font-bold">SINH MỆNH TỐI THƯỢNG</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Thước đo sống còn trực tiếp nhất. Giảm mạnh khi vận động quá sức, chiến đấu giằng co, mất máu, kiệt sức hoặc sốc phản vệ. <strong>Nếu chỉ số này cạn kiệt về 0, nhân vật sẽ rơi vào trạng thái suy kiệt đa tạng và tử vong ngay lập tức (Game Over).</strong>
+            </p>
+          </div>
+
+          <!-- Trí lực -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">🧠 Trí Lực</strong>
+            <p class="text-xs text-[var(--muted)]">Tốc độ xử lý dữ liệu, ghi nhớ thông tin, tư duy logic, giải mã mật ngữ và quan sát chiến thuật.</p>
+          </div>
+
+          <!-- Tinh thần lực -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">🔮 Tinh Thần Lực</strong>
+            <p class="text-xs text-[var(--muted)]">Ý chí sắt đá, khả năng kháng ảo giác, áp lực tâm linh, nỗi sợ và năng lượng duy trì thuật thức.</p>
+          </div>
+
+          <!-- Phản xạ thần kinh -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">⚡ Phản Xạ Thần Kinh</strong>
+            <p class="text-xs text-[var(--muted)]">Tốc độ dẫn truyền thần kinh, khả năng né tránh đòn đánh bất ngờ và phản ứng cơ động.</p>
+          </div>
+
+          <!-- Sức mạnh cơ bắp -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">💪 Sức Mạnh Cơ Bắp</strong>
+            <p class="text-xs text-[var(--muted)]">Lực phát động cơ học, sức chịu tải trọng, độ nén đòn đánh và uy lực áp chế cận chiến.</p>
+          </div>
+
+          <!-- Tế bào hoạt lực -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">🩸 Tế Bào Hoạt Lực</strong>
+            <p class="text-xs text-[var(--muted)]">Tốc độ tái tạo mô mềm, phục hồi vết thương tự nhiên, độ dẻo dai của gân cốt và thể lực nền.</p>
+          </div>
+
+          <!-- Miễn dịch lực -->
+          <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-1">
+            <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">🛡️ Miễn Dịch Lực</strong>
+            <p class="text-xs text-[var(--muted)]">Kháng độc tố sinh học, chống chịu virus biến dị (T-virus, G-virus...), ký sinh trùng và bức xạ.</p>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 05: CHỦ THẦN, KHÔNG GIAN & CHỮA TRỊ
+         ========================================== -->
+    @if (isSectionVisible('god-system', 'chủ thần god system không gian luân hồi quảng trường phòng riêng chữa trị healing thương tật bất can thiệp')) {
+      <section id="section-god-system" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">05</span>
+            Bản Chất Chủ Thần, Không Gian Luân Hồi &amp; Quy Tắc Chữa Trị
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">The God System &amp; God Space</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          <strong>Chủ Thần (The God System)</strong> là một thực thể máy móc, vô cảm, tối cao và tuyệt đối trung lập. Nó vận hành thế giới theo trật tự cứng nhắc, không bao giờ thương lượng, không giảm giá vì tình cảm, và không bao giờ cho nợ điểm thưởng.
+        </p>
+
+        <!-- God Space & Personal Room -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <div class="flex items-center gap-2 text-[var(--foreground)] font-serif font-bold text-sm">
+              <span class="text-amber-500">⚪</span>
+              <span>Quảng Trường Không Gian Chủ Thần</span>
+            </div>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Một quảng trường rộng lớn vô tận với nền đá đen phản chiếu. Ở trung tâm là một Quả Cầu Ánh Sáng khổng lồ rực rỡ tượng trưng cho Chủ Thần. Luân hồi giả chạm tay hoặc dùng ý niệm để tra cứu bảng cường hóa, giao dịch điểm thưởng và theo dõi danh sách phim tiếp theo.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <div class="flex items-center gap-2 text-[var(--foreground)] font-serif font-bold text-sm">
+              <span class="text-indigo-400">🚪</span>
+              <span>Phòng Riêng (Personal Room)</span>
+            </div>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Mỗi thành viên sở hữu một cánh cửa riêng. Bên trong là một thế giới độc lập được kiến tạo hoàn toàn bằng ý niệm của chủ nhân (từ biệt thự cổ điển, bờ biển nhiệt đới đến phòng luyện tập trọng lực). Đây là khu vực an toàn tuyệt đối, bất khả xâm phạm nếu chưa được sự đồng ý.
+            </p>
+          </div>
+        </div>
+
+        <!-- Healing Rules & Fatal Warning -->
+        <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5 space-y-2.5 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 text-red-400 font-serif font-bold">
+            <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-300">CẢNH BÁO TỬ HUYỆT</span>
+            <span>Quy Tắc Chữa Trị &amp; Giới Hạn Không Gian (Healing Protocol)</span>
+          </div>
+          <ul class="list-disc pl-5 space-y-1.5 text-[var(--muted)]">
+            <li><strong>Chỉ chữa trị tại Không Gian Chủ Thần:</strong> Chủ Thần chỉ cung cấp dịch vụ chữa trị sau khi tiểu đội đã hoàn thành nhiệm vụ và trở về quảng trường. <strong>Tuyệt đối không chữa trị trong thế giới phim</strong>, không can thiệp từ xa, không dừng thời gian để cứu người đang hấp hối giữa chiến trường.</li>
+            <li><strong>Không có chữa trị miễn phí:</strong> Mọi phục hồi vết thương, nối chi thể đứt lìa, giải độc hay vá lành linh hồn đều tiêu tốn điểm thưởng tương ứng mức độ tổn hại.</li>
+            <li><strong>Tử vong trước khi truyền tống:</strong> Nếu một thành viên đã tắt thở trước thời điểm vòng truyền tống kích hoạt, khi về quảng trường dịch vụ chữa trị thông thường không thể biến thành hồi sinh. Người đó được xác nhận tử vong vĩnh viễn.</li>
           </ul>
         </div>
-      </div>
-    </section>
+      </section>
+    }
 
-    <!-- Section 3: Hệ Thống Tố Chất & Sinh Tồn -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">03</span>
-        Hệ Thống Tố Chất &amp; Sinh Tồn
-      </h2>
-      <p class="text-[var(--muted)]">
-        Trạng thái của bạn được định lượng qua 7 chỉ số cốt lõi. Chỉ số khởi đầu (mặc định 100) sẽ thay đổi theo nghề nghiệp và bối cảnh riêng của bạn:
-      </p>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl col-span-2 sm:col-span-4 border-l-4 border-l-emerald-500">
-          <strong class="block text-[var(--foreground)] text-base">Thể Lực (Fatigue)</strong>
-          <span class="text-xs text-[var(--muted)]">Nguồn sống quan trọng nhất. Giảm khi vận động mạnh, chiến đấu hoặc bị thương. <strong>Nếu về 0, nhân vật sẽ kiệt sức và tử vong (Game Over).</strong></span>
+    <!-- ==========================================
+         SECTION 06: KINH TẾ ĐIỂM THƯỞNG & CHI TIẾT PHỤ TUYẾN
+         ========================================== -->
+    @if (isSectionVisible('economy', 'kinh tế điểm thưởng reward points chi tiết phụ tuyến side plot rank f d c b a s ss sss quy đổi giá sàn 500000')) {
+      <section id="section-economy" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">06</span>
+            Kinh Tế Điểm Thưởng &amp; Chi Tiết Phụ Tuyến
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Economy &amp; Pricing Architecture</span>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Trí lực</strong>
-          <span class="text-xs text-[var(--muted)]">Xử lý thông tin, ghi nhớ và logic.</span>
-        </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Tinh thần lực</strong>
-          <span class="text-xs text-[var(--muted)]">Ý chí, kháng ảo giác và áp lực tâm linh.</span>
-        </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Phản xạ thần kinh</strong>
-          <span class="text-xs text-[var(--muted)]">Né tránh và tốc độ hành động.</span>
-        </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Sức mạnh cơ bắp</strong>
-          <span class="text-xs text-[var(--muted)]">Lực phát động và cận chiến.</span>
-        </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Tế bào hoạt lực</strong>
-          <span class="text-xs text-[var(--muted)]">Phục hồi và chịu đựng chấn thương.</span>
-        </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <strong class="block text-[var(--foreground)]">Miễn dịch lực</strong>
-          <span class="text-xs text-[var(--muted)]">Kháng độc, virus và môi trường.</span>
-        </div>
-      </div>
-    </section>
 
-    <!-- Section 4: Điểm Thưởng & Chi Tiết Phụ Tuyến -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">04</span>
-        Điểm Thưởng &amp; Chi Tiết Phụ Tuyến
-      </h2>
-      <p class="text-[var(--muted)]">
-        Điểm thưởng và Chi tiết phụ tuyến là hai nguồn tài nguyên cốt lõi để gia tăng sức mạnh của bản thân trong không gian Chủ Thần:
-      </p>
-      <ul class="list-disc pl-5 space-y-2 text-[var(--muted)]">
-        <li><strong>Điểm thưởng:</strong> Nhận được thông qua việc hoàn thành các nhiệm vụ sinh tồn bắt buộc, hoặc tiêu diệt các quái vật biến dị đặc biệt trong từng thế giới phim.</li>
-        <li><strong>Chi tiết phụ tuyến:</strong> Được xếp hạng từ thấp đến cao: <strong>F → D → C → B → A → S → SS → SSS</strong>. Đây là tài sản cực kỳ quý giá, nhận được từ việc kích hoạt và hoàn thành các chuỗi nhiệm vụ ẩn, giải quyết các khủng hoảng bất ngờ hoặc thay đổi cốt truyện gốc một cách ngoạn mục. Chúng dùng để mở khóa các huyết thống, kỹ năng siêu nhiên và trang bị cấp cao tại Cửa hàng Chủ Thần.</li>
-      </ul>
-    </section>
+        <p class="text-[var(--muted)]">
+          Chủ Thần chỉ vận hành dựa trên hai loại tài nguyên được mã hóa chính quy: <strong>Điểm thưởng (Reward Points)</strong> và <strong>Chi tiết phụ tuyến (Side Plot Details)</strong>. Tuyệt đối không dùng các danh xưng sai lệch như "mảnh vỡ ký ức" hay "mảnh ghép gen".
+        </p>
 
-    <!-- Section 5: Cơ Nhân Tỏa (Gene Lock) -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">05</span>
-        Cơ Nhân Tỏa (Gene Lock)
-      </h2>
-      <p class="text-[var(--muted)]">
-        Là cơ chế tối thượng giúp giải phóng giới hạn sinh học bị phong ấn trong gen của con người:
-      </p>
-      <ul class="list-disc pl-5 space-y-2 text-[var(--muted)]">
-        <li><strong>Điều kiện đánh thức:</strong> Chỉ có thể kích hoạt lần đầu tiên khi nhân vật rơi vào ranh giới sinh tử chân thật, trong một trạng thái áp lực tột độ đòi hỏi vượt qua giới hạn của bản thân.</li>
-        <li><strong>Các giai đoạn tiến hóa:</strong> Gồm 4 tầng đột phá độc lập và cảnh giới tối cao — Ánh sáng tâm linh, mở ra những quyền năng thể chất và khả năng chiến đấu không thể tưởng tượng nổi.</li>
-      </ul>
-    </section>
+        <!-- Exchange & Conversion Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Bảng tỷ lệ quy đổi chi tiết phụ tuyến -->
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2.5">
+            <strong class="text-[var(--accent)] font-serif block text-sm">
+              Tỷ Lệ Quy Đổi Chi Tiết Phụ Tuyến (8 Cấp Bậc)
+            </strong>
+            <p class="text-xs text-[var(--muted)]">
+              Chi tiết phụ tuyến biểu thị sức nặng nhân quả (thay đổi cốt truyện, hạ quái biến dị, cứu nhân vật chủ chốt). Có thể hợp nhất lên cấp cao hoặc phân tách xuống cấp thấp tại Chủ Thần:
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 SSS = 3 SS</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 SS = 3 S</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 S = 3 A</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 A = 2 B</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 B = 2 C</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">1 C = 2 D</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg col-span-2 text-center">1 D = 2 F</div>
+            </div>
+          </div>
 
-    <!-- Section 6: Nhóm Tân Binh & Người Dẫn Nhập -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">06</span>
-        Nhóm Tân Binh &amp; Người Dẫn Nhập
-      </h2>
-      <p class="text-[var(--muted)]">
-        Mỗi vùng đội luân hồi đã bị xóa sổ sẽ được gieo lại mầm bằng một nhóm tân binh và một <strong>Người Dẫn Nhập Phục Chế</strong>.
-      </p>
-      <ul class="list-disc pl-5 space-y-2 text-[var(--muted)]">
-        <li><strong>Cựu binh Phục chế:</strong> Là bản sao vật lý được phục chế từ ký ức của một thành viên đội cũ. Họ sở hữu kinh nghiệm thực chiến từ 3 thế giới cũ nhưng không có plot armor và có thể chết thật sự (Vĩnh viễn).</li>
-        <li><strong>Lòng tin & Lãnh đạo:</strong> Người dẫn nhập chỉ cung cấp thông tin sống còn sơ đẳng. Quyền lãnh đạo và sự gắn kết trong đội phải được xây dựng qua hành động thực tế, không có sự cưỡng ép từ hệ thống.</li>
-        <li><strong>Mục tiêu tối thượng:</strong> Mỗi người luân hồi đều khao khát tích lũy đủ 500.000 điểm thưởng để đổi lấy cơ hội trở về thế giới thực.</li>
-      </ul>
-    </section>
+          <!-- Bảng giá sàn điểm thưởng -->
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2.5">
+            <strong class="text-[var(--accent)] font-serif block text-sm">
+              Bảng Giá Sàn Điểm Thưởng Theo Rank (Price Floor)
+            </strong>
+            <p class="text-xs text-[var(--muted)]">
+              Đây là giá điểm thưởng tối thiểu. Giá thực tế sẽ cao hơn phụ thuộc vào độ bá đạo (hax), tính đa năng (versatility), khả năng bảo mệnh và tính ổn định năng lượng:
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank F: 500 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank D: 1.000 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank C: 2.500 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank B: 5.000 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank A: 7.500 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank S: 20.000 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">Rank SS: 70.000 điểm</div>
+              <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-emerald-500 font-bold">Rank SSS: 500.000 điểm</div>
+            </div>
+          </div>
+        </div>
 
-    <!-- Section 7: Các Lỗi Hành Động Thường Gặp -->
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold text-[var(--accent)] font-serif flex items-center gap-2 border-b border-[var(--border)] pb-2">
-        <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">07</span>
-        Những Sai Phạm Hành Động Thường Gặp
-      </h2>
-      <p class="text-[var(--muted)]">
-        Khi bạn viết hành động gửi lên hệ thống Chủ Thần, một số hành vi sau đây sẽ bị coi là không hợp lệ và bị từ chối mô phỏng:
-      </p>
-      <div class="space-y-3 pt-2">
-        <div class="p-3 bg-[var(--surface-hover)] border border-l-4 border-l-red-500 border-[var(--border)] rounded-r-xl">
-          <strong class="text-[var(--foreground)] block">Tự ý khẳng định kết quả (Outcome Claim)</strong>
-          <span class="text-xs sm:text-sm text-[var(--muted)]">Ví dụ: "Tôi lục hòm và tìm được một khẩu súng tiểu liên, sau đó nổ súng tiêu diệt toàn bộ thây ma." (Kết quả tìm thấy gì và quái vật có chết không phải do hệ thống quyết định).</span>
+        <!-- Trở về thế giới thực -->
+        <div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1.5 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 text-amber-500 font-serif font-bold">
+            <span>🏆</span>
+            <span>Mục Tiêu Tối Thượng: Trở Về Hiện Thực</span>
+          </div>
+          <p class="text-[var(--muted)] leading-relaxed">
+            Mỗi luân hồi giả đều có một cơ hội duy nhất để vĩnh viễn thoát khỏi Không Gian Luân Hồi và trở về cuộc sống đời thường tại thế giới thực: <strong>Tích lũy đủ 500.000 điểm thưởng</strong> để mua quyền thanh lý khế ước sinh tử với Chủ Thần.
+          </p>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-l-4 border-l-red-500 border-[var(--border)] rounded-r-xl">
-          <strong class="text-[var(--foreground)] block">Sử dụng tài sản chưa đăng ký (Unrecorded Asset)</strong>
-          <span class="text-xs sm:text-sm text-[var(--muted)]">Ví dụ: "Tôi rút ra một quả lựu đạn giấu trong chiếc túi bí mật vốn luôn mang theo." (Nếu quả lựu đạn hoặc chiếc túi đó chưa từng được đăng ký trong hành trang, bạn không thể sử dụng nó).</span>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 07: CỬA HÀNG, CƯỜNG HÓA & QUÁ TẢI
+         ========================================== -->
+    @if (isSectionVisible('shop', 'cửa hàng shop cường hóa huyết thống drawback operational cost quá tải overload capacity throughput tolerance năng lượng tương tác')) {
+      <section id="section-shop" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">07</span>
+            Cửa Hàng Chủ Thần, Cường Hóa &amp; Cơ Chế Quá Tải
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Enhancements &amp; Overload</span>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-l-4 border-l-red-500 border-[var(--border)] rounded-r-xl">
-          <strong class="text-[var(--foreground)] block">Hồi tố kỹ năng/quá khứ (Unrecorded Background)</strong>
-          <span class="text-xs sm:text-sm text-[var(--muted)]">Ví dụ: "Vì tôi từng học y thuật cổ truyền từ một sư phụ huyền bí, tôi dễ dàng giải độc tố này." (Nếu bối cảnh này chưa được ghi nhận lúc tạo nhân vật, hành động sẽ bị bác bỏ).</span>
+
+        <p class="text-[var(--muted)]">
+          Cửa hàng cung cấp huyết thống, công pháp, kỹ năng, ma pháp, vũ khí công nghệ cao và thuốc men từ hàng vạn thế giới. Tuy nhiên, việc dung nạp sức mạnh luôn bị ràng buộc bởi các quy luật sinh học và năng lượng khắt khe.
+        </p>
+
+        <!-- 3 Core Enhancement Rules -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <strong class="text-[var(--foreground)] font-serif text-sm block">1. Bảo Toàn Nhân Dạng</strong>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Các huyết thống phi nhân loại (Huyết tộc, Dị hình Xenomorph, Người sói...) ưu tiên bảo toàn hình hài con người cơ bản. Các dị tính bên ngoài chỉ biểu hiện khi kích hoạt hoặc bổ trợ, tránh việc biến dạng vĩnh viễn thành quái vật.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <strong class="text-[var(--foreground)] font-serif text-sm block">2. Xóa Drawback Ngoại Lai</strong>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Chủ Thần loại bỏ các lời nguyền tha hóa nhân tính, ép buộc tâm lý tà ác hay định mệnh chết yểu trong nguyên tác. Bạn nắm quyền làm chủ sức mạnh của mình thay vì bị sức mạnh thao túng đạo đức.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+            <strong class="text-[var(--foreground)] font-serif text-sm block">3. Lĩnh Ngộ ≠ Tu Vi</strong>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Mua công pháp võ học/tâm pháp: Bạn nhận được 100% lĩnh ngộ tri thức, nhưng <strong>100% Lĩnh ngộ không đồng nghĩa với 100% Công lực</strong>. Người chơi vẫn phải tự tuần hoàn tích lũy chân khí qua thời gian.
+            </p>
+          </div>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-l-4 border-l-red-500 border-[var(--border)] rounded-r-xl">
-          <strong class="text-[var(--foreground)] block">Sử dụng thông tin ngoài lề kịch bản (Meta-Knowledge)</strong>
-          <span class="text-xs sm:text-sm text-[var(--muted)]">Ví dụ: "Tôi biết thây ma đột biến này sợ lửa vì tôi đã xem bộ phim này rồi, nên tôi chuẩn bị sẵn đuốc." (Nhân vật của bạn chỉ được hành động dựa trên những tri thức họ thu thập thực tế trong màn chơi).</span>
+
+        <!-- Overload Rule (CRITICAL) -->
+        <div class="p-4 rounded-xl border border-red-500/30 bg-red-500/5 space-y-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 text-red-400 font-serif font-bold">
+            <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-300">QUY TẮC SỐNG CÒN</span>
+            <span>Ổn Định Không Đồng Nghĩa Miễn Nhiễm Quá Tải (Stability ≠ Overload Immunity)</span>
+          </div>
+          <p class="text-[var(--muted)] leading-relaxed">
+            Chủ Thần đảm bảo cường hóa ổn định trong thông số vận hành tiêu chuẩn. Nhưng nếu bạn cố tình cưỡng ép vượt giới hạn cơ thể, hiện tượng <strong>Quá Tải (Overload)</strong> sẽ xảy ra. 4 thông số chịu tải gồm:
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+              <strong class="block text-[var(--foreground)]">Sức chứa (Capacity)</strong>
+              <span class="text-[var(--muted)]">Tổng dung lượng năng lượng cơ thể chứa được.</span>
+            </div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+              <strong class="block text-[var(--foreground)]">Thông lượng (Throughput)</strong>
+              <span class="text-[var(--muted)]">Lượng năng lượng chuyển hóa trong 1 giây.</span>
+            </div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+              <strong class="block text-[var(--foreground)]">Công suất (Output)</strong>
+              <span class="text-[var(--muted)]">Hỏa lực giải phóng trong đòn đánh.</span>
+            </div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+              <strong class="block text-[var(--foreground)]">Ngưỡng chịu (Tolerance)</strong>
+              <span class="text-[var(--muted)]">Độ bền kinh mạch, mạch máu và thần kinh.</span>
+            </div>
+          </div>
+          <p class="text-[var(--muted)] pt-1">
+            <strong>Hậu quả khi ép vượt Tolerance:</strong> Đứt vỡ kinh mạch, xuất huyết nội, hỏng mắt (như lạm dụng Mangekyo Sharingan), tê liệt dây thần kinh, vỡ vụn linh hồn hoặc tử vong ngay tại chỗ.
+          </p>
         </div>
-        <div class="p-3 bg-[var(--surface-hover)] border border-l-4 border-l-red-500 border-[var(--border)] rounded-r-xl">
-          <strong class="text-[var(--foreground)] block">Can thiệp thế giới và NPC (World &amp; NPC Control)</strong>
-          <span class="text-xs sm:text-sm text-[var(--muted)]">Ví dụ: "Một ông lão thần bí đột ngột xuất hiện ở ngõ cụt và trao cho tôi liều thuốc giải độc." hoặc "Đồng đội thây ma bỗng nhiên bị trượt chân ngã xuống vực." (Người chơi chỉ được viết hành động cho nhân vật của chính mình).</span>
+
+        <!-- 6 Dạng Tương Tác Cường Hóa -->
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2 text-xs sm:text-sm">
+          <strong class="text-[var(--accent)] font-serif block text-sm">6 Dạng Tương Tác Khi Mua Nhiều Cường Hóa (Enhancement Interactions):</strong>
+          <p class="text-[var(--muted)]">
+            Chủ Thần không kiểm tra tương thích trước khi mua. Người chơi tự chịu trách nhiệm nếu hai nguồn sức mạnh triệt tiêu lẫn nhau:
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono pt-1">
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg"><strong>1. Coexistence</strong>: Tồn tại song song độc lập.</div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg"><strong>2. Synergy</strong>: Hỗ trợ cộng hưởng gia tăng hiệu năng.</div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg"><strong>3. Fusion</strong>: Dung hợp thành cấu trúc sức mạnh mới.</div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg"><strong>4. Assimilation</strong>: Hệ cấp cao đồng hóa hệ cấp thấp.</div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-amber-500"><strong>5. Conflict</strong>: Xung đột, áp chế cản trở lẫn nhau.</div>
+            <div class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-red-400"><strong>6. Cancellation</strong>: Triệt tiêu vô hiệu hóa tính năng.</div>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 08: CƠ NHÂN TỎA (GENE LOCK)
+         ========================================== -->
+    @if (isSectionVisible('genelock', 'cơ nhân tỏa gene lock khóa gen tầng 1 2 3 4 5 bản năng sinh tử ánh sáng tâm linh tiến hóa dna')) {
+      <section id="section-genelock" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">08</span>
+            Cơ Nhân Tỏa (Gene Lock) &amp; 5 Cảnh Giới Đột Phá
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">The Gene Lock System</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          <strong>Cơ Nhân Tỏa (Khóa Gen)</strong> là cơ chế tiến hóa sinh học tối thượng được phong ấn sâu trong chuỗi DNA loài người từ thời viễn cổ. Nó không thể mua bằng điểm thưởng, mà chỉ có thể đánh thức khi nhân vật rơi vào <strong>ranh giới sinh tử tột cùng</strong>, khi ý chí sống còn vượt qua mọi giới hạn sợ hãi.
+        </p>
+
+        <!-- 5 Stages Grid -->
+        <div class="space-y-3 pt-1">
+          <!-- Tầng 1 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-emerald-500 border border-[var(--border)] rounded-r-xl space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tầng 1: Giải Phóng Bản Năng Sinh Tồn Nguyên Thủy</strong>
+              <span class="text-xs font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">Giai đoạn 1</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Đánh thức bản năng chiến đấu của tổ tiên. Giác quan mở rộng cực hạn, nhận thức thời gian giãn nở chậm lại (Bullet Time), trực giác nhận biết sát khí và mối hiểm nguy vô hình. Cơ thể tự động ra đòn phản xạ nhanh hơn tốc độ suy nghĩ. (Hậu quả: Đau nhức cơ bắp nghiêm trọng sau khi hết tác dụng).
+            </p>
+          </div>
+
+          <!-- Tầng 2 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-cyan-500 border border-[var(--border)] rounded-r-xl space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tầng 2: Kiểm Soát Thể Chất &amp; Tế Bào Hoàn Toàn</strong>
+              <span class="text-xs font-mono text-cyan-500 bg-cyan-500/10 px-2 py-0.5 rounded">Giai đoạn 2</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Kiểm soát 100% các bó cơ, nội tạng, nhịp tim và tuần hoàn máu. Chuyển hóa toàn bộ năng lượng sinh học dự trữ thành sức mạnh bộc phát khủng khiếp, cường hóa độ bền cơ thể và giải tỏa axit lactic tức thì.
+            </p>
+          </div>
+
+          <!-- Tầng 3 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-indigo-500 border border-[var(--border)] rounded-r-xl space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tầng 3: Tối Ưu Hóa Não Bộ &amp; Tư Duy Siêu Cấp</strong>
+              <span class="text-xs font-mono text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">Giai đoạn 3</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Mở khóa toàn diện tiềm năng vỏ não. Bộ não hoạt động như một siêu máy tính sinh học: mô phỏng chiến thuật đa luồng không góc chết, đọc vị hành vi và tâm lý đối phương, suy luận logic thần tốc giữa lửa đạn.
+            </p>
+          </div>
+
+          <!-- Tầng 4 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-amber-500 border border-[var(--border)] rounded-r-xl space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tầng 4: Cải Biến Vi Mô Cấp Độ Gen &amp; Thức Tỉnh Tâm Linh</strong>
+              <span class="text-xs font-mono text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded">Giai đoạn 4</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Kiểm soát và tái cấu trúc vi mô ở mức độ chuỗi DNA. Khả năng tái tạo vết thương chí mạng trong nháy mắt, miễn nhiễm độc tố, biến đổi cấu trúc tế bào và đánh thức năng lực tâm linh nguyên bản của riêng mình.
+            </p>
+          </div>
+
+          <!-- Tầng 5 -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border-l-4 border-l-purple-500 border border-[var(--border)] rounded-r-xl space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-[var(--foreground)] text-sm font-serif">Tầng 5: Cảnh Giới Thánh Nhân (Ánh Sáng Tâm Linh)</strong>
+              <span class="text-xs font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">Cảnh giới tối cao</span>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Nắm giữ trọn vẹn Ánh Sáng Tâm Linh (Light of Mind). Thấu suốt bản chất quy luật vũ trụ, bẻ cong không - thời gian và đạt đến trạng thái bất tử chân chính.
+            </p>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 09: KHỞI ĐẦU & NGƯỜI DẪN NHẬP
+         ========================================== -->
+    @if (isSectionVisible('initialization', 'khởi đầu việt nam 2026 câu hỏi yes no người dẫn nhập phục dựng construct đoàn diệt tân binh')) {
+      <section id="section-initialization" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">09</span>
+            Khởi Đầu Chiến Dịch &amp; Bí Mật Người Dẫn Nhập Phục Chế
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">Initialization &amp; Guide Construct</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          Mỗi chiến dịch luân hồi đều bắt đầu bằng một khoảnh khắc kỳ dị và lạnh lẽo trong đời thực, kéo người tham gia vào một chuỗi ngày sinh tử bất tận.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- The Question -->
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2.5">
+            <strong class="text-[var(--accent)] font-serif block text-sm">Câu Hỏi Định Mệnh (Việt Nam 2026)</strong>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Nhân vật chính đang trải qua những ngày tháng bế tắc, trầm cảm, kiệt quệ tài chính hoặc mất phương hướng tại Việt Nam năm 2026. Đột nhiên, trên màn hình máy tính, điện thoại hay trong giấc mơ xuất hiện một thông điệp lạ lùng:
+            </p>
+            <div class="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-center space-y-2 font-mono text-xs">
+              <span class="text-[var(--foreground)] italic font-serif text-sm">"Muốn hiểu ý nghĩa của sinh mạng ư? Muốn thật sự sống không?"</span>
+              <div class="flex justify-center gap-4 pt-1 font-bold">
+                <span class="px-4 py-1 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">[YES]</span>
+                <span class="px-4 py-1 rounded bg-red-500/20 text-red-400 border border-red-500/40">[NO]</span>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted)]">
+              Ngay khi chọn <strong>YES</strong>, ý thức lập tức rơi vào hố sâu bóng tối. Bạn tỉnh dậy ngay giữa thế giới phim mà không có bất kỳ màn giới thiệu xuyên không hoa mỹ nào.
+            </p>
+          </div>
+
+          <!-- Guide Construct -->
+          <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2.5">
+            <strong class="text-[var(--accent)] font-serif block text-sm">Bản Chất Người Dẫn Nhập (Guide Construct)</strong>
+            <p class="text-xs text-[var(--muted)] leading-relaxed">
+              Người có vẻ từng trải nhất trong nhóm tân binh thực chất là một <strong>Cá thể phục dựng (Construct)</strong> được Chủ Thần tái tạo từ một tiểu đội từng bị đoàn diệt trong quá khứ.
+            </p>
+            <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1">
+              <li>Ký ức về thảm kịch đoàn diệt đã bị phong ấn. Họ tin rằng mình vẫn sống sót và đang nỗ lực tích điểm để trở về.</li>
+              <li>Họ có thân phận hòa nhập tự nhiên vào bối cảnh phim (bác sĩ quân y, cảnh sát, kỹ sư tàu vũ trụ...).</li>
+              <li>Họ không bao giờ tự nhận "Tôi là NPC hướng dẫn". Họ có thói quen, vết thương cũ và có thể tử vong vĩnh viễn.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    }
 
   </div>
 </div>
-

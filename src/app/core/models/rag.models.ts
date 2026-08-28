@@ -5,7 +5,25 @@ export type RagChunkType =
   | 'item_rule'
   | 'character_profile'
   | 'mechanic'
-  | 'flavor';
+  | 'flavor'
+  | 'contract'
+  | 'system_prompt'
+  | 'genesis_canon';
+
+export interface RagGraphEdge {
+  targetId: string;
+  relation:
+    | 'constrains'
+    | 'enforces'
+    | 'elaborates'
+    | 'depends_on'
+    | 'causes'
+    | 'grounds_in'
+    | 'precedes'
+    | 'scales_with'
+    | 'relates_to';
+  weight: number; // 0.1 to 1.0
+}
 
 export interface RagChunk {
   id: string;
@@ -19,7 +37,11 @@ export interface RagChunk {
   isHardRule: boolean;
   tokenEstimate: number;
   updatedAt: string;
+  graphEdges?: RagGraphEdge[];
+  sourceFile?: string;
 }
+
+export type RagStrategyType = 'hybrid' | 'agentic' | 'graph' | 'standard';
 
 export interface RetrievalQuery {
   actionText: string;
@@ -29,6 +51,7 @@ export interface RetrievalQuery {
   location?: string;
   maxChunks?: number;
   tokenBudget?: number;
+  strategy?: RagStrategyType;
 }
 
 export interface ScoreBreakdown {
@@ -36,6 +59,8 @@ export interface ScoreBreakdown {
   recencyOrWorldScore: number;
   entityScore: number;
   priorityWeight: number;
+  graphHopBonus?: number;
+  agenticRelevanceBonus?: number;
   embeddingScore?: number;
 }
 
@@ -45,4 +70,21 @@ export interface ScoredRagChunk {
   breakdown: ScoreBreakdown;
   included: boolean;
   exclusionReason?: string;
+  traversalPath?: string[];
+}
+
+export interface GenesisRagResult {
+  strategy: RagStrategyType;
+  selectedChunks: ScoredRagChunk[];
+  simulationPromptBlock: string;
+  openingWriterFacts: string[];
+  telemetry: {
+    totalEvaluated: number;
+    selectedCount: number;
+    graphHops: number;
+    seedEntities: string[];
+    facetsCovered: string[];
+    executionTimeMs: number;
+    tokenEstimate: number;
+  };
 }

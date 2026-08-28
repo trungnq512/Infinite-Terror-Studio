@@ -5,7 +5,7 @@ export interface DocChunk {
   id: string;
   title: string;
   text: string;
-  type: 'canon_rule' | 'contract' | 'system_prompt' | 'world_lore';
+  type: string;
   tags: string[];
   entities: string[];
   worldId: string;
@@ -14,6 +14,7 @@ export interface DocChunk {
   tokenEstimate: number;
   updatedAt: string;
   sourceFile: string;
+  graphEdges?: any[];
 }
 
 export interface InitializedDocsData {
@@ -183,6 +184,26 @@ export function loadInitializedDocsData(): InitializedDocsData {
     console.warn(`[DocsLoader] Directory ${targetDir} does not exist. Using fallback prompt.`);
   }
 
+  // Also ingest from legacy-reference-not-for-runtime for universal RAG accessibility
+  const legacyDir = path.resolve(rootDocsDir, 'legacy-reference-not-for-runtime');
+  if (fs.existsSync(legacyDir)) {
+    const legacyFiles = fs.readdirSync(legacyDir);
+    for (const file of legacyFiles) {
+      const fullPath = path.join(legacyDir, file);
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) continue;
+
+      const legacyChunks = parseFileToChunks(fullPath, file);
+      // Tag legacy chunks explicitly
+      legacyChunks.forEach((c) => {
+        if (!c.tags.includes('legacy_rag')) {
+          c.tags.push('legacy_rag', 'genesis_canon');
+        }
+      });
+      allChunks.push(...legacyChunks);
+    }
+  }
+
   cachedDocsData = {
     unifiedSystemPrompt: unifiedSystemPrompt || 'INFINITE TERROR RUNTIME ENGINE v2.14',
     canonHopNhatText,
@@ -191,6 +212,6 @@ export function loadInitializedDocsData(): InitializedDocsData {
     loadedAt: new Date().toISOString(),
   };
 
-  console.log(`[DocsLoader] Initialized base data from docs: ${allChunks.length} chunks parsed from ${targetDir}`);
+  console.log(`[DocsLoader] Initialized base data from docs: ${allChunks.length} chunks parsed (runtime + legacy)`);
   return cachedDocsData;
 }

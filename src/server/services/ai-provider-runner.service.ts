@@ -35,7 +35,10 @@ export function resolveApiKeyRobustly(apiKey: any, providerId: string | undefine
 }
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
-  const targetModel = modelId?.trim() || 'gemini-2.5-flash';
+  let targetModel = modelId?.trim() || 'gemini-2.5-flash';
+  if (targetModel.startsWith('models/')) {
+    targetModel = targetModel.replace(/^models\//, '');
+  }
   return `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
 }
 
@@ -49,12 +52,13 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
   const normProvider = providerId ? String(providerId).trim().toLowerCase() : 'google';
   const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
 
-  let activeModelId = options.modelId;
+  let activeModelId = options.modelId?.trim() || (normProvider === 'google' || normProvider === 'gemini' ? 'gemini-2.5-flash' : undefined);
   const maxAttempts = 5;
   let attempt = 0;
 
   while (attempt < maxAttempts) {
     attempt++;
+
     try {
       if (normProvider === 'google' || normProvider === 'gemini') {
         const geminiKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
@@ -96,7 +100,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             const data = (await response.json()) as any;
             return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
           } catch (err: any) {
-            console.error(`[callAIProvider] Lỗi khi sử dụng key thứ ${keyIdx + 1}/${geminiKeys.length}:`, err?.message || err);
+            console.error(`[callAIProvider] Lỗi khi sử dụng key thứ ${keyIdx + 1}/${geminiKeys.length} với model ${activeModelId}:`, err?.message || err);
             lastError = err;
             if (keyIdx === geminiKeys.length - 1) {
               throw err;
@@ -189,19 +193,22 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       }
     } catch (err: any) {
       const errMsg = err?.message || '';
-      const isQuotaError = errMsg.includes('Quota exceeded') || errMsg.includes('quota') || errMsg.includes('rate limit') || errMsg.includes('429');
+      const isQuotaError =
+        errMsg.includes('Quota exceeded') ||
+        errMsg.includes('quota') ||
+        errMsg.includes('rate limit') ||
+        errMsg.includes('429') ||
+        errMsg.includes('resource_exhausted') ||
+        errMsg.includes('RESOURCE_EXHAUSTED') ||
+        errMsg.includes('tokens_per_model');
 
-      if (isQuotaError && attempt < maxAttempts) {
-        console.warn(`[callAIProvider] Quota/Rate-limit encountered on attempt ${attempt}: ${errMsg}`);
+      if (isQuotaError) {
+        throw new Error(`[Chủ Thần] Lỗi Hạn Ngạch (Quota Exceeded) cho model ${activeModelId}: ${errMsg}`);
+      }
 
-        let waitMs = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
-        const match = errMsg.match(/retry after (?:about )?(\d+)s/i);
-        if (match && match[1]) {
-          waitMs = (parseInt(match[1], 10) + 1) * 1000;
-        }
-
-        console.log(`[callAIProvider] Sleeping for ${waitMs}ms before retrying (Attempt ${attempt + 1}/${maxAttempts})...`);
-        await new Promise((res) => setTimeout(res, waitMs));
+      if (attempt < maxAttempts) {
+        console.warn(`[callAIProvider] Lỗi ở lần thử ${attempt}: ${errMsg}. Đang thử lại...`);
+        await new Promise((res) => setTimeout(res, 1000));
       } else {
         throw err;
       }
