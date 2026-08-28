@@ -1,5 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import { CANONICAL_ENTITIES } from '../app/core/domain/canonical-entities.js';
+import { callAIProvider } from './services/ai-provider-runner.service.js';
 
 export interface DocChunk {
   id: string;
@@ -26,27 +29,54 @@ export interface InitializedDocsData {
 }
 
 let cachedDocsData: InitializedDocsData | null = null;
+let cachedMetadata: Record<string, any> | null = null;
+
+function loadMetadataCache(): Record<string, any> {
+  if (cachedMetadata) return cachedMetadata;
+  const cachePath = path.resolve(process.cwd(), 'docs-metadata-cache.json');
+  if (fs.existsSync(cachePath)) {
+    try {
+      cachedMetadata = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
+    } catch (e) {
+      console.warn('[DocsLoader] Failed to read docs-metadata-cache.json', e);
+    }
+  }
+  cachedMetadata = cachedMetadata || {};
+  return cachedMetadata;
+}
+
+function getSha256(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
 
 /**
  * Extracts key entities from text for RAG graph and entity matching.
  */
 function extractEntitiesFromText(text: string, title: string): string[] {
-  const entityCandidates = [
-    'Chủ Thần', 'Lord God', 'Điểm thưởng', 'Chi tiết phụ tuyến',
-    'Gene Lock', 'Mở khóa gen', 'T-Virus', 'Red Queen', 'Nữ Hoàng Đỏ',
-    'The Hive', 'Laser Corridor', 'Hành lang Laser', 'Licker', 'Trảo kích thú',
-    'Zombie', 'Nostromo', 'Xenomorph', 'Airlock',
-    'Preflight', 'State Patch', 'Data Format Gate', 'Response QA',
-    'Open-Scene', 'Causality Frame', 'Truth Packet', 'OfficialRoster'
-  ];
+  const hash = getSha256(title + '\n' + text);
+  const cache = loadMetadataCache();
+  if (cache[hash] && Array.isArray(cache[hash].entities)) {
+    return cache[hash].entities;
+  }
 
   const entities = new Set<string>();
   const combined = (title + ' ' + text).toLowerCase();
 
-  for (const candidate of entityCandidates) {
-    if (combined.includes(candidate.toLowerCase())) {
-      entities.add(candidate);
+  try {
+    for (const item of CANONICAL_ENTITIES) {
+      if (item.name && combined.includes(item.name.toLowerCase())) {
+        entities.add(item.name);
+      }
+      if (Array.isArray(item.aliases)) {
+        for (const alias of item.aliases) {
+          if (alias && combined.includes(alias.toLowerCase())) {
+            entities.add(item.name || alias);
+          }
+        }
+      }
     }
+  } catch (e) {
+    // Graceful fallback if canonical entities aren't loaded properly
   }
 
   return Array.from(entities);
@@ -55,7 +85,13 @@ function extractEntitiesFromText(text: string, title: string): string[] {
 /**
  * Generates tags based on source filename and section title.
  */
-function generateTags(filename: string, title: string): string[] {
+function generateTags(filename: string, title: string, text: string): string[] {
+  const hash = getSha256(title + '\n' + text);
+  const cache = loadMetadataCache();
+  if (cache[hash] && Array.isArray(cache[hash].tags)) {
+    return cache[hash].tags;
+  }
+
   const tags = new Set<string>(['docs_initialized', 'runtime_canon']);
   const lowerName = filename.toLowerCase();
   const lowerTitle = title.toLowerCase();
@@ -107,7 +143,7 @@ function parseFileToChunks(filePath: string, filename: string): DocChunk[] {
           title: currentTitle.slice(0, 100),
           text: text.slice(0, 1500), // Enforce max chunk size for token stability
           type: chunkType,
-          tags: generateTags(filename, currentTitle),
+          tags: generateTags(filename, currentTitle, text),
           entities: extractEntitiesFromText(text, currentTitle),
           worldId: 'global',
           priority: isContract ? 9 : 10,
@@ -214,4 +250,79 @@ export function loadInitializedDocsData(): InitializedDocsData {
 
   console.log(`[DocsLoader] Initialized base data from docs: ${allChunks.length} chunks parsed (runtime + legacy)`);
   return cachedDocsData;
+}
+
+export async function enrichDocsMetadataCacheAsync(apiKey: string): Promise<void> {
+  const cachePath = path.resolve(process.cwd(), 'docs-metadata-cache.json');
+  const cache = loadMetadataCache();
+  const docsData = loadInitializedDocsData();
+  let updated = false;
+
+  console.log('[DocsLoader] Checking for uncached chunks to enrich with AI...');
+
+  for (const chunk of docsData.chunks) {
+    const hash = getSha256(chunk.title + '\n' + chunk.text);
+    if (!cache[hash]) {
+      console.log(`[DocsLoader] Chunk "${chunk.title}" is uncached. Requesting AI extraction...`);
+      try {
+        const prompt = `Bạn là Trợ lý AI chuyên phân tích tài liệu và xây dựng đồ thị tri thức RAG cho game Thế Giới Vô Hạn (Infinite World).
+Hãy phân tích kỹ phần tài liệu dưới đây (Tiêu đề: "${chunk.title}", Nguồn từ file: "${chunk.sourceFile}"):
+
+---
+${chunk.text}
+---
+
+Nhiệm vụ:
+1. Trích xuất danh sách tất cả các thực thể (entities / key phrases / terms / concepts) đặc trưng xuất hiện trong văn bản (Ví dụ: "Chủ Thần", "Điểm thưởng", "Chi tiết phụ tuyến", "Khóa gen", "T-Virus", "Zombie", "The Hive", "Red Queen", v.v.). Chỉ trả về tên thực thể/thuật ngữ cụ thể (viết hoa chữ cái đầu nếu là tên riêng/thuật ngữ quan trọng), không giải thích dông dài.
+2. Gán các tag phân loại phù hợp (ví dụ: "system_prompt", "canon_rule", "rules", "lord_god", "mission", "contract", "lore", v.v.).
+
+Hãy trả về duy nhất một đối tượng JSON có cấu trúc chính xác như sau:
+{
+  "entities": ["Tên thực thể 1", "Tên thực thể 2", ...],
+  "tags": ["tag_1", "tag_2", ...]
+}`;
+
+        const responseText = await callAIProvider({
+          apiKey,
+          prompt,
+          isJsonMode: true,
+          temperature: 0.1,
+        });
+
+        const parsed = JSON.parse(responseText);
+        const entities = Array.isArray(parsed?.entities)
+          ? parsed.entities.map((e: any) => String(e).trim()).filter(Boolean)
+          : [];
+        const tags = Array.isArray(parsed?.tags)
+          ? parsed.tags.map((t: any) => String(t).trim().toLowerCase()).filter(Boolean)
+          : [];
+
+        cache[hash] = {
+          title: chunk.title,
+          text: chunk.text,
+          tags,
+          entities,
+          updatedAt: new Date().toISOString(),
+        };
+
+        chunk.tags = tags;
+        chunk.entities = entities;
+        updated = true;
+        console.log(`[DocsLoader] Successfully enriched chunk "${chunk.title}".`);
+      } catch (err: any) {
+        console.error(`[DocsLoader] AI enrichment failed for "${chunk.title}":`, err.message);
+      }
+    }
+  }
+
+  if (updated) {
+    try {
+      fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf-8');
+      console.log('[DocsLoader] Saved updated metadata cache.');
+    } catch (e) {
+      console.error('[DocsLoader] Failed to write updated cache:', e);
+    }
+  } else {
+    console.log('[DocsLoader] All chunks already cached.');
+  }
 }

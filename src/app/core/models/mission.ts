@@ -369,18 +369,32 @@ export class MissionUtil {
       const extracted = MissionUtil.extractMissionsFromAnnouncement(rawStr);
       if (extracted.length > 0) {
         const activeExtracted = extracted.filter(m => !MissionUtil.isMissionInactiveOrClaimed(m, campaignMissions));
-        return activeExtracted.length > 0 ? rawStr : null;
+        if (activeExtracted.length === 0) {
+          return null;
+        }
       }
 
-      // If rawStr mentions a mission that is completed/failed/rewardClaimed in campaignMissions
+      // If mentions a mission that is completed/failed/rewardClaimed in campaignMissions, filter out specific lines
       if (campaignMissions && campaignMissions.length > 0) {
-        const matchesInactive = campaignMissions.some(cm => {
-          const isInactive = cm.status === 'completed' || cm.status === 'failed' || cm.status === 'hidden' || cm.rewardClaimed === true;
-          if (!isInactive) return false;
-          const cmTitle = String(cm.title || '').trim().toLowerCase();
-          return cmTitle && rawStr.toLowerCase().includes(cmTitle);
+        const inactiveMissions = campaignMissions.filter(cm => {
+          return cm.status === 'completed' || cm.status === 'failed' || cm.status === 'hidden' || cm.rewardClaimed === true;
         });
-        if (matchesInactive) return null;
+
+        if (inactiveMissions.length > 0) {
+          const lines = rawStr.split('\n');
+          const filteredLines = lines.filter(line => {
+            const lineLower = line.toLowerCase();
+            const matchesInactive = inactiveMissions.some(cm => {
+              const cmTitle = String(cm.title || '').trim().toLowerCase();
+              return cmTitle && lineLower.includes(cmTitle);
+            });
+            return !matchesInactive;
+          });
+
+          const joined = filteredLines.join('\n').trim();
+          if (!joined) return null;
+          return joined;
+        }
       }
 
       return rawStr;

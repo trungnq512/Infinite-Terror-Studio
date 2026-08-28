@@ -69,7 +69,7 @@ export class HostApiService {
     throw new Error(res?.error || 'Không thể tạo nhân vật từ AI provider.');
   }
 
-  async initializeCampaign(form: CharacterSetupFormValue, profile: ProviderProfile | null): Promise<any> {
+  async initializeCampaign(form: CharacterSetupFormValue, profile: ProviderProfile | null, clientRagResult?: any): Promise<any> {
     const res: any = await firstValueFrom(
       this.http.post('/api/initialize-campaign', {
         character: form,
@@ -80,6 +80,7 @@ export class HostApiService {
         writingStyle: form.writingStyle,
         isHellMode: form.isHellMode,
         ragStrategy: form.ragStrategy || 'hybrid',
+        clientRagResult,
       })
     );
     return res;

@@ -20,11 +20,12 @@ export class GenesisController {
     modelId: string,
     isHellMode: boolean = false,
     writingStyle: string = 'creative_free',
-    providerId: string = 'google'
+    providerId: string = 'google',
+    clientRagResult?: any
   ): Promise<any> {
     // Step 0: RAG Context Retrieval using Agentic GraphRAG (hybrid)
     const ragStrategy = 'hybrid';
-    const ragResult = await GenesisRagService.retrieveGenesisContext(
+    const ragResult = clientRagResult || await GenesisRagService.retrieveGenesisContext(
       character,
       apiKey,
       ragStrategy,

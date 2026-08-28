@@ -5,6 +5,27 @@ import { loadLegacyKnowledgeBase } from './legacy-rag-knowledge.service.js';
 import { getFallbackKey } from './ai-provider-runner.service.js';
 import { RagChunk } from '../../app/core/models/rag.models.js';
 
+export class QuotaExceededError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'QuotaExceededError';
+  }
+}
+
+function isQuotaExceededError(err: any): boolean {
+  const errMsg = String(err?.message || '').toLowerCase();
+  const errCode = String(err?.status || err?.code || '');
+  return (
+    errMsg.includes('429') ||
+    errMsg.includes('resource_exhausted') ||
+    errMsg.includes('quota') ||
+    errMsg.includes('rate limit') ||
+    errMsg.includes('too many requests') ||
+    errCode.includes('429') ||
+    errCode.toLowerCase().includes('resource_exhausted')
+  );
+}
+
 export interface VectorChunk extends RagChunk {
   embedding: number[];
 }
@@ -79,6 +100,9 @@ export class VectorDbService {
         this.vectorIndex.push(...batchResults);
       } catch (err: any) {
          console.error(`[VectorDbService] Embedding batch failed: ${err.message}.`);
+         if (isQuotaExceededError(err)) {
+           throw new QuotaExceededError(`Gemini embedding quota exceeded or rate limited: ${err.message}`);
+         }
          throw new Error(`Lỗi tạo vector embedding: ${err.message}`);
       }
     }
@@ -110,6 +134,9 @@ export class VectorDbService {
       queryEmbedding = response.embeddings?.[0]?.values || [];
     } catch (err: any) {
       console.error(`[VectorDbService] Failed to embed query: ${err.message}`);
+      if (isQuotaExceededError(err)) {
+        throw new QuotaExceededError(`Gemini embedding quota exceeded or rate limited for query search: ${err.message}`);
+      }
       throw new Error(`Lỗi tạo vector embedding cho query: ${err.message}`);
     }
 

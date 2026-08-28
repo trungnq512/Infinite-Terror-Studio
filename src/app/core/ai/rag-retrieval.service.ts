@@ -1,12 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { RagChunk, RetrievalQuery, ScoredRagChunk } from '../models/rag.models';
 import { TokenBudgetService } from './token-budget.service';
+import { EmbeddingIndexCoordinatorService } from './embedding-index-coordinator.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class RagRetrievalService {
   private tokenBudgetService = inject(TokenBudgetService);
+  private coordinator = inject(EmbeddingIndexCoordinatorService);
 
   private readonly canonDatabase: RagChunk[] = [
     // --- GLOBAL CANON RULES ---
@@ -55,6 +57,10 @@ export class RagRetrievalService {
         }
         this.docsLoaded = true;
         console.log(`[RagRetrievalService] Loaded ${count} initialized base chunks from docs/`);
+        // Start background indexing non-blockingly
+        this.coordinator.coordinateIncrementalIndexing(this.canonDatabase).catch((err) => {
+          console.error('[RagRetrievalService] Background indexing coordinate failed:', err);
+        });
         return count;
       }
     } catch (err) {
@@ -310,5 +316,245 @@ export class RagRetrievalService {
       debugInfo: { evaluatedCount: scored.length, maxChunks, tokenBudget },
       graphMs: graphRes.timeMs,
     };
+  }
+
+  async retrieveGenesisContextLocal(
+    character: any,
+    isHellMode = false,
+    writingStyle = 'creative_free'
+  ): Promise<any> {
+    const startTime = Date.now();
+    const strategy = 'hybrid';
+
+    // 1. Decompose into facets (same as server-side)
+    const facets = [
+      {
+        name: 'awakening_sensory',
+        query: `thức tỉnh giác quan bối cảnh việt nam 2026 chuyển dịch tức thì câu hỏi sinh mạng không đường hầm ánh sáng mặt sàn nhiệt độ quần áo ${character.occupation} ${character.background} ${character.clothing || ''}`,
+        weight: 1.3,
+        pillar: 'awakening'
+      },
+      {
+        name: 'guide_and_roster',
+        query: `cá thể phục dựng người dẫn nhập tiểu đội đoàn diệt không nhãn người dẫn đường tân binh đa dạng nhân khẩu học dân sự thói quen ${character.occupation} ${character.humanTalents}`,
+        weight: 1.2,
+        pillar: 'guide_roster'
+      },
+      {
+        name: 'movie_canon_reality',
+        query: `thế giới phim canon có thật phim đã phát hành phân tách dân bản địa luật che giấu thời điểm nhập cảnh ${writingStyle === 'canon_strict' ? 'bám sát nguyên tác' : 'mở rộng'}`,
+        weight: 1.1,
+        pillar: 'movie_canon'
+      },
+      {
+        name: 'god_system_governance',
+        query: `chủ thần lạnh lùng trung lập điểm thưởng chi tiết phụ tuyến f d c b a s sinh tồn trên hết không hào quang ${isHellMode ? 'chế độ địa ngục hell mode tử vong khốc liệt' : ''}`,
+        weight: 1.2,
+        pillar: 'god_system'
+      },
+    ];
+
+    const scoreMap = new Map<string, { chunk: RagChunk; score: number; breakdown: any; path: string[] }>();
+
+    // Phase 1: Local Semantic Search & BFS graph expansion
+    for (const facet of facets) {
+      const vectorResults = await this.coordinator.searchLocal(facet.query, 5);
+      
+      for (const vectorChunk of vectorResults) {
+        const directScore = vectorChunk.score * 100 * facet.weight * (vectorChunk.priority / 10);
+        
+        if (directScore > 0.1) {
+          const chunk: RagChunk = {
+            id: vectorChunk.id,
+            title: vectorChunk.title,
+            text: vectorChunk.text,
+            type: vectorChunk.type,
+            tags: vectorChunk.tags,
+            entities: vectorChunk.entities,
+            worldId: vectorChunk.worldId,
+            priority: vectorChunk.priority,
+            isHardRule: vectorChunk.isHardRule,
+            tokenEstimate: vectorChunk.tokenEstimate,
+            updatedAt: vectorChunk.updatedAt,
+          };
+
+          this.accumulateScoreLocal(scoreMap, chunk, directScore, {
+            keywordScore: directScore,
+            recencyOrWorldScore: 10,
+            entityScore: chunk.entities?.length * 2 || 0,
+            priorityWeight: chunk.priority,
+            agenticRelevanceBonus: facet.weight * 15,
+          }, [`Facet:${facet.name}`]);
+
+          // Simple local graph expansion: find other chunks with matching entities or using Graph RAG traverse
+          const graphRes = this.traverseGraph(chunk.entities || [], 1, 100);
+          for (const neighbor of graphRes.traversedChunks) {
+            if (neighbor.id !== chunk.id) {
+              const hop1Score = directScore * 0.5;
+              this.accumulateScoreLocal(scoreMap, neighbor, hop1Score, {
+                keywordScore: 0,
+                recencyOrWorldScore: 8,
+                entityScore: neighbor.entities?.length || 0,
+                priorityWeight: neighbor.priority,
+                graphHopBonus: hop1Score,
+              }, [`Facet:${facet.name}`, `${chunk.title}->(Related)->${neighbor.title}`]);
+            }
+          }
+        }
+      }
+    }
+
+    // Phase 2: Pillar Backfill
+    const requiredPillars: Array<'awakening' | 'guide_roster' | 'movie_canon' | 'god_system'> = [
+      'awakening',
+      'guide_roster',
+      'movie_canon',
+      'god_system',
+    ];
+
+    const allDatabaseChunks = this.getAllChunks();
+
+    for (const pillar of requiredPillars) {
+      const currentList = Array.from(scoreMap.values()).map((v) => v.chunk);
+      const hasPillar = currentList.some((c) => this.chunkBelongsToPillarLocal(c, pillar));
+      if (!hasPillar) {
+        const pillarChunk = allDatabaseChunks
+          .filter((c) => this.chunkBelongsToPillarLocal(c, pillar))
+          .sort((a, b) => (b.priority || 0) - (a.priority || 0))[0];
+
+        if (pillarChunk) {
+          this.accumulateScoreLocal(scoreMap, pillarChunk, 120, {
+            keywordScore: 40,
+            recencyOrWorldScore: 10,
+            entityScore: 20,
+            priorityWeight: pillarChunk.priority,
+            agenticRelevanceBonus: 50,
+          }, [`AgenticPillarBackfill:${pillar}`]);
+        }
+      }
+    }
+
+    const scoredChunks = Array.from(scoreMap.values()).map((v) => ({
+      chunk: v.chunk,
+      score: Math.round(v.score * 10) / 10,
+      breakdown: v.breakdown,
+      included: true,
+      traversalPath: v.path,
+    }));
+
+    scoredChunks.sort((a, b) => b.score - a.score);
+
+    // Apply token budgeting (max 1800 tokens for simulation)
+    const selectedForSimulation = this.trimToTokenBudgetLocal(scoredChunks, 1800);
+    const selectedForWriter = this.trimToTokenBudgetLocal(
+      scoredChunks.filter((c) =>
+        c.chunk.tags?.some((t) => t.includes('writing') || t.includes('sensory') || t.includes('awakening') || t.includes('open_scene'))
+      ),
+      1200
+    );
+
+    const simulationPromptBlock = this.formatSimulationPromptBlockLocal(strategy, selectedForSimulation);
+    const openingWriterFacts = this.extractOpeningWriterFactsLocal(selectedForWriter);
+
+    return {
+      strategy,
+      selectedChunks: selectedForSimulation.map(item => item.chunk),
+      simulationPromptBlock,
+      openingWriterFacts,
+      telemetry: {
+        totalEvaluated: allDatabaseChunks.length,
+        selectedCount: selectedForSimulation.length,
+        graphHops: 0,
+        seedEntities: ['Chủ Thần', 'Local Fallback'],
+        facetsCovered: facets.map((f) => f.name),
+        executionTimeMs: Date.now() - startTime,
+        tokenEstimate: selectedForSimulation.reduce((acc, c) => acc + (c.chunk.tokenEstimate || 150), 0),
+      },
+    };
+  }
+
+  private accumulateScoreLocal(map: Map<string, any>, chunk: RagChunk, addScore: number, breakdown: any, pathSegment: string[]) {
+    const existing = map.get(chunk.id);
+    if (!existing) {
+      map.set(chunk.id, {
+        chunk,
+        score: addScore,
+        breakdown,
+        path: pathSegment,
+      });
+    } else {
+      existing.score += addScore * 0.6;
+      existing.breakdown.keywordScore = Math.max(existing.breakdown.keywordScore, breakdown.keywordScore);
+      existing.breakdown.graphHopBonus = (existing.breakdown.graphHopBonus || 0) + (breakdown.graphHopBonus || 0);
+      existing.breakdown.agenticRelevanceBonus = (existing.breakdown.agenticRelevanceBonus || 0) + (breakdown.agenticRelevanceBonus || 0);
+      if (pathSegment.length > 0) {
+        existing.path.push(...pathSegment);
+      }
+    }
+  }
+
+  private chunkBelongsToPillarLocal(chunk: RagChunk, pillar: string): boolean {
+    const textNorm = this.normalize(chunk.title + ' ' + (chunk.tags || []).join(' '));
+    switch (pillar) {
+      case 'awakening':
+        return textNorm.includes('awakening') || textNorm.includes('thuc tinh') || textNorm.includes('viet nam 2026') || textNorm.includes('question');
+      case 'guide_roster':
+        return textNorm.includes('guide') || textNorm.includes('phuc dung') || textNorm.includes('tan binh') || textNorm.includes('newbie');
+      case 'movie_canon':
+        return textNorm.includes('canon') || textNorm.includes('movie') || textNorm.includes('ban dia') || textNorm.includes('phim');
+      case 'god_system':
+        return textNorm.includes('chu than') || textNorm.includes('god system') || textNorm.includes('diem thuong') || textNorm.includes('reward') || textNorm.includes('survival');
+      default:
+        return false;
+    }
+  }
+
+  private trimToTokenBudgetLocal(chunks: any[], maxBudget: number): any[] {
+    const included: any[] = [];
+    let currentTokens = 0;
+
+    for (const item of chunks) {
+      const estimate = item.chunk.tokenEstimate || 150;
+      if (currentTokens + estimate <= maxBudget) {
+        included.push(item);
+        currentTokens += estimate;
+      }
+      if (included.length >= 10) break;
+    }
+
+    return included;
+  }
+
+  private formatSimulationPromptBlockLocal(strategy: string, chunks: any[]): string {
+    if (chunks.length === 0) return '';
+    const sections: string[] = [
+      `=== CẨM NANG RAG KHỞI TẠO THẾ GIỚI [CHIẾN THUẬT: LOCAL_${strategy.toUpperCase()}] ===`,
+      'Các quy chuẩn dưới đây được truy xuất trực tiếp từ cẩm nang gốc của Chủ Thần và bắt buộc tuân thủ khi mô phỏng (LOCAL FALLBACK):',
+    ];
+    chunks.forEach((item, index) => {
+      sections.push(
+        `--- [TRI THỨC #${index + 1}: ${item.chunk.title.toUpperCase()} (Độ ưu tiên: ${item.chunk.priority}/10)] ---\n${item.chunk.text}`
+      );
+    });
+    sections.push('=== KẾT THÚC CẨM NANG RAG KHỞI TẠO ===');
+    return sections.join('\n\n');
+  }
+
+  private extractOpeningWriterFactsLocal(chunks: any[]): string[] {
+    const facts = [
+      'Chuyển dịch tức thì: Nhân vật chính chọn YES sau câu hỏi về ý nghĩa sinh mạng tại Việt Nam 2026 và lập tức tỉnh lại trong thế giới phim, không có đường hầm ánh sáng hay khoảng trống siêu hình.',
+      'Cảm giác vật lý sắc nét: Miêu tả trực tiếp giác quan (mặt sàn, mùi hương sát trùng/rỉ sét/ẩm ướt, nhiệt độ không khí, quần áo đời thường đang mặc, ánh sáng môi trường).',
+      'Bản chất người dẫn nhập: Người đàn ông có kinh nghiệm thực chất là cá thể phục dựng của Chủ Thần sau khi đội cũ đoàn diệt; họ không biết mình đã chết và hành xử như một con người với thói quen, ám ảnh thật; TUYỆT ĐỐI KHÔNG dùng nhãn "người dẫn đường" hay "guide".',
+      'Tân binh đa dạng: Nhóm người mới gồm nhiều lứa tuổi, nghề nghiệp dân sự khác nhau, bộc lộ sự bàng hoàng, nghi ngờ, hoảng loạn tự nhiên của người thường.',
+      'Ranh giới tri thức: Dân bản địa thế giới phim hoàn toàn không biết về Chủ Thần hay phim ảnh; không tiết lộ kịch bản.',
+      'Quy tắc kết thúc cảnh mở: Kết thúc lượt bằng một tình thế căng thẳng, thúc ép hành động; TUYỆT ĐỐI KHÔNG đặt bất kỳ câu hỏi nào ở cuối đoạn tự sự.',
+    ];
+    chunks.forEach((item: any) => {
+      const title = item.chunk.title || '';
+      if (title.toLowerCase().includes('writing') || title.toLowerCase().includes('sensory')) {
+        facts.push(`Văn phong hiện thực: ${item.chunk.text.slice(0, 180)}...`);
+      }
+    });
+    return facts;
   }
 }

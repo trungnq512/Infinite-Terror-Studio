@@ -79,6 +79,18 @@ app.get('/api/settings/env-keys', (_req, res) => {
 
 app.get('/api/initialized-docs', (_req, res) => {
   const docsData = loadInitializedDocsData();
+  
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey && apiKey.trim()) {
+    import('./docs-loader.js').then(({ enrichDocsMetadataCacheAsync }) => {
+      enrichDocsMetadataCacheAsync(apiKey).catch((err) => {
+        console.error('[AppLogic] Dynamic metadata enrichment failed:', err);
+      });
+    }).catch(err => {
+      console.error('[AppLogic] Failed to import docs-loader for enrichment:', err);
+    });
+  }
+
   return res.status(200).json(docsData);
 });
 
@@ -254,17 +266,19 @@ app.post('/api/validate-talent-ai', async (req, res) => {
       return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra tài năng.' });
     }
 
-    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người bình thường trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên) có thể thực sự sở hữu "Sở trường/Tài năng" này hay không.
+    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên) có thể sở hữu "Sở trường/Tài năng/Năng khiếu" này hay không.
 Sở trường cần kiểm tra: "${cleanTalent}"
 
-Các quy tắc bác bỏ (TRẢ VỀ "valid": false):
-1. Khả năng siêu nhiên, ma thuật, tâm linh: Bay (kể cả lượn lờ không trung), tàng hình, đọc suy nghĩ, thôi miên điều khiển người khác, dịch chuyển tức thời, đi xuyên vật thể, hồi phục vết thương thần tốc, nhìn thấu vật thể, gọi hồn, bói toán thực sự.
-2. Sức mạnh vượt giới hạn sinh học: Nâng được xe tăng, chạy nhanh hơn âm thanh, đấm vỡ kim cương bằng tay không, nín thở hàng tiếng đồng hồ, chịu được nhiệt độ mặt trời.
-3. Kỹ năng từ thế giới giả tưởng: Sử dụng Chakra, Ki, Mana, Pháp lực, Tu tiên, Khai mở Sharingan, Hệ thống (System), Ma pháp.
-4. Các kỹ năng quá phi lý: Biết mọi ngôn ngữ trên đời mà không cần học, hack được cả vệ tinh NASA chỉ bằng điện thoại cục gạch.
+LƯU Ý QUAN TRỌNG VỀ NĂNG KHIẾU & TÀI NĂNG ĐỜI THƯỜNG (BẮT BUỘC "valid": true):
+- Các hiện tượng y học, thần kinh, tâm lý hoặc giác quan hiếm gặp nhưng CÓ THẬT ở con người thế giới thực ĐỀU LÀ HỢP LỆ ("valid": true).
+- Ví dụ kinh điển: Hiện tượng Cảm giác kèm/Synesthesia (cảm giác xuyên quãng, như khả năng quy đổi mùi hương thành màu sắc hoặc âm thanh thành hình ảnh thông qua hệ thống thần kinh đặc thù). Đây là biến đổi sinh học có thật trong y văn tế, tuyệt đối KHÔNG phải siêu năng lực hay ma thuật giả tưởng.
+- Các khả năng đặc biệt khác có thật: Tuyệt đối âm cảm (absolute pitch), Trí nhớ siêu phàm (hyperthymesia), Giác quan nhạy bén, Khả năng chịu đau vượt trội, Cơ khớp dẻo dai tự nhiên, Khả năng tập trung cực cao dưới áp lực cực độ.
+- Dù hiếm đến mức nào đi chăng nữa, hễ có căn cứ sinh học thực tế hoặc y học ghi nhận ở người thật thì BẮT BUỘC trả về "valid": true.
 
-Các trường hợp chấp nhận (TRẢ VỀ "valid": true):
-- Các kỹ năng đời thường của con người: Bơi lội tốt, sơ cứu, bắn súng, võ thuật (Karate, Muay Thai, v.v.), nấu ăn, lập trình, trí nhớ tốt (nhưng không phải nhớ mọi thứ), phản xạ nhanh, bình tĩnh, dẻo dai, bền bỉ, nhạy bén giác quan trong giới hạn sinh học.
+Các trường hợp BÁC BỎ (TRẢ VỀ "valid": false) - CHỈ BÁC BỎ KHI LÀ NĂNG LỰC SIÊU NHIÊN / GIẢ TƯỞNG:
+1. Ma thuật, tâm linh hư cấu: Bay lượn không trung, tàng hình, đọc suy nghĩ/tâm trí người khác, dịch chuyển tức thời, đi xuyên tường, hồi phục vết thương thần tốc, gọi hồn.
+2. Sức mạnh phi vật lý/phi sinh học hư cấu: Nâng xe tăng bằng tay không, chạy nhanh hơn vận tốc âm thanh, nín thở hàng tiếng đồng hồ không dùng bình khí, phát ra tia năng lượng từ cơ thể.
+3. Kỹ năng từ thế giới giả tưởng: Chakra, Ki, Mana, Pháp lực, Tu tiên, Sharingan, Hệ thống (System), Ma pháp.
 
 Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào:
 {
@@ -302,7 +316,7 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
 
 app.post('/api/initialize-campaign', async (req, res) => {
   try {
-    const { character, providerId, modelId, apiKey, contentMode, writingStyle, isHellMode, ragStrategy } = req.body;
+    const { character, providerId, modelId, apiKey, contentMode, writingStyle, isHellMode, ragStrategy, clientRagResult } = req.body;
 
     if (character && ragStrategy && !character.ragStrategy) {
       character.ragStrategy = ragStrategy;
@@ -392,7 +406,7 @@ app.post('/api/initialize-campaign', async (req, res) => {
     const cleanKey = resolvedApiKey;
 
     // Defer to modular GenesisController
-    const campaign = await GenesisController.initializeCampaign(character, cleanKey, modelId, isHellMode, writingStyle, providerId);
+    const campaign = await GenesisController.initializeCampaign(character, cleanKey, modelId, isHellMode, writingStyle, providerId, clientRagResult);
 
     return res.status(200).json({
       kind: "success",
@@ -400,6 +414,12 @@ app.post('/api/initialize-campaign', async (req, res) => {
     });
 
   } catch (err: any) {
+    if (err && (err.name === 'QuotaExceededError' || err.message?.includes('QuotaExceededError') || err.message?.includes('quota exceeded') || err.message?.includes('rate limit') || err.message?.includes('RESOURCE_EXHAUSTED') || err.message?.includes('429'))) {
+      return res.status(429).json({
+        kind: 'quota_exceeded',
+        publicMessage: `Hệ thống nhúng từ xa của Chủ Thần đang quá tải (Rate Limit / Quota Exceeded). Hệ thống sẽ tự động fallback sang local embedding chạy trực tiếp bằng Web Worker trên máy khách của bạn.`,
+      });
+    }
     return res.status(500).json({
       kind: 'technical_failure',
       publicMessage: `Lỗi khởi tạo chiến dịch: ${err?.message || 'Lỗi máy chủ'}`,

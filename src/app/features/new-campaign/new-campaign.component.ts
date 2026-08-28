@@ -7,6 +7,7 @@ import { HostApiService } from '../../core/services/host-api.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { CharacterSetupFormValue } from '../../../types';
+import { RagRetrievalService } from '../../core/ai/rag-retrieval.service';
 
 @Component({
   selector: 'app-new-campaign',
@@ -20,6 +21,7 @@ export class NewCampaignComponent implements OnInit {
   private api = inject(HostApiService);
   private prefs = inject(HostPreferencesService);
   private storyMemory = inject(StoryMemoryService);
+  private ragService = inject(RagRetrievalService);
 
   readonly isGenerating = signal(false);
   readonly isSubmitting = signal(false);
@@ -536,7 +538,29 @@ export class NewCampaignComponent implements OnInit {
     const profile = this.prefs.getActiveProfile();
 
     try {
-      const result = await this.api.initializeCampaign(formValue, profile);
+      let result;
+      try {
+        result = await this.api.initializeCampaign(formValue, profile);
+      } catch (innerErr: any) {
+        const isQuota = innerErr.status === 429 || innerErr.error?.kind === 'quota_exceeded' || innerErr.error?.publicMessage?.includes('local embedding') || innerErr.message?.includes('429');
+        if (isQuota) {
+          console.log('[NewCampaignComponent] Remote embedding failed due to rate limits/quota. Initiating local fallback...');
+          this.statusMessage.set('⏳ Hệ thống từ xa quá tải. Đang tạo vector embedding cục bộ trực tiếp trên thiết bị (Web Worker)...');
+          
+          // 1. Ensure docs are loaded
+          await this.ragService.initializeFromDocs();
+          
+          // 2. Perform local client-side retrieval
+          const clientRagResult = await this.ragService.retrieveGenesisContextLocal(formValue, formValue.isHellMode, formValue.writingStyle);
+          console.log('[NewCampaignComponent] Local embedding generation and retrieval completed successfully:', clientRagResult);
+          
+          this.statusMessage.set('⏳ Gửi dữ liệu RAG cục bộ lên máy chủ để mô phỏng thế giới...');
+          // 3. Retry initializeCampaign with clientRagResult!
+          result = await this.api.initializeCampaign(formValue, profile, clientRagResult);
+        } else {
+          throw innerErr;
+        }
+      }
 
       if (result.kind === 'invalid') {
         this.statusMessage.set(null);

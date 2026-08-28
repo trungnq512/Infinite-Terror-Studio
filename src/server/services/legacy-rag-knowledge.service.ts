@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { RagChunk, RagGraphEdge } from '../../app/core/models/rag.models.js';
+import { CANONICAL_ENTITIES } from '../../app/core/domain/canonical-entities.js';
 
 interface KnowledgeGraph {
   nodes: Map<string, RagChunk>;
@@ -28,44 +30,54 @@ function normalize(str: string): string {
 /**
  * Domain entity dictionary for Infinite World.
  */
-const ENTITY_DICTIONARY: Record<string, string[]> = {
-  'Chủ Thần': ['chu than', 'lord god', 'he thong', 'god system'],
-  'Cá thể phục dựng': ['ca the phuc dung', 'phuc dung', 'construct', 'doan diet'],
-  'Người dẫn nhập': ['nguoi dan nhap', 'nguoi dan duong', 'guide', 'veteran', 'tien boi'],
-  'Tân binh': ['tan binh', 'nguoi moi', 'newbie', 'nhan khau hoc', 'rookie'],
-  'Câu hỏi sinh mạng': ['cau hoi', 'y nghia sinh mang', 'that su song', 'yes no'],
-  'Bối cảnh Việt Nam 2026': ['viet nam 2026', 'ap luc', 'doi song', '2026', 'that nghiep'],
-  'Thức tỉnh giác quan': ['thuc tinh', 'giac quan', 'mat san', 'nhiet do', 'mui huong', 'quan ao'],
-  'Chuyển dịch tức thì': ['chuyen dich', 'tuc thi', 'khong duong ham', 'mat trong luong'],
-  'Thế giới phim': ['the gioi phim', 'canon phim', 'movie world', 'resident evil', 'alien', 'predator'],
-  'Phân tách bản địa': ['ban dia', 'film native', 'npc ban dia', 'nguoi ban dia'],
-  'Luật che giấu': ['luat che giau', 'xoa so', 'tiet lo', 'cam tiet lo'],
-  'Điểm thưởng': ['diem thuong', 'reward points', 'diem'],
-  'Chi tiết phụ tuyến': ['chi tiet phu tuyen', 'phu tuyen', 'side plot', 'cap f', 'cap d', 'cap c', 'cap b', 'cap a', 'cap s'],
-  'Khóa gen': ['khoa gen', 'gene lock', 'tang 1', 'tang 2', 'tang 3', 'tang 4', 'tang 5', 'mo khoa gen'],
-  'Cửa hàng Chủ Thần': ['cua hang', 'shop chu than', 'doi thuong', 'san diem', 'rank floor'],
-  'Sinh tồn trên hết': ['sinh ton', 'survival first', 'cai chet', 'tu vong'],
-  'Thế giới đi trước': ['the gioi di truoc', 'world before player', 'khong thien vi'],
-  'Không hào quang': ['khong hao quang', 'no plot armor', 'khong cuu', 'khong giam nhe'],
-  'Mô tả không tường thuật': ['describe never narrate', 'mo ta', 'khong tuong thuat', 'quan sat'],
-  'Cảnh mở': ['canh mo', 'open scene', 'khong dat cau hoi', 'khong dau hoi'],
-  'Vòng phản hồi thế giới': ['vong phan hoi', 'world response loop', 'he qua', 'phan ung'],
-};
+let cachedMetadata: Record<string, any> | null = null;
 
-function extractEntities(text: string, title: string): string[] {
-  const normalizedContent = normalize(title + ' ' + text);
-  const found: string[] = [];
-
-  for (const [entity, aliases] of Object.entries(ENTITY_DICTIONARY)) {
-    for (const alias of aliases) {
-      if (normalizedContent.includes(alias)) {
-        found.push(entity);
-        break;
-      }
+function loadMetadataCache(): Record<string, any> {
+  if (cachedMetadata) return cachedMetadata;
+  const cachePath = path.resolve(process.cwd(), 'docs-metadata-cache.json');
+  if (fs.existsSync(cachePath)) {
+    try {
+      cachedMetadata = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
+    } catch (e) {
+      console.warn('[LegacyRagKnowledge] Failed to read docs-metadata-cache.json', e);
     }
   }
+  cachedMetadata = cachedMetadata || {};
+  return cachedMetadata;
+}
 
-  return found;
+function getSha256(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+function extractEntities(text: string, title: string): string[] {
+  const hash = getSha256(title + '\n' + text);
+  const cache = loadMetadataCache();
+  if (cache[hash] && Array.isArray(cache[hash].entities)) {
+    return cache[hash].entities;
+  }
+
+  const entities = new Set<string>();
+  const combined = (title + ' ' + text).toLowerCase();
+
+  try {
+    for (const item of CANONICAL_ENTITIES) {
+      if (item.name && combined.includes(item.name.toLowerCase())) {
+        entities.add(item.name);
+      }
+      if (Array.isArray(item.aliases)) {
+        for (const alias of item.aliases) {
+          if (alias && combined.includes(alias.toLowerCase())) {
+            entities.add(item.name || alias);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    // Graceful fallback
+  }
+
+  return Array.from(entities);
 }
 
 /**
@@ -189,6 +201,36 @@ function classifySection(filename: string, title: string, content: string): {
   tags: string[];
   priority: number;
 } {
+  const hash = getSha256(title + '\n' + content);
+  const cache = loadMetadataCache();
+  if (cache[hash] && Array.isArray(cache[hash].tags)) {
+    const tags = cache[hash].tags;
+    let priority = 8;
+    let type: RagChunk['type'] = 'canon_rule';
+    const lowerFile = filename.toLowerCase();
+
+    if (lowerFile.includes('initialization')) {
+      priority = 10;
+      type = 'genesis_canon';
+    } else if (lowerFile.includes('core-god-system')) {
+      priority = 9;
+    } else if (lowerFile.includes('canon-and-world')) {
+      priority = 9;
+      type = 'world_lore';
+    } else if (lowerFile.includes('instruction')) {
+      priority = 9;
+    } else if (lowerFile.includes('writing')) {
+      priority = 9;
+    } else if (lowerFile.includes('gameplay-loop')) {
+      priority = 8;
+      type = 'mechanic';
+    } else if (lowerFile.includes('shop')) {
+      priority = 8;
+      type = 'mechanic';
+    }
+    return { type, tags, priority };
+  }
+
   const tags = new Set<string>(['legacy_reference', 'canon_unified']);
   const lowerFile = filename.toLowerCase();
   const lowerTitle = title.toLowerCase();
