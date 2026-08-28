@@ -68,6 +68,7 @@ NHIỆM VỤ CỦA BẠN:
 
 QUY TẮC PHÂN LOẠI "kind" VÀ TÔN TRỌNG CHỦ SỞ HỮU (ENTITY ISOLATION):
 - "npc" : Nhân vật quan trọng, người dẫn đường, tân binh, quái vật, đối thủ có danh xưng hoặc diện mạo rõ rệt.
+  * LƯU Ý ĐẶC BIỆT CHO NPC BẢN ĐỊA: CHỈ trích xuất các nhân vật NPC bản địa có TÊN TUỔI RÕ RÀNG hoặc có TÁC ĐỘNG TRỰC TIẾP lên diễn biến/cốt truyện chính của kịch bản phim. TUYỆT ĐỐI KHÔNG trích xuất các nhân vật quần chúng, đám đông vô danh không thúc đẩy hành động hay cốt truyện (ví dụ: không trích xuất "đám đông", "quần chúng", "lính vô danh", "người dân qua đường", "người tị nạn", v.v.).
 - "item" : BẮT BUỘC CHỈ DÀNH CHO vật phẩm, vũ khí, trang bị vật chất mà NHÂN VẬT CHÍNH (NGƯỜI CHƠI) đang thực sự cầm, sở hữu hoặc mang trong túi đồ. Nếu là súng đạn, trang bị hay đồ đạc CỦA NPC / TÂN BINH / KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" (TUYỆT ĐỐI KHÔNG dùng kind: "item" để tránh làm nhầm lẫn Túi đồ của người chơi).
 - "location" : Địa điểm, căn phòng, tầng lầu, bối cảnh thế giới cụ thể.
 - "skill" : BẮT BUỘC CHỈ DÀNH CHO Kỹ năng, pháp thuật, huyết thống, phản xạ hoặc gen khóa CỦA CHÍNH NHÂN VẬT CHÍNH (NGƯỜI CHƠI). Nếu là năng lực/kỹ năng CỦA NPC HỢC KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" hoặc "npc".

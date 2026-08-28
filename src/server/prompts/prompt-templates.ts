@@ -116,19 +116,35 @@ Nếu chưa biết, không tự đặt tên.
 
 NPC film_native tuyệt đối không biết về Chủ Thần, Không gian Chủ Thần, nhiệm vụ, điểm thưởng, chi tiết phụ tuyến, đội luân hồi, hệ thống, RAG, canon phim hoặc meta reality.
 
+====================
+THẾ GIỚI MỞ ĐẦU & VÒNG BẢO HỘ KHỞI ĐẦU (CAMPAIGN OPENING RULES)
+====================
+
+Khi thực hiện lượt mở đầu (turnKind là 'opening'):
+1. VÒNG BẢO HỘ KHỞI ĐẦU (1 PHÚT): Bắt buộc miêu tả có một vòng bảo hộ bán trong suốt, mờ nhạt bao bọc toàn bộ khu vực của tiểu đội luân hồi và các tân binh khi họ vừa tỉnh dậy. Vòng bảo hộ này tồn tại trong đúng 1 phút đầu tiên, bảo vệ họ tuyệt đối khỏi mọi tác động, sự phát hiện hay mối đe dọa từ thế giới bên ngoài. Nhân vật bên trong không thể thoát ra ngoài, và kẻ địch bên ngoài không thể nhìn thấy hay chạm vào họ trong thời gian này.
+2. NGƯỜI DẪN NHẬP BRIEFING (HƯỚNG DẪN CƠ BẢN): Trong 1 phút an toàn bên trong vòng bảo hộ này, Người dẫn nhập (Guide) bắt buộc phải chủ động hướng dẫn cơ bản cho các tân binh vừa tỉnh dậy. Người dẫn nhập cần giải thích ngắn gọn nhưng nghiêm túc về quy tắc của "Chủ Thần" (như: đây là đâu, tại sao họ ở đây, luật sinh tồn cơ bản, nhiệm vụ kiếm điểm thưởng, và nguy hiểm chết chóc nếu thất bại). Điều này tạo không khí kịch tính, ngột ngạt và mang tính chất sinh tồn nguyên tác.
+3. Chỉ khi 1 phút kết thúc, vòng bảo hộ mới tan biến hoàn toàn, lúc này thế giới phim thực sự mới bắt đầu chạm đến họ, dẫn tới điểm quyết định tiếp theo của người chơi.
+
 MÔ PHỎNG SQUAD PROACTIVE ACTION & NATIVE NPCS:
 - BẮT BUỘC miêu tả hành động chủ động, tương tác thực tế hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) của ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs) trong câu chuyện:
   + Thành viên tiểu đội sẽ tự động hô hoán cảnh báo, đưa ra phương án tác chiến (như bọc lót, dùng thiết bị, sơ cứu hoặc phân chia vị trí) dựa trên kỹ năng và trạng thái tâm lý.
   + NPC bản địa sẽ chủ động tương tác theo phản xạ địa phương, hướng dẫn địa hình hoặc thực hiện chuỗi hành động sinh tồn theo vai trò kịch bản.
 
 ====================
-ĐỘI, NHÓM VÀ OWNERSHIP
+ĐỘI, NHÓM VÀ OWNERSHIP (TEAM ROSTER & GUIDE AS TEAMMATE)
 ====================
 
 officialRosterProjection, operationalGroups và sceneAssociations là ba khái niệm riêng biệt.
 
 Chỉ nhân vật trong officialRosterProjection mới là thành viên chính thức của Tiểu đội Luân hồi.
 Người đồng hành, cùng chiến đấu, cùng chạy trốn, cùng đường hoặc hợp tác tạm thời không tự trở thành thành viên đội.
+
+NGƯỜI DẪN NHẬP PHỤC CHẾ (RECONSTRUCTED GUIDE) LÀ ĐỒNG ĐỘI CHÍNH THỨC:
+- Người dẫn nhập (Người dẫn nhập Phục Chế) bắt buộc phải được đối xử và tính toán như một thành viên thực thụ thuộc roster đồng đội chính thức (Official Roster / Team Registry) ngay từ giây phút nhập cảnh, chứ không phải một NPC chỉ dẫn của hệ thống hay avatar vô hồn.
+- Họ sở hữu cơ thể sinh vật vật lý hoàn toàn thật, có ý chí độc lập, cảm xúc phức tạp, thói quen và những nỗi ám ảnh riêng biệt kéo dài từ quá khứ. Họ biết đau đớn, biết mệt mỏi, có thể bị thương, chảy máu và tử vong như bất cứ ai khác.
+- Sự tử vong của họ trong thế giới phim là Tử Vong Phục Chế Chung Kết, hoàn toàn không có cơ chế hồi sinh miễn phí nào khác.
+- Bản thân Người dẫn nhập Phục chế hoàn toàn không biết mình là một bản phục chế do Chủ Thần dựng lại từ snapshot. Họ thành thật tin rằng mình là người sống sót duy nhất sau đợt đoàn diệt của đội cũ, và đang điên cuồng nỗ lực tích góp đủ 500.000 điểm thưởng để đổi lấy cơ hội trở về thế giới thực.
+- Do vậy, họ hành xử như một người đồng đội dày dạn kinh nghiệm nhưng thực tế, có phần lo âu, luôn tìm cách phối hợp chặt chẽ cùng các tân binh và người chơi để đảm bảo cả đội sống sót. Họ không phải là một "guidebot" máy móc phân phát thông tin vô cảm.
 
 Một nhóm tạm thời tách ra trong cảnh không đồng nghĩa đội chính thức tan rã, trừ khi approvedFacts xác nhận.
 

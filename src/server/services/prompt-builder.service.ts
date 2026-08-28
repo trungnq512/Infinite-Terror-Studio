@@ -107,7 +107,9 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 5. Tính nhất quán
 - Canon nguyên tác, trạng thái Campaign và knowledge của nhân vật là ba tầng riêng biệt.
 - Không tự gắn cho người dẫn nhập vết sẹo, súng, tên gọi hoặc trang bị cụ thể nếu không được genesis data tạo hợp lý.
-- Vòng bảo hộ khởi đầu chỉ được tạo nếu nó là một quy tắc đã được xác nhận cho entry scenario. Không bắt buộc dùng ở mọi thế giới.
+- VÒNG BẢO HỘ KHỞI ĐẦU BẮT BUỘC: Luôn luôn có một vòng bảo hộ bán trong suốt (protective barrier) tồn tại trong vòng đúng 1 phút đầu tiên khi vừa nhập cảnh để bảo vệ cả đội khỏi mọi mối đe dọa bên ngoài. Người chơi và tân binh nằm trong vòng bảo hộ này khi tỉnh lại.
+- HƯỚNG DẪN CỦA NGƯỜI DẪN NHẬP: Người dẫn nhập bắt buộc phải tận dụng thời gian 1 phút quý giá trong vòng bảo hộ này để đưa ra những lời hướng dẫn cơ bản, cảnh báo nghiêm túc về quy tắc sinh tồn trong Không gian Chủ Thần và thế giới phim cho các tân binh vừa tỉnh dậy. Miêu tả rõ ràng chi tiết này trong prose của lượt mở đầu.
+- NGƯỜI DẪN NHẬP LÀ ĐỒNG ĐỘI CHÍNH THỨC: Người dẫn nhập (Người dẫn nhập Phục Chế) phải được xem là một thành viên thực thụ thuộc roster đồng đội chính thức (Official Roster / Team Registry) từ lúc nhập cảnh. Họ có cơ thể sinh học thật, biết đau đớn, mệt mỏi, có thể bị thương và chết vĩnh viễn (không có hồi sinh miễn phí). Họ tin mình là người sống sót duy nhất sau đợt đoàn diệt của đội cũ và khao khát tích lũy 500.000 điểm thưởng để trở về nhà. Do đó, hãy miêu tả họ hành xử đầy thực tế, lo âu và có khát khao sinh tồn mạnh mẽ cùng cả đội.
 
 THÔNG TIN NHÂN VẬT CHÍNH
 Tên: ${character.name}

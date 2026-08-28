@@ -310,7 +310,17 @@ Hãy trả về duy nhất một đối tượng JSON có cấu trúc chính xá
         updated = true;
         console.log(`[DocsLoader] Successfully enriched chunk "${chunk.title}".`);
       } catch (err: any) {
-        console.error(`[DocsLoader] AI enrichment failed for "${chunk.title}":`, err.message);
+        const errMsg = err?.message || '';
+        console.error(`[DocsLoader] AI enrichment failed for "${chunk.title}":`, errMsg);
+        
+        const isQuota = errMsg.toLowerCase().includes('quota') || 
+                        errMsg.toLowerCase().includes('limit') || 
+                        errMsg.toLowerCase().includes('exhausted') || 
+                        errMsg.toLowerCase().includes('429');
+        if (isQuota) {
+          console.warn(`[DocsLoader] Quota or rate limit reached. Halting further AI metadata enrichment to prevent API flooding.`);
+          break;
+        }
       }
     }
   }
