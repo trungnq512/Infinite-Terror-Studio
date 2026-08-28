@@ -13,11 +13,13 @@ import { WorldEventBusService } from '../../core/services/world-event-bus.servic
 import { EntityRegistryService } from '../../core/services/entity-registry.service';
 import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot, NarrativeEntry } from '../../../types';
+import { NPCModel, NPCUtil } from '../../core/models/NPC';
 import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
 import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
+import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
 
 @Component({
   selector: 'app-play',
@@ -231,6 +233,15 @@ export class PlayComponent implements OnInit {
   readonly activeDialog = signal<ActiveDialog>('none');
   readonly inspectedContext = signal<AssembledContext | null>(null);
   readonly copyStatus = signal<string | null>(null);
+
+  readonly mainMissionDeadline = computed<string | null>(() => {
+    const missions = this.activeMissions();
+    const main = missions.find(m => m.isMainMission && m.status !== 'completed' && m.status !== 'failed');
+    if (main && main.deadline) return main.deadline;
+    const ctx = this.campaign()?.sidebar?.sceneContext as any;
+    if (ctx && ctx.deadline) return ctx.deadline;
+    return null;
+  });
 
   // Story Narrative Editing State
   readonly editingNarrativeIndex = signal<number | null>(null);
@@ -521,7 +532,7 @@ export class PlayComponent implements OnInit {
   readonly inventoryItems = computed(() => {
     const camp = this.campaign();
     if (!camp) return [];
-    const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item' && !this.isNpcOwned(e)) : [];
+    const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item' && !this.isNpcOwned(e) && !isAssetOrCurrencyItem(e.name)) : [];
     
     // Automatically extract items from the story feed
     const narratives = camp.narratives || [];
@@ -529,12 +540,15 @@ export class PlayComponent implements OnInit {
     
     const filteredExtracted = extracted.filter(item => 
       item.kind === 'item' &&
+      !isAssetOrCurrencyItem(item.name) &&
       !explicitItems.some(exp => exp.name.toLowerCase() === item.name.toLowerCase())
     );
     
     const allRaw = [...explicitItems, ...filteredExtracted];
 
-    return allRaw.map(item => {
+    return allRaw
+      .filter(item => !isAssetOrCurrencyItem(item.name))
+      .map(item => {
       const itemAny = item as any;
       const formatted = StoryParserUtil.formatItem(item.name, item.description || '');
       return {
@@ -1011,6 +1025,43 @@ export class PlayComponent implements OnInit {
     return missions.filter(m => m.status !== 'hidden');
   });
 
+  // NPC Signals & Computed State
+  activeNpcTab = signal<'squad_teammate' | 'native_npc'>('squad_teammate');
+  selectedNpcId = signal<string | null>(null);
+
+  readonly npcs = computed<NPCModel[]>(() => {
+    const camp = this.campaign();
+    if (!camp || !Array.isArray(camp.npcs)) return [];
+    return camp.npcs.map(n => NPCUtil.normalizeNPC(n, n.npcType));
+  });
+
+  readonly squadTeammates = computed<NPCModel[]>(() => {
+    return this.npcs().filter(n => n.npcType === 'squad_teammate');
+  });
+
+  readonly nativeNpcs = computed<NPCModel[]>(() => {
+    return this.npcs().filter(n => n.npcType === 'native_npc');
+  });
+
+  readonly activeNpcList = computed<NPCModel[]>(() => {
+    return this.activeNpcTab() === 'squad_teammate' ? this.squadTeammates() : this.nativeNpcs();
+  });
+
+  readonly selectedNpc = computed<NPCModel | null>(() => {
+    const id = this.selectedNpcId();
+    const list = this.activeNpcTab() === 'squad_teammate' ? this.squadTeammates() : this.nativeNpcs();
+    if (!id) return list.length > 0 ? list[0] : null;
+    return list.find(n => n.npcId === id) || (list.length > 0 ? list[0] : null);
+  });
+
+  getTrustInfo(trust: number) {
+    return NPCUtil.getTrustStatus(trust);
+  }
+
+  getAffectionInfo(affection: number) {
+    return NPCUtil.getAffectionStatus(affection);
+  }
+
   getMissionProgress(mission: any): number {
     if (!mission) return 0;
     if (mission.progressPercentage !== undefined && mission.progressPercentage !== null) {
@@ -1208,6 +1259,9 @@ export class PlayComponent implements OnInit {
     } else if (d === 'missions') {
       const missions = this.activeMissions();
       this.selectedMissionId.set(missions.length > 0 ? missions[0].id : null);
+    } else if (d === 'npcs') {
+      const squad = this.squadTeammates();
+      this.selectedNpcId.set(squad.length > 0 ? squad[0].npcId : null);
     }
   }
 

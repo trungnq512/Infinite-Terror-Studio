@@ -7,6 +7,7 @@ import { AIJsonParser } from '../utils/ai-json-parser.util.js';
 import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { SkillUtil } from '../../app/core/models/Skill.js';
+import { NPCUtil } from '../../app/core/models/NPC.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { parseMissionFromAnnouncement } from '../../app/core/utils/mission-parser.util.js';
 import { GenesisRagService } from '../services/genesis-rag.service.js';
@@ -180,6 +181,78 @@ export class GenesisController {
       ...starterSkills
     ];
 
+    // Build initial unified NPCs (Squad Teammates & Native NPCs)
+    const initialNpcs: any[] = [];
+
+    // 1. Squad Teammates from genesisData.newbies
+    if (Array.isArray(genesisData.newbies) && genesisData.newbies.length > 0) {
+      genesisData.newbies.forEach((newbie: any, index: number) => {
+        initialNpcs.push(NPCUtil.normalizeNPC({
+          npcId: newbie.id || newbie.entityId || `sq_${index + 1}`,
+          npcName: newbie.name || newbie.appearance || `Tân binh #${index + 1}`,
+          npcType: 'squad_teammate',
+          trust: 50,
+          affection: 50,
+          description: newbie.background || newbie.appearance || 'Đồng đội trong đội hình sinh tồn.',
+          skills: newbie.talent ? [newbie.talent] : ['Kỹ năng sinh tồn cơ bản'],
+          archetype: newbie.occupation || 'Tân binh sinh tồn',
+          psychologicalState: 'Tỉnh táo',
+          status: 'active',
+          equipment: newbie.equipment || [],
+        }, 'squad_teammate'));
+      });
+    }
+
+    // Ensure at least 2 squad teammates
+    while (initialNpcs.filter(n => n.npcType === 'squad_teammate').length < 2) {
+      const idx = initialNpcs.filter(n => n.npcType === 'squad_teammate').length + 1;
+      initialNpcs.push(NPCUtil.normalizeNPC({
+        npcId: `sq_${idx}`,
+        npcName: idx === 1 ? 'Cựu binh sinh tồn' : 'Tân binh hoảng loạn',
+        npcType: 'squad_teammate',
+        trust: 50,
+        affection: 50,
+        description: idx === 1 ? 'Người đàn ông từng trải qua nhiều trận chiến, ánh mắt sắc bén.' : 'Một thanh niên trẻ tuổi lần đầu tham gia vào không gian thử thách.',
+        skills: idx === 1 ? ['Cận chiến cao cấp', 'Độc lập tác chiến', 'Khả năng sinh tồn'] : ['Phản xạ tự nhiên', 'Trốn chạy nhanh'],
+        archetype: idx === 1 ? 'Chuyên gia tác chiến' : 'Tân binh hoảng loạn',
+        psychologicalState: idx === 1 ? 'Căng thẳng tích cực' : 'Hoảng loạn nhẹ',
+        status: 'active',
+        equipment: idx === 1 ? ['Dao găm tác chiến', 'Khẩu súng ngắn'] : ['Đèn pin nhỏ'],
+      }, 'squad_teammate'));
+    }
+
+    // 2. Native NPCs from scenario or default movie local characters
+    const guideName = genesisData.scenario?.guideName || 'Sĩ quan chỉ huy địa phương';
+    const guideDesc = genesisData.scenario?.guideDesc || 'Lãnh đạo đơn vị tác chiến bản địa tại khu vực.';
+    
+    initialNpcs.push(NPCUtil.normalizeNPC({
+      npcId: 'nat_1',
+      npcName: guideName,
+      npcType: 'native_npc',
+      trust: 50,
+      affection: 50,
+      description: guideDesc,
+      skills: ['Thành thạo vũ khí địa phương', 'Hiểu rõ địa hình kịch bản'],
+      archetype: 'Chỉ huy bản địa',
+      psychologicalState: 'Cảnh giác',
+      status: 'active',
+      equipment: ['Trang bị chiến thuật bản địa'],
+    }, 'native_npc'));
+
+    initialNpcs.push(NPCUtil.normalizeNPC({
+      npcId: 'nat_2',
+      npcName: 'Chuyên gia kỹ thuật địa phương',
+      npcType: 'native_npc',
+      trust: 50,
+      affection: 50,
+      description: 'Nhân viên kỹ thuật am hiểu hệ thống cơ quan và thiết bị tại bối cảnh.',
+      skills: ['Bảo trì thiết bị', 'Bọc lót kỹ thuật'],
+      archetype: 'Kỹ thuật viên bản địa',
+      psychologicalState: 'Thận trọng',
+      status: 'active',
+      equipment: ['Hộp dụng cụ sửa chữa'],
+    }, 'native_npc'));
+
     const initialCampaign = {
       id: campaignId,
       name: worldDisplayTitle,
@@ -188,6 +261,7 @@ export class GenesisController {
       ragStrategy,
       ragTelemetry: ragResult.telemetry,
       eventSeq: 1,
+      npcs: initialNpcs,
       sidebar: {
         eventSeq: 1,
         sceneContext: {
@@ -226,6 +300,11 @@ export class GenesisController {
         },
         inventorySummary: { carriedCount: starterItems.length, lastUpdatedEventSeq: 1 },
         codexSummary: { entryCount: initialCodexEntries.length, lastOptimizedAt: now },
+        npcSummary: {
+          squadCount: initialNpcs.filter(n => n.npcType === 'squad_teammate').length,
+          nativeCount: initialNpcs.filter(n => n.npcType === 'native_npc').length,
+          lastUpdatedEventSeq: 1,
+        },
       },
       narratives: [
         {

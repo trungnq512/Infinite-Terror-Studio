@@ -304,11 +304,11 @@
       <div class="text-sm font-medium text-[var(--foreground)]">
         📍 {{ campaign()?.sidebar?.sceneContext?.locationLabel || 'The Hive' }}
       </div>
-      <div class="text-xs text-[var(--muted)]">
-        ⏳ {{ campaign()?.sidebar?.sceneContext?.timeLabel || 'Ngày 1' }}
-      </div>
-      <div *ngIf="campaign()?.sidebar?.sceneContext?.locationDetail" class="text-xs italic text-[var(--muted)]">
-        {{ campaign()?.sidebar?.sceneContext?.locationDetail }}
+      <div class="text-xs text-[var(--muted)] space-y-1">
+        <div>⏳ {{ campaign()?.sidebar?.sceneContext?.timeLabel || '20:00' }}</div>
+        <div *ngIf="mainMissionDeadline()" class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/60 font-semibold animate-pulse inline-block" title="Thời hạn Nhiệm vụ chính">
+          ⏱️ Deadline: {{ mainMissionDeadline() }}
+        </div>
       </div>
     </div>
 
@@ -684,8 +684,11 @@
       <button (click)="openDialog('status')" class="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
         <span>❤️ Trạng thái</span>
       </button>
-      <button (click)="openDialog('inventory')" class="col-span-2 p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-        <span>🎒 Túi đồ &amp; Trang bị</span>
+      <button (click)="openDialog('inventory')" class="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+        <span>🎒 Trang bị</span>
+      </button>
+      <button (click)="openDialog('npcs')" class="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--foreground)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+        <span>👥 NPC ({{ squadTeammates().length + nativeNpcs().length }})</span>
       </button>
     </div>
 
@@ -708,7 +711,7 @@
 >
   <div 
     class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden transition-all"
-    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'entity_debugger' || activeDialog() === 'skills' || activeDialog() === 'inventory') ? 'max-w-4xl' : 'max-w-xl'"
+    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'entity_debugger' || activeDialog() === 'skills' || activeDialog() === 'inventory' || activeDialog() === 'npcs') ? 'max-w-4xl' : 'max-w-xl'"
   >
     <!-- Dialog Header -->
     <div class="p-4 border-b border-[var(--border)] flex items-center justify-between">
@@ -719,6 +722,7 @@
           <span *ngSwitchCase="'inventory'">🎒 Túi đồ mang theo</span>
           <span *ngSwitchCase="'codex'">📖 Từ điển Codex</span>
           <span *ngSwitchCase="'missions'">🎯 Nhiệm vụ hiện tại</span>
+          <span *ngSwitchCase="'npcs'">👥 Hồ Sơ Đồng Đội &amp; Native NPCs</span>
           <span *ngSwitchCase="'context_inspector'">🔍 Context Engine Inspector (AI Pipeline)</span>
           <span *ngSwitchCase="'entity_debugger'">🔬 Trình Chẩn Đoán Nhận Diện &amp; Liên Kết Thực Thể (Entity Recognition Debugger)</span>
           <span *ngSwitchCase="'save_exit'">💾 Lưu &amp; Thoát Chiến Dịch</span>
@@ -885,6 +889,175 @@
               <div class="flex flex-col items-center justify-center h-full text-center opacity-50 space-y-3">
                 <span class="text-4xl">🎯</span>
                 <p class="text-sm text-[var(--muted)]">Chọn một nhiệm vụ bên trái<br/>để xem chi tiết</p>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+
+      <!-- NPCs Content -->
+      <div *ngIf="activeDialog() === 'npcs'" class="flex flex-col h-[70vh] min-h-[420px]">
+        <!-- Top Tabs Switcher -->
+        <div class="flex items-center gap-2 pb-3 mb-4 border-b border-[var(--border)] shrink-0">
+          <button
+            type="button"
+            (click)="activeNpcTab.set('squad_teammate')"
+            class="px-4 py-2 rounded-xl text-xs font-semibold font-mono transition-all cursor-pointer flex items-center gap-2 border"
+            [ngClass]="activeNpcTab() === 'squad_teammate' ? 'bg-emerald-950/50 text-emerald-300 border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.15)]' : 'bg-[var(--surface-hover)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--foreground)]'"
+          >
+            <span>🛡️ Đồng Đội Sinh Tồn ({{ squadTeammates().length }})</span>
+          </button>
+          <button
+            type="button"
+            (click)="activeNpcTab.set('native_npc')"
+            class="px-4 py-2 rounded-xl text-xs font-semibold font-mono transition-all cursor-pointer flex items-center gap-2 border"
+            [ngClass]="activeNpcTab() === 'native_npc' ? 'bg-sky-950/50 text-sky-300 border-sky-500/50 shadow-[0_0_12px_rgba(14,165,233,0.15)]' : 'bg-[var(--surface-hover)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--foreground)]'"
+          >
+            <span>🎬 NPC Bản Địa / Phim ({{ nativeNpcs().length }})</span>
+          </button>
+        </div>
+
+        <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
+          <!-- Left Pane: List of NPCs -->
+          <div class="md:col-span-5 lg:col-span-4 overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+            <div *ngIf="activeNpcList().length === 0" class="p-6 text-center text-[var(--muted)] text-sm border border-dashed border-[var(--border)] rounded-xl">
+              Chưa phát hiện nhân vật nào trong danh mục này.
+            </div>
+            <div
+              *ngFor="let npc of activeNpcList()"
+              (click)="selectedNpcId.set(npc.npcId)"
+              class="p-3.5 bg-[var(--surface)] border rounded-xl cursor-pointer transition-all hover:bg-[var(--surface-hover)] space-y-2 relative"
+              [ngClass]="selectedNpc()?.npcId === npc.npcId ? 'border-[var(--accent)] shadow-sm bg-[var(--surface-hover)]' : 'border-[var(--border)]'"
+            >
+              <div class="flex items-start justify-between">
+                <div>
+                  <h4 class="font-bold text-sm text-[var(--foreground)] font-serif leading-snug">{{ npc.npcName }}</h4>
+                  <span class="text-[10px] text-[var(--muted)] font-mono block">{{ npc.archetype || 'Nhân vật' }}</span>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border uppercase"
+                      [ngClass]="{
+                        'bg-emerald-950/50 text-emerald-300 border-emerald-800/40': npc.status === 'active',
+                        'bg-amber-950/50 text-amber-300 border-amber-800/40': npc.status === 'injured',
+                        'bg-purple-950/50 text-purple-300 border-purple-800/40': npc.status === 'separated',
+                        'bg-red-950/50 text-red-400 border-red-800/40': npc.status === 'deceased'
+                      }">
+                  {{ npc.status === 'active' ? 'Hoạt động' : npc.status === 'injured' ? 'Bị thương' : npc.status === 'separated' ? 'Thất lạc' : 'Tử vong' }}
+                </span>
+              </div>
+
+              <!-- Trust Bar for Squad Teammates -->
+              <div *ngIf="npc.npcType === 'squad_teammate'" class="space-y-1 pt-1 border-t border-[var(--border)]/50">
+                <div class="flex justify-between text-[10px] font-mono">
+                  <span class="text-[var(--muted)]">Lòng trung thành (Trust)</span>
+                  <span [class]="getTrustInfo(npc.trust).colorClass">{{ npc.trust }}%</span>
+                </div>
+                <div class="h-1.5 w-full bg-black/40 rounded-full overflow-hidden border border-white/5">
+                  <div class="h-full transition-all duration-500 rounded-full" [class]="getTrustInfo(npc.trust).barClass" [style.width.%]="npc.trust"></div>
+                </div>
+              </div>
+
+              <!-- Affection Bar for Native NPCs -->
+              <div *ngIf="npc.npcType === 'native_npc'" class="space-y-1 pt-1 border-t border-[var(--border)]/50">
+                <div class="flex justify-between text-[10px] font-mono">
+                  <span class="text-[var(--muted)]">Thiện cảm (Affection)</span>
+                  <span [class]="getAffectionInfo(npc.affection).colorClass">{{ npc.affection }}%</span>
+                </div>
+                <div class="h-1.5 w-full bg-black/40 rounded-full overflow-hidden border border-white/5">
+                  <div class="h-full transition-all duration-500 rounded-full" [class]="getAffectionInfo(npc.affection).barClass" [style.width.%]="npc.affection"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Pane: Detailed Profile Card -->
+          <div class="md:col-span-7 lg:col-span-8 overflow-y-auto pl-1 custom-scrollbar">
+            <div *ngIf="selectedNpc() as npc; else noNpcSelected" class="bg-[var(--surface-hover)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+              <!-- Profile Header -->
+              <div class="flex items-start justify-between border-b border-[var(--border)] pb-3">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-bold text-[var(--foreground)] font-serif">{{ npc.npcName }}</h3>
+                    <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--accent)] font-semibold">
+                      {{ npc.archetype || 'Nhân vật' }}
+                    </span>
+                  </div>
+                  <p class="text-xs text-[var(--muted)] font-mono flex items-center gap-2">
+                    <span>Mã ID: {{ npc.npcId }}</span>
+                    <span>•</span>
+                    <span>Tâm lý: <strong class="text-[var(--foreground)] font-semibold">{{ npc.psychologicalState || 'Tỉnh táo' }}</strong></span>
+                  </p>
+                </div>
+
+                <span class="text-xs font-mono px-2.5 py-1 rounded-full border uppercase font-bold"
+                      [ngClass]="{
+                        'bg-emerald-950/60 text-emerald-300 border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.2)]': npc.status === 'active',
+                        'bg-amber-950/60 text-amber-300 border-amber-500/50': npc.status === 'injured',
+                        'bg-purple-950/60 text-purple-300 border-purple-500/50': npc.status === 'separated',
+                        'bg-red-950/60 text-red-400 border-red-500/50': npc.status === 'deceased'
+                      }">
+                  {{ npc.status === 'active' ? '🟢 Hoạt động' : npc.status === 'injured' ? '🟡 Bị thương' : npc.status === 'separated' ? '🟣 Thất lạc' : '💀 Tử vong' }}
+                </span>
+              </div>
+
+              <!-- Meter Display -->
+              <div *ngIf="npc.npcType === 'squad_teammate'" class="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
+                <div class="flex items-center justify-between text-xs font-mono">
+                  <span class="text-[var(--muted)]">Thước đo Lòng trung thành / Độ tin cậy (Trust):</span>
+                  <span [class]="getTrustInfo(npc.trust).colorClass" class="font-bold text-sm">{{ npc.trust }}% - {{ getTrustInfo(npc.trust).label }}</span>
+                </div>
+                <div class="h-2 w-full bg-black/50 rounded-full overflow-hidden border border-white/10">
+                  <div class="h-full transition-all duration-700 rounded-full" [class]="getTrustInfo(npc.trust).barClass" [style.width.%]="npc.trust"></div>
+                </div>
+              </div>
+
+              <div *ngIf="npc.npcType === 'native_npc'" class="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
+                <div class="flex items-center justify-between text-xs font-mono">
+                  <span class="text-[var(--muted)]">Thước đo Thiện cảm &amp; Tương tác (Affection):</span>
+                  <span [class]="getAffectionInfo(npc.affection).colorClass" class="font-bold text-sm">{{ npc.affection }}% - {{ getAffectionInfo(npc.affection).label }}</span>
+                </div>
+                <div class="h-2 w-full bg-black/50 rounded-full overflow-hidden border border-white/10">
+                  <div class="h-full transition-all duration-700 rounded-full" [class]="getAffectionInfo(npc.affection).barClass" [style.width.%]="npc.affection"></div>
+                </div>
+              </div>
+
+              <!-- Description -->
+              <div class="space-y-1.5">
+                <h5 class="text-xs font-mono uppercase text-[var(--muted)] font-semibold">Mô tả &amp; Hồ sơ cá nhân:</h5>
+                <p class="text-xs text-[var(--foreground)] leading-relaxed bg-[var(--surface)] p-3 rounded-xl border border-[var(--border)] whitespace-pre-line">
+                  {{ npc.description || 'Chưa có thông tin mô tả chi tiết.' }}
+                </p>
+              </div>
+
+              <!-- Skills & Abilities -->
+              <div *ngIf="npc.skills && npc.skills.length > 0" class="space-y-1.5">
+                <h5 class="text-xs font-mono uppercase text-[var(--muted)] font-semibold">Kỹ năng &amp; Năng lực chuyên môn:</h5>
+                <div class="flex flex-wrap gap-1.5">
+                  <span *ngFor="let sk of npc.skills" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-sky-300 font-medium flex items-center gap-1">
+                    <span>⚡</span> {{ sk }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Equipment -->
+              <div *ngIf="npc.equipment && npc.equipment.length > 0" class="space-y-1.5">
+                <h5 class="text-xs font-mono uppercase text-[var(--muted)] font-semibold">Trang bị &amp; Vật phẩm mang theo:</h5>
+                <div class="flex flex-wrap gap-1.5">
+                  <span *ngFor="let eq of npc.equipment" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-amber-300 font-medium flex items-center gap-1">
+                    <span>🎒</span> {{ eq }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Last Action Summary -->
+              <div *ngIf="npc.lastActionSummary" class="p-3 rounded-xl bg-black/40 border border-white/10 text-xs space-y-1">
+                <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold block">Động thái gần nhất:</span>
+                <p class="text-[var(--foreground)] italic">{{ npc.lastActionSummary }}</p>
+              </div>
+            </div>
+
+            <ng-template #noNpcSelected>
+              <div class="h-full min-h-[300px] flex items-center justify-center p-6 text-center text-[var(--muted)] text-sm border border-dashed border-[var(--border)] rounded-2xl">
+                Chọn một nhân vật ở danh sách bên trái để xem hồ sơ chi tiết.
               </div>
             </ng-template>
           </div>

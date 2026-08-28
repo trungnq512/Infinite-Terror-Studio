@@ -116,6 +116,11 @@ Nếu chưa biết, không tự đặt tên.
 
 NPC film_native tuyệt đối không biết về Chủ Thần, Không gian Chủ Thần, nhiệm vụ, điểm thưởng, chi tiết phụ tuyến, đội luân hồi, hệ thống, RAG, canon phim hoặc meta reality.
 
+MÔ PHỎNG SQUAD PROACTIVE ACTION & NATIVE NPCS:
+- BẮT BUỘC miêu tả hành động chủ động, tương tác thực tế hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) của ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs) trong câu chuyện:
+  + Thành viên tiểu đội sẽ tự động hô hoán cảnh báo, đưa ra phương án tác chiến (như bọc lót, dùng thiết bị, sơ cứu hoặc phân chia vị trí) dựa trên kỹ năng và trạng thái tâm lý.
+  + NPC bản địa sẽ chủ động tương tác theo phản xạ địa phương, hướng dẫn địa hình hoặc thực hiện chuỗi hành động sinh tồn theo vai trò kịch bản.
+
 ====================
 ĐỘI, NHÓM VÀ OWNERSHIP
 ====================

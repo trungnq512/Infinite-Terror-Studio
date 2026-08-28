@@ -1,3 +1,5 @@
+import { NPCModel } from './app/core/models/NPC';
+
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
@@ -71,6 +73,7 @@ export interface SidebarSnapshot {
   };
   inventorySummary: { carriedCount: number; lastUpdatedEventSeq?: number };
   codexSummary: { entryCount: number; lastOptimizedAt?: string };
+  npcSummary?: { squadCount: number; nativeCount: number; lastUpdatedEventSeq?: number };
 }
 
 export interface NarrativeEntry {
@@ -141,6 +144,7 @@ export interface CampaignSnapshot {
   narratives: NarrativeEntry[];
   missions: MissionCard[];
   codexEntries: CodexEntry[];
+  npcs?: NPCModel[];
   narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
 }
 

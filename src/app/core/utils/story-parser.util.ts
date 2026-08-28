@@ -5,6 +5,8 @@
  * 2. Scanning story narratives for regex patterns/keywords to extract discovered items and skills automatically.
  */
 
+import { isAssetOrCurrencyItem } from './side-plot-consolidator.util';
+
 export interface FormattedItem {
   name: string;
   title: string;
@@ -583,7 +585,7 @@ export class StoryParserUtil {
               continue;
             }
 
-            if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
+            if (clean.length > 2 && clean.length < 30 && !exclusions.has(lower) && !isAssetOrCurrencyItem(lower) && !existingLowers.has(lower) && !newlyExtracted.some(x => x.name.toLowerCase() === lower)) {
               newlyExtracted.push(this.formatItem(clean, `Phát hiện tự động từ câu chuyện: "${clean}"`));
             }
           }

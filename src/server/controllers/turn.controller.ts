@@ -1,5 +1,5 @@
 import { CampaignSnapshot } from '../../types.js';
-import { SidePlotConsolidatorUtil } from '../../app/core/utils/side-plot-consolidator.util.js';
+import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../../app/core/utils/side-plot-consolidator.util.js';
 import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
 
 export class TurnController {
@@ -56,6 +56,7 @@ export class TurnController {
         return !removedStatusNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
       if (entry.kind === 'item') {
+        if (isAssetOrCurrencyItem(entry.name)) return false;
         const entryNameLower = (entry.name || '').toLowerCase().trim();
         return !removedItemNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
@@ -72,7 +73,7 @@ export class TurnController {
       sourceEventSeq: nextEventSeq
     }));
 
-    updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...newCodexEntries];
+    updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...newCodexEntries].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
       const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
@@ -119,12 +120,41 @@ export class TurnController {
     const finalInventoryItems = updatedCodexEntries.filter((e: any) => e.kind === 'item');
     const finalSkills = updatedCodexEntries.filter((e: any) => e.kind === 'skill');
 
+    const rawTime = sidebarDelta?.sceneContext?.time || sidebarDelta?.sceneContext?.timeLabel || sidebarDelta?.time;
+    const rawPlace = sidebarDelta?.sceneContext?.place || sidebarDelta?.sceneContext?.locationLabel || sidebarDelta?.place;
+    const rawDeadline = sidebarDelta?.sceneContext?.deadline || sidebarDelta?.deadline;
+
+    const timeLabel = rawTime && typeof rawTime === 'string' && rawTime.trim().length > 0
+      ? rawTime.trim()
+      : nextFormattedTime;
+
+    const locationLabel = rawPlace && typeof rawPlace === 'string' && rawPlace.trim().length > 0
+      ? rawPlace.trim()
+      : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
+
+    let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
+    if (isNaN(additionalRewardPoints) || additionalRewardPoints < 0) additionalRewardPoints = 0;
+
+    let effectiveSidePlotChange = sidebarDelta.sidePlotChange || {};
+    const ann = sidebarDelta.lordGodAnnouncement || sidebarDelta.godSystemAnnouncement;
+    if (ann) {
+      const annStr = typeof ann === 'string' ? ann : JSON.stringify(ann);
+      const parsedAnnPlot = SidePlotConsolidatorUtil.parseSidePlotFromString(annStr);
+      effectiveSidePlotChange = { ...parsedAnnPlot, ...effectiveSidePlotChange };
+      if (additionalRewardPoints === 0) {
+        const parsedAnnPts = SidePlotConsolidatorUtil.parseRewardPointsFromString(annStr);
+        if (parsedAnnPts > 0) additionalRewardPoints = parsedAnnPts;
+      }
+    }
+
     const nextSidebar = {
       ...prevSidebar,
       eventSeq: nextEventSeq,
       sceneContext: {
         ...prevSidebar.sceneContext,
-        timeLabel: nextFormattedTime,
+        timeLabel,
+        locationLabel,
+        ...(rawDeadline ? { deadline: String(rawDeadline).trim() } : {}),
         updatedEventSeq: nextEventSeq,
       },
       character: {
@@ -133,10 +163,10 @@ export class TurnController {
       },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
-        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + (Number(sidebarDelta.rewardPointsChange) || 0)),
+        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + additionalRewardPoints),
         sidePlotDetails: SidePlotConsolidatorUtil.consolidate(
           prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
-          sidebarDelta.sidePlotChange
+          effectiveSidePlotChange
         ),
         lastUpdatedEventSeq: nextEventSeq,
       },

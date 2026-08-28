@@ -11,10 +11,11 @@ import { PromptBuilderService, ResolvedTurnPacket } from "./services/prompt-buil
 import { StatusResolverUtil } from '../app/core/utils/status-resolver.util.js';
 import { CANONICAL_ENTITIES } from '../app/core/domain/canonical-entities.js';
 import { FuzzyMatcherUtil, CanonicalEntity } from './utils/fuzzy-matcher.util.js';
-import { SidePlotConsolidatorUtil } from '../app/core/utils/side-plot-consolidator.util.js';
+import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../app/core/utils/side-plot-consolidator.util.js';
 import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util.js';
 import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util.js';
 import { StoryParserUtil } from '../app/core/utils/story-parser.util.js';
+import { NPCUtil } from '../app/core/models/NPC.js';
 import { parseMissionFromAnnouncement, extractMissionsFromAnnouncement } from '../app/core/utils/mission-parser.util.js';
 import { callAIProvider, resolveApiKeyRobustly, getFallbackKey } from './services/ai-provider-runner.service.js';
 
@@ -634,9 +635,16 @@ QUY TẮC THUỘC TÍNH (ATTRIBUTE CHANGES):
 - Nếu Chủ Thần ban thưởng nâng cấp thuộc tính (vd: 'Cường hóa 10 điểm Sức mạnh cơ bắp', 'Tăng 20 điểm Sức sống tế bào') hoặc nhân vật đạt được sự tiến hóa huyết thống/gen đặc biệt:
   Ghi nhận giá trị thay đổi vào sidebarDelta.attributeChanges (ví dụ: { "muscleStrength": 10, "cellVitality": 20 }). Chỉ ghi những thuộc tính có thay đổi.
 
+QUY TẮC ĐỒNG ĐỘI & NPC BẢN ĐỊA (SQUAD PROACTIVE & TACTICAL PROTOCOL):
+- Trong MỖI LƯỢT mô phỏng, BẮT BUỘC mô phỏng phản ứng chủ động hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) cho ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs):
+  + Thành viên tiểu đội: chủ động hô báo nguy hiểm, đưa ra đề xuất tác chiến (như chọn hướng đi, bọc lót, sơ cứu, dùng vũ khí) hoặc hoảng loạn/tin cậy theo cá tính và kỹ năng.
+  + NPC bản địa: phát ngôn/hành động thể hiện kinh nghiệm bối cảnh, thực thi nhiệm vụ bản địa, phản ứng trước nguy cơ kịch bản.
+- Ghi nhận những thay đổi về độ tin cậy/thiện cảm (-10 đến +10), trạng thái tâm lý hoặc thương vong của NPC vào "sidebarDelta.npcUpdates":
+  "npcUpdates": [{ "npcId": "sq_1", "trustChange": 5, "affectionChange": 0, "psychologicalState": "Tập trung", "status": "active" }]
+
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
-  "eventSummary": "Tóm tắt sự kiện vật lý và phản ứng của môi trường...",
+  "eventSummary": "Tóm tắt sự kiện vật lý, phản ứng chủ động của ít nhất 2 đồng đội tiểu đội và 2 NPC bản địa...",
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
   "lordGodAnnouncement": null,
   "codexDelta": {
@@ -649,12 +657,19 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
   "sidebarDelta": {
     "fatigueChange": 0,
     "rewardPointsChange": 0,
+    "sidePlotChange": {},
+    "sceneContext": {
+      "time": "Thời gian hiện tại thực tế theo bối cảnh phim (ví dụ: '20:00' hoặc 'Ngày 1 - 20:00')",
+      "place": "Địa điểm chính xác nơi người chơi đang ở (ví dụ: 'Toa tàu điện ngầm - Tầng B2, The Hive')",
+      "deadline": "Thời gian countdown nhiệm vụ chính (dạng xx:xx:xx hoặc 03:45:00)"
+    },
     "mentalState": { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, tập trung cao." },
     "bodyState": { "label": "Khỏe mạnh", "description": "Chưa có chấn thương." },
     "newStatuses": [],
     "removedStatusNames": [],
     "removedItems": [],
-    "attributeChanges": {}
+    "attributeChanges": {},
+    "npcUpdates": []
   }
 }`;
 
@@ -849,6 +864,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         return !removedStatusNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
       if (entry.kind === 'item') {
+        if (isAssetOrCurrencyItem(entry.name)) return false;
         const entryNameLower = (entry.name || '').toLowerCase().trim();
         return !removedItemNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
@@ -885,7 +901,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
     });
 
     // Add resolved statuses
-    updatedCodexEntries = [...updatedCodexEntries, ...statusResolution.finalStatuses.filter(s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))), ...rawNewCodexEntries];
+    updatedCodexEntries = [...updatedCodexEntries, ...statusResolution.finalStatuses.filter(s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))), ...rawNewCodexEntries].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     // Append resolution notifications to narrative if any
     const allStatusNotifications = [...statusTick.expiredNotifications, ...statusResolution.notifications];
@@ -1031,12 +1047,77 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       );
     }
 
+    // Process NPC Updates (Trust / Affection / Psychological State / Status)
+    const existingNpcs = Array.isArray(campaign.npcs) ? [...campaign.npcs] : [];
+    const npcUpdates = Array.isArray(sidebarDelta.npcUpdates) ? sidebarDelta.npcUpdates : [];
+
+    npcUpdates.forEach((up: any) => {
+      const targetIndex = existingNpcs.findIndex(n => n.npcId === up.npcId || n.npcName?.toLowerCase() === up.npcName?.toLowerCase());
+      if (targetIndex >= 0) {
+        const currentNpc = existingNpcs[targetIndex];
+        const updatedTrust = Math.max(0, Math.min(100, (currentNpc.trust ?? 50) + Number(up.trustChange || 0)));
+        const updatedAffection = Math.max(0, Math.min(100, (currentNpc.affection ?? 50) + Number(up.affectionChange || 0)));
+        existingNpcs[targetIndex] = {
+          ...currentNpc,
+          trust: updatedTrust,
+          affection: updatedAffection,
+          psychologicalState: up.psychologicalState || currentNpc.psychologicalState,
+          status: up.status || currentNpc.status,
+          lastActionSummary: up.actionSummary || currentNpc.lastActionSummary,
+        };
+      } else if (up.npcName) {
+        existingNpcs.push(NPCUtil.normalizeNPC({
+          npcId: up.npcId || `npc_${Math.random().toString(36).substring(2, 9)}`,
+          npcName: up.npcName,
+          npcType: up.npcType || 'native_npc',
+          trust: Math.max(0, Math.min(100, 50 + Number(up.trustChange || 0))),
+          affection: Math.max(0, Math.min(100, 50 + Number(up.affectionChange || 0))),
+          description: up.description || 'Thực thể / NPC mới ghi nhận.',
+          skills: up.skills || [],
+          archetype: up.archetype || 'NPC',
+          psychologicalState: up.psychologicalState || 'Tỉnh táo',
+          status: up.status || 'active',
+        }));
+      }
+    });
+
+    const updatedNpcs = existingNpcs.map(n => NPCUtil.normalizeNPC(n, n.npcType));
+
+    const rawTime = sidebarDelta?.sceneContext?.time || sidebarDelta?.sceneContext?.timeLabel || sidebarDelta?.time;
+    const rawPlace = sidebarDelta?.sceneContext?.place || sidebarDelta?.sceneContext?.locationLabel || sidebarDelta?.place;
+    const rawDeadline = sidebarDelta?.sceneContext?.deadline || sidebarDelta?.deadline;
+
+    const timeLabel = rawTime && typeof rawTime === 'string' && rawTime.trim().length > 0
+      ? rawTime.trim()
+      : nextFormattedTime;
+
+    const locationLabel = rawPlace && typeof rawPlace === 'string' && rawPlace.trim().length > 0
+      ? rawPlace.trim()
+      : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
+
+    let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
+    if (isNaN(additionalRewardPoints) || additionalRewardPoints < 0) additionalRewardPoints = 0;
+
+    let effectiveSidePlotChange = sidebarDelta.sidePlotChange || {};
+    if (lordGodAnnouncement) {
+      const annStr = typeof lordGodAnnouncement === 'string' ? lordGodAnnouncement : JSON.stringify(lordGodAnnouncement);
+      const parsedAnnPlot = SidePlotConsolidatorUtil.parseSidePlotFromString(annStr);
+      effectiveSidePlotChange = { ...parsedAnnPlot, ...effectiveSidePlotChange };
+
+      if (additionalRewardPoints === 0) {
+        const parsedAnnPts = SidePlotConsolidatorUtil.parseRewardPointsFromString(annStr);
+        if (parsedAnnPts > 0) additionalRewardPoints = parsedAnnPts;
+      }
+    }
+
     const nextSidebar = {
       ...prevSidebar,
       eventSeq: nextEventSeq,
       sceneContext: {
         ...prevSidebar.sceneContext,
-        timeLabel: nextFormattedTime,
+        timeLabel,
+        locationLabel,
+        ...(rawDeadline ? { deadline: String(rawDeadline).trim() } : {}),
         updatedEventSeq: nextEventSeq,
       },
       character: {
@@ -1046,10 +1127,10 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       attributes: nextAttributes,
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
-        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + (Number(sidebarDelta.rewardPointsChange) || 0)),
+        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + additionalRewardPoints),
         sidePlotDetails: consolidateSidePlotDetails(
           prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
-          sidebarDelta.sidePlotChange
+          effectiveSidePlotChange
         ),
         lastUpdatedEventSeq: nextEventSeq,
       },
@@ -1071,6 +1152,11 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       },
       codexSummary: {
         entryCount: updatedCodexEntries.length,
+      },
+      npcSummary: {
+        squadCount: updatedNpcs.filter(n => n.npcType === 'squad_teammate').length,
+        nativeCount: updatedNpcs.filter(n => n.npcType === 'native_npc').length,
+        lastUpdatedEventSeq: nextEventSeq,
       }
     };
 
@@ -1081,7 +1167,8 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
       missions: updatedMissions,
-      codexEntries: updatedCodexEntries
+      codexEntries: updatedCodexEntries,
+      npcs: updatedNpcs,
     };
 
     const totalMs = Date.now() - startTurnExecution;

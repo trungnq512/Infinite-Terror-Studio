@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { CampaignSnapshot, NarrativeEntry, MissionCard } from '../../../types';
 import { StatePatch, TurnExecutionResponse } from '../models/story-context.models';
-import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
+import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../utils/side-plot-consolidator.util';
 import { StoryParserUtil } from '../utils/story-parser.util';
 import { NarrativeSanitizerUtil } from '../utils/narrative-sanitizer.util';
 import { StateCheckEngineService } from '../services/state-check-engine.service';
@@ -444,6 +444,7 @@ export class ResponseValidatorService {
       const kind = cd.kind || 'lore';
       const slug = cd.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
       if (kind === 'item') {
+        if (isAssetOrCurrencyItem(cd.name)) return null;
         const formatted = StoryParserUtil.formatItem(cd.name, cd.description);
         return {
           id: `item_${slug}_${nextEventSeq}_${idx}`,
@@ -481,7 +482,7 @@ export class ResponseValidatorService {
       }
     });
 
-    updatedCodexEntries = [...updatedCodexEntries, ...newStatusesFormatted, ...newCodexFormatted];
+    updatedCodexEntries = [...updatedCodexEntries, ...newStatusesFormatted, ...newCodexFormatted.filter(Boolean)].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     // 5. Update missions
     const updatedMissions = [...(campaign.missions || [])].map((m) => {
@@ -513,8 +514,11 @@ export class ResponseValidatorService {
 
     // 6. Update Sidebar
     const finalActiveStatuses = updatedCodexEntries.filter((e) => e.kind === 'status' || e.kind === 'buff_temporary');
-    const finalInventoryItems = updatedCodexEntries.filter((e) => e.kind === 'item');
+    const finalInventoryItems = updatedCodexEntries.filter((e) => e.kind === 'item' && !isAssetOrCurrencyItem(e.name));
     const finalSkills = updatedCodexEntries.filter((e) => e.kind === 'skill');
+
+    let additionalRewardPoints = patch.rewardPointsChange || 0;
+    let effectiveSidePlotChange = patch.sidePlotChange || {};
 
     const nextSidebar = {
       ...prevSidebar,
@@ -530,10 +534,10 @@ export class ResponseValidatorService {
       },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
-        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + patch.rewardPointsChange),
+        rewardPoints: Math.max(0, (prevSidebar.assets?.rewardPoints || 0) + additionalRewardPoints),
         sidePlotDetails: consolidateSidePlotDetails(
           prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
-          patch.sidePlotChange
+          effectiveSidePlotChange
         ),
         lastUpdatedEventSeq: nextEventSeq,
       },
