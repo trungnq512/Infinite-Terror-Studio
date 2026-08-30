@@ -14,59 +14,12 @@
       </span>
     </div>
 
-    <!-- Right: Theme & Accent Controls -->
+    <!-- Right: Sci-Fi Status Indicator -->
     <div class="flex items-center gap-2">
-      <!-- Horror Intensity Switcher -->
-      <div class="hidden md:flex items-center gap-1 bg-[var(--surface-hover)] border border-[var(--border)] p-1 rounded-xl">
-        <button
-          type="button"
-          (click)="themeService.setHorrorIntensity('calm')"
-          [class.bg-[var(--surface)]]="themeService.currentIntensity() === 'calm'"
-          [class.text-[var(--accent)]]="themeService.currentIntensity() === 'calm'"
-          [class.shadow-sm]="themeService.currentIntensity() === 'calm'"
-          class="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] transition-all cursor-pointer"
-          title="Giao diện Bình yên (Calm - Ấm áp)"
-        >
-          🌿 Bình yên
-        </button>
-        <button
-          type="button"
-          (click)="themeService.setHorrorIntensity('tense')"
-          [class.bg-[var(--surface)]]="themeService.currentIntensity() === 'tense'"
-          [class.text-[var(--accent)]]="themeService.currentIntensity() === 'tense'"
-          [class.shadow-sm]="themeService.currentIntensity() === 'tense'"
-          class="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] transition-all cursor-pointer"
-          title="Giao diện Căng thẳng (Tense - Xanh thép)"
-        >
-          ⚡ Căng thẳng
-        </button>
-        <button
-          type="button"
-          (click)="themeService.setHorrorIntensity('apocalyptic')"
-          [class.bg-[var(--surface)]]="themeService.currentIntensity() === 'apocalyptic'"
-          [class.text-[var(--accent)]]="themeService.currentIntensity() === 'apocalyptic'"
-          [class.shadow-sm]="themeService.currentIntensity() === 'apocalyptic'"
-          class="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] transition-all cursor-pointer"
-          title="Giao diện Tận thế (Apocalyptic - Đỏ máu / Nguy hiểm)"
-        >
-          🩸 Tận thế
-        </button>
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs">
+        <span class="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shadow-[0_0_8px_var(--accent)]"></span>
+        <span class="text-[var(--accent)] font-semibold uppercase tracking-wider text-[10px]">Chủ Thần Online</span>
       </div>
-
-      <!-- Theme Toggle Button -->
-      <button
-        type="button"
-        (click)="themeService.toggleTheme()"
-        [attr.aria-label]="themeService.currentTheme() === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
-        title="Chuyển đổi giao diện Sáng / Tối"
-        class="p-2 rounded-xl text-[var(--foreground)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer text-lg font-medium flex items-center justify-center border border-[var(--border)]"
-      >
-        @if (themeService.currentTheme() === 'dark') {
-          <span>☀</span>
-        } @else {
-          <span>☾</span>
-        }
-      </button>
     </div>
   </header>
 

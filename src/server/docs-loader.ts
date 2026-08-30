@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { CANONICAL_ENTITIES } from '../app/core/domain/canonical-entities.js';
-import { callAIProvider } from './services/ai-provider-runner.service.js';
 
 export interface DocChunk {
   id: string;
@@ -252,87 +251,3 @@ export function loadInitializedDocsData(): InitializedDocsData {
   return cachedDocsData;
 }
 
-export async function enrichDocsMetadataCacheAsync(apiKey: string): Promise<void> {
-  const cachePath = path.resolve(process.cwd(), 'docs-metadata-cache.json');
-  const cache = loadMetadataCache();
-  const docsData = loadInitializedDocsData();
-  let updated = false;
-
-  console.log('[DocsLoader] Checking for uncached chunks to enrich with AI...');
-
-  for (const chunk of docsData.chunks) {
-    const hash = getSha256(chunk.title + '\n' + chunk.text);
-    if (!cache[hash]) {
-      console.log(`[DocsLoader] Chunk "${chunk.title}" is uncached. Requesting AI extraction...`);
-      try {
-        const prompt = `Bạn là Trợ lý AI chuyên phân tích tài liệu và xây dựng đồ thị tri thức RAG cho game Thế Giới Vô Hạn (Infinite World).
-Hãy phân tích kỹ phần tài liệu dưới đây (Tiêu đề: "${chunk.title}", Nguồn từ file: "${chunk.sourceFile}"):
-
----
-${chunk.text}
----
-
-Nhiệm vụ:
-1. Trích xuất danh sách tất cả các thực thể (entities / key phrases / terms / concepts) đặc trưng xuất hiện trong văn bản (Ví dụ: "Chủ Thần", "Điểm thưởng", "Chi tiết phụ tuyến", "Khóa gen", "T-Virus", "Zombie", "The Hive", "Red Queen", v.v.). Chỉ trả về tên thực thể/thuật ngữ cụ thể (viết hoa chữ cái đầu nếu là tên riêng/thuật ngữ quan trọng), không giải thích dông dài.
-2. Gán các tag phân loại phù hợp (ví dụ: "system_prompt", "canon_rule", "rules", "lord_god", "mission", "contract", "lore", v.v.).
-
-Hãy trả về duy nhất một đối tượng JSON có cấu trúc chính xác như sau:
-{
-  "entities": ["Tên thực thể 1", "Tên thực thể 2", ...],
-  "tags": ["tag_1", "tag_2", ...]
-}`;
-
-        const responseText = await callAIProvider({
-          apiKey,
-          prompt,
-          isJsonMode: true,
-          temperature: 0.1,
-        });
-
-        const parsed = JSON.parse(responseText);
-        const entities = Array.isArray(parsed?.entities)
-          ? parsed.entities.map((e: any) => String(e).trim()).filter(Boolean)
-          : [];
-        const tags = Array.isArray(parsed?.tags)
-          ? parsed.tags.map((t: any) => String(t).trim().toLowerCase()).filter(Boolean)
-          : [];
-
-        cache[hash] = {
-          title: chunk.title,
-          text: chunk.text,
-          tags,
-          entities,
-          updatedAt: new Date().toISOString(),
-        };
-
-        chunk.tags = tags;
-        chunk.entities = entities;
-        updated = true;
-        console.log(`[DocsLoader] Successfully enriched chunk "${chunk.title}".`);
-      } catch (err: any) {
-        const errMsg = err?.message || '';
-        console.error(`[DocsLoader] AI enrichment failed for "${chunk.title}":`, errMsg);
-        
-        const isQuota = errMsg.toLowerCase().includes('quota') || 
-                        errMsg.toLowerCase().includes('limit') || 
-                        errMsg.toLowerCase().includes('exhausted') || 
-                        errMsg.toLowerCase().includes('429');
-        if (isQuota) {
-          console.warn(`[DocsLoader] Quota or rate limit reached. Halting further AI metadata enrichment to prevent API flooding.`);
-          break;
-        }
-      }
-    }
-  }
-
-  if (updated) {
-    try {
-      fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2), 'utf-8');
-      console.log('[DocsLoader] Saved updated metadata cache.');
-    } catch (e) {
-      console.error('[DocsLoader] Failed to write updated cache:', e);
-    }
-  } else {
-    console.log('[DocsLoader] All chunks already cached.');
-  }
-}

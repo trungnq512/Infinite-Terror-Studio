@@ -38,81 +38,105 @@
   </div>
 
   <div class="space-y-6">
-    <!-- Horror Intensity Visual Theme Switcher -->
-    <section class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6">
-      <h2 class="text-base font-bold text-[var(--foreground)] mb-1 font-serif">
-        Chủ đề Giao diện &amp; Cường độ Kinh dị (Horror Intensity Theme)
-      </h2>
-      <p class="text-xs text-[var(--muted)] mb-4">
-        Điều chỉnh bảng màu CSS tùy chỉnh dựa trên mức độ nguy hiểm và bầu không khí của Vô Hạn Lưu.
+    <!-- Voice Narration & Speed Settings -->
+    <section class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-[var(--foreground)] font-serif flex items-center gap-2">
+          <span>🔊</span>
+          <span>Giọng đọc &amp; Tốc độ kể chuyện (Voice Narration Speed)</span>
+        </h2>
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--accent)]">
+          {{ voiceService.speechRate() }}x
+        </span>
+      </div>
+      <p class="text-xs text-[var(--muted)] mb-5 leading-relaxed">
+        Tùy chỉnh tốc độ phát âm thanh dẫn chuyện tự sự trong chiến dịch. Tốc độ này sẽ tự động lưu và áp dụng cho mọi lượt chơi.
       </p>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <!-- Calm -->
-        <button
-          type="button"
-          (click)="setIntensity('calm')"
-          class="p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer"
-          [ngClass]="themeService.currentIntensity() === 'calm' ? 'border-[var(--accent)] bg-[var(--surface-hover)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)]'"
-        >
-          <div>
-            <div class="flex items-center gap-2 mb-2">
-              <span class="text-lg">🌿</span>
-              <strong class="text-sm font-serif text-[var(--foreground)]">Bình yên (Calm)</strong>
-            </div>
-            <p class="text-xs text-[var(--muted)] leading-relaxed">
-              Tông màu ấm áp, hổ phách dịu nhẹ, thích hợp cho không gian an toàn, phòng họp hoặc chuẩn bị kịch bản.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
-            <span class="text-[10px] font-mono text-[var(--muted)]">Hổ phách &amp; Ấm áp</span>
-          </div>
-        </button>
+      <div class="space-y-4">
+        <!-- Range Slider & Fine-tuning Buttons -->
+        <div class="flex flex-col sm:flex-row items-center gap-3">
+          <button
+            type="button"
+            (click)="voiceService.decreaseRate()"
+            [disabled]="voiceService.speechRate() <= 0.5"
+            class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface-hover)] text-xs font-mono font-bold text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-all"
+            title="Giảm tốc độ theo nấc"
+          >
+            ◀ Giảm
+          </button>
 
-        <!-- Tense -->
-        <button
-          type="button"
-          (click)="setIntensity('tense')"
-          class="p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer"
-          [ngClass]="themeService.currentIntensity() === 'tense' ? 'border-[var(--accent)] bg-[var(--surface-hover)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)]'"
-        >
-          <div>
-            <div class="flex items-center gap-2 mb-2">
-              <span class="text-lg">⚡</span>
-              <strong class="text-sm font-serif text-[var(--foreground)]">Căng thẳng (Tense)</strong>
-            </div>
-            <p class="text-xs text-[var(--muted)] leading-relaxed">
-              Tông màu lạnh, xanh thép và cyan điện tử, tái hiện sự căng thẳng trong các nhiệm vụ sinh tử.
-            </p>
+          <div class="flex-1 w-full flex items-center gap-3">
+            <span class="text-[11px] font-mono text-[var(--muted)]">x0.5</span>
+            <input
+              type="range"
+              min="0.5"
+              max="6.0"
+              step="0.25"
+              [value]="voiceService.speechRate()"
+              (input)="voiceService.setSpeechRate(+$any($event.target).value)"
+              class="w-full accent-[var(--accent)] cursor-pointer h-2 bg-[var(--background)] rounded-lg border border-[var(--border)]"
+            />
+            <span class="text-[11px] font-mono text-[var(--muted)]">x6.0</span>
           </div>
-          <div class="mt-4 flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-cyan-500 inline-block"></span>
-            <span class="text-[10px] font-mono text-[var(--muted)]">Xanh thép &amp; Cyan</span>
-          </div>
-        </button>
 
-        <!-- Apocalyptic -->
-        <button
-          type="button"
-          (click)="setIntensity('apocalyptic')"
-          class="p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer"
-          [ngClass]="themeService.currentIntensity() === 'apocalyptic' ? 'border-[var(--accent)] bg-[var(--surface-hover)] ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)]'"
-        >
-          <div>
-            <div class="flex items-center gap-2 mb-2">
-              <span class="text-lg">🩸</span>
-              <strong class="text-sm font-serif text-[var(--foreground)]">Tận thế (Apocalyptic)</strong>
-            </div>
-            <p class="text-xs text-[var(--muted)] leading-relaxed">
-              Vực thẳm tối tăm kết hợp sắc đỏ máu bạo lực, cảnh báo đe dọa cực đại từ Thần Không Gian / Chủ Thần.
-            </p>
+          <button
+            type="button"
+            (click)="voiceService.increaseRate()"
+            [disabled]="voiceService.speechRate() >= 6.0"
+            class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface-hover)] text-xs font-mono font-bold text-[var(--foreground)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-all"
+            title="Tăng tốc độ theo nấc"
+          >
+            Tăng ▶
+          </button>
+        </div>
+
+        <!-- Speed Preset Chips -->
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-xs text-[var(--muted)] mr-1 font-mono">Tùy chọn tốc độ:</span>
+          <button
+            *ngFor="let rate of [0.5, 0.75, 1, 1.5, 2, 3, 6]"
+            type="button"
+            (click)="voiceService.setSpeechRate(rate)"
+            class="px-3 py-1 rounded-lg text-xs font-mono font-medium border transition-all cursor-pointer"
+            [ngClass]="
+              voiceService.speechRate() === rate
+                ? 'border-[var(--accent)] bg-[var(--surface-hover)] text-[var(--accent)] ring-1 ring-[var(--accent)]/30 font-bold'
+                : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted)] hover:text-[var(--foreground)] hover:border-[var(--muted)]'
+            "
+          >
+            x{{ rate }} {{ rate === 1 ? '(Chuẩn)' : '' }}
+          </button>
+        </div>
+
+        <!-- Sample Speech Tester -->
+        <div class="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-[var(--muted)] italic">
+            "Không gian Chủ Thần đã khởi tạo màng bảo hộ trong vòng một phút đầu tiên."
           </div>
-          <div class="mt-4 flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
-            <span class="text-[10px] font-mono text-[var(--muted)]">Đỏ máu &amp; Vực thẳm</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="voiceService.speak('Không gian Chủ Thần đã khởi tạo màng bảo hộ trong vòng một phút đầu tiên. Chào mừng bạn đã nhập cảnh vào thế giới nhiệm vụ.', 'settings-preview')"
+              class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center gap-1.5 border transition-all cursor-pointer"
+              [ngClass]="
+                voiceService.isSpeaking() && voiceService.currentNarrativeId() === 'settings-preview'
+                  ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.3)] animate-pulse'
+                  : 'bg-[var(--surface-hover)] border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+              "
+            >
+              <span>{{ voiceService.isSpeaking() && voiceService.currentNarrativeId() === 'settings-preview' ? '⏸️ Tạm dừng' : '▶️ Nghe thử giọng đọc' }}</span>
+            </button>
+            <button
+              *ngIf="voiceService.isSpeaking()"
+              type="button"
+              (click)="voiceService.stop()"
+              class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border border-red-500/30 text-red-400 bg-red-950/30 hover:bg-red-950/50 transition-all cursor-pointer"
+            >
+              ⏹️ Dừng
+            </button>
           </div>
-        </button>
+        </div>
       </div>
     </section>
 

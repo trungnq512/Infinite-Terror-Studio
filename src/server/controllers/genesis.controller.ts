@@ -186,9 +186,9 @@ export class GenesisController {
     // Build initial unified NPCs (Squad Teammates & Native NPCs)
     const initialNpcs: any[] = [];
 
-    // 0. The Reconstructed Guide (Người dẫn nhập Phục chế) as an official squad teammate
-    const squadGuideName = genesisData.scenario?.guideName || 'Người dẫn nhập Phục chế';
-    const squadGuideDesc = genesisData.scenario?.guideDesc || 'Cựu thành viên đã sống sót qua 2 thế giới phim, mang tâm lý bất an và khát vọng sống còn cực độ.';
+    // 0. The Guide / Veteran Teammate (Người dẫn nhập / Cựu binh) as an official squad teammate
+    const squadGuideName = genesisData.scenario?.guideName || 'Người đàn ông sẹo';
+    const squadGuideDesc = genesisData.scenario?.guideDesc || 'Cựu thành viên đã sống sót qua các thế giới phim trước, mang tâm lý cảnh giác cao độ và khát vọng sinh tồn mãnh liệt.';
     initialNpcs.push(NPCUtil.normalizeNPC({
       npcId: 'guide_1',
       npcName: squadGuideName,
@@ -196,9 +196,9 @@ export class GenesisController {
       trust: 60,
       affection: 50,
       description: squadGuideDesc,
-      skills: ['Giải mã kịch bản', 'Chiến thuật súng bắn tỉa', 'Sơ cứu chiến trường', 'Khóa gen tầng 1'],
-      archetype: 'Người dẫn nhập',
-      psychologicalState: 'Bất an nhẹ',
+      skills: ['Giải mã kịch bản', 'Chiến thuật sinh tồn', 'Sơ cứu chiến trường', 'Khóa gen tầng 1'],
+      archetype: 'Người dẫn đường',
+      psychologicalState: 'Cảnh giác cao độ',
       status: 'active',
       equipment: ['Súng lục bán tự động', 'Hộp cứu thương Chủ Thần'],
     }, 'squad_teammate'));
@@ -206,8 +206,11 @@ export class GenesisController {
     // 1. Squad Teammates from genesisData.newbies
     if (Array.isArray(genesisData.newbies) && genesisData.newbies.length > 0) {
       genesisData.newbies.forEach((newbie: any, index: number) => {
+        const id = newbie.entityId || newbie.npcId || newbie.id || `sq_${index + 1}`;
+        newbie.entityId = id;
+        newbie.npcId = id;
         initialNpcs.push(NPCUtil.normalizeNPC({
-          npcId: newbie.id || newbie.entityId || `sq_${index + 1}`,
+          npcId: id,
           npcName: newbie.name || newbie.appearance || `Tân binh #${index + 1}`,
           npcType: 'squad_teammate',
           trust: 50,
@@ -225,8 +228,9 @@ export class GenesisController {
     // Ensure at least 2 squad teammates (besides the guide)
     while (initialNpcs.filter(n => n.npcType === 'squad_teammate').length < 3) {
       const idx = initialNpcs.filter(n => n.npcType === 'squad_teammate').length;
+      const squadId = `sq_${idx}`;
       initialNpcs.push(NPCUtil.normalizeNPC({
-        npcId: `sq_${idx}`,
+        npcId: squadId,
         npcName: idx === 1 ? 'Cựu binh sinh tồn' : 'Tân binh hoảng loạn',
         npcType: 'squad_teammate',
         trust: 50,
@@ -251,6 +255,7 @@ export class GenesisController {
       ragTelemetry: ragResult.telemetry,
       eventSeq: 1,
       npcs: initialNpcs,
+      newbies: genesisData.newbies || [],
       sidebar: {
         eventSeq: 1,
         sceneContext: {

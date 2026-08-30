@@ -1,21 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: 'Lora', 'Merriweather', 'Be Vietnam Pro', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 :root {
-  --background: #0a0a0c;
-  --foreground: #e0e0e6;
-  --surface: #121215;
-  --surface-hover: #1c1c22;
-  --surface-strong: #18181e;
-  --muted: #888891;
-  --border: rgba(255, 255, 255, 0.08);
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --bg: #0a0a0c;
-  --text: #e0e0e6;
-  --panel: #121215;
-  --brand: #34d399;
-  --brand-strong: #10b981;
-  --shadow: rgba(0, 0, 0, 0.4);
+  --background: #090a0f;
+  --foreground: #e2e8f0;
+  --surface: #0f111a;
+  --surface-hover: #171b26;
+  --surface-strong: #141722;
+  --muted: #64748b;
+  --border: rgba(56, 189, 248, 0.15);
+  --accent: #00f2fe;
+  --accent-hover: #38bdf8;
+  --bg: #090a0f;
+  --text: #e2e8f0;
+  --panel: #0f111a;
+  --brand: #00f2fe;
+  --brand-strong: #0284c7;
+  --shadow: rgba(0, 0, 0, 0.7);
 }
 
 /* Horror Intensity Theme Variations */
@@ -150,6 +156,12 @@ html {
   color-scheme: dark;
   background: var(--bg);
   color: var(--text);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 :root[data-theme='light'] {
@@ -159,13 +171,31 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  line-height: 1.625;
   background: var(--bg);
   color: var(--text);
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Ensure headings with Vietnamese tone marks have proper breathing space and no clipped ascenders */
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.35;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+.story-narrative-text {
+  font-family: var(--font-serif);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  line-height: 1.75;
+  letter-spacing: 0.005em;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 a {

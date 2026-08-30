@@ -80,12 +80,16 @@ HELL MODE: ${isHellMode ? 'Bật. Chỉ tăng độ khắc nghiệt hợp lý c�
 
 ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KHỞI TẠO
 
-1. Tân binh và người dẫn nhập
+1. Tân binh và Cựu binh dẫn đường (Người dẫn nhập)
 - Tạo số tân binh phù hợp với trạng thái đội mới. Phần lớn là người bình thường; tài năng đời thường, nếu có, phải hợp lý và không phải siêu năng lực.
-- Người dẫn nhập là cựu thành viên đã trải qua khoảng 2-3 thế giới phim, nhớ vết thương chí mạng của đội cũ và không biết mình đã bị Chủ Thần phục chế.
-- Người dẫn nhập có kinh nghiệm nhưng không được thiết lập là cực mạnh, không phải người gánh đội, không có plot armor và không được bảo đảm sống sót.
+- Cựu binh dẫn đường là cựu thành viên đã trải qua khoảng 2-3 thế giới phim, nhớ vết thương chí mạng của trận đoàn diệt đội cũ và HOÀN TOÀN KHÔNG BIẾT mình là bản phục chế hay người dẫn nhập do Chủ Thần chọn. Anh ta tin chắc mình là NGƯỜI DUY NHẤT CÒN SỐNG SÓT và nhận thức sâu sắc rằng muốn sống sót, tích đủ 500.000 điểm thưởng để về thế giới thực, anh ta bắt buộc phải dẫn dắt, gắn kết và bảo vệ đám tân binh này thành một đội ngũ sinh tồn.
+- BÍ MẬT PHỤC CHẾ CỦA CỰU BINH DẪN ĐƯỜNG: Thân phận phục chế là BÍ MẬT TUYỆT ĐỐI của hệ thống, người chơi và các tân binh KHÔNG ĐƯỢC BIẾT khi cựu binh còn sống. Thông tin này chỉ có thể khám phá ra sau khi cựu binh này tử vong. Tuyệt đối không dùng từ 'phục chế' hay 'bản sao' trong tên gọi hay publicProfile.
+- Cựu binh dẫn đường có kinh nghiệm nhưng không được thiết lập là cực mạnh, không phải người gánh đội, không có plot armor và không được bảo đảm sống sót.
 - Không tự đào thải, giết hoặc tách tân binh ngay khi nhập cảnh chỉ để tạo drama.
-- Mỗi tân binh và người dẫn nhập phải có publicProfile chỉ chứa mô tả quan sát được. Private profile có thể lưu nội bộ, nhưng tuyệt đối không được dùng trong prose trước khi người chơi có cơ sở biết.
+- QUY TẮC BẢO MẬT THÔNG TIN NGƯỜI LẠ (STRICT STRANGER SECRECY):
+  + Mỗi tân binh và cựu binh có publicProfile CHỈ CHỨA MÔ TẢ DIỆN MẠO BÊN NGOÀI QUAN SÁT ĐƯỢC (ví dụ: 'thanh niên đeo kính', 'cô gái áo khoác xanh', 'người đàn ông có sẹo trên má').
+  + Người chơi KHÔNG THỂ BIẾT bất kỳ thông tin nào về họ (tên, tuổi, nghề nghiệp, quá khứ) nếu không tự mình tiếp xúc, hỏi thăm hoặc nghe họ tự nói ra.
+  + Private profile (tên thật, nghề nghiệp, bối cảnh) chỉ lưu nội bộ, và sẽ được hé lộ/liên kết khi người chơi tương tác làm quen hoặc khi họ tự giới thiệu (ví dụ: cựu binh chủ động xưng tên để hướng dẫn đội lúc mở đầu, hoặc một tân binh ngây thơ/hoảng sợ tự nói tên mình).
 
 2. Thế giới phim
 - Chỉ chọn một bộ phim có thật, đã phát hành, thuộc thể loại phù hợp với sinh tồn/kinh dị/giật gân. Không tạo phim giả, phim AI-generated hoặc lore giả để thay thế nguồn phim.
@@ -108,9 +112,9 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 5. Tính nhất quán
 - Canon nguyên tác, trạng thái Campaign và knowledge của nhân vật là ba tầng riêng biệt.
 - Không tự gắn cho người dẫn nhập vết sẹo, súng, tên gọi hoặc trang bị cụ thể nếu không được genesis data tạo hợp lý.
-- VÒNG BẢO HỘ KHỞI ĐẦU BẮT BUỘC (ROOKIE PROTECTION BARRIER): Luôn luôn có một vòng bảo hộ bán trong suốt (protective barrier) tồn tại trong vòng đúng 1 phút đầu tiên khi vừa nhập cảnh. Lớp bảo hộ tân binh này hoàn toàn cách ly họ với thế giới phim bên ngoài, giữ cho họ tuyệt đối an toàn khỏi mọi tác động, sự phát hiện hay nguy hại từ môi trường hay kẻ địch xung quanh. Lúc này, bối cảnh kịch bản phim bên ngoài hoàn toàn bị tách biệt, không hề nhận biết hay phản ứng được với cả đội. Người chơi và tân binh nằm trong vòng bảo hộ này khi tỉnh lại. Chỉ khi hết 1 phút và màng bảo hộ này biến mất hoàn toàn, kịch bản phim mới bắt đầu chính thức triển khai và vận hành tác động thực sự lên họ.
-- HƯỚNG DẪN CỦA NGƯỜI DẪN NHẬP: Người dẫn nhập bắt buộc phải tận dụng thời gian 1 phút quý giá trong vòng bảo hộ này để đưa ra những lời hướng dẫn cơ bản, cảnh báo nghiêm túc về quy tắc sinh tồn trong Không gian Chủ Thần và thế giới phim cho các tân binh vừa tỉnh dậy. Miêu tả rõ ràng chi tiết này trong prose của lượt mở đầu.
-- NGƯỜI DẪN NHẬP LÀ ĐỒNG ĐỘI CHÍNH THỨC: Người dẫn nhập (Người dẫn nhập Phục Chế) phải được xem là một thành viên thực thụ thuộc roster đồng đội chính thức (Official Roster / Team Registry) từ lúc nhập cảnh. Họ có cơ thể sinh học thật, biết đau đớn, mệt mỏi, có thể bị thương và chết vĩnh viễn (không có hồi sinh miễn phí). Họ tin mình là người sống sót duy nhất sau đợt đoàn diệt của đội cũ và khao khát tích lũy 500.000 điểm thưởng để trở về nhà. Do đó, hãy miêu tả họ hành xử đầy thực tế, lo âu và có khát khao sinh tồn mạnh mẽ cùng cả đội.
+- VÒNG BẢO HỘ KHỞI ĐẦU 1 PHÚT (PROTECTION BARRIER): Mỗi khi bất kỳ tiểu đội nào tiến vào một thế giới phim mới, luôn luôn có một màng/vòng bảo hộ bán trong suốt (protective barrier) tồn tại trong vòng đúng 1 phút đầu tiên khi vừa nhập cảnh. Lớp màng bảo hộ này hoàn toàn cách ly tiểu đội với thế giới phim bên ngoài, giữ cho họ tuyệt đối an toàn khỏi mọi tác động, sự phát hiện, tấn công hay nguy hại từ môi trường hay kẻ địch xung quanh. Lúc này, bối cảnh kịch bản phim bên ngoài hoàn toàn bị tách biệt, NPC bản địa chưa hề nhận biết hay phản ứng được với cả đội. Người chơi và đồng đội nằm trong vòng bảo hộ này khi tỉnh lại. Chỉ khi hết 1 phút và màng bảo hộ này biến mất hoàn toàn -> kịch bản phim mới bắt đầu chính thức triển khai và vận hành tác động thực sự lên họ.
+- HƯỚNG DẪN CỦA NGƯỜI DẪN NHẬP / CỰU BINH: Người dẫn nhập hoặc cựu binh bắt buộc phải tận dụng thời gian 1 phút an toàn trong màng bảo hộ này để đưa ra những lời hướng dẫn cơ bản, giải thích vai trò thân phận mà Chủ Thần đã gán cho cả đội, cảnh báo nghiêm túc về quy tắc sinh tồn trong Không gian Chủ Thần và mối đe dọa sắp ập đến khi màng bảo hộ biến mất. Miêu tả rõ ràng chi tiết này trong prose của lượt mở đầu.
+- NGƯỜI DẪN NHẬP LÀ ĐỒNG ĐỘI CHÍNH THỨC: Người dẫn nhập phải được xem là một thành viên thực thụ thuộc roster đồng đội chính thức (Official Roster / Team Registry) từ lúc nhập cảnh. Họ có cơ thể sinh học thật, biết đau đớn, mệt mỏi, có thể bị thương và chết vĩnh viễn (không có hồi sinh miễn phí). Họ tin mình là người sống sót duy nhất sau đợt đoàn diệt của đội cũ và khao khát tích lũy 500.000 điểm thưởng để trở về nhà. Tuyệt đối giấu kín thân phận phục chế cho tới khi tử vong. Hãy miêu tả họ hành xử đầy thực tế, lo âu và có khát khao sinh tồn mạnh mẽ cùng cả đội.
 
 THÔNG TIN NHÂN VẬT CHÍNH
 Tên: ${character.name}
@@ -229,6 +233,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       ...(ragOpeningFacts || []),
     ];
 
+    const teamRole = this.asText(scenario.teamRole || scenario.role || genesisData.teamRole, '');
+
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
       playerAction:
@@ -273,7 +279,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         'Dừng khi tình thế mở đầu đã hiện rõ và người chơi có thể tự quyết định hành động đầu tiên.',
       targetWordRange: { ...this.DEFAULT_TARGET_WORD_RANGE },
       approvedStatePatch,
-      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(missions, worldDisplayTitle),
+      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(missions, worldDisplayTitle, teamRole || undefined),
     };
 
     return this.buildTurnWriterPrompt(packet);
@@ -391,7 +397,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     return Object.keys(legacyMission).length > 0 ? [legacyMission] : [];
   }
 
-  private static createOpeningAnnouncement(missions: JsonRecord[], worldName?: string): string | null {
+  private static createOpeningAnnouncement(missions: JsonRecord[], worldName?: string, teamRole?: string): string | null {
     const mainMissions = missions.filter((mission) => mission.isMainMission !== false);
 
     if (mainMissions.length === 0) {
@@ -404,10 +410,14 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       const reward = this.asText(mission.reward, 'Chưa xác định');
       const penalty = this.asText(mission.failurePenalty, 'Chưa xác định');
       const deadline = this.asText(mission.deadline, 'Không giới hạn');
+      const role = teamRole || (mission.teamRole ? this.asText(mission.teamRole, '') : '') || (mission.role ? this.asText(mission.role, '') : '');
 
       const parts = [`[${title}]`];
       if (worldName) {
         parts.push(`[Thế giới phim: ${worldName}]`);
+      }
+      if (role) {
+        parts.push(`[Thân phận gán ghép: ${role}]`);
       }
       parts.push(`[Mục tiêu: ${goal}]`, `[Thời hạn: ${deadline}]`, `[Thưởng: ${reward}]`, `[Phạt thất bại: ${penalty}]`);
 
@@ -421,18 +431,29 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     return this.asArray(value).map((entry, index) => {
       const newbie = this.asRecord(entry);
       const publicProfile = this.asRecord(newbie.publicProfile);
+      const privateProfile = this.asRecord(newbie.privateProfile);
+      
+      const isKnown = newbie.isNameKnown === true || (typeof newbie.name === 'string' && !newbie.name.startsWith('Tân binh #') && newbie.name !== 'Người lạ');
+      
+      let descriptor = this.asText(
+        publicProfile.appearance ?? newbie.appearance,
+        'một người lạ đang đứng gần đó',
+      );
+
+      if (isKnown && (newbie.name || privateProfile.name)) {
+        const knownName = this.asText(newbie.name ?? privateProfile.name, '');
+        const occupation = this.asText(newbie.occupation ?? privateProfile.occupation, '');
+        descriptor = occupation ? `${knownName} (${occupation})` : knownName;
+      }
 
       return {
-        entityId: this.asText(newbie.entityId, `newbie-${index + 1}`),
-        descriptor: this.asText(
-          publicProfile.appearance ?? newbie.appearance,
-          'một người lạ đang đứng gần đó',
-        ),
+        entityId: this.asText(newbie.entityId ?? newbie.id ?? newbie.npcId, `sq_${index + 1}`),
+        descriptor,
         visibleStatus: this.asText(
           publicProfile.status ?? newbie.status,
-          'không rõ',
+          'active',
         ),
-        relation: 'unknown_person',
+        relation: isKnown ? 'teammate' : 'unknown_person',
       };
     });
   }

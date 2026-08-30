@@ -20,6 +20,7 @@ import { CharacterProfile } from './components/character-profile/character-profi
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
+import { VoiceNarrationService } from '../../core/services/voice-narration.service';
 
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
 
@@ -44,8 +45,13 @@ export class PlayComponent implements OnInit {
   private worldEventBus = inject(WorldEventBusService);
   private entityRegistry = inject(EntityRegistryService);
   private sanitizer = inject(DomSanitizer);
+  readonly voiceService = inject(VoiceNarrationService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
+
+  toggleVoiceNarration(text: string, id: string): void {
+    this.voiceService.speak(text, id);
+  }
 
   /**
    * Visual 'Fear Meter' computed signal that fluctuates based on narrative intensity,
@@ -175,7 +181,9 @@ export class PlayComponent implements OnInit {
   formatMarkdown(text: string): SafeHtml {
     if (!text) return '';
 
-    let html = text
+    const normalizedText = typeof text === 'string' ? text.normalize('NFC') : text;
+
+    let html = normalizedText
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');

@@ -78,16 +78,46 @@
             </span>
           </div>
 
-          <button
-            type="button"
-            (click)="startEditNarrative(i)"
-            *ngIf="isDevMode() && editingNarrativeIndex() !== i"
-            class="px-2.5 py-1 text-[11px] font-mono text-[var(--muted)] hover:text-emerald-400 bg-[var(--surface-hover)] hover:bg-emerald-950/40 border border-[var(--border)] hover:border-emerald-500/40 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
-            title="Chỉnh sửa đoạn văn tự sự này"
-          >
-            <span>✏️</span>
-            <span>Sửa câu chuyện</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Voice Narration Button -->
+            <button
+              type="button"
+              (click)="toggleVoiceNarration(item.narrative, item.narrativeId || ('seq-' + item.eventSeq))"
+              *ngIf="voiceService.isSupported()"
+              class="px-2.5 py-1 text-[11px] font-mono rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border"
+              [ngClass]="
+                voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking()
+                  ? 'bg-cyan-950/60 border-cyan-500/50 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.3)] animate-pulse'
+                  : 'text-[var(--muted)] hover:text-cyan-300 bg-[var(--surface-hover)] hover:bg-cyan-950/30 border-[var(--border)] hover:border-cyan-500/40'
+              "
+              [title]="voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? 'Tạm dừng giọng đọc' : 'Đọc giọng kể chuyện (Voice Narration)'"
+            >
+              <span>{{ voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? '⏸️' : '🔊' }}</span>
+              <span class="hidden sm:inline">{{ voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? 'Đang đọc...' : 'Giọng đọc' }}</span>
+            </button>
+
+            <!-- Quick Speed Control Chip -->
+            <button
+              type="button"
+              (click)="voiceService.cycleRate()"
+              *ngIf="voiceService.isSupported()"
+              class="px-2 py-1 text-[11px] font-mono text-[var(--muted)] hover:text-cyan-300 bg-[var(--surface-hover)] border border-[var(--border)] hover:border-cyan-500/40 rounded-lg transition-all cursor-pointer"
+              title="Tốc độ giọng đọc: Nhấp để đổi nhanh (x0.5, x0.75, x1, x1.5, x2, x3, x6) hoặc tinh chỉnh trong Cài đặt"
+            >
+              x{{ voiceService.speechRate() }}
+            </button>
+
+            <button
+              type="button"
+              (click)="startEditNarrative(i)"
+              *ngIf="isDevMode() && editingNarrativeIndex() !== i"
+              class="px-2.5 py-1 text-[11px] font-mono text-[var(--muted)] hover:text-emerald-400 bg-[var(--surface-hover)] hover:bg-emerald-950/40 border border-[var(--border)] hover:border-emerald-500/40 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              title="Chỉnh sửa đoạn văn tự sự này"
+            >
+              <span>✏️</span>
+              <span>Sửa</span>
+            </button>
+          </div>
         </div>
 
         <!-- Inline Editor Form / Raw JSON -->
@@ -204,7 +234,7 @@
         </div>
 
         <!-- Narrative Text Body -->
-        <div class="text-[var(--foreground)] font-serif leading-relaxed text-sm sm:text-base whitespace-pre-wrap">
+        <div class="text-[var(--foreground)] font-serif story-narrative-text text-sm sm:text-base whitespace-pre-wrap">
           <ng-container *ngFor="let part of item.parsedText">
             <span *ngIf="part.type === 'text'" [innerHTML]="formatMarkdown(part.content)"></span>
             <span *ngIf="part.type === 'dialog'" 
@@ -309,39 +339,6 @@
         <div *ngIf="mainMissionDeadline()" class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/60 font-semibold animate-pulse inline-block" title="Thời hạn Nhiệm vụ chính">
           ⏱️ Deadline: {{ mainMissionDeadline() }}
         </div>
-      </div>
-    </div>
-
-    <!-- 1b. Visual 'Fear Meter' Component (Threat Level) -->
-    <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
-      <div class="flex items-center justify-between">
-        <strong class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-mono flex items-center gap-1.5">
-          <span class="text-xs">👁️</span>
-          <span>Mức Độ Sợ Hãi (Fear Meter)</span>
-        </strong>
-        <span class="text-xs font-mono font-bold" [ngClass]="fearMeter().colorClass">
-          {{ fearMeter().value }}%
-        </span>
-      </div>
-
-      <!-- Meter Gauge Bar -->
-      <div class="h-2 w-full bg-[var(--background)] rounded-full overflow-hidden border border-[var(--border)] p-0.5">
-        <div 
-          class="h-full rounded-full transition-all duration-700" 
-          [style.width.%]="fearMeter().value"
-          [ngClass]="fearMeter().barClass"
-        ></div>
-      </div>
-
-      <!-- Status Indicator & Perception Label -->
-      <div class="flex items-center justify-between text-xs pt-0.5">
-        <span class="text-xs flex items-center gap-1.5 font-medium" [ngClass]="fearMeter().colorClass">
-          <span>{{ fearMeter().icon }}</span>
-          <span>{{ fearMeter().label }}</span>
-        </span>
-        <span class="text-[10px] text-[var(--muted)] italic truncate max-w-[130px]" [title]="fearMeter().desc">
-          {{ fearMeter().desc }}
-        </span>
       </div>
     </div>
 
