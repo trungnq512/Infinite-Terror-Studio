@@ -1,5 +1,5 @@
-import { RagChunk, ScoredRagChunk } from './rag.models';
-import { StructuredMemoryRecord } from './story-memory.models';
+import { RagChunk, ScoredRagChunk } from './rag.models.js';
+import { StructuredMemoryRecord } from './story-memory.models.js';
 
 export const CORE_SYSTEM_PROMPT_VERSION = 'v1.0.0-infinite-terror-compact';
 

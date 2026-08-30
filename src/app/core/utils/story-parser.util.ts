@@ -5,7 +5,7 @@
  * 2. Scanning story narratives for regex patterns/keywords to extract discovered items and skills automatically.
  */
 
-import { isAssetOrCurrencyItem } from './side-plot-consolidator.util';
+import { isAssetOrCurrencyItem } from './side-plot-consolidator.util.js';
 
 export interface FormattedItem {
   name: string;

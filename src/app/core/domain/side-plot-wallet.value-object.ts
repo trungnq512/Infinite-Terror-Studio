@@ -1,4 +1,4 @@
-import { SidePlotRankEnum } from '../enums/story.enums';
+import { SidePlotRankEnum } from '../enums/story.enums.js';
 
 export type SidePlotMap = Record<SidePlotRankEnum, number>;
 

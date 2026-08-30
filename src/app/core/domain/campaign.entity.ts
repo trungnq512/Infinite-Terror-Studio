@@ -1,5 +1,5 @@
-import { CampaignSnapshot } from '../../../types';
-import { SidePlotWallet } from './side-plot-wallet.value-object';
+import { CampaignSnapshot } from '../../../types.js';
+import { SidePlotWallet } from './side-plot-wallet.value-object.js';
 
 export class CampaignEntity {
   public snapshot: CampaignSnapshot;

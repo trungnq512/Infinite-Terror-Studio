@@ -1,4 +1,4 @@
-import { NPCModel } from './app/core/models/NPC';
+import { NPCModel } from './app/core/models/NPC.js';
 
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';

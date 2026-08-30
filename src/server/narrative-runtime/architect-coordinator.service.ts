@@ -3,6 +3,7 @@ import { CampaignStateRepository } from './campaign-state.repository.js';
 import {
   EntityReferenceV1,
   NarrativeRetrievalBundleV1,
+  SchemaFailure,
   TurnRequestV1,
   TurnRoute,
   isCampaignSnapshot,
@@ -29,7 +30,10 @@ export class ArchitectCoordinatorService {
       actionText: raw?.actionText,
       idempotencyKey: raw?.idempotencyKey ?? `legacy-${campaign.id}-${campaign.eventSeq}-${String(raw?.actionText || '').trim()}`,
     });
-    if (!requestResult.ok) return this.reject(requestResult.code, requestResult.message, 'Kiểm tra dữ liệu lượt chơi rồi thử lại.');
+    if (!requestResult.ok) {
+      const failure = requestResult as SchemaFailure;
+      return this.reject(failure.code, failure.message, 'Kiểm tra dữ liệu lượt chơi rồi thử lại.');
+    }
 
     const request = requestResult.value;
     if (request.campaignId !== campaign.id) {
