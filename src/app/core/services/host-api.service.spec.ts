@@ -103,6 +103,12 @@ describe('HostApiService', () => {
     const req = httpMock.expectOne('/api/submit-turn');
 
     expect(req.request.method).toBe('POST');
+    expect(req.request.body).toMatchObject({
+      campaignId: campaign.id,
+      expectedEventSeq: campaign.eventSeq,
+      actionText: 'Hành động',
+    });
+    expect(typeof req.request.body.idempotencyKey).toBe('string');
     req.flush({ kind: 'success', campaign });
 
     await expect(promise).resolves.toEqual({ kind: 'success', campaign });

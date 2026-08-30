@@ -151,9 +151,15 @@ export class HostApiService {
     profile: ProviderProfile | null,
     assembledContext?: any
   ): Promise<any> {
+    const idempotencyKey = typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `turn-${campaign.id}-${campaign.eventSeq}-${Date.now()}`;
     const res: any = await firstValueFrom(
       this.http.post('/api/submit-turn', {
         campaign,
+        campaignId: campaign.id,
+        expectedEventSeq: campaign.eventSeq,
+        idempotencyKey,
         actionText,
         providerId: profile?.providerId,
         modelId: profile?.modelId,
