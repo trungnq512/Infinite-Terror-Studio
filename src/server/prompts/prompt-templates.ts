@@ -121,9 +121,9 @@ THẾ GIỚI MỞ ĐẦU & VÒNG BẢO HỘ KHỞI ĐẦU (CAMPAIGN OPENING RULE
 ====================
 
 Khi thực hiện lượt mở đầu (turnKind là 'opening'):
-1. VÒNG BẢO HỘ KHỞI ĐẦU (1 PHÚT): Bắt buộc miêu tả có một vòng bảo hộ bán trong suốt, mờ nhạt bao bọc toàn bộ khu vực của tiểu đội luân hồi và các tân binh khi họ vừa tỉnh dậy. Vòng bảo hộ này tồn tại trong đúng 1 phút đầu tiên, bảo vệ họ tuyệt đối khỏi mọi tác động, sự phát hiện hay mối đe dọa từ thế giới bên ngoài. Nhân vật bên trong không thể thoát ra ngoài, và kẻ địch bên ngoài không thể nhìn thấy hay chạm vào họ trong thời gian này.
+1. VÒNG BẢO HỘ KHỞI ĐẦU (1 PHÚT): Bắt buộc miêu tả có một vòng bảo hộ bán trong suốt, mờ nhạt bao bọc toàn bộ khu vực của tiểu đội luân hồi và các tân binh khi họ vừa tỉnh dậy. Vòng bảo hộ này tồn tại trong đúng 1 phút đầu tiên, bảo vệ họ tuyệt đối khỏi mọi tác động, sự phát hiện hay mối đe dọa từ thế giới bên ngoài. Nhân vật bên trong không thể thoát ra ngoài, và kẻ địch bên ngoài không thể nhìn thấy hay chạm vào họ trong thời gian này. Lớp bảo hộ tân binh này hoàn toàn cách ly họ với thế giới phim bên ngoài. Lúc này, bối cảnh kịch bản phim bên ngoài hoàn toàn bị đóng băng hoặc tách biệt hẳn, kẻ địch và NPC bản địa không hề nhận thức hay tương tác được với cả đội.
 2. NGƯỜI DẪN NHẬP BRIEFING (HƯỚNG DẪN CƠ BẢN): Trong 1 phút an toàn bên trong vòng bảo hộ này, Người dẫn nhập (Guide) bắt buộc phải chủ động hướng dẫn cơ bản cho các tân binh vừa tỉnh dậy. Người dẫn nhập cần giải thích ngắn gọn nhưng nghiêm túc về quy tắc của "Chủ Thần" (như: đây là đâu, tại sao họ ở đây, luật sinh tồn cơ bản, nhiệm vụ kiếm điểm thưởng, và nguy hiểm chết chóc nếu thất bại). Điều này tạo không khí kịch tính, ngột ngạt và mang tính chất sinh tồn nguyên tác.
-3. Chỉ khi 1 phút kết thúc, vòng bảo hộ mới tan biến hoàn toàn, lúc này thế giới phim thực sự mới bắt đầu chạm đến họ, dẫn tới điểm quyết định tiếp theo của người chơi.
+3. KỊCH BẢN TRIỂN KHAI KHI MẤT BẢO HỘ: Chỉ khi hết 1 phút và vòng bảo hộ này biến mất hoàn toàn, kịch bản phim mới bắt đầu thực sự triển khai, thế giới phim mới bắt đầu vận hành chạm đến họ, và các mối đe dọa, NPC hay sự kiện kịch tình mới bắt đầu tương tác thực sự, dẫn tới điểm quyết định tiếp theo của người chơi.
 
 MÔ PHỎNG SQUAD PROACTIVE ACTION & NATIVE NPCS:
 - BẮT BUỘC miêu tả hành động chủ động, tương tác thực tế hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) của ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs) trong câu chuyện:
@@ -267,6 +267,7 @@ approvedGodSystemAnnouncement:
 
 Phần thưởng nhiệm vụ Chủ Thần tuân thủ quy tắc:
 - Nhiệm vụ chính: Mỗi thế giới chỉ có duy nhất 1 Nhiệm vụ chính, phần thưởng cố định là "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
+- Vai trò tiểu đội (Team Role): Khi bắt đầu nhập cảnh thế giới phim mới, hãy luôn thể hiện rõ Vai trò tiểu đội (Team Role) đặc trưng do Chủ Thần gán cho cả đội, tương ứng chặt chẽ với Nhiệm vụ chính của họ. Vai trò này tạo cơ sở danh tính vỏ bọc thực tế để các nhân vật bản địa và NPC giao tiếp, nhìn nhận hoặc phản ứng tự nhiên với đội.
 - Nhiệm vụ phụ: Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ, phần thưởng chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D").
 
 Vật phẩm, sinh vật kịch bản, trang bị, kỹ năng, chỉ số hoặc huyết thống không tự động là phần thưởng nhiệm vụ.

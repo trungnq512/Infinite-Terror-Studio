@@ -23,17 +23,10 @@ export class CodexController {
    * Resolves the target modelId based on the provider profile if modelId is not explicitly provided.
    */
   public static resolveModelIdForProvider(providerId?: string, modelId?: string): string {
-    if (modelId && typeof modelId === 'string' && modelId.trim().length > 0 && modelId !== 'gemini-2.5-flash') {
+    if (modelId && typeof modelId === 'string' && modelId.trim().length > 0) {
       return modelId.trim();
     }
-    const normProvider = (providerId || 'google').trim().toLowerCase();
-    if (normProvider === 'openrouter') {
-      return modelId?.trim() || 'google/gemini-2.5-flash';
-    }
-    if (normProvider === 'agnes-ai') {
-      return modelId?.trim() || 'agnes-standard';
-    }
-    return modelId?.trim() || 'gemini-2.5-flash';
+    throw new Error('Thiếu modelId từ Provider Profile');
   }
 
   /**
@@ -366,7 +359,7 @@ ${existingSummary}`;
     narrative: string,
     existingNames: string[],
     apiKey: string,
-    modelId: string = 'gemini-2.5-flash',
+    modelId?: string,
     currentEventSeq?: number,
     providerId: string = 'google'
   ): Promise<any[]> {

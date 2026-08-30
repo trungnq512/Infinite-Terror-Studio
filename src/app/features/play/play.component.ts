@@ -16,6 +16,7 @@ import { CampaignSnapshot, NarrativeEntry } from '../../../types';
 import { NPCModel, NPCUtil } from '../../core/models/NPC';
 import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
 import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
+import { CharacterProfile } from './components/character-profile/character-profile';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
@@ -25,7 +26,7 @@ type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'miss
 @Component({
   selector: 'app-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, CodexGraphComponent, EntityDebuggerComponent],
+  imports: [CommonModule, FormsModule, CodexGraphComponent, EntityDebuggerComponent, CharacterProfile],
   templateUrl: './play.component.html',
   host: {
     '(window:keydown)': 'onGlobalKeyDown($event)',
@@ -1039,7 +1040,7 @@ export class PlayComponent implements OnInit {
   });
 
   readonly nativeNpcs = computed<NPCModel[]>(() => {
-    return this.npcs().filter(n => n.npcType === 'native_npc');
+    return this.npcs().filter(n => n.npcType === 'native_npc' && !NPCUtil.isGenericCrowd(n.npcName));
   });
 
   readonly activeNpcList = computed<NPCModel[]>(() => {

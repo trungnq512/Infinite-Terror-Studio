@@ -35,7 +35,10 @@ export function resolveApiKeyRobustly(apiKey: any, providerId: string | undefine
 }
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
-  let targetModel = modelId?.trim() || 'gemini-2.5-flash';
+  let targetModel = modelId?.trim();
+  if (!targetModel) {
+    throw new Error('Thiếu modelId từ Provider Profile');
+  }
   if (targetModel.startsWith('models/')) {
     targetModel = targetModel.replace(/^models\//, '');
   }
@@ -53,7 +56,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
   const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
   const effectiveMaxTokens = maxOutputTokens ?? (isJsonMode ? 8192 : undefined);
 
-  let activeModelId = options.modelId?.trim() || (normProvider === 'google' || normProvider === 'gemini' ? 'gemini-2.5-flash' : undefined);
+  let activeModelId = options.modelId?.trim();
+  if (!activeModelId) {
+    throw new Error('Thiếu modelId từ Provider Profile');
+  }
   const maxAttempts = 5;
   let attempt = 0;
 
@@ -117,7 +123,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         }
         throw lastError || new Error('Không thể gọi Google Gemini với bất kỳ key nào.');
       } else if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
-        const targetModel = activeModelId || 'agnes-1';
+        const targetModel = activeModelId;
         const messages: any[] = [];
         if (effectiveSystemInstruction) {
           messages.push({ role: 'system', content: effectiveSystemInstruction });
@@ -154,7 +160,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
           throw new Error('Không tìm thấy API key OpenRouter hợp lệ.');
         }
 
-        const targetModel = activeModelId || 'google/gemini-2.5-flash';
+        const targetModel = activeModelId;
         const messages: any[] = [];
         if (effectiveSystemInstruction) {
           messages.push({ role: 'system', content: effectiveSystemInstruction });

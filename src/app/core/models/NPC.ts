@@ -36,11 +36,30 @@ export class NPCUtil {
       };
     }
 
-    const type: NpcType = (raw.npcType === 'native_npc' || raw.type === 'native' || raw.kind === 'native_npc')
+    const nameVal = String(raw.npcName || raw.name || raw.appearance || 'Người lạ');
+    const roleVal = String(raw.role || raw.occupation || '');
+    const archVal = String(raw.archetype || '');
+    const nameLower = nameVal.toLowerCase();
+    const roleLower = roleVal.toLowerCase();
+    const archLower = archVal.toLowerCase();
+
+    let type: NpcType = (raw.npcType === 'native_npc' || raw.type === 'native' || raw.kind === 'native_npc')
       ? 'native_npc'
       : (raw.npcType === 'squad_teammate' || raw.type === 'teammate' || defaultType === 'squad_teammate')
         ? 'squad_teammate'
         : defaultType;
+
+    // Force "Người dẫn nhập" or "Guide" as a squad teammate (official teammate)
+    if (
+      nameLower.includes('dẫn nhập') ||
+      nameLower.includes('guide') ||
+      roleLower.includes('dẫn nhập') ||
+      roleLower.includes('guide') ||
+      archLower.includes('dẫn nhập') ||
+      archLower.includes('guide')
+    ) {
+      type = 'squad_teammate';
+    }
 
     const parseNum = (val: any, fallback: number): number => {
       const n = Number(val);
@@ -66,7 +85,7 @@ export class NPCUtil {
 
     return {
       npcId: String(raw.npcId || raw.id || `npc_${Math.random().toString(36).substring(2, 9)}`),
-      npcName: String(raw.npcName || raw.name || raw.appearance || 'Người lạ'),
+      npcName: nameVal,
       npcType: type,
       trust: parseNum(raw.trust ?? raw.NPC_Trust, 50),
       affection: parseNum(raw.affection ?? raw.NPC_Affection, 50),
@@ -76,10 +95,32 @@ export class NPCUtil {
       psychologicalState: String(raw.psychologicalState || 'Tỉnh táo'),
       status: (['active', 'injured', 'separated', 'deceased'].includes(raw.status) ? raw.status : 'active') as NpcStatus,
       equipment: parsedEquipment,
-      role: raw.role || raw.occupation || '',
+      role: roleVal,
       age: typeof raw.age === 'number' ? raw.age : undefined,
       lastActionSummary: raw.lastActionSummary ? String(raw.lastActionSummary) : undefined,
     };
+  }
+
+  public static isGenericCrowd(name: string): boolean {
+    const n = name.trim().toLowerCase();
+    if (!n) return true;
+
+    // Extremely generic unnamed categories
+    const exactGenericNames = [
+      'đám đông', 'quần chúng', 'quần chúng vô danh', 'người qua đường', 'người đi đường',
+      'người lạ', 'người bản địa', 'người địa phương', 'đám đông quần chúng', 'dân thường',
+      'crowd', 'civilians', 'unnamed civilian', 'anonymous', 'anonymous citizen', 'người dân'
+    ];
+
+    if (exactGenericNames.includes(n)) {
+      return true;
+    }
+
+    if (n.startsWith('đám đông') || n.startsWith('quần chúng') || n === 'người dân vô danh') {
+      return true;
+    }
+
+    return false;
   }
 
   public static getTrustStatus(trust: number): { label: string; colorClass: string; barClass: string } {

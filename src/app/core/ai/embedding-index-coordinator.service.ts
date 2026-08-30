@@ -80,9 +80,25 @@ export class EmbeddingIndexCoordinatorService {
     try {
       const cached = localStorage.getItem('infinite_terror_local_vectors');
       if (cached) {
-        const list: LocalVectorChunk[] = JSON.parse(cached);
+        const list: any[] = JSON.parse(cached);
         for (const item of list) {
-          this.vectorIndex.set(item.id, item);
+          // Backward compatibility check for older full-chunk caches
+          const id = item.id;
+          const e = item.e || item.embedding || [];
+          this.vectorIndex.set(id, {
+            id,
+            title: item.title || '',
+            text: item.text || '',
+            type: item.type || 'lore',
+            tags: item.tags || [],
+            entities: item.entities || [],
+            worldId: item.worldId || 'system',
+            priority: item.priority || 5,
+            embedding: e,
+            isHardRule: item.isHardRule,
+            tokenEstimate: item.tokenEstimate,
+            updatedAt: item.updatedAt
+          });
         }
         console.log(`[EmbeddingIndexCoordinator] Loaded ${this.vectorIndex.size} local vector embeddings from cache.`);
       }
@@ -94,10 +110,20 @@ export class EmbeddingIndexCoordinatorService {
   private saveCache() {
     if (typeof window === 'undefined') return;
     try {
-      const list = Array.from(this.vectorIndex.values());
-      localStorage.setItem('infinite_terror_local_vectors', JSON.stringify(list));
-    } catch (err) {
-      console.error('[EmbeddingIndexCoordinator] Error writing local vector cache:', err);
+      const lightweight = Array.from(this.vectorIndex.values()).map(item => ({
+        id: item.id,
+        e: item.embedding.map(v => Math.round(v * 10000) / 10000)
+      }));
+      localStorage.setItem('infinite_terror_local_vectors', JSON.stringify(lightweight));
+    } catch (err: any) {
+      if (err?.name === 'QuotaExceededError' || err?.message?.includes('quota')) {
+        console.warn('[EmbeddingIndexCoordinator] LocalStorage quota exceeded. Clearing cache to free space.');
+        try {
+          localStorage.removeItem('infinite_terror_local_vectors');
+        } catch (_) {}
+      } else {
+        console.error('[EmbeddingIndexCoordinator] Error writing local vector cache:', err);
+      }
     }
   }
 
@@ -125,13 +151,30 @@ export class EmbeddingIndexCoordinatorService {
    * Compares with cache to only embed new, modified, or missing items (resumable, deduplicated, incremental).
    */
   public async coordinateIncrementalIndexing(chunks: RagChunk[]): Promise<void> {
+    // Backfill full metadata for cached items from incoming chunks list
+    for (const chunk of chunks) {
+      const cached = this.vectorIndex.get(chunk.id);
+      if (cached && (!cached.text || !cached.title)) {
+        cached.title = chunk.title;
+        cached.text = chunk.text;
+        cached.type = chunk.type;
+        cached.tags = chunk.tags;
+        cached.entities = chunk.entities;
+        cached.worldId = chunk.worldId;
+        cached.priority = chunk.priority;
+        cached.isHardRule = chunk.isHardRule;
+        cached.tokenEstimate = chunk.tokenEstimate;
+        cached.updatedAt = chunk.updatedAt;
+      }
+    }
+
     if (this.isIndexing()) return;
     this.isIndexing.set(true);
 
     const pendingChunks = chunks.filter((c) => {
       const cached = this.vectorIndex.get(c.id);
-      // Re-embed if missing or text changed
-      return !cached || cached.text !== c.text || cached.title !== c.title;
+      // Re-embed if missing, text changed, or empty title/text placeholder
+      return !cached || !cached.text || cached.text !== c.text || cached.title !== c.title;
     });
 
     if (pendingChunks.length === 0) {

@@ -480,7 +480,7 @@ app.post("/api/extract-entities", async (req, res) => {
       narrative,
       existingEntities || [],
       resolvedApiKey,
-      modelId || 'gemini-2.5-flash',
+      modelId,
       currentEventSeq,
       providerId
     );
@@ -669,6 +669,7 @@ QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 
 QUY TẮC NHIỆM VỤ (MISSION DELTA):
 - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (Main Mission). Phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
+- GÁN VAI TRÒ TIỂU ĐỘI (TEAM ROLE ASSIGNMENT): Khi đi vào/nhập cảnh thế giới phim mới (going to a new world), Chủ Thần (God System) tự động gán cho cả tiểu đội một VAI TRÒ (Team Role) đặc thù liên quan mật thiết đến Nhiệm vụ chính của họ (ví dụ: Lực lượng tác chiến đặc nhiệm, Đội kỹ sư phòng thí nghiệm, Thường dân sống sót mắc kẹt, v.v.). Vai trò này là vỏ bọc/danh tính hợp lý quy định cách các cư dân bản địa và NPC nhìn nhận, tương tác, tin cậy hoặc thù địch với cả tiểu đội một cách tự nhiên.
 - Cập nhật tiến độ nhiệm vụ cũ: missionDelta.update = [{ "id": "id-nhiem-vu", "status": "active"|"completed"|"failed" }].
 - TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
 - Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ tuyến (Side Mission).
@@ -679,11 +680,30 @@ QUY TẮC THUỘC TÍNH (ATTRIBUTE CHANGES):
   Ghi nhận giá trị thay đổi vào sidebarDelta.attributeChanges (ví dụ: { "muscleStrength": 10, "cellVitality": 20 }). Chỉ ghi những thuộc tính có thay đổi.
 
 QUY TẮC ĐỒNG ĐỘI & NPC BẢN ĐỊA (SQUAD PROACTIVE & TACTICAL PROTOCOL):
+- BẢO TOÀN DANH TÍNH NGƯỜI DẪN NHẬP (GUIDE IDENTITY PRESERVATION):
+  + Người dẫn nhập / Người dẫn nhập Phục chế (ID: 'guide_1') BẮT BUỘC là thành viên tiểu đội chính thức (Squad Teammate), tuyệt đối KHÔNG ĐƯỢC phân loại là NPC bản địa (Native NPC) hay Chỉ huy bản địa.
+  + Bất kỳ đoạn mô tả hay hành động nào nhắc đến "một nam thanh niên sẹo", "người sẹo", "áo khoác sờn cũ", hay "cựu thành viên/người dẫn đường/chủ thể dẫn dắt" đều là Người dẫn nhập Phục chế ('guide_1').
+  + Hãy cập nhật và phản hồi trạng thái của họ dưới ID 'guide_1' trong 'npcUpdates' với chỉ số trustChange (Độ tin cậy/Trung thành), KHÔNG dùng affectionChange (Thiện cảm).
+- PHÁT HIỆN & KHỞI TẠO NPC THEO BỐI CẢNH (DYNAMIC NATIVE & SQUAD NPC DISCOVERY):
+  + Nếu câu chuyện xuất hiện bất kỳ nhân vật bản địa (Native NPC - như cảnh sát, binh lính, thường dân địa phương, nhà khoa học...) hoặc đồng đội mới nào tham gia tương tác, BẮT BUỘC phải phát hiện và phản hồi danh sách của họ trong 'npcUpdates'.
+  + Với mỗi NPC được đề cập hoặc tương tác tích cực/tiêu cực trong phân cảnh hiện tại, hãy cung cấp đầy đủ thông tin chi tiết tuân theo mô hình NPC (NPC Model) trong mảng 'npcUpdates':
+    * npcId: Định danh chuỗi duy nhất (ví dụ: 'nat_1', 'nat_cop_2', 'sq_new_3')
+    * npcName: Tên đầy đủ hoặc chức danh của nhân vật (ví dụ: 'Sĩ quan Rain Ocampo', 'Tiến sĩ Charles Ashford')
+    * npcType: Phân loại chính xác: "native_npc" cho cư dân bản địa trong phim, "squad_teammate" cho thành viên tiểu đội luân hồi.
+    * description: Mô tả diện mạo, vai trò, lai lịch tóm tắt của nhân vật.
+    * skills: Mảng kỹ năng đặc trưng của họ (ví dụ: ['Bắn súng quân dụng', 'Mở khóa máy tính', 'Hiểu biết virus'])
+    * archetype: Hình mẫu (ví dụ: 'Chiến binh quả cảm', 'Nhà nghiên cứu', 'Người sinh tồn')
+    * psychologicalState: Trạng thái tâm lý hiện tại (ví dụ: 'Bình tĩnh', 'Cảnh giác', 'Hoảng loạn nhẹ')
+    * status: Trạng thái sinh mệnh hiện tại ('active', 'injured', 'dead')
+    * trust: Chỉ số tin tưởng ban đầu nếu là đồng đội (mặc định: 50, phạm vi: 0-100)
+    * affection: Chỉ số thiện cảm ban đầu nếu là NPC bản địa (mặc định: 50, phạm vi: 0-100)
+    * trustChange: Thay đổi độ tin tưởng lượt này (-10 đến +10)
+    * affectionChange: Thay đổi độ thiện cảm lượt này (-10 đến +10)
+    * actionSummary: Tóm tắt hành động hoặc phản ứng cụ thể của NPC này trong phân cảnh hiện tại.
 - Trong MỖI LƯỢT mô phỏng, BẮT BUỘC mô phỏng phản ứng chủ động hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) cho ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs):
   + Thành viên tiểu đội: chủ động hô báo nguy hiểm, đưa ra đề xuất tác chiến (như chọn hướng đi, bọc lót, sơ cứu, dùng vũ khí) hoặc hoảng loạn/tin cậy theo cá tính và kỹ năng.
   + NPC bản địa: phát ngôn/hành động thể hiện kinh nghiệm bối cảnh, thực thi nhiệm vụ bản địa, phản ứng trước nguy cơ kịch bản.
-- Ghi nhận những thay đổi về độ tin cậy/thiện cảm (-10 đến +10), trạng thái tâm lý hoặc thương vong của NPC vào "sidebarDelta.npcUpdates":
-  "npcUpdates": [{ "npcId": "sq_1", "trustChange": 5, "affectionChange": 0, "psychologicalState": "Tập trung", "status": "active" }]
+- Ghi nhận những thay đổi về độ tin cậy/thiện cảm, trạng thái tâm lý hoặc thương vong của các NPC đang hoạt động vào "sidebarDelta.npcUpdates".
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
@@ -702,9 +722,9 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     "rewardPointsChange": 0,
     "sidePlotChange": {},
     "sceneContext": {
-      "time": "Thời gian hiện tại thực tế theo bối cảnh phim (ví dụ: '20:00' hoặc 'Ngày 1 - 20:00')",
-      "place": "Địa điểm chính xác nơi người chơi đang ở (ví dụ: 'Toa tàu điện ngầm - Tầng B2, The Hive')",
-      "deadline": "Thời gian countdown nhiệm vụ chính (dạng xx:xx:xx hoặc 03:45:00)"
+      "time": "...", // Thời gian hiện tại thực tế theo bối cảnh phim (ví dụ: '20:00' hoặc 'Ngày 1 - 20:00')"
+      "place": "...", // Địa điểm chính xác nơi người chơi đang ở (ví dụ: 'Toa tàu điện ngầm - Tầng B2, The Hive')
+      "deadline": "xx:xx:xx" // Thời gian countdown nhiệm vụ chính (dạng xx:xx:xx hoặc 03:45:00)
     },
     "mentalState": { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, tập trung cao." },
     "bodyState": { "label": "Khỏe mạnh", "description": "Chưa có chấn thương." },
@@ -1107,21 +1127,170 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
     const existingNpcs = Array.isArray(campaign.npcs) ? [...campaign.npcs] : [];
     const npcUpdates = Array.isArray(sidebarDelta.npcUpdates) ? sidebarDelta.npcUpdates : [];
 
+    // Helper to determine if an NPC is mentioned in the narrative context
+    const isNpcMentioned = (npcName: string, npcId?: string): boolean => {
+      if (!narrativeText || !npcName) return false;
+      const textLower = narrativeText.toLowerCase();
+      const nameLower = npcName.toLowerCase();
+
+      // Direct match
+      if (textLower.includes(nameLower)) return true;
+
+      // Check key individual words (e.g. "Lâm Kiệt" matching "Kiệt", or "Cựu binh" matching "cựu binh")
+      const nameParts = nameLower.split(/\s+/).filter(w => w.length > 2);
+      if (nameParts.length > 1) {
+        const hasOverlap = nameParts.every(part => textLower.includes(part));
+        if (hasOverlap) return true;
+      }
+
+      // Special alias/descriptor recognition for Reconstructed Guide (guide_1)
+      if (npcId === 'guide_1' || nameLower.includes('dẫn nhập') || nameLower.includes('guide')) {
+        const guideClues = ['dẫn nhập', 'guide', 'dẫn đường', 'áo khoác sờn', 'sẹo', 'bất an', 'khát vọng sống'];
+        if (guideClues.some(clue => textLower.includes(clue))) {
+          return true;
+        }
+      }
+
+      // Check archetype or role
+      const currentNpc = existingNpcs.find(n => n.npcId === npcId);
+      if (currentNpc) {
+        const roleLower = (currentNpc.role || currentNpc.archetype || '').toLowerCase();
+        if (roleLower && textLower.includes(roleLower)) return true;
+      }
+
+      return false;
+    };
+
+    // Helper to check if narrative context actually indicates a state change for identified characters
+    const checkNarrativeStateChange = (npcName: string, npcId: string, text: string): { hasChange: boolean; reason: string; identifyReason: string } => {
+      const isMentioned = isNpcMentioned(npcName, npcId);
+      if (!isMentioned) {
+        return { hasChange: false, reason: 'NPC is not mentioned in the narrative.', identifyReason: '' };
+      }
+
+      // Identify why the NPC was identified/mentioned
+      let identifyReason = '';
+      const textLower = text.toLowerCase();
+      const nameLower = npcName.toLowerCase();
+      if (textLower.includes(nameLower)) {
+        identifyReason = `Tên NPC "${npcName}" khớp trực tiếp`;
+      } else {
+        const nameParts = nameLower.split(/\s+/).filter(w => w.length > 2);
+        if (nameParts.length > 1 && nameParts.every(part => textLower.includes(part))) {
+          identifyReason = `Từ khóa cấu thành tên NPC (${nameParts.join(', ')}) xuất hiện`;
+        } else if (npcId === 'guide_1') {
+          const guideClues = ['dẫn nhập', 'guide', 'dẫn đường', 'áo khoác sờn', 'sẹo', 'bất an', 'khát vọng sống'];
+          const matchedClue = guideClues.find(clue => textLower.includes(clue));
+          if (matchedClue) {
+            identifyReason = `Phát hiện mô tả Người dẫn nhập qua từ "${matchedClue}"`;
+          }
+        } else {
+          const currentNpc = existingNpcs.find(n => n.npcId === npcId);
+          if (currentNpc) {
+            const roleLower = (currentNpc.role || currentNpc.archetype || '').toLowerCase();
+            if (roleLower && textLower.includes(roleLower)) {
+              identifyReason = `Khớp vai trò/hình mẫu "${roleLower}"`;
+            }
+          }
+        }
+      }
+
+      if (!identifyReason) {
+        identifyReason = `Xác định NPC qua liên hệ vai trò`;
+      }
+
+      // Check for state change keywords in narrative text
+      const stateKeywords = [
+        'thương', 'chết', 'ngất', 'hoảng', 'lo', 'mệt', 'yếu', 'tăng', 'giảm', 'tin', 'sợ', 
+        'hồi phục', 'tỉnh', 'hy sinh', 'bất tỉnh', 'tin tưởng', 'trung thành', 'thiện cảm', 
+        'biến đổi', 'thay đổi', 'tâm lý', 'hoảng loạn', 'kiệt sức', 'phẫn nộ', 'kích động', 
+        'bình tĩnh', 'vết thương', 'máu', 'gục', 'ngã', 'yên tâm', 'sát thương', 'tấn công', 
+        'né', 'đỡ', 'cứu', 'sơ cứu', 'giúp', 'hỗ trợ'
+      ];
+
+      const matchedKeyword = stateKeywords.find(kw => textLower.includes(kw));
+      if (matchedKeyword) {
+        return {
+          hasChange: true,
+          reason: `Phát hiện biến đổi trạng thái qua từ khóa "${matchedKeyword}"`,
+          identifyReason
+        };
+      }
+
+      return {
+        hasChange: false,
+        reason: 'Không phát hiện từ khóa biến đổi trạng thái trực tiếp trong văn cảnh',
+        identifyReason
+      };
+    };
+
+    console.log(`[Sync-NPC-Registry] Triggered. Processing ${npcUpdates.length} prospective NPC updates against narrative context.`);
+
     npcUpdates.forEach((up: any) => {
       const targetIndex = existingNpcs.findIndex(n => n.npcId === up.npcId || n.npcName?.toLowerCase() === up.npcName?.toLowerCase());
+      
       if (targetIndex >= 0) {
         const currentNpc = existingNpcs[targetIndex];
+        
+        // 1. Conditional Trigger: Selectively invoke 'Sync-NPC-Registry' only when narrative context indicates a state change for identified characters
+        const changeCheck = checkNarrativeStateChange(currentNpc.npcName, currentNpc.npcId, narrativeText);
+        if (!changeCheck.hasChange) {
+          console.log(`[Sync-NPC-Registry] Skipped updating existing NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}) - Reason: ${changeCheck.reason}`);
+          return;
+        }
+
+        // 2. Verification Step: Log discrepancies between extracted AI data and currently persisted squad states
+        const discrepancies: string[] = [];
+        if (up.status && up.status !== currentNpc.status) {
+          discrepancies.push(`Mâu thuẫn trạng thái sinh mệnh: Trích xuất "${up.status}" vs Hiện tại "${currentNpc.status}"`);
+        }
+        if (up.psychologicalState && up.psychologicalState !== currentNpc.psychologicalState) {
+          discrepancies.push(`Mâu thuẫn trạng thái tâm lý: Trích xuất "${up.psychologicalState}" vs Hiện tại "${currentNpc.psychologicalState}"`);
+        }
         const updatedTrust = Math.max(0, Math.min(100, (currentNpc.trust ?? 50) + Number(up.trustChange || 0)));
         const updatedAffection = Math.max(0, Math.min(100, (currentNpc.affection ?? 50) + Number(up.affectionChange || 0)));
+        if (up.trust !== undefined && Number(up.trust) !== updatedTrust) {
+          discrepancies.push(`Mâu thuẫn giá trị tin cậy: Trích xuất "${up.trust}" vs Lũy kế tính toán "${updatedTrust}"`);
+        }
+        if (up.affection !== undefined && Number(up.affection) !== updatedAffection) {
+          discrepancies.push(`Mâu thuẫn giá trị thiện cảm: Trích xuất "${up.affection}" vs Lũy kế tính toán "${updatedAffection}"`);
+        }
+
+        if (discrepancies.length > 0) {
+          console.warn(`[Sync-NPC-Registry][DISCREPANCY VERIFICATION] Phát hiện khác biệt dữ liệu cho NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}):\n- ` + discrepancies.join('\n- '));
+        } else {
+          console.log(`[Sync-NPC-Registry][DISCREPANCY VERIFICATION] Trạng thái của NPC "${currentNpc.npcName}" khớp hoàn toàn với dữ liệu lưu trữ.`);
+        }
+
+        // 3. Dev Mode Identifier check: If dev_mode is on, shows the text contains why we identify that NPC
+        const isDevModeOn = process.env.DEV_MODE === 'true';
+        let finalActionSummary = up.actionSummary || currentNpc.lastActionSummary || '';
+        if (isDevModeOn) {
+          const devModeExplanation = `[DEV MODE] Nhận dạng nhờ: ${changeCheck.identifyReason}. Trạng thái biến đổi: ${changeCheck.reason}.`;
+          if (!finalActionSummary.includes('[DEV MODE]')) {
+            finalActionSummary = finalActionSummary 
+              ? `${finalActionSummary} (${devModeExplanation})` 
+              : devModeExplanation;
+          }
+        }
+
         existingNpcs[targetIndex] = {
           ...currentNpc,
           trust: updatedTrust,
           affection: updatedAffection,
           psychologicalState: up.psychologicalState || currentNpc.psychologicalState,
           status: up.status || currentNpc.status,
-          lastActionSummary: up.actionSummary || currentNpc.lastActionSummary,
+          lastActionSummary: finalActionSummary || undefined,
         };
+        console.log(`[Sync-NPC-Registry] Updated NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}) based on narrative mention.`);
       } else if (up.npcName) {
+        // For new NPCs, only add them if they are mentioned in the narrative text with a status change
+        const changeCheck = checkNarrativeStateChange(up.npcName, up.npcId || '', narrativeText);
+        if (!changeCheck.hasChange) {
+          console.log(`[Sync-NPC-Registry] Ignored prospective new NPC "${up.npcName}" - Reason: ${changeCheck.reason}`);
+          return;
+        }
+
         existingNpcs.push(NPCUtil.normalizeNPC({
           npcId: up.npcId || `npc_${Math.random().toString(36).substring(2, 9)}`,
           npcName: up.npcName,
@@ -1133,7 +1302,9 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           archetype: up.archetype || 'NPC',
           psychologicalState: up.psychologicalState || 'Tỉnh táo',
           status: up.status || 'active',
+          lastActionSummary: up.actionSummary,
         }));
+        console.log(`[Sync-NPC-Registry] Added newly mentioned NPC "${up.npcName}" to registry.`);
       }
     });
 

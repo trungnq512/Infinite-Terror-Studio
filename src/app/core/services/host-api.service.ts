@@ -123,7 +123,7 @@ export class HostApiService {
   }> {
     let apiKey = '';
     let providerId: string | undefined;
-    let selectedModel = modelId || 'gemini-2.5-flash';
+    let selectedModel = modelId;
 
     if (typeof apiKeyOrProfile === 'string') {
       apiKey = apiKeyOrProfile;

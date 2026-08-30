@@ -186,6 +186,23 @@ export class GenesisController {
     // Build initial unified NPCs (Squad Teammates & Native NPCs)
     const initialNpcs: any[] = [];
 
+    // 0. The Reconstructed Guide (Người dẫn nhập Phục chế) as an official squad teammate
+    const squadGuideName = genesisData.scenario?.guideName || 'Người dẫn nhập Phục chế';
+    const squadGuideDesc = genesisData.scenario?.guideDesc || 'Cựu thành viên đã sống sót qua 2 thế giới phim, mang tâm lý bất an và khát vọng sống còn cực độ.';
+    initialNpcs.push(NPCUtil.normalizeNPC({
+      npcId: 'guide_1',
+      npcName: squadGuideName,
+      npcType: 'squad_teammate',
+      trust: 60,
+      affection: 50,
+      description: squadGuideDesc,
+      skills: ['Giải mã kịch bản', 'Chiến thuật súng bắn tỉa', 'Sơ cứu chiến trường', 'Khóa gen tầng 1'],
+      archetype: 'Người dẫn nhập',
+      psychologicalState: 'Bất an nhẹ',
+      status: 'active',
+      equipment: ['Súng lục bán tự động', 'Hộp cứu thương Chủ Thần'],
+    }, 'squad_teammate'));
+
     // 1. Squad Teammates from genesisData.newbies
     if (Array.isArray(genesisData.newbies) && genesisData.newbies.length > 0) {
       genesisData.newbies.forEach((newbie: any, index: number) => {
@@ -205,9 +222,9 @@ export class GenesisController {
       });
     }
 
-    // Ensure at least 2 squad teammates
-    while (initialNpcs.filter(n => n.npcType === 'squad_teammate').length < 2) {
-      const idx = initialNpcs.filter(n => n.npcType === 'squad_teammate').length + 1;
+    // Ensure at least 2 squad teammates (besides the guide)
+    while (initialNpcs.filter(n => n.npcType === 'squad_teammate').length < 3) {
+      const idx = initialNpcs.filter(n => n.npcType === 'squad_teammate').length;
       initialNpcs.push(NPCUtil.normalizeNPC({
         npcId: `sq_${idx}`,
         npcName: idx === 1 ? 'Cựu binh sinh tồn' : 'Tân binh hoảng loạn',
@@ -224,36 +241,6 @@ export class GenesisController {
     }
 
     // 2. Native NPCs from scenario or default movie local characters
-    const guideName = genesisData.scenario?.guideName || 'Sĩ quan chỉ huy địa phương';
-    const guideDesc = genesisData.scenario?.guideDesc || 'Lãnh đạo đơn vị tác chiến bản địa tại khu vực.';
-    
-    initialNpcs.push(NPCUtil.normalizeNPC({
-      npcId: 'nat_1',
-      npcName: guideName,
-      npcType: 'native_npc',
-      trust: 50,
-      affection: 50,
-      description: guideDesc,
-      skills: ['Thành thạo vũ khí địa phương', 'Hiểu rõ địa hình kịch bản'],
-      archetype: 'Chỉ huy bản địa',
-      psychologicalState: 'Cảnh giác',
-      status: 'active',
-      equipment: ['Trang bị chiến thuật bản địa'],
-    }, 'native_npc'));
-
-    initialNpcs.push(NPCUtil.normalizeNPC({
-      npcId: 'nat_2',
-      npcName: 'Chuyên gia kỹ thuật địa phương',
-      npcType: 'native_npc',
-      trust: 50,
-      affection: 50,
-      description: 'Nhân viên kỹ thuật am hiểu hệ thống cơ quan và thiết bị tại bối cảnh.',
-      skills: ['Bảo trì thiết bị', 'Bọc lót kỹ thuật'],
-      archetype: 'Kỹ thuật viên bản địa',
-      psychologicalState: 'Thận trọng',
-      status: 'active',
-      equipment: ['Hộp dụng cụ sửa chữa'],
-    }, 'native_npc'));
 
     const initialCampaign = {
       id: campaignId,
