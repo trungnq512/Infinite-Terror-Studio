@@ -1,0 +1,23 @@
+import { CampaignSnapshot } from '../../types.js';
+import { ContextPackV1, NarrativeValidationResultV1, StoryStateDeltaV1 } from './story-state.schemas.js';
+
+export class NarrativeValidatorService {
+  validateNarrative(narrative: unknown, context: ContextPackV1): NarrativeValidationResultV1 {
+    const text = typeof narrative === 'string' ? narrative.trim() : '';
+    const issues: NarrativeValidationResultV1['issues'] = [];
+    if (!text) issues.push({ code: 'NV-EMPTY', message: 'Narrative is empty.' });
+    if (text.length < context.contract.minimumNarrativeCharacters) issues.push({ code: 'NV-MIN-LENGTH', message: 'Narrative is shorter than the contract minimum.' });
+    for (const character of context.contract.requiredCharacters) if (!text.toLowerCase().includes(character.toLowerCase())) issues.push({ code: 'NV-REQUIRED-CHARACTER', message: 'Required character is absent: ' + character });
+    return { valid: issues.length === 0, issues };
+  }
+  validateDelta(delta: StoryStateDeltaV1, campaign: CampaignSnapshot): NarrativeValidationResultV1 {
+    const issues: NarrativeValidationResultV1['issues'] = [];
+    if (delta.baseEventSeq !== campaign.eventSeq) issues.push({ code: 'DV-STALE-BASE', message: 'State delta has a stale base sequence.' });
+    if (!Number.isFinite(delta.fatigueChange) || delta.fatigueChange < -15 || delta.fatigueChange > 15) issues.push({ code: 'DV-FATIGUE-RANGE', message: 'Fatigue change is outside the allowed range.' });
+    const missionIds = new Set((campaign.missions || []).map((mission) => mission.id));
+    for (const update of delta.missionUpdates) if (!missionIds.has(update.id)) issues.push({ code: 'DV-UNKNOWN-MISSION', message: 'Unknown mission: ' + update.id });
+    const npcIds = new Set((campaign.npcs || []).map((npc) => npc.npcId));
+    for (const update of delta.npcUpdates) if (update.npcId && !npcIds.has(update.npcId) && !update.npcName) issues.push({ code: 'DV-UNKNOWN-NPC', message: 'Unknown NPC: ' + update.npcId });
+    return { valid: issues.length === 0, issues };
+  }
+}
