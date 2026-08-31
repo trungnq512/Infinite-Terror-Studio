@@ -137,6 +137,7 @@ export interface CampaignSnapshot {
   name: string;
   status: 'active' | 'paused' | 'resurrection_intermission' | 'dead' | 'won';
   isHellMode?: boolean;
+  threatEvaluation?: any;
   ragStrategy?: RagStrategy;
   ragTelemetry?: any;
   eventSeq: number;

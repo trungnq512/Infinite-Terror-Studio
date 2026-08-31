@@ -12,7 +12,7 @@
       <strong class="block text-sm text-[var(--foreground)]">Nhập / Khôi phục Save File</strong>
       <span class="text-xs text-[var(--muted)]">Nhập file .json chứa snapshot đầy đủ của thế giới để chơi tiếp</span>
     </div>
-    <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white hover:opacity-90 font-medium text-sm transition-all cursor-pointer shadow-sm">
+    <label class="primary-button inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer shadow-sm">
       <span>📥 Nhập Saved JSON</span>
       <input type="file" accept=".json" (change)="onImportSaveJson($event)" class="hidden" />
     </label>
@@ -54,7 +54,7 @@
         <button
           type="button"
           (click)="closePopup()"
-          class="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white hover:opacity-90 font-medium text-sm transition-all shadow-md cursor-pointer"
+          class="primary-button px-5 py-2.5 rounded-xl font-medium text-sm transition-all shadow-md cursor-pointer"
           id="saved-btn-close-popup"
         >
           Ok
@@ -68,7 +68,7 @@
     <div class="text-4xl mb-3">📜</div>
     <h3 class="text-lg font-bold mb-1 text-[var(--foreground)] font-serif">Chưa có chiến dịch nào được lưu</h3>
     <p class="text-sm text-[var(--muted)] mb-6">Hãy khởi tạo một thế giới mới hoặc nhập file Save để tiếp tục cuộc phiêu lưu.</p>
-    <a routerLink="/new-campaign" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white font-medium text-sm">
+    <a routerLink="/new-campaign" class="primary-button inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm">
       Khởi tạo thế giới mới
     </a>
   </div>
@@ -96,7 +96,7 @@
       <div class="flex items-center gap-2">
         <button
           (click)="openCampaign(camp.id)"
-          class="px-4 py-2 rounded-xl bg-[var(--accent)] text-white hover:opacity-90 font-medium text-sm cursor-pointer shadow-sm"
+          class="primary-button px-4 py-2 rounded-xl font-medium text-sm cursor-pointer shadow-sm"
         >
           Chơi tiếp ➜
         </button>

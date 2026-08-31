@@ -234,8 +234,14 @@ export class MissionUtil {
     const lowerAnn = announcement.toLowerCase();
     if (!lowerAnn.includes('chủ thần')) return null;
 
+    let id = '';
+    const idMatch = announcement.match(/\[ID:\s*([^\]]+)\]/i);
+    if (idMatch) {
+      id = idMatch[1].trim();
+    }
+
     let title = '';
-    let isMain = true;
+    let isMain = false; // Default to false unless explicitly 'Nhiệm vụ chính'
 
     const mainMatch = announcement.match(/\[Nhiệm vụ chính:\s*([^\]]+)\]/i);
     const subMatch = announcement.match(/\[Nhiệm vụ phụ:\s*([^\]]+)\]/i);
@@ -247,7 +253,9 @@ export class MissionUtil {
       title = `Nhiệm vụ phụ: ${subMatch[1].trim()}`;
       isMain = false;
     } else {
-      const godMatch = announcement.match(/\[Thông báo Chủ Thần:\s*([^\]\[:]+)/i);
+      // It's not explicitly labeled as a mission. 
+      // Only treat it as a mission if it has a goal (Mục tiêu).
+      const godMatch = announcement.match(/\[Thông báo Chủ Thần:\s*([^\]\[]+)\]/i);
       if (godMatch) {
         title = godMatch[1].trim();
       }
@@ -256,6 +264,10 @@ export class MissionUtil {
     let goal = '';
     const goalMatch = announcement.match(/\[Mục tiêu:\s*([^\]]+)\]/i);
     if (goalMatch) goal = goalMatch[1].trim();
+
+    if (!mainMatch && !subMatch && !goal) {
+        return null; // Not a mission, just a general notification.
+    }
 
     let description = '';
     const descMatch = announcement.match(/\[Bối cảnh:\s*([^\]]+)\]/i) || 
@@ -288,6 +300,7 @@ export class MissionUtil {
     if (!title && !goal) return null;
 
     return MissionUtil.createMission({
+      id: id || undefined,
       title,
       description: description || undefined,
       goal: goal || 'Sống sót và hoàn thành chỉ thị.',

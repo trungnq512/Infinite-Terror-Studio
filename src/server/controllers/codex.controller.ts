@@ -62,13 +62,17 @@ NHIỆM VỤ CỦA BẠN:
 QUY TẮC PHÂN LOẠI "kind" VÀ TÔN TRỌNG CHỦ SỞ HỮU (ENTITY ISOLATION):
 - "npc" : Nhân vật quan trọng, người dẫn đường, tân binh, quái vật, đối thủ có danh xưng hoặc diện mạo rõ rệt.
   * LƯU Ý ĐẶC BIỆT CHO NPC BẢN ĐỊA: CHỈ trích xuất các nhân vật NPC bản địa có TÊN TUỔI RÕ RÀNG hoặc có TÁC ĐỘNG TRỰC TIẾP lên diễn biến/cốt truyện chính của kịch bản phim. TUYỆT ĐỐI KHÔNG trích xuất các nhân vật quần chúng, đám đông vô danh không thúc đẩy hành động hay cốt truyện (ví dụ: không trích xuất "đám đông", "quần chúng", "lính vô danh", "người dân qua đường", "người tị nạn", v.v.).
-- "item" : BẮT BUỘC CHỈ DÀNH CHO vật phẩm, vũ khí, trang bị vật chất mà NHÂN VẬT CHÍNH (NGƯỜI CHƠI) đang thực sự cầm, sở hữu hoặc mang trong túi đồ. Nếu là súng đạn, trang bị hay đồ đạc CỦA NPC / TÂN BINH / KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" (TUYỆT ĐỐI KHÔNG dùng kind: "item" để tránh làm nhầm lẫn Túi đồ của người chơi).
+- "item" : BẮT BUỘC CHỈ DÀNH CHO vật phẩm, vũ khí, trang bị vật chất mà NHÂN VẬT CHÍNH (NGƯỜI CHƠI) đang thực sự cầm, sở hữu hoặc mang trong túi đồ. Nếu là vật phẩm đang tra cứu trong Shop/Catalog hoặc vật phẩm CỦA NPC / TÂN BINH / KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" (TUYỆT ĐỐI KHÔNG dùng kind: "item" để tránh làm nhầm lẫn Túi đồ của người chơi).
 - "location" : Địa điểm, căn phòng, tầng lầu, bối cảnh thế giới cụ thể.
-- "skill" : BẮT BUỘC CHỈ DÀNH CHO Kỹ năng, pháp thuật, huyết thống, phản xạ hoặc gen khóa CỦA CHÍNH NHÂN VẬT CHÍNH (NGƯỜI CHƠI). Nếu là năng lực/kỹ năng CỦA NPC HỢC KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" hoặc "npc".
+- "skill" : BẮT BUỘC CHỈ DÀNH CHO Kỹ năng, pháp thuật, huyết thống, phản xạ hoặc gen khóa CỦA CHÍNH NHÂN VẬT CHÍNH (NGƯỜI CHƠI) ĐÃ CHÍNH THỨC SỞ HỮU HOẶC KHAI MỞ. Nếu là huyết thống, kỹ năng hay năng lực ĐANG TRA CỨU HỎI GIÁ CỦA CỬA HÀNG CHỦ THẦN HOẶC CỦA NPC: BẮT BUỘC phân loại là "lore".
 - "quest" : Nhiệm vụ, mục tiêu sinh tồn, chỉ thị từ Chủ Thần hoặc nhiệm vụ phụ tuyến.
-- "lore" : Bối cảnh lịch sử, tri thức bí mật, tài liệu, vũ khí/trang bị thuộc sở hữu của NPC, kỹ năng của NPC, thế lực ngầm.
+- "lore" : Bối cảnh lịch sử, tri thức bí mật, tài liệu, vũ khí/trang bị thuộc sở hữu của NPC, kỹ năng của NPC, các mặt hàng catalog tra cứu chưa sở hữu, thế lực ngầm.
 - "god_system" : Thông báo, giọng nói cơ giới, quy tắc bắt buộc trực tiếp từ Hệ thống Chủ Thần.
-- "status" : Buff hoặc Debuff (hiệu ứng/trạng thái cá nhân) tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (ví dụ: gãy xương, trúng độc, bão adrenaline, kiệt sức, nhiễm virus T, sốc nhiệt). TUYỆT ĐỐI KHÔNG trích xuất hiệu ứng môi trường hay trạng thái của NPC làm status.
+- "status" : Buff hoặc Debuff (hiệu ứng/trạng thái cá nhân) tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (ví dụ: gãy xương, trúng độc, bão adrenaline, kiệt sức, nhiễm virus T, sốc nhiệt). TUYỆT ĐỐI KHÔNG trích xuất hiệu ứng môi trường, trạng thái NPC, hay thuộc tính của mặt hàng tra cứu làm status.
+
+LƯU Ý QUAN TRỌNG VỀ TRA CỨU CỬA HÀNG (SHOP CATALOG & INQUIRY):
+- TUYỆT ĐỐI CẤM TRÍCH XUẤT CÁC MẶT HÀNG, HUYẾT THỐNG, KỸ NĂNG, VẬT PHẨM VẪN ĐANG TRONG TRẠNG THÁI TRA CỨU, HỎI GIÁ, XEM CATALOG CỦA CỬA HÀNG CHỦ THẦN HOẶC MỚI CHỈ NHẮC ĐẾN TRONG ĐOẠN TỰ SỰ MÀ NGƯỜI CHƠI CHƯA XÁC NHẬN MUA / CHƯA SỞ HỮU THỰC TẾ THÀNH kind: 'skill' HAY kind: 'item'!
+- Nếu xuất hiện thông tin tra cứu catalog hoặc nhắc qua trong thoại/suy nghĩ, BẮT BUỘC phân loại là kind: 'lore' với status: 'mentioned'.
 
 QUY TẮC ĐỘ TIN CẬY (confidence_score):
 - Đánh giá từ 0.0 đến 1.0.
@@ -155,13 +159,13 @@ Kết quả:
     {
       "name": "Súng Desert Eagle mạ bạc",
       "aliases": ["Desert Eagle", "Khẩu súng bạc"],
-      "kind": "item",
-      "description": "Súng lục cỡ đạn lớn mạ bạc, hỏa lực tầm gần uy lực khủng khiếp.",
+      "kind": "lore",
+      "description": "Súng lục cỡ đạn lớn mạ bạc, hỏa lực tầm gần uy lực khủng khiếp của Lâm Kiệt.",
       "status": "active",
-      "significance": "Vũ khí chính của Lâm Kiệt.",
+      "significance": "Vũ khí chính của Lâm Kiệt (không thuộc túi đồ người chơi).",
       "isQuestItem": false,
       "confidence_score": 0.94,
-      "tags": ["item", "weapon", "firearm"]
+      "tags": ["lore", "weapon", "firearm"]
     }
   ],
   "relationships": [
@@ -173,6 +177,26 @@ Kết quả:
       "confidence_score": 0.95
     }
   ]
+}
+
+[MẪU 4 - Tra cứu Cửa hàng Chủ Thần / Catalog]:
+Văn bản: "Chủ Thần hiển thị mặt hàng: Huyết thống Vampire cấp D. Giá: 1.000 điểm thưởng; 1 Chi tiết phụ tuyến cấp D. Tăng 10 điểm Thể lực, ban cho khả năng hồi phục mô tế bào..."
+Kết quả:
+{
+  "entities": [
+    {
+      "name": "Huyết thống Vampire cấp D",
+      "aliases": ["Vampire Rank D"],
+      "kind": "lore",
+      "description": "Mặt hàng tra cứu từ Cửa hàng Chủ Thần: Tăng 10 điểm Thể lực, ban cho khả năng hồi phục mô tế bào.",
+      "status": "mentioned",
+      "significance": "Mặt hàng catalog tra cứu, chưa được người chơi xác nhận mua.",
+      "isQuestItem": false,
+      "confidence_score": 0.96,
+      "tags": ["lore", "shop-catalog", "bloodline"]
+    }
+  ],
+  "relationships": []
 }
 
 ${existingSummary}`;

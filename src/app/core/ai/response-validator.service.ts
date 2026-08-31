@@ -191,7 +191,7 @@ export class ResponseValidatorService {
     if (fatigueChange > 15) fatigueChange = 15;
 
     let rewardPointsChange = Number(rawPatch.rewardPointsChange);
-    if (isNaN(rewardPointsChange) || rewardPointsChange < 0) rewardPointsChange = 0;
+    if (isNaN(rewardPointsChange)) rewardPointsChange = 0;
 
     // Validate new statuses
     const newStatuses: Array<{ name: string; description?: string; severity?: 'neutral' | 'minor' | 'moderate' | 'severe' | 'critical' }> = [];

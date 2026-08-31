@@ -83,8 +83,10 @@ export class NPCUtil {
       parsedEquipment = raw.equipment.split(',').map(e => e.trim()).filter(Boolean);
     }
 
+    const rawId = String(raw.npcId || raw.id || raw.entityId || '');
+
     return {
-      npcId: String(raw.npcId || raw.id || `npc_${Math.random().toString(36).substring(2, 9)}`),
+      npcId: NPCUtil.normalizeNpcId(rawId, type),
       npcName: nameVal,
       npcType: type,
       trust: parseNum(raw.trust ?? raw.NPC_Trust, 50),
@@ -99,6 +101,44 @@ export class NPCUtil {
       age: typeof raw.age === 'number' ? raw.age : undefined,
       lastActionSummary: raw.lastActionSummary ? String(raw.lastActionSummary) : undefined,
     };
+  }
+
+  public static normalizeNpcId(rawId: string, type: NpcType, worldIndex: number = 1): string {
+    if (!rawId) {
+      return type === 'squad_teammate' ? 'squad_1' : `world_${worldIndex}_1`;
+    }
+    const idStr = String(rawId).trim();
+
+    if (type === 'squad_teammate') {
+      if (idStr === 'guide' || idStr === 'guide_1' || idStr === 'squad_1') return 'squad_1';
+      if (/^squad_\d+$/.test(idStr)) return idStr;
+      
+      const newbieMatch = idStr.match(/^newbie[_-]?(\d+)$/i);
+      if (newbieMatch) {
+        return `squad_${Number(newbieMatch[1]) + 1}`;
+      }
+      const sqMatch = idStr.match(/^sq[_-]?(\d+)$/i);
+      if (sqMatch) {
+        return `squad_${Number(sqMatch[1]) + 1}`;
+      }
+      const numMatch = idStr.match(/(\d+)/);
+      if (numMatch) {
+        const num = Number(numMatch[1]);
+        return `squad_${num === 1 ? 2 : num}`;
+      }
+      return `squad_${Math.floor(Math.random() * 100) + 10}`;
+    } else {
+      if (/^world_\d+_\d+$/.test(idStr)) return idStr;
+      const nativeMatch = idStr.match(/^(?:nat|native|world|npc)[_-]?(\d+)$/i);
+      if (nativeMatch) {
+        return `world_${worldIndex}_${nativeMatch[1]}`;
+      }
+      const numMatch = idStr.match(/(\d+)/);
+      if (numMatch) {
+        return `world_${worldIndex}_${numMatch[1]}`;
+      }
+      return `world_${worldIndex}_1`;
+    }
   }
 
   public static isGenericCrowd(name: string): boolean {

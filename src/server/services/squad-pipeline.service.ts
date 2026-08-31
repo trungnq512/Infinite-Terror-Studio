@@ -49,7 +49,7 @@ export class SquadPipelineService {
     if (!Array.isArray(newbies)) return [];
 
     return newbies.map((n, idx) => {
-      const eid = n.entityId || n.npcId || `sq_${idx + 1}`;
+      const eid = n.entityId || n.npcId || `squad_${idx + 2}`;
       return {
         entityId: eid,
         npcId: eid,

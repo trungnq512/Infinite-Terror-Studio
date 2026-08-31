@@ -40,7 +40,11 @@ export class ArchitectCoordinatorService {
       return this.reject('FV-CAMPAIGN', 'campaignId không khớp với campaign snapshot.', 'Mở lại đúng chiến dịch trước khi gửi hành động.');
     }
 
-    const canonical = this.repository.loadOrHydrate(campaign);
+    let canonical = this.repository.loadOrHydrate(campaign);
+    if (campaign.eventSeq < canonical.eventSeq) {
+      this.repository.overwrite(campaign);
+      canonical = campaign;
+    }
     if (request.expectedEventSeq !== canonical.eventSeq) {
       return this.reject('FV-STALE-SEQUENCE', 'Lượt chơi dựa trên trạng thái cũ.', 'Tải lại trạng thái mới nhất trước khi tiếp tục.');
     }

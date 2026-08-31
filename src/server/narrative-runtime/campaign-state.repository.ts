@@ -38,6 +38,13 @@ export class CampaignStateRepository {
     this.records.set(snapshot.id, record);
   }
 
+  overwrite(snapshot: CampaignSnapshot): void {
+    const canonical = clone(snapshot);
+    const existing = this.records.get(snapshot.id);
+    const keys = existing ? existing.completedIdempotencyKeys : new Set<string>();
+    this.records.set(snapshot.id, { snapshot: canonical, completedIdempotencyKeys: keys });
+  }
+
   clear(): void {
     this.records.clear();
   }

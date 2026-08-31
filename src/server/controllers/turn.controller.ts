@@ -133,19 +133,9 @@ export class TurnController {
       : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
 
     let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
-    if (isNaN(additionalRewardPoints) || additionalRewardPoints < 0) additionalRewardPoints = 0;
+    if (isNaN(additionalRewardPoints)) additionalRewardPoints = 0;
 
     let effectiveSidePlotChange = sidebarDelta.sidePlotChange || {};
-    const ann = sidebarDelta.lordGodAnnouncement || sidebarDelta.godSystemAnnouncement;
-    if (ann) {
-      const annStr = typeof ann === 'string' ? ann : JSON.stringify(ann);
-      const parsedAnnPlot = SidePlotConsolidatorUtil.parseSidePlotFromString(annStr);
-      effectiveSidePlotChange = { ...parsedAnnPlot, ...effectiveSidePlotChange };
-      if (additionalRewardPoints === 0) {
-        const parsedAnnPts = SidePlotConsolidatorUtil.parseRewardPointsFromString(annStr);
-        if (parsedAnnPts > 0) additionalRewardPoints = parsedAnnPts;
-      }
-    }
 
     const nextSidebar = {
       ...prevSidebar,

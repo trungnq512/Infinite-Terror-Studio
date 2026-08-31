@@ -15,6 +15,7 @@ export class StoryMemoryService {
   private readonly STORAGE_PREFIX = 'it.story-rag.v1.campaign.';
   private readonly INDEX_KEY = 'it.story-rag.v1.campaigns.index';
   private readonly MEMORY_PREFIX = 'it.story-memory.v1.campaign.';
+  private readonly TURN_HISTORY_PREFIX = 'it.turn-history.v1.campaign.';
 
   private tokenBudgetService = inject(TokenBudgetService);
 
@@ -82,6 +83,7 @@ export class StoryMemoryService {
         localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
       }
 
+      this.saveTurnSnapshot(campaign);
       this.refreshList();
     } catch {
       // ignore
@@ -93,6 +95,7 @@ export class StoryMemoryService {
     try {
       localStorage.removeItem(this.STORAGE_PREFIX + id);
       localStorage.removeItem(this.MEMORY_PREFIX + id);
+      localStorage.removeItem(this.TURN_HISTORY_PREFIX + id);
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
       const parsedIds = this.safeParseJson<string[]>(rawIndex);
       let ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
@@ -104,6 +107,99 @@ export class StoryMemoryService {
     } catch {
       // ignore
     }
+  }
+
+  getTurnHistory(campaignId: string): CampaignSnapshot[] {
+    if (!campaignId || campaignId === 'undefined' || campaignId === 'null') return [];
+    const raw = localStorage.getItem(this.TURN_HISTORY_PREFIX + campaignId);
+    const parsed = this.safeParseJson<CampaignSnapshot[]>(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  }
+
+  saveTurnSnapshot(campaign: CampaignSnapshot): void {
+    if (!campaign || !campaign.id || !campaign.eventSeq) return;
+    try {
+      const history = this.getTurnHistory(campaign.id);
+      const existingIndex = history.findIndex((item) => item.eventSeq === campaign.eventSeq);
+      const cloned = JSON.parse(JSON.stringify(campaign));
+      if (existingIndex >= 0) {
+        history[existingIndex] = cloned;
+      } else {
+        history.push(cloned);
+      }
+      history.sort((a, b) => a.eventSeq - b.eventSeq);
+      const trimmed = history.slice(-50);
+      localStorage.setItem(this.TURN_HISTORY_PREFIX + campaign.id, JSON.stringify(trimmed));
+    } catch {
+      // ignore
+    }
+  }
+
+  rewindCampaignTurn(campaignId: string): CampaignSnapshot | null {
+    if (!campaignId) return null;
+    const current = this.getCampaign(campaignId);
+    if (!current || current.eventSeq <= 1) return null;
+
+    const targetSeq = current.eventSeq - 1;
+    const history = this.getTurnHistory(campaignId);
+    let targetSnapshot = history.find((snap) => snap.eventSeq === targetSeq);
+
+    if (!targetSnapshot) {
+      const cloned = JSON.parse(JSON.stringify(current)) as CampaignSnapshot;
+      cloned.eventSeq = targetSeq;
+      if (cloned.sidebar) {
+        cloned.sidebar.eventSeq = targetSeq;
+      }
+      if (Array.isArray(cloned.narratives) && cloned.narratives.length > 1) {
+        cloned.narratives.pop();
+      }
+      targetSnapshot = cloned;
+    } else {
+      targetSnapshot = JSON.parse(JSON.stringify(targetSnapshot));
+    }
+
+    const prunedHistory = history.filter((snap) => snap.eventSeq <= targetSeq);
+    try {
+      localStorage.setItem(this.TURN_HISTORY_PREFIX + campaignId, JSON.stringify(prunedHistory));
+    } catch {
+      // ignore
+    }
+
+    this.saveCampaign(targetSnapshot);
+    return targetSnapshot;
+  }
+
+  resetCampaignToFirstTurn(campaignId: string): CampaignSnapshot | null {
+    if (!campaignId) return null;
+    const current = this.getCampaign(campaignId);
+    if (!current || current.eventSeq <= 1) return null;
+
+    const history = this.getTurnHistory(campaignId);
+    let snapshot1 = history.find((snap) => snap.eventSeq === 1);
+
+    if (!snapshot1) {
+      const cloned = JSON.parse(JSON.stringify(current)) as CampaignSnapshot;
+      cloned.eventSeq = 1;
+      if (cloned.sidebar) {
+        cloned.sidebar.eventSeq = 1;
+      }
+      if (Array.isArray(cloned.narratives) && cloned.narratives.length > 0) {
+        cloned.narratives = [cloned.narratives[0]];
+      }
+      snapshot1 = cloned;
+    } else {
+      snapshot1 = JSON.parse(JSON.stringify(snapshot1));
+    }
+
+    const prunedHistory = history.filter((snap) => snap.eventSeq <= 1);
+    try {
+      localStorage.setItem(this.TURN_HISTORY_PREFIX + campaignId, JSON.stringify(prunedHistory));
+    } catch {
+      // ignore
+    }
+
+    this.saveCampaign(snapshot1);
+    return snapshot1;
   }
 
   exportCampaignJson(campaign: CampaignSnapshot) {

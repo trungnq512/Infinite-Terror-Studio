@@ -7,145 +7,22 @@
 }
 
 :root {
-  --background: #090a0f;
+  --background: #05060b;
   --foreground: #e2e8f0;
-  --surface: #0f111a;
-  --surface-hover: #171b26;
-  --surface-strong: #141722;
+  --surface: #0a0c16;
+  --surface-hover: #121422;
+  --surface-strong: #0f121d;
   --muted: #64748b;
-  --border: rgba(56, 189, 248, 0.15);
-  --accent: #00f2fe;
-  --accent-hover: #38bdf8;
-  --bg: #090a0f;
+  --border: rgba(139, 92, 246, 0.25);
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --bg: #05060b;
   --text: #e2e8f0;
-  --panel: #0f111a;
-  --brand: #00f2fe;
-  --brand-strong: #0284c7;
-  --shadow: rgba(0, 0, 0, 0.7);
-}
-
-/* Horror Intensity Theme Variations */
-:root[data-horror-intensity='calm'] {
-  --background: #080a0f;
-  --foreground: #d1d5db;
-  --surface: #0f1218;
-  --surface-hover: #161b24;
-  --surface-strong: #12171e;
-  --muted: #6b7280;
-  --border: rgba(56, 189, 248, 0.15);
-  --accent: #38bdf8; /* Ghostly Ethereal Blue */
-  --accent-hover: #7dd3fc;
-  --bg: #080a0f;
-  --text: #d1d5db;
-  --panel: #0f1218;
-  --brand: #38bdf8;
-  --brand-strong: #0ea5e9;
-  --shadow: rgba(0, 0, 0, 0.6);
-}
-
-:root[data-horror-intensity='tense'] {
-  --background: #0c0a06;
-  --foreground: #fde68a;
-  --surface: #17140b;
-  --surface-hover: #221d10;
-  --surface-strong: #1b170d;
-  --muted: #a4864c;
-  --border: rgba(245, 158, 11, 0.25);
-  --accent: #f59e0b; /* Nervous Amber / Warning */
-  --accent-hover: #fbbf24;
-  --bg: #0c0a06;
-  --text: #fde68a;
-  --panel: #17140b;
-  --brand: #f59e0b;
-  --brand-strong: #d97706;
-  --shadow: rgba(0, 0, 0, 0.7);
-}
-
-:root[data-horror-intensity='apocalyptic'] {
-  --background: #0a0202;
-  --foreground: #fecaca;
-  --surface: #1a0505;
-  --surface-hover: #2d0a0a;
-  --surface-strong: #240707;
-  --muted: #991b1b;
-  --border: rgba(220, 38, 38, 0.35);
-  --accent: #dc2626; /* Blood Red / Terror */
-  --accent-hover: #ef4444;
-  --bg: #0a0202;
-  --text: #fecaca;
-  --panel: #1a0505;
-  --brand: #ef4444;
-  --brand-strong: #dc2626;
-  --shadow: rgba(30, 0, 0, 0.9);
-}
-
-:root[data-theme='light'] {
-  --background: #fbfaf8;
-  --foreground: #1c1c1e;
-  --surface: #ffffff;
-  --surface-hover: #f2f1ee;
-  --surface-strong: #eceae4;
-  --muted: #6b6b70;
-  --border: #e2e1dc;
-  --bg: #fbfaf8;
-  --text: #1c1c1e;
-  --panel: #ffffff;
-  --shadow: rgba(0, 0, 0, 0.06);
-}
-
-/* Light Theme + Horror Intensity Variations */
-:root[data-theme='light'][data-horror-intensity='calm'] {
-  --background: #fcf8f2;
-  --foreground: #1c1917;
-  --surface: #ffffff;
-  --surface-hover: #f5ebe0;
-  --surface-strong: #ede0d4;
-  --muted: #78716c;
-  --border: rgba(217, 119, 6, 0.25);
-  --accent: #b45309;
-  --accent-hover: #d97706;
-  --bg: #fcf8f2;
-  --text: #1c1917;
-  --panel: #ffffff;
-  --brand: #d97706;
-  --brand-strong: #b45309;
-  --shadow: rgba(217, 119, 6, 0.08);
-}
-
-:root[data-theme='light'][data-horror-intensity='tense'] {
-  --background: #f0f9ff;
-  --foreground: #0f172a;
-  --surface: #ffffff;
-  --surface-hover: #e0f2fe;
-  --surface-strong: #bae6fd;
-  --muted: #64748b;
-  --border: rgba(14, 165, 233, 0.3);
-  --accent: #0284c7;
-  --accent-hover: #0ea5e9;
-  --bg: #f0f9ff;
-  --text: #0f172a;
-  --panel: #ffffff;
-  --brand: #0ea5e9;
-  --brand-strong: #0284c7;
-  --shadow: rgba(14, 165, 233, 0.1);
-}
-
-:root[data-theme='light'][data-horror-intensity='apocalyptic'] {
-  --background: #fff5f5;
-  --foreground: #450a0a;
-  --surface: #ffffff;
-  --surface-hover: #fee2e2;
-  --surface-strong: #fecaca;
-  --muted: #991b1b;
-  --border: rgba(239, 68, 68, 0.35);
-  --accent: #dc2626;
-  --accent-hover: #ef4444;
-  --bg: #fff5f5;
-  --text: #450a0a;
-  --panel: #ffffff;
-  --brand: #ef4444;
-  --brand-strong: #dc2626;
-  --shadow: rgba(239, 68, 68, 0.12);
+  --panel: #0a0c16;
+  --brand: #8b5cf6;
+  --brand-strong: #a78bfa;
+  --shadow: rgba(0, 0, 0, 0.8);
+  --gradient-scifi: linear-gradient(135deg, rgba(16, 185, 129, 0.8), rgba(139, 92, 246, 0.8));
 }
 
 * {
@@ -480,9 +357,15 @@ img {
 }
 
 .primary-button {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--gradient-scifi);
+  color: #fff;
   border-color: transparent;
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+}
+
+.primary-button:hover:not(:disabled) {
+  opacity: 0.9;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.6);
 }
 
 .secondary-button {

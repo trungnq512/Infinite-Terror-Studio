@@ -498,6 +498,181 @@ app.post("/api/extract-entities", async (req, res) => {
   }
 });
 
+app.post('/api/dev/audit-state', async (req, res) => {
+  try {
+    const { campaign, providerId, modelId, apiKey } = req.body;
+    const cleanKey = resolveApiKeyRobustly(apiKey, providerId);
+    if (!cleanKey) {
+      return res.status(400).json({ error: 'Missing API key' });
+    }
+
+    const recentNarratives = (campaign.narratives || []).slice(-15).map((n) => n.narrative).join('\n\n');
+    
+    const stateSnapshot = {
+      codexEntries: (campaign.codexEntries || []).filter(e => ['item', 'skill', 'status'].includes(e.kind)),
+      missions: campaign.missions || [],
+      sidebar: campaign.sidebar || {},
+      npcs: campaign.npcs || []
+    };
+
+    const auditPrompt = `BẠN LÀ MỘT KIỂM TOÁN VIÊN HỆ THỐNG TRÒ CHƠI.
+Nhiệm vụ của bạn là rà soát lại dữ liệu trạng thái hiện tại so với diễn biến cốt truyện thực tế, và trả về bản vá (patch) để sửa lỗi lệch pha.
+
+CỐT TRUYỆN GẦN ĐÂY (Làm chuẩn):
+${recentNarratives}
+
+TRẠNG THÁI HỆ THỐNG HIỆN TẠI (Đang bị nghi ngờ sai lệch, thiếu sót đồ đạc, hoặc sai trạng thái):
+${JSON.stringify(stateSnapshot, null, 2)}
+
+HƯỚNG DẪN:
+1. Đối chiếu "CỐT TRUYỆN GẦN ĐÂY" với "TRẠNG THÁI HỆ THỐNG HIỆN TẠI".
+2. Kiểm tra xem có vật phẩm (item) nào nhân vật đã nhận/nhặt/chế tạo trong truyện nhưng chưa có trong túi đồ (codexEntries kind='item') không? -> Thêm vào codexDelta.add
+3. Kiểm tra xem có vật phẩm nào nhân vật đã ném/cho/sử dụng/mất trong truyện nhưng vẫn còn trong túi đồ không? -> Thêm tên vào sidebarDelta.removedItems
+4. Kiểm tra xem có trạng thái (status) hay chấn thương nào đã được chữa khỏi nhưng hệ thống chưa xóa không? -> Thêm tên vào sidebarDelta.removedStatusNames
+5. Kiểm tra trạng thái của các Nhiệm vụ (missions) và NPC (npcs).
+
+TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (Không Markdown, Không Lời Dẫn):
+{
+  "sidebarDelta": {
+    "removedItems": ["Tên vật phẩm cần xóa 1"],
+    "newStatuses": [{"name": "Trạng thái mới", "description": "...", "severity": "minor"}],
+    "removedStatusNames": ["Tên trạng thái cần xóa"],
+    "npcUpdates": [{"npcId": "...", "status": "dead", "psychologicalState": "..."}]
+  },
+  "codexDelta": {
+    "add": [{"name": "Tên vật phẩm", "description": "...", "kind": "item", "quantity": 1}]
+  },
+  "missionDelta": {
+    "update": [{"id": "m_side_1", "status": "completed"}],
+    "add": []
+  }
+}`;
+
+    const writerResponseText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: cleanKey,
+      prompt: auditPrompt,
+      systemInstruction: "You are a precise game state auditor. Return strictly valid JSON matching the exact schema requested.",
+      isJsonMode: true,
+      temperature: 0.1,
+    });
+    
+    const turnResult = CommonJsonParser.parse(writerResponseText, { contextName: 'State Audit' });
+    
+    let updatedCodexEntries = [...(campaign.codexEntries || [])];
+    const removedItemNames = (turnResult.sidebarDelta?.removedItems || []).map((s) => String(s).toLowerCase().trim());
+    const removedStatusNames = (turnResult.sidebarDelta?.removedStatusNames || []).map((s) => String(s).toLowerCase().trim());
+    
+    updatedCodexEntries = updatedCodexEntries.filter((entry) => {
+      if (entry.kind === 'status') {
+        const entryNameLower = (entry.name || '').toLowerCase().trim();
+        return !removedStatusNames.some((r) => r && (entryNameLower === r || entryNameLower.includes(r)));
+      }
+      if (entry.kind === 'item') {
+        if (isAssetOrCurrencyItem(entry.name)) return false;
+        const entryNameLower = (entry.name || '').toLowerCase().trim();
+        return !removedItemNames.some((r) => r && (entryNameLower === r || entryNameLower.includes(r)));
+      }
+      return true;
+    });
+
+    const rawNewCodexEntries = (turnResult.codexDelta?.add || []).map((entry, i) => ({
+      id: `codex-audit-${Date.now()}-${i}`,
+      name: entry.name,
+      shortName: entry.shortName,
+      title: entry.title,
+      description: entry.description,
+      kind: entry.kind || 'lore',
+      quantity: entry.quantity !== undefined ? Number(entry.quantity) : (entry.kind === 'item' ? 1 : undefined),
+      tags: ['extracted-simulation'],
+      sourceEventSeq: campaign.eventSeq
+    }));
+
+    const newItems = rawNewCodexEntries.filter((e) => e.kind === 'item');
+    const newNonItems = rawNewCodexEntries.filter((e) => e.kind !== 'item');
+
+    newItems.forEach((newItem) => {
+      const existingItem = updatedCodexEntries.find(
+        (e) => e.kind === 'item' && e.name.toLowerCase() === newItem.name.toLowerCase()
+      );
+      if (existingItem) {
+        existingItem.quantity = (existingItem.quantity || 1) + (newItem.quantity || 1);
+        if (newItem.description && newItem.description.length > (existingItem.description?.length || 0)) {
+          existingItem.description = newItem.description;
+        }
+      } else if (newItem.quantity > 0) {
+        updatedCodexEntries.push(newItem);
+      }
+    });
+
+    updatedCodexEntries = updatedCodexEntries.filter((e) => {
+      if (e.kind === 'item') {
+        return e.quantity === undefined || e.quantity > 0;
+      }
+      return true;
+    });
+    
+    updatedCodexEntries = [...updatedCodexEntries, ...newNonItems];
+
+    (turnResult.sidebarDelta?.newStatuses || []).forEach((ns, i) => {
+      updatedCodexEntries.push({
+        id: `status-audit-${Date.now()}-${i}`,
+        name: ns.name,
+        description: ns.description,
+        kind: 'status',
+        severity: ns.severity || 'minor',
+        sourceEventSeq: campaign.eventSeq
+      });
+    });
+
+    const updatedMissions = [...(campaign.missions || [])].map((m) => {
+      const update = (turnResult.missionDelta?.update || []).find((u) => u.id === m.id);
+      if (update) {
+        return MissionUtil.createMission({
+          ...m,
+          status: update.status || m.status,
+          rewardClaimed: update.rewardClaimed !== undefined ? update.rewardClaimed : m.rewardClaimed
+        });
+      }
+      return MissionUtil.createMission(m);
+    });
+    
+    (turnResult.missionDelta?.add || []).forEach((newM, idx) => {
+        updatedMissions.push(MissionUtil.createSideMission({
+          id: newM.id || `mission-audit-side-${Date.now()}-${idx + 1}`,
+          title: newM.title,
+          description: newM.description || 'Nhiệm vụ phụ.',
+          goal: newM.goal,
+          reward: newM.reward,
+          penalty: newM.failurePenalty || newM.penalty,
+          deadline: newM.deadline,
+          status: newM.status || 'active',
+        }));
+    });
+    
+    let updatedNpcs = [...(campaign.npcs || [])];
+    (turnResult.sidebarDelta?.npcUpdates || []).forEach((update) => {
+       const npc = updatedNpcs.find(n => n.npcId === update.npcId);
+       if (npc) {
+         if (update.status) npc.status = update.status;
+         if (update.psychologicalState) npc.psychologicalState = update.psychologicalState;
+       }
+    });
+
+    return res.status(200).json({
+      codexEntries: updatedCodexEntries,
+      missions: updatedMissions,
+      npcs: updatedNpcs,
+      rawAuditResponse: turnResult
+    });
+
+  } catch (err: any) {
+    console.error("State audit failed:", err);
+    res.status(500).json({ kind: "error", message: err.message });
+  }
+});
+
 app.post('/api/submit-turn', async (req, res) => {
   try {
     const startTurnExecution = Date.now();
@@ -600,7 +775,7 @@ app.post('/api/submit-turn', async (req, res) => {
     // Extract current inventory, skills, statuses and missions to inject into prompt context
     const inventoryItems = (campaign.codexEntries || []).filter((e: any) => e.kind === 'item');
     const inventoryListStr = inventoryItems.length > 0
-      ? inventoryItems.map((item: any) => `- ${item.name}: ${item.description || 'Vật dụng mang theo người'}`).join('\n')
+      ? inventoryItems.map((item: any) => `- ${item.name}${item.quantity !== undefined ? ` (SL: ${item.quantity})` : ''}: ${item.description || 'Vật dụng mang theo người'}`).join('\n')
       : '(Túi đồ rỗng)';
 
     const skills = (campaign.codexEntries || []).filter((e: any) => e.kind === 'skill');
@@ -634,15 +809,31 @@ app.post('/api/submit-turn', async (req, res) => {
 
 
       // PASS 1: SIMULATION & LEDGER DELTA GENERATION (JSON Mode)
+      const isHellMode = !!campaign.isHellMode;
       const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Thế Giới Vô Hạn (Infinite World), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
 Hãy phân tích hành động của người chơi và xác định hậu quả mô phỏng vật lý, thay đổi trạng thái, túi đồ và nhiệm vụ.
+
+CHẾ ĐỘ CHƠI: ${isHellMode ? 'ĐỊA NGỤC (HELL MODE - BẬT)' : 'TIÊU CHUẨN (NORMAL MODE)'}
+${isHellMode ? `
+QUY TẮC BẮT BUỘC CHẾ ĐỘ ĐỊA NGỤC (HELL MODE ENHANCEMENT):
+1. TĂNG CƯỜNG SUB-BOSS / SIDE-BOSS / BOSS (+300%): Tất cả Sub-boss, Side-boss và Boss chính trong nguyên tác phim (như Licker chúa, Nemesis, Tyrant, Xenomorph Queen, T-1000, v.v.) BẮT BUỘC tăng 300% chỉ số trí tuệ AI tác chiến (khả năng phục kích, phối hợp, săn mồi), tốc độ phản xạ và thể lực/sức chống chịu. Chúng biết nhắm thẳng vào vị trí yếu nhất của tiểu đội và không mắc sai lầm ngớ ngẩn (luật này không áp dụng cho quái vật rác/creep/zombies tiêu chuẩn).
+2. NGUY CƠ BIẾN CỐ NGUY HIỂM 70%: Nguy cơ gặp cạm bẫy sinh học/cơ khí, hư hỏng hệ thống khẩn cấp, địa hình sụp đổ, quái vật đột kích hay phục kích TĂNG CAO LÊN TỚI 70% ở mỗi khu vực/lượt di chuyển. Môi trường cực kỳ tàn nhẫn, dồn nén, không có khoảng nghỉ an toàn.
+` : ''}
+QUY TẮC NHỊP ĐỘ CHUYỂN CẢNH VÀ TIẾN TRÌNH LƯỢT (DYNAMIC PACING & PROGRESSION):
+- Tuyệt đối KHÔNG dẫm chân tại chỗ, KHÔNG lặp đi lặp lại mô tả cùng một căn phòng, hành lang hay chuỗi thao tác đơn điệu qua nhiều lượt chơi.
+- Mỗi lượt di chuyển, do thám, mở cửa hay giao tranh BẮT BUỘC phải giải quyết dứt điểm kết quả hành động và ngay lập tức dịch chuyển không gian / chuyển tiếp nhân vật sang địa điểm mới hoặc giai đoạn tình tiết mới. Đẩy nhanh nhịp phim sinh động và kịch tính.
+
+QUY TẮC NPC CANON CÓ TÊN VÀ TƯƠNG TÁC THÔNG TIN (NAMED CANON NPCS & INFORMATIVE DIALOGUE):
+- TOÀN BỘ NPC CÓ TÊN TRONG PHIM (như Alice, Rain, Matt, Kaplan, One, J.D., Jill, Leon, v.v.) BẮT BUỘC PHẢI XUẤT HIỆN đúng tiến trình kịch bản. Trường hợp chưa xuất hiện hoặc đang vắng mặt ở phân cảnh hiện tại, BẮT BUỘC phải có lý do cụ thể được truyền tải rõ ràng qua lời thoại của các NPC khác, đài liên lạc, nhật ký hay tài liệu môi trường (ví dụ: 'Kaplan đang xuống tầng hầm sửa cầu chì', 'Jill đang cố thủ đồn cảnh sát', 'Alice vẫn đang bất tỉnh trên biệt thự'). Tuyệt đối không để một NPC canon biến mất bí ẩn mà không có giải thích.
+- KHI NGƯỜI CHƠI HỎI VỀ NPC KHÁC: Các NPC hiện diện BẮT BUỘC trả lời rõ ràng, tự nhiên, đi thẳng vào vấn đề và cung cấp thông tin hữu ích theo lượng kiến thức họ nắm giữ. CẤM trả lời vòng vèo, mù mờ vô lý trừ khi có lý do âm mưu/phản bội chính đáng hoặc họ thực sự chưa biết.
 
 QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
 - Người chơi ĐANG THỰC SỰ MANG THEO các vật phẩm trong danh sách Túi đồ (như Dao đa năng Thụy Sĩ, Bật lửa điện, Điện thoại, Ví tiền...).
 - Khi người chơi sử dụng hoặc kiểm tra các vật phẩm này, bạn BẮT BUỘC PHẢI THỪA NHẬN và mô phỏng tương tác thành công/thực tế với chúng. TUYỆT ĐỐI KHÔNG ĐƯỢC phủ nhận hay nói rằng người chơi không có vật phẩm.
-- Nếu người chơi nhặt được, tìm thấy hoặc chế tạo ra đồ mới: thêm vào codexDelta.add hoặc discoveredCodex với kind: "item".
+- Nếu người chơi nhặt được đồ mới: thêm vào codexDelta.add với kind: "item" và quy định rõ "quantity" (số dương).
   + QUY TẮC MÔ TẢ VẬT PHẨM: "description" phải bao gồm 3 phần rõ ràng: Mô tả chi tiết vật phẩm (vật liệu, hình dáng, công năng), nguồn gốc của vật phẩm (đến từ đâu, làm thế nào để có nó), và hướng dẫn sử dụng (cách dùng, tác dụng khi kích hoạt/sử dụng).
-- Nếu người chơi làm mất/tiêu hao đồ: ghi tên vào sidebarDelta.removedItems.
+- Nếu người chơi làm mất, vứt bỏ toàn bộ, hoặc hỏng đồ: ghi tên vào sidebarDelta.removedItems.
+- Nếu vật phẩm có số lượng (ví dụ tiêu hao đạn dược, thuốc men) và chỉ bị giảm một phần: KHÔNG dùng removedItems, mà HÃY thêm vào codexDelta.add với kind: "item" cùng tên vật phẩm đó và "quantity" là số ÂM (ví dụ: -1, -5) để trừ đi số lượng tương ứng.
 
 QUY TẮC KỸ NĂNG:
 - Nếu người chơi học được kỹ năng mới, khai mở khóa gen (huyết kế giới hạn, genetic lock) hoặc được Chủ Thần cường hóa kỹ năng: thêm vào codexDelta.add hoặc discoveredCodex với kind: "skill" và mô tả đầy đủ.
@@ -653,6 +844,24 @@ QUY TẮC KỸ NĂNG:
     "description" phải được biên soạn chi tiết, phản ánh đúng trình độ thực tế tương ứng với chỉ số của nhân vật.
   + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Tuyệt đối KHÔNG ĐƯỢC nhầm lẫn với Buff/Debuff. Buff/Debuff (newStatuses) CHỈ LÀ các trạng thái, chấn thương hoặc hiệu ứng tạm thời TÁC ĐỘNG TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (như trúng độc, chảy máu, gãy xương, nhiễm virus T, sốc nhiệt, kích hoạt Adrenaline, tăng tốc độ tạm thời). TUYỆT ĐỐI KHÔNG ĐƯỢC đưa các trạng thái môi trường (như Màn sáng bảo hộ, Trời mưa, Môi trường độc hại) hoặc trạng thái của kẻ địch/NPC vào Buff/Debuff của người chơi.
 - PHÂN TÍCH SỞ TRƯỜNG/TÀI NĂNG ĐỜI THƯỜNG: Hãy liên tục theo dõi hành động của người chơi. Nếu người chơi thể hiện hoặc vận dụng một sở trường/tài năng đời thường (humanTalents) của họ chưa có sẵn trong danh sách Kỹ năng, hãy tạo mới kỹ năng đó với kind: "skill", phân tích chỉ số liên quan của nhân vật để tổng hợp tiêu đề danh xưng phù hợp trình độ (Cơ bản/Khả năng vs Thành thạo vs Bậc thầy) cho trường "name", và viết mô tả tương ứng trình độ cho trường "description", đưa vào discoveredCodex/codexDelta.add.
+
+QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / SHOP LOOKUP TURN):
+- TURN TRA CỨU (Shop Lookup / Codex Search / Next Movie Inquiry):
+  + Kích hoạt khi người chơi yêu cầu tra cứu thông tin (như "tra cứu huyết thống Vampire", "tra cứu giá súng bắn tỉa", "xem catalog công pháp", "tra cứu bộ phim tiếp theo", "tra cứu thông tin Codex").
+  + Tra cứu hợp lệ: Cửa hàng Chủ Thần (Shop catalog), Bộ phim tiếp theo (Next movie - dành cho Đội trưởng), Từ điển Codex & Nhật ký.
+  + Phạm vi cấm tra cứu: Không được dùng tra cứu để đọc trước kịch bản phim, dò hỏi bí mật phim, vị trí boss, bí mật nhiệm vụ hay cách giải đố. Nếu người chơi tra cứu ngoài phạm vi, Chủ Thần trả về: "[Thông báo Chủ Thần: Nội dung không thuộc phạm vi tra cứu.]". Shop không tư vấn build, không cảnh báo xung đột cường hóa miễn phí.
+  + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Nếu có ghi nhận thông tin catalog vào codexDelta.add, BẮT BUỘC dùng kind: 'lore'. FatigueChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
+  + Output Catalog chuẩn Chủ Thần: Hiển thị lạnh lùng, công khai, đủ cấu trúc (Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Stability/Overload, Interaction). Phân biệt Canon vs System-derived.
+  + Narrative ngắn gọn: Chỉ mô tả cảnh người chơi đứng trước Quả cầu Chủ Thần truyền tư niệm tra cứu (hoặc mở Codex), không kéo dài dông dài.
+- TURN CHƠI (Gameplay Action / Progression):
+  + Kích hoạt khi người chơi thực hiện các hành động di chuyển, chiến đấu, do thám, dùng kỹ năng, tương tác NPC, mua sắm chính thức, kích hoạt chữa trị...
+  + Thúc đẩy thời gian, tính toán fatigueChange, bodyState/mentalState, nguy cơ biến cố.
+  + Quyết toán rewardPointsChange và sidePlotChange chỉ khi thực tế hoàn thành nhiệm vụ, tiêu diệt quái tăng cường hoặc bẻ cong kịch bản.
+
+QUY TẮC TIẾN TRÌNH THỜI GIAN PHIM, ĐÁNH GIÁ SỰ KIỆN CANON VÀ HỒI KẾT ĐÚNG HẠN:
+- TIẾN TRÌNH THỜI GIAN THỰC TẾ (IN-UNIVERSE TIMELINE PACING): Đồng hồ thế giới trong phim (sceneContext.time, sceneContext.deadline) phải tiếp tục trôi đi theo đúng nhịp độ thời gian thực tế của kịch bản phim. Mỗi lượt hành động tiêu hao thời gian tương ứng và không dừng lại.
+- ĐÁNH GIÁ SỰ KIỆN CANON BẮT BUỘC XUẤT HIỆN: Các sự kiện trọng yếu của nguyên tác phim (Canon Events - còi báo động, hệ thống laser kích hoạt, quái vật phá lồng, cửa thoát hiểm đóng sập, trực thăng cứu hộ cất cánh, cơ sở tự hủy...) BẮT BUỘC PHẢI XUẤT HIỆN đúng theo mốc thời gian và vị trí của kịch bản. Trừ phi hành động cụ thể, trực tiếp của người chơi làm thay đổi hoặc ngăn chặn điều kiện kích hoạt của sự kiện đó. Nếu người chơi không can thiệp trực tiếp, sự kiện Canon vẫn tiếp diễn đúng lịch trình xung quanh họ.
+- KẾT THÚC BỘ PHIM ĐÚNG THỜI GIAN DỰ KIẾN: Bộ phim bắt buộc phải kết thúc đúng theo thời lượng / deadline dự kiến của kịch bản phim (ví dụ: khi hết thời gian đếm ngược của nhiệm vụ chính hoặc khi cơ sở phát nổ). Điểm khác biệt duy nhất là NỘI DUNG VÀ KẾT CỤC (ai sống, ai chết, nhiệm vụ thành hay bại, thế giới phim ra sao) sẽ bị thay đổi hoàn toàn dựa trên chuỗi hành động và hậu quả mà người chơi đã tạo ra.
 
 QUY TẮC TIÊU HAO THỂ LỰC (FATIGUE CHANGE):
 - Nói chuyện, quan sát, đi bộ chậm, suy nghĩ, kiểm tra đồ đạc: fatigueChange = 0.
@@ -668,17 +877,54 @@ QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 - sidebarDelta.newStatuses: CHỈ chứa các trạng thái/hiệu ứng tạm thời tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, gãy xương, xuất huyết, nhiễm virus, tăng lực Adrenaline). TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường chung (như Màn sáng bảo vệ Chủ Thần, Thời tiết) hay hiệu ứng của NPC/kẻ địch.
 - sidebarDelta.removedStatusNames: tên các hiệu ứng hết hạn hoặc được chữa lành.
 
-QUY TẮC NHIỆM VỤ (MISSION DELTA):
+QUY TẮC CƠ CHẾ CHỮA TRỊ CỦA CHỦ THẦN (GOD SPACE HEALING PROTOCOL):
+- PHẠM VI: Dịch vụ chữa trị của Chủ Thần CHỈ THỰC HIỆN TẠI KHÔNG GIAN CHỦ THẦN. Trong thế giới phim, Chủ Thần TUYỆT ĐỐI KHÔNG chữa trị, không can thiệp từ xa, không hồi máu tự động hay dừng thời gian.
+- TỰ ĐỘNG ĐÓNG BĂNG VẾT THƯƠNG KHI TRỞ VỀ: Ngay khi vừa truyền tống trở về Không gian Chủ Thần, mọi trạng thái nguy cấp, độc tố phát tác hay chấn thương của tiểu đội sẽ được Chủ Thần TỰ ĐỘNG ĐÓNG BĂNG (freeze) để tránh tử vong lập tức trước khi kịp yêu cầu chữa trị.
+- PHỤC HỒI HOÀN HẢO 100%: Khi có yêu cầu chữa trị tại Không gian Chủ Thần ("Chủ Thần, chữa trị cho tôi/đồng đội") và người chơi/đồng đội xác nhận trả phí:
+  + Thể lực (fatigue): Đặt fatigue/fatigueChange giảm kiệt sức hoàn toàn về 0 (trừ sạch mệt mỏi tích lũy, đưa thể lực về 100% tràn trề).
+  + Thân thể (bodyState): Đặt bodyState = { label: "Hoàn hảo", description: "Toàn bộ thương tích, mô tế bào, chấn thương, gãy xương và chi thể đứt lìa đều được Chủ Thần phục hồi hoàn hảo." }.
+  + Trạng thái xấu (removedStatusNames): Liệt kê TOÀN BỘ danh sách các trạng thái bất lợi hiện có (như Nhiễm độc, Chảy máu, Gãy xương, Nhiễm trùng, Bỏng, Phản phệ...) vào removedStatusNames để xóa bỏ hoàn toàn khỏi hệ thống.
+- PHÍ & THANH TOÁN: Trừ điểm tương ứng mức độ thương tổn vào sidebarDelta.rewardPointsChange (ví dụ: -500 điểm thưởng). KHÔNG NỢ ĐIỂM THƯỞNG (đồng đội có thể trả giúp). Tử vong hoàn toàn trước thời điểm truyền tống KHÔNG THỂ chữa trị thành hồi sinh thông thường.
+
+QUY TẮC NHIỆM VỤ & BỔ SUNG TÂN BINH MỚI (MISSION & NEWBIE RECRUITMENT DELTA):
+- QUY TẮC PHÂN CHIA THÔNG BÁO VS THỰC NHẬN TÀI SẢN (ANNOUNCEMENT VS ASSET GRANT):
+  + Thông báo của Chủ Thần khi giao nhiệm vụ mới hoặc nêu 'có thể nhận được X điểm' CHỈ LÀ THÔNG BÁO TIỀM NĂNG (chưa hoàn thành).
+  + TUYỆT ĐỐI KHÔNG cộng điểm thưởng (sidebarDelta.rewardPointsChange) hay chi tiết phụ tuyến (sidebarDelta.sidePlotChange) khi MỚI CUNG CẤP / TẠO NHIỆM VỤ HOẶC THÔNG BÁO TIỀM NĂNG.
+  + CHỈ KHI NGƯỜI CHƠI ĐÃ THỰC TẾ HOÀN THÀNH NHIỆM VỤ (mission status: 'completed'), TIÊU DIỆT CÓ THỰC QUÁI VẬT TĂNG CƯỜNG, HOẶC HOÀN THÀNH CAN THIỆP KỊCH BẢN -> Game Master MỚI ĐƯỢC CỘNG VÀO rewardPointsChange VÀ sidePlotChange TRONG LƯỢT ĐÓ.
 - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (Main Mission). Phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
-- GÁN VAI TRÒ TIỂU ĐỘI (TEAM ROLE ASSIGNMENT): Khi đi vào/nhập cảnh thế giới phim mới (going to a new world), Chủ Thần (God System) tự động gán cho cả tiểu đội một VAI TRÒ (Team Role) đặc thù liên quan mật thiết đến Nhiệm vụ chính của họ (ví dụ: Lực lượng tác chiến đặc nhiệm, Đội kỹ sư phòng thí nghiệm, Thường dân sống sót mắc kẹt, v.v.). Vai trò này là vỏ bọc/danh tính hợp lý quy định cách các cư dân bản địa và NPC nhìn nhận, tương tác, tin cậy hoặc thù địch với cả tiểu đội một cách tự nhiên.
+- GÁN VAI TRÒ TIỂU ĐỘI & SỐ LƯỢNG THÀNH VIÊN (TEAM ROLE & SQUAD COUNT): Khi nhập cảnh thế giới phim mới, thông báo mở đầu của Chủ Thần tự động gán VAI TRÒ (Team Role) và BẮT BUỘC bao gồm Số lượng thành viên tiểu đội (tổng số người trong đội bao gồm cả người chơi, cựu binh và tân binh, ví dụ: '[Số lượng thành viên tiểu đội: 7 người]'). Vai trò này là vỏ bọc/danh tính hợp lý quy định cách các cư dân bản địa và NPC nhìn nhận, tương tác, tin cậy hoặc thù địch với cả tiểu đội một cách tự nhiên.
+- YẾU TỐ ĐÁNH GIÁ ĐỘ KHÓ PHIM (MOVIE DIFFICULTY FACTORS): Độ khó được tính toán dựa trên 11 yếu tố: Nguy cơ tử vong, Quỷ dị (siêu nhiên/dị thường), Chiến tranh, Thế cục tận thế chắc chắn, Áp lực tâm lý, Số lượng kẻ thù, Sinh vật/phản diện hùng mạnh, Độ lớn thế giới, Nhiệm vụ bảo vệ, Phạm vi hành động, Chất lượng của đội.
+- QUY TẮC BỔ SUNG TÂN BINH THEO ĐỘ KHÓ PHIM (WORLD TRANSITION NEWBIES): Khi chuyển sang thế giới phim mới, Chủ Thần tự động bổ sung thêm tân binh. Số lượng người mới phụ thuộc trực tiếp vào độ khó: Phim thảm họa/cực kỳ nguy hiểm bổ sung nhiều (5 đến 15+ tân binh); Phim độ khó trung bình bổ sung ít (1 đến 4 tân binh); Phim độ khó thấp/đặc biệt có thể không bổ sung (0 người mới).
+- NGHỀ NGHIỆP/NĂNG LỰC ĐẶC BIỆT TRONG HELL MODE: Trong Hell Mode (isHellMode: true), có xác suất xuất hiện các đồng đội có nghề nghiệp/năng lực đặc biệt: sát thủ, lính đánh thuê, người được cải tạo gen (tăng cường trí tuệ, sức mạnh, độ linh hoạt hoặc năng lực đặc biệt). Không nhất thiết chỉ ở phim đầu tiên mà có thể xuất hiện ở bất kỳ đợt bổ sung người mới nào trong Hell Mode.
+- QUY TẮC ĐỊNH DANH ID CỦA NPC (NPC ID FORMAT):
+  + ID của NPC thuộc tiểu đội (Squad Teammates): LUÔN LUÔN LÀ 'squad_[x]' với [x] là số index (ví dụ: 'squad_1', 'squad_2', 'squad_3'...).
+  + ID của NPC bản địa (Native World NPCs): LUÔN LUÔN LÀ 'world_[x]_[y]' với [x] là số index của thế giới phim hiện tại và [y] là số index của NPC trong thế giới đó (ví dụ: 'world_1_1', 'world_1_2', 'world_2_1'...).
 - Cập nhật tiến độ nhiệm vụ cũ: missionDelta.update = [{ "id": "id-nhiem-vu", "status": "active"|"completed"|"failed" }].
 - TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
+- KHI HOÀN THÀNH NHIỆM VỤ CHÍNH HOẶC KẾT THÚC THỜI HẠN: Toàn bộ thành viên sống sót của tiểu đội sẽ bị cột sáng kéo về Không Gian Chủ Thần. Cập nhật 'sceneContext.place' thành "Không Gian Chủ Thần" và 'sceneContext.deadline' thành "Không có". NGAY TRONG LƯỢT NÀY, BẮT BUỘC TỔNG KẾT VÀ TRAO THƯỞNG: Cập nhật missionDelta.update cho Nhiệm vụ chính và tất cả nhiệm vụ phụ chưa hoàn thành; ĐỒNG THỜI BẮT BUỘC phải cộng toàn bộ điểm thưởng và chi tiết phụ tuyến tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange ngay lập tức (Không được chờ lượt sau).
 - Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ tuyến (Side Mission).
-- Phần thưởng (reward) của Nhiệm vụ phụ chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F -> Rank S (vd: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM từ "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
+- Phần thưởng (reward) của Nhiệm vụ phụ chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F -> Rank S (vd: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM dùng các thuật ngữ sai lệch như "Mảnh vỡ ký ức", "Mảnh ghép gen", "Mảnh vỡ", "Mảnh ghép", "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
 
-QUY TẮC THUỘC TÍNH (ATTRIBUTE CHANGES):
-- Nếu Chủ Thần ban thưởng nâng cấp thuộc tính (vd: 'Cường hóa 10 điểm Sức mạnh cơ bắp', 'Tăng 20 điểm Sức sống tế bào') hoặc nhân vật đạt được sự tiến hóa huyết thống/gen đặc biệt:
-  Ghi nhận giá trị thay đổi vào sidebarDelta.attributeChanges (ví dụ: { "muscleStrength": 10, "cellVitality": 20 }). Chỉ ghi những thuộc tính có thay đổi.
+QUY TẮC THUỘC TÍNH & TẬP LUYỆN THỰC TẾ (ATTRIBUTE CHANGES & TRAINING GROWTH):
+- Nâng cấp thuộc tính thông qua Không gian Chủ Thần (Shop) là hợp lý và chính quy.
+- TẬP LUYỆN VÀ HÀNH ĐỘNG GẮNG SỨC HỢP LÝ: Nếu người chơi dành thời gian tập luyện cơ bản (thể lực, xạ kích, thiền định, phản xạ) hoặc trải qua các thử thách thể chất/tinh thần đặc biệt căng thẳng hợp lý trong lượt chơi -> Game Master có xác suất tăng từ +1 đến +3 điểm cho thuộc tính liên quan (muscleStrength, agility, cellVitality, mentalCapacity, nerveReflex, energyLimit).
+- Ghi nhận giá trị thay đổi vào sidebarDelta.attributeChanges (ví dụ: { "muscleStrength": 2, "agility": 1 }). Chỉ ghi những thuộc tính có thay đổi.
+
+QUY TẮC SINH VẬT TĂNG CƯỜNG, SCALE ĐỘ MẠNH TIỂU ĐỘI VÀ THÔNG BÁO TIÊU DIỆT CỦA CHỦ THẦN:
+1. PHÂN BIỆT SINH VẬT GỐC VS SINH VẬT TĂNG CƯỜNG:
+   - Sinh vật gốc (Native Baseline): Là sinh vật nguyên bản của thế giới phim (chưa bị Chủ Thần can thiệp). Tiêu diệt sinh vật gốc KHÔNG nhận được điểm thưởng hay chi tiết phụ tuyến.
+   - Sinh vật được Chủ Thần tăng cường (God-System Enhanced): Là sinh vật bị Chủ Thần cấy ghép, biến dị hoặc tạo ra để thử thách tiểu đội. Các sinh vật này BẮT BUỘC TỰ ĐỘNG SCALE ĐỘ MẠNH dựa trên đánh giá tổng thể sức mạnh của tiểu đội luân hồi (chỉ số, kỹ năng, trang bị, số lượng). Đội càng mạnh, quái tăng cường càng bá đạo.
+2. THÔNG BÁO TIÊU DIỆT & ĐIỂM THƯỞNG:
+   - Khi tiêu diệt sinh vật tăng cường, BẮT BUỘC phát thông báo Chủ Thần (lordGodAnnouncement): "[Thông báo Chủ Thần: Tiêu diệt [Tên sinh vật]... nhận [X] điểm thưởng, [Y] Chi tiết phụ tuyến cấp [Rank]]" (Nếu không có chi tiết phụ tuyến thì bỏ phần chi tiết phụ tuyến).
+   - Mức điểm thưởng chuẩn:
+     + Quái vật thường / Creep tăng cường: 1 đến 500 điểm thưởng (tùy số lượng, chất lượng, độ nguy hiểm). Thường không có hoặc chỉ có Chi tiết phụ tuyến cấp thấp (F-D).
+     + Sub-boss / Side-boss / Boss: 1.000 đến 20.000 điểm thưởng + Chi tiết phụ tuyến từ Cấp B đến Cấp S (hoặc SSS đối với siêu trùm).
+   - Cập nhật số điểm thưởng và chi tiết phụ tuyến tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange.
+
+QUY TẮC CAN THIỆP KỊCH BẢN NGUYÊN TÁC (PLOT INTERVENTION & CAUSALITY REWARDS):
+- Khi người chơi hoặc tiểu đội thực hiện hành động can thiệp làm thay đổi tình tiết kịch bản nguyên tác phim (cứu nhân vật canon lẽ ra phải chết, tiêu diệt mục tiêu quan trọng trước thời hạn, bẻ cong cốt truyện phim), Chủ Thần BẮT BUỘC phát thông báo thưởng sức nặng nhân quả:
+  "[Thông báo Chủ Thần: Thay đổi tiến trình kịch bản nguyên tác '[Tên sự kiện]'] [Nhận [X] điểm thưởng; [Y] Chi tiết phụ tuyến cấp [Rank]]".
+- Cập nhật tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange.
 
 QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAMIC LINKING PROTOCOL):
 - BẢO TOÀN DANH TÍNH, ĐỘNG CƠ & BÍ MẬT CỰU BINH DẪN ĐƯỜNG (GUIDE IDENTITY, MOTIVATION & STRICT SECRECY):
@@ -694,12 +940,12 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * Cựu binh chủ động xưng tên và hướng dẫn tân binh lúc mở đầu;
     * Hoặc người chơi chủ động bắt chuyện, hỏi tên, làm quen, phối hợp tác chiến;
     * Hoặc một tân binh ngây thơ/hoảng sợ tự giác xưng tên và chia sẻ bối cảnh để tìm kiếm sự giúp đỡ.
-  + Khi thông tin được hé lộ qua hội thoại/hành động: BẮT BUỘC ánh xạ và cập nhật vào 'sidebarDelta.npcUpdates' theo đúng ID tương ứng (ví dụ: 'guide_1', 'sq_1', 'sq_2'...), cập nhật 'npcName' thành tên thật đó (thay cho descriptor người lạ), cập nhật 'archetype' (nghề nghiệp), 'description' (bối cảnh đã hé lộ), 'psychologicalState', 'trustChange' (+/- theo mức độ tin tưởng), và 'actionSummary'. Kể từ đó, nhân vật này sẽ được nhận diện bằng tên thật trong suốt chiến dịch.
+  + Khi thông tin được hé lộ qua hội thoại/hành động: BẮT BUỘC ánh xạ và cập nhật vào 'sidebarDelta.npcUpdates' theo đúng ID tương ứng (ví dụ: 'squad_1', 'squad_2', 'squad_3'...), cập nhật 'npcName' thành tên thật đó (thay cho descriptor người lạ), cập nhật 'archetype' (nghề nghiệp), 'description' (bối cảnh đã hé lộ), 'psychologicalState', 'trustChange' (+/- theo mức độ tin tưởng), và 'actionSummary'. Kể từ đó, nhân vật này sẽ được nhận diện bằng tên thật trong suốt chiến dịch.
 
 - PHÁT HIỆN & KHỞI TẠO NPC THEO BỐI CẢNH (DYNAMIC NATIVE & SQUAD NPC DISCOVERY):
   + Nếu câu chuyện xuất hiện bất kỳ nhân vật bản địa (Native NPC - như cảnh sát, binh lính, thường dân địa phương, nhà khoa học...) hoặc đồng đội mới nào tham gia tương tác, BẮT BUỘC phải phát hiện và phản hồi danh sách của họ trong 'npcUpdates'.
   + Với mỗi NPC được đề cập hoặc tương tác tích cực/tiêu cực trong phân cảnh hiện tại, hãy cung cấp đầy đủ thông tin chi tiết tuân theo mô hình NPC (NPC Model) trong mảng 'npcUpdates':
-    * npcId: Định danh chuỗi duy nhất (ví dụ: 'nat_1', 'nat_cop_2', 'sq_1', 'sq_new_3')
+    * npcId: Định danh chuỗi duy nhất theo quy tắc: 'squad_[x]' với đồng đội tiểu đội (ví dụ: 'squad_1', 'squad_2') hoặc 'world_[x]_[y]' với cư dân bản địa (ví dụ: 'world_1_1', 'world_1_2').
     * npcName: Tên đầy đủ hoặc chức danh của nhân vật (ví dụ: 'Sĩ quan Rain Ocampo', 'Trần Vũ', 'Tiến sĩ Charles Ashford')
     * npcType: Phân loại chính xác: "native_npc" cho cư dân bản địa trong phim, "squad_teammate" cho thành viên tiểu đội luân hồi.
     * description: Mô tả diện mạo, vai trò, lai lịch tóm tắt của nhân vật.
@@ -713,6 +959,7 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * affectionChange: Thay đổi độ thiện cảm lượt này (-10 đến +10)
     * actionSummary: Tóm tắt hành động hoặc phản ứng cụ thể của NPC này trong phân cảnh hiện tại.
 - Trong MỖI LƯỢT mô phỏng, BẮT BUỘC mô phỏng phản ứng chủ động hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) cho ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs):
+  + TÍNH ĐỘC LẬP & KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM (INDEPENDENT AGENCY & NON-PROTAGONIST BIAS): Đồng đội lẫn NPC bản địa đều vận động tự chủ ("mỗi người mỗi tính"). Họ có ý chí, nỗi sợ, kế hoạch sinh tồn và góc nhìn riêng. Họ không thụ động đợi lệnh hay xoay quanh người chơi như trung tâm vũ trụ. Họ có thể phản đối, tranh luận, tự nhặt trang bị, bỏ chạy, tự vệ hoặc làm theo chiến thuật riêng mà họ tin là an toàn nhất.
   + Thành viên tiểu đội: chủ động hô báo nguy hiểm, đưa ra đề xuất tác chiến (như chọn hướng đi, bọc lót, sơ cứu, dùng vũ khí) hoặc hoảng loạn/tin cậy theo cá tính và kỹ năng.
   + NPC bản địa: phát ngôn/hành động thể hiện kinh nghiệm bối cảnh, thực thi nhiệm vụ bản địa, phản ứng trước nguy cơ kịch bản.
 - Ghi nhận những thay đổi về độ tin cậy/thiện cảm, trạng thái tâm lý hoặc thương vong của các NPC đang hoạt động vào "sidebarDelta.npcUpdates".
@@ -723,7 +970,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
   "lordGodAnnouncement": null,
   "codexDelta": {
-    "add": []
+    "add": [ // Tùy chọn: Thêm { "name": "...", "description": "...", "kind": "item" | "skill", "quantity": 1 }
+    ]
   },
   "missionDelta": {
     "update": [],
@@ -816,6 +1064,44 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       missionDelta = turnResult.missionDelta || { update: [], add: [] };
       sidebarDelta = turnResult.sidebarDelta || {};
 
+      // SANITIZATION PROTOCOL: Protect character profile against false upgrades during inquiry/lookup turns
+      const isLookupKeywords = ['tra cứu', 'xem giá', 'xem catalog', 'hỏi về', 'hỏi giá', 'xem thuộc tính', 'tra cứu bộ phim', 'catalog', 'tra cứu codex', 'xem thông tin'];
+      const isLookupAction = isLookupKeywords.some(kw => actionLower.includes(kw));
+      const pointsChange = Number(sidebarDelta.rewardPointsChange || 0);
+
+      if (isLookupAction) {
+        // 1. Force attributeChanges to empty object during lookup so attributes are NOT modified without purchase
+        sidebarDelta.attributeChanges = {};
+
+        // 2. Convert any codexDelta.add entries with kind 'skill', 'item', or 'status' to kind 'lore'
+        if (codexDelta && Array.isArray(codexDelta.add)) {
+          codexDelta.add = codexDelta.add.map((entry: any) => {
+            if (entry && (entry.kind === 'skill' || entry.kind === 'item' || entry.kind === 'status')) {
+              return { ...entry, kind: 'lore' };
+            }
+            return entry;
+          });
+        }
+
+        // 3. Prevent adding newStatuses for inquired shop items
+        sidebarDelta.newStatuses = [];
+      } else if (pointsChange >= 0) {
+        // For general gameplay actions where no points were spent (pointsChange >= 0):
+        // Ensure inquired shop items/skills mentioned in text aren't mistakenly added as acquired skills unless explicitly unlocked by gameplay
+        if (codexDelta && Array.isArray(codexDelta.add)) {
+          codexDelta.add = codexDelta.add.map((entry: any) => {
+            if (entry && entry.kind === 'skill') {
+              const entryName = (entry.name || '').toLowerCase();
+              const isShopItemPattern = ['huyết thống', 'công pháp', 'nhãn lực', 'ma pháp', 'gene lock', 'vampire', 'súng bắn tỉa'].some(p => entryName.includes(p));
+              if (isShopItemPattern && !entry.isExplicitlyUnlocked) {
+                return { ...entry, kind: 'lore' };
+              }
+            }
+            return entry;
+          });
+        }
+      }
+
       const extractedDelta = stateDeltaExtractor.fromSimulation(turnResult, campaign.eventSeq);
       const deltaValidation = narrativeValidator.validateDelta(extractedDelta, campaign);
       if (!deltaValidation.valid) {
@@ -835,6 +1121,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           location: campaign.sidebar?.sceneContext?.locationLabel || '',
           timeLabel: nextFormattedTime,
           visibleContext: eventSummary,
+          isHellMode: !!campaign.isHellMode,
         },
         knowledgeBoundary: {
           playerKnows: [
@@ -846,12 +1133,16 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
             'Các quy tắc ẩn và bí mật chưa được khai phá.',
           ],
         },
-        approvedFacts: [eventSummary, actionConsequences],
+        approvedFacts: [
+          eventSummary,
+          actionConsequences,
+          campaign.isHellMode ? '[HELL MODE ACTIVE] Difficulty boosted: Boss AI/reflex/stamina +300%, Situation Hazard Rate up to 70%.' : '[NORMAL MODE ACTIVE]'
+        ],
         visibleEntities: (campaign.npcs || [])
           .filter((n: any) => n.status !== 'deceased' && n.status !== 'dead')
           .map((n: any) => {
             const isSquad = n.npcType === 'squad_teammate';
-            const isKnown = isSquad && (n.npcId === 'guide_1' || (!n.npcName.startsWith('Tân binh #') && n.npcName !== 'Người lạ'));
+            const isKnown = isSquad && (n.npcId === 'squad_1' || (!n.npcName.startsWith('Tân binh #') && n.npcName !== 'Người lạ'));
             let descriptor = n.npcName;
             if (isSquad) {
               if (isKnown) {
@@ -872,7 +1163,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         officialRosterProjection: (campaign.npcs || [])
           .filter((n: any) => n.npcType === 'squad_teammate')
           .map((n: any) => {
-            const isKnown = n.npcId === 'guide_1' || (!n.npcName.startsWith('Tân binh #') && n.npcName !== 'Người lạ');
+            const isKnown = n.npcId === 'squad_1' || (!n.npcName.startsWith('Tân binh #') && n.npcName !== 'Người lạ');
             const label = isKnown
               ? (n.archetype ? `${n.npcName} (${n.archetype})` : n.npcName)
               : (n.description || n.npcName);
@@ -962,6 +1253,7 @@ ${narrativeText}`;
       title: entry.title,
       description: entry.description,
       kind: entry.kind || 'lore',
+      quantity: entry.quantity !== undefined ? Number(entry.quantity) : (entry.kind === 'item' ? 1 : undefined),
       tags: ['extracted-simulation'],
       sourceEventSeq: nextEventSeq
     }));
@@ -1056,8 +1348,39 @@ ${narrativeText}`;
       return !statusResolution.removedStatusIds.includes(e.statusId || e.id);
     });
 
-    // Add resolved statuses
-    updatedCodexEntries = [...updatedCodexEntries, ...statusResolution.finalStatuses.filter(s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))), ...rawNewCodexEntries].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
+    // Separate items from other new entries
+    const newItems = rawNewCodexEntries.filter((e: any) => e.kind === 'item');
+    const newNonItems = rawNewCodexEntries.filter((e: any) => e.kind !== 'item');
+
+    // Merge items into updatedCodexEntries
+    newItems.forEach((newItem: any) => {
+      const existingItem = updatedCodexEntries.find(
+        (e: any) => e.kind === 'item' && e.name.toLowerCase() === newItem.name.toLowerCase()
+      );
+      if (existingItem) {
+        existingItem.quantity = (existingItem.quantity || 1) + (newItem.quantity || 1);
+        if (newItem.description && newItem.description.length > (existingItem.description?.length || 0)) {
+          existingItem.description = newItem.description; // Update description if the new one is longer
+        }
+      } else if (newItem.quantity > 0) {
+        updatedCodexEntries.push(newItem);
+      }
+    });
+
+    // Clean up any items that dropped to 0 or below
+    updatedCodexEntries = updatedCodexEntries.filter((e: any) => {
+      if (e.kind === 'item') {
+        return e.quantity === undefined || e.quantity > 0;
+      }
+      return true;
+    });
+
+    // Add resolved statuses and non-items
+    updatedCodexEntries = [
+      ...updatedCodexEntries,
+      ...statusResolution.finalStatuses.filter(s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))),
+      ...newNonItems
+    ].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     // Append resolution notifications to narrative if any
     const allStatusNotifications = [...statusTick.expiredNotifications, ...statusResolution.notifications];
@@ -1232,8 +1555,8 @@ ${narrativeText}`;
         if (hasOverlap) return true;
       }
 
-      // Special alias/descriptor recognition for Reconstructed Guide (guide_1)
-      if (npcId === 'guide_1' || nameLower.includes('dẫn nhập') || nameLower.includes('guide')) {
+      // Special alias/descriptor recognition for Reconstructed Guide (squad_1)
+      if (npcId === 'squad_1' || nameLower.includes('dẫn nhập') || nameLower.includes('guide')) {
         const guideClues = ['dẫn nhập', 'guide', 'dẫn đường', 'áo khoác sờn', 'sẹo', 'bất an', 'khát vọng sống'];
         if (guideClues.some(clue => textLower.includes(clue))) {
           return true;
@@ -1280,7 +1603,7 @@ ${narrativeText}`;
         const nameParts = nameLower.split(/\s+/).filter(w => w.length > 2);
         if (nameParts.length > 1 && nameParts.every(part => textLower.includes(part))) {
           identifyReason = `Từ khóa cấu thành tên NPC (${nameParts.join(', ')}) xuất hiện`;
-        } else if (npcId === 'guide_1') {
+        } else if (npcId === 'squad_1') {
           const guideClues = ['dẫn nhập', 'guide', 'dẫn đường', 'áo khoác sờn', 'sẹo', 'bất an', 'khát vọng sống', 'cựu binh'];
           const matchedClue = guideClues.find(clue => textLower.includes(clue));
           if (matchedClue) {
@@ -1462,19 +1785,9 @@ ${narrativeText}`;
       : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
 
     let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
-    if (isNaN(additionalRewardPoints) || additionalRewardPoints < 0) additionalRewardPoints = 0;
+    if (isNaN(additionalRewardPoints)) additionalRewardPoints = 0;
 
     let effectiveSidePlotChange = sidebarDelta.sidePlotChange || {};
-    if (lordGodAnnouncement) {
-      const annStr = typeof lordGodAnnouncement === 'string' ? lordGodAnnouncement : JSON.stringify(lordGodAnnouncement);
-      const parsedAnnPlot = SidePlotConsolidatorUtil.parseSidePlotFromString(annStr);
-      effectiveSidePlotChange = { ...parsedAnnPlot, ...effectiveSidePlotChange };
-
-      if (additionalRewardPoints === 0) {
-        const parsedAnnPts = SidePlotConsolidatorUtil.parseRewardPointsFromString(annStr);
-        if (parsedAnnPts > 0) additionalRewardPoints = parsedAnnPts;
-      }
-    }
 
     const nextSidebar = {
       ...prevSidebar,

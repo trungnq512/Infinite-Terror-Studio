@@ -84,7 +84,12 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
 },
 12. QUY TẮC NHIỆM VỤ VÀ PHẦN THƯỞNG (MISSION RULES):
     - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (isMainMission: true), phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" và TUYỆT ĐỐI KHÔNG có Chi tiết phụ tuyến.
-    - Tùy thuộc tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (isMainMission: false). Phần thưởng của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).`;
+    - Tùy thuộc tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (isMainMission: false). Phần thưởng của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).
+13. QUY TẮC PHÂN BIỆT TRA CỨU / HỎI GIÁ VỚI NÂNG CẤP THỰC TẾ (INQUIRY VS ACTUAL UPGRADE):
+    - Khi người chơi TRA CỨU, HỎI GIÁ, XEM CATALOG, THAM KHẢO HOẶC CHỈ MỚI NHẮC TỚI một mặt hàng/huyết thống/kỹ năng/thuộc tính/dịch vụ trong Shop (chưa đưa ra lệnh mua chính thức / chưa trừ điểm thưởng rewardPointsChange < 0 thực tế):
+    - TUYỆT ĐỐI KHÔNG thêm mặt hàng tra cứu vào skills, newStatuses, attributeChanges, hoặc discoveredCodex với kind: 'skill' hay kind: 'item'.
+    - Nếu có ghi nhận thông tin tra cứu vào discoveredCodex, BẮT BUỘC dùng kind: 'lore'.
+    - CHỈ KHI NGƯỜI CHƠI ĐÃ XÁC NHẬN MUA / NÂNG CẤP CHÍNH THỨC VÀ ĐÃ TRỪ ĐIỂM (rewardPointsChange < 0) HOẶC THỰC TẾ KHAI MỞ / ĐỘT PHÁ TRONG KỊCH BẢN -> MỚI ĐƯỢC THÊM VÀO KỸ NĂNG (kind: 'skill') HOẶC CẬP NHẬT THUỘC TÍNH (attributeChanges).`;
 
   /**
    * Builds the compact 5-layer context for AI execution.

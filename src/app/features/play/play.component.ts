@@ -238,6 +238,7 @@ export class PlayComponent implements OnInit {
   });
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
+  readonly rewindModalOpen = signal(false);
   readonly isDevMode = signal(false);
   readonly isSubmitting = signal(false);
   readonly activeDialog = signal<ActiveDialog>('none');
@@ -905,9 +906,15 @@ export class PlayComponent implements OnInit {
         return { ...item, parsedText: [{ type: 'text', content: '' }] };
       }
 
+      let rawText = item.narrative;
+      // Cleanup AI injected markdown links or internal IDs (e.g. [Alice](squad_1) -> Alice)
+      rawText = rawText.replace(/\[([^\]]+)\]\((?:squad|world|npc|native)[_a-zA-Z0-9-]+\)/gi, '$1');
+      // Cleanup stray [squad_1] or (squad_1)
+      rawText = rawText.replace(/\s*[\[\(](?:squad|world|npc|native)[_a-zA-Z0-9-]+[\]\)]/gi, '');
+
       // Step 1: Detect [...] and separate into parts
       const bracketRegex = /(\[[^\]]+\])/g;
-      const narrativeParts = item.narrative.split(bracketRegex);
+      const narrativeParts = rawText.split(bracketRegex);
 
       const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog' | 'lord-god-announcement', content: string, entry?: any }[] = [];
 
@@ -1119,7 +1126,7 @@ export class PlayComponent implements OnInit {
 
   ngOnInit() {
     this.api.fetchEnvKeys().then((keys) => {
-      this.isDevMode.set(!!keys.devMode);
+      this.isDevMode.set(!!keys.devMode || this.prefs.devModeEnabled());
     });
     this.route.paramMap.subscribe((params) => {
       const id = params.get('campaignId');
@@ -1219,6 +1226,103 @@ export class PlayComponent implements OnInit {
       this.showPopup(`❌ Lỗi thực thi lượt:\n\n${errorMsg}`);
     } finally {
       this.isSubmitting.set(false);
+    }
+  }
+
+  async triggerStateAudit() {
+    const camp = this.campaign();
+    if (!camp || this.isSubmitting()) return;
+
+    this.isSubmitting.set(true);
+    this.statusMessage.set('🔄 AI đang kiểm toán và đồng bộ lại trạng thái...');
+    const profile = this.prefs.getActiveProfile();
+
+    try {
+      const res = await this.api.auditState(camp, profile);
+      if (res && (res.codexEntries || res.missions || res.npcs)) {
+        const updatedCamp: CampaignSnapshot = {
+          ...camp,
+          codexEntries: res.codexEntries || camp.codexEntries,
+          missions: res.missions || camp.missions,
+          npcs: res.npcs || camp.npcs,
+        };
+        this.storyMemory.saveCampaign(updatedCamp);
+        this.campaign.set(updatedCamp);
+
+        const addedItemsCount = (res.rawAuditResponse?.codexDelta?.add || []).length;
+        const removedItemsCount = (res.rawAuditResponse?.sidebarDelta?.removedItems || []).length;
+        const updatedMissionsCount = (res.rawAuditResponse?.missionDelta?.update || []).length;
+
+        this.showPopup(
+          `🔄 [AI STATE AUDIT HOÀN TẤT]\n\nHệ thống đã rà soát lại dữ liệu dựa trên diễn biến cốt truyện gần đây:\n` +
+          `- Đồ đạc/Trạng thái thêm mới: ${addedItemsCount}\n` +
+          `- Đồ đạc/Trạng thái đã loại bỏ: ${removedItemsCount}\n` +
+          `- Nhiệm vụ đã đồng bộ: ${updatedMissionsCount}\n\n` +
+          `Dữ liệu Túi đồ, Nhiệm vụ và NPC đã được cập nhật chuẩn hóa.`
+        );
+      } else {
+        this.showPopup('🔄 [AI STATE AUDIT]\n\nHệ thống đã rà soát: Dữ liệu hiện tại hoàn toàn đồng bộ với cốt truyện, không cần điều chỉnh.');
+      }
+    } catch (err: any) {
+      console.error('Lỗi khi kiểm toán trạng thái bằng AI:', err);
+      let errorMsg = 'Lỗi không xác định.';
+      if (err.error?.error) {
+        errorMsg = err.error.error;
+      } else if (err.message) {
+        errorMsg = err.message;
+      }
+      this.showPopup(`❌ Lỗi AI Audit State:\n\n${errorMsg}`);
+    } finally {
+      this.statusMessage.set(null);
+      this.isSubmitting.set(false);
+    }
+  }
+
+  openRewindModal() {
+    if (!this.isDevMode() || this.isSubmitting()) return;
+    const camp = this.campaign();
+    if (!camp) return;
+    this.rewindModalOpen.set(true);
+  }
+
+  closeRewindModal() {
+    this.rewindModalOpen.set(false);
+  }
+
+  rewindOneTurn() {
+    const camp = this.campaign();
+    if (!camp) return;
+    if (camp.eventSeq <= 1) {
+      this.showPopup('⚠️ Chiến dịch đang ở Lượt 1, không thể thu hồi lượt chơi hơn nữa.');
+      this.closeRewindModal();
+      return;
+    }
+
+    this.closeRewindModal();
+    const prevSnapshot = this.storyMemory.rewindCampaignTurn(camp.id);
+    if (prevSnapshot) {
+      this.entityLinking.clearExtractionHistory(camp.id);
+      this.campaign.set(prevSnapshot);
+      this.statusMessage.set(null);
+      this.showPopup(`⏪ [THU HỒI LƯỢT CHƠI THÀNH CÔNG]\n\nĐã thu hồi lượt chơi vừa rồi. Trạng thái chiến dịch đã được quay về Lượt #${prevSnapshot.eventSeq}.`);
+    } else {
+      this.showPopup('⚠️ Không tìm thấy bản lưu lượt chơi trước đó.');
+    }
+  }
+
+  resetStateToGenesis() {
+    const camp = this.campaign();
+    if (!camp) return;
+
+    this.closeRewindModal();
+    const snapshot1 = this.storyMemory.resetCampaignToFirstTurn(camp.id);
+    if (snapshot1) {
+      this.entityLinking.clearExtractionHistory(camp.id);
+      this.campaign.set(snapshot1);
+      this.statusMessage.set(null);
+      this.showPopup(`🔄 [RESET STATE THÀNH CÔNG]\n\nĐã reset toàn bộ trạng thái chiến dịch về Lượt 1 (Trạng thái khởi tạo ban đầu).`);
+    } else {
+      this.showPopup('⚠️ Không thể reset state về Lượt 1.');
     }
   }
 

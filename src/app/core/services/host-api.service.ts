@@ -145,6 +145,21 @@ export class HostApiService {
     );
   }
 
+  async auditState(
+    campaign: CampaignSnapshot,
+    profile: ProviderProfile | null
+  ): Promise<any> {
+    const res: any = await firstValueFrom(
+      this.http.post('/api/dev/audit-state', {
+        campaign,
+        providerId: profile?.providerId,
+        modelId: profile?.modelId,
+        apiKey: profile?.apiKey,
+      })
+    );
+    return res;
+  }
+
   async submitTurn(
     campaign: CampaignSnapshot,
     actionText: string,

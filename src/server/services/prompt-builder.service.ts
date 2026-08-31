@@ -76,12 +76,13 @@ export class PromptBuilderService {
 Nhiệm vụ của bạn chỉ là tạo state khởi đầu có cấu trúc. Không viết chương truyện, không viết prose, không tự giải thích lore và không thêm thông báo Chủ Thần vào narrative.
 
 SESSION SEED: ${seed}
-HELL MODE: ${isHellMode ? 'Bật. Chỉ tăng độ khắc nghiệt hợp lý của thế giới, không cho phép nhân vật hoặc tân binh phá giới hạn con người/canon.' : 'Tắt.'}
+HELL MODE: ${isHellMode ? 'Bật. BẮT BUỘC NÂNG CẤP: Sub-boss/Side-boss/Boss được tăng 300% chỉ số AI trí tuệ tác chiến, tốc độ phản xạ và thể lực. Tần suất xuất hiện các biến cố nguy hiểm, cạm bẫy sinh học/cơ khí, sụp đổ môi trường và quái vật đột kích TĂNG CAO LÊN TỚI 70% ở mỗi khu vực.' : 'Tắt.'}
 
 ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KHỞI TẠO
 
 1. Tân binh và Cựu binh dẫn đường (Người dẫn nhập)
-- Tạo số tân binh phù hợp với trạng thái đội mới. Phần lớn là người bình thường; tài năng đời thường, nếu có, phải hợp lý và không phải siêu năng lực.
+- Tạo số tân binh phù hợp với độ khó thế giới phim và trạng thái tiểu đội. Qua mỗi bộ phim mới (world transition), Chủ Thần kéo các tân binh (người mới hoàn toàn từ thế giới thực) gia nhập đội. Số lượng tân binh phụ thuộc trực tiếp vào độ khó/mức độ nguy hiểm của phim kế tiếp: phim độ khó cao (thảm họa/cực mạnh) thêm nhiều tân binh (5-15+ người), phim độ khó trung bình thêm ít (1-4 người), phim độ khó thấp hoặc đặc biệt có thể không thêm (0 người).
+- Tất cả tân binh và cựu binh đều là người đến từ thế giới thực hiện đại, mang theo tri thức văn hóa đại chúng và hoàn toàn có thể từng xem qua hoặc nhận ra bộ phim này khi quan sát thấy các dấu hiệu đặc trưng (logo tổ chức, địa danh, quái vật), ý thức được bản thân đang ở trong thế giới phim.
 - Cựu binh dẫn đường là cựu thành viên đã trải qua khoảng 2-3 thế giới phim, nhớ vết thương chí mạng của trận đoàn diệt đội cũ và HOÀN TOÀN KHÔNG BIẾT mình là bản phục chế hay người dẫn nhập do Chủ Thần chọn. Anh ta tin chắc mình là NGƯỜI DUY NHẤT CÒN SỐNG SÓT và nhận thức sâu sắc rằng muốn sống sót, tích đủ 500.000 điểm thưởng để về thế giới thực, anh ta bắt buộc phải dẫn dắt, gắn kết và bảo vệ đám tân binh này thành một đội ngũ sinh tồn.
 - BÍ MẬT PHỤC CHẾ CỦA CỰU BINH DẪN ĐƯỜNG: Thân phận phục chế là BÍ MẬT TUYỆT ĐỐI của hệ thống, người chơi và các tân binh KHÔNG ĐƯỢC BIẾT khi cựu binh còn sống. Thông tin này chỉ có thể khám phá ra sau khi cựu binh này tử vong. Tuyệt đối không dùng từ 'phục chế' hay 'bản sao' trong tên gọi hay publicProfile.
 - Cựu binh dẫn đường có kinh nghiệm nhưng không được thiết lập là cực mạnh, không phải người gánh đội, không có plot armor và không được bảo đảm sống sót.
@@ -107,7 +108,7 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 - Reward của Nhiệm vụ chính CỐ ĐỊNH LÀ "1.000 điểm thưởng" (TUYỆT ĐỐI KHÔNG có chi tiết phụ tuyến).
 - Tùy vào tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (Side Mission, isMainMission: false).
 - Reward của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D").
-- GÁN VAI TRÒ TIỂU ĐỘI (TEAM ROLE ASSIGNMENT): Khi đi vào/nhập cảnh thế giới phim mới (going to a new world), Chủ Thần (God System) BẮT BUỘC phải gán cho tiểu đội một VAI TRÒ (Team Role) cụ thể, liên quan chặt chẽ với bối cảnh nhập cảnh cùng Nhiệm vụ chính của họ (ví dụ: lính đánh thuê, chuyên gia bảo an ngoại lai, thường dân sống sót mắc kẹt, đội xử lý khủng hoảng sinh học...). Vai trò này tạo vỏ bọc/danh tính hợp lệ cho cả đội, quy định cách các thế giới bản địa và NPC nhìn nhận, đối thoại hoặc hợp tác/đối kháng với cả đội một cách tự nhiên. Dữ liệu vai trò này phải được lồng ghép rõ ràng trong mô tả bối cảnh mở đầu.
+- GÁN VAI TRÒ TIỂU ĐỘI & THÔNG BÁO SỐ LƯỢNG THÀNH VIÊN (TEAM ROLE & SQUAD COUNT): Khi nhập cảnh thế giới phim mới, Chủ Thần (God System) BẮT BUỘC gán cho tiểu đội một VAI TRÒ (Team Role) cụ thể, và thông báo mở đầu của Chủ Thần BẮT BUỘC bao gồm Số lượng thành viên tiểu đội (tổng số người trong đội bao gồm cả người chơi, cựu binh và tân binh, ví dụ: '[Số lượng thành viên tiểu đội: 7 người]'). Vai trò này tạo vỏ bọc/danh tính hợp lệ cho cả đội, quy định cách các thế giới bản địa và NPC nhìn nhận, đối thoại hoặc hợp tác/đối kháng với cả đội một cách tự nhiên. Dữ liệu vai trò và số lượng người phải được thể hiện rõ trong thông báo mở đầu.
 
 5. Tính nhất quán
 - Canon nguyên tác, trạng thái Campaign và knowledge của nhân vật là ba tầng riêng biệt.
@@ -177,7 +178,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
   ],
   "newbies": [
     {
-      "entityId": "newbie-1",
+      "entityId": "squad_2",
       "publicProfile": {
         "appearance": "...",
         "status": "active"
@@ -235,6 +236,23 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
 
     const teamRole = this.asText(scenario.teamRole || scenario.role || genesisData.teamRole, '');
 
+    const visibleEntities = [
+      {
+        entityId: 'squad_1',
+        descriptor: guideDescriptor,
+        visibleDescription: guideDescription,
+        relation: 'unknown_person',
+      },
+      ...visibleNewbies,
+    ];
+
+    const officialRoster = this.projectVisibleRoster(
+      genesisData.officialRosterProjection,
+      visibleNewbies,
+    );
+
+    const totalTeamCount = Math.max(visibleEntities.length + 1, officialRoster.length);
+
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
       playerAction:
@@ -260,26 +278,20 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         ],
       },
       approvedFacts: combinedApprovedFacts,
-      visibleEntities: [
-        {
-          entityId: 'guide',
-          descriptor: guideDescriptor,
-          visibleDescription: guideDescription,
-          relation: 'unknown_person',
-        },
-        ...visibleNewbies,
-      ],
-      officialRosterProjection: this.projectVisibleRoster(
-        genesisData.officialRosterProjection,
-        visibleNewbies,
-      ),
+      visibleEntities,
+      officialRosterProjection: officialRoster,
       operationalGroups: [],
       sceneAssociations: [],
       stopPoint:
         'Dừng khi tình thế mở đầu đã hiện rõ và người chơi có thể tự quyết định hành động đầu tiên.',
       targetWordRange: { ...this.DEFAULT_TARGET_WORD_RANGE },
       approvedStatePatch,
-      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(missions, worldDisplayTitle, teamRole || undefined),
+      approvedGodSystemAnnouncement: this.createOpeningAnnouncement(
+        missions,
+        worldDisplayTitle,
+        teamRole || undefined,
+        totalTeamCount,
+      ),
     };
 
     return this.buildTurnWriterPrompt(packet);
@@ -397,7 +409,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     return Object.keys(legacyMission).length > 0 ? [legacyMission] : [];
   }
 
-  private static createOpeningAnnouncement(missions: JsonRecord[], worldName?: string, teamRole?: string): string | null {
+  private static createOpeningAnnouncement(missions: JsonRecord[], worldName?: string, teamRole?: string, totalTeamCount?: number): string | null {
     const mainMissions = missions.filter((mission) => mission.isMainMission !== false);
 
     if (mainMissions.length === 0) {
@@ -405,6 +417,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     }
 
     const sections = mainMissions.map((mission, index) => {
+      const id = this.asText(mission.id || mission.missionId, 'm_main');
       const title = this.asText(mission.title, `Nhiệm vụ chính ${index + 1}`);
       const goal = this.asText(mission.goal, 'Chưa xác định');
       const reward = this.asText(mission.reward, 'Chưa xác định');
@@ -412,12 +425,15 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       const deadline = this.asText(mission.deadline, 'Không giới hạn');
       const role = teamRole || (mission.teamRole ? this.asText(mission.teamRole, '') : '') || (mission.role ? this.asText(mission.role, '') : '');
 
-      const parts = [`[${title}]`];
+      const parts = [`[${title}]`, `[ID: ${id}]`];
       if (worldName) {
         parts.push(`[Thế giới phim: ${worldName}]`);
       }
       if (role) {
         parts.push(`[Thân phận gán ghép: ${role}]`);
+      }
+      if (totalTeamCount && totalTeamCount > 0) {
+        parts.push(`[Số lượng thành viên tiểu đội: ${totalTeamCount} người]`);
       }
       parts.push(`[Mục tiêu: ${goal}]`, `[Thời hạn: ${deadline}]`, `[Thưởng: ${reward}]`, `[Phạt thất bại: ${penalty}]`);
 
@@ -446,8 +462,11 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         descriptor = occupation ? `${knownName} (${occupation})` : knownName;
       }
 
+      const rawEid = this.asText(newbie.entityId ?? newbie.id ?? newbie.npcId, '');
+      const squadEid = (/^squad_\d+$/.test(rawEid) && rawEid !== 'squad_1') ? rawEid : `squad_${index + 2}`;
+
       return {
-        entityId: this.asText(newbie.entityId ?? newbie.id ?? newbie.npcId, `sq_${index + 1}`),
+        entityId: squadEid,
         descriptor,
         visibleStatus: this.asText(
           publicProfile.status ?? newbie.status,

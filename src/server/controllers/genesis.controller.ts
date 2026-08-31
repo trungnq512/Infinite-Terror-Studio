@@ -12,6 +12,7 @@ import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { MissionUtil } from '../../app/core/models/mission.js';
 import { parseMissionFromAnnouncement } from '../../app/core/utils/mission-parser.util.js';
 import { GenesisRagService } from '../services/genesis-rag.service.js';
+import { DifficultyEngineService } from '../services/difficulty-engine.service.js';
 
 export class GenesisController {
   public static async initializeCampaign(
@@ -190,7 +191,7 @@ export class GenesisController {
     const squadGuideName = genesisData.scenario?.guideName || 'Người đàn ông sẹo';
     const squadGuideDesc = genesisData.scenario?.guideDesc || 'Cựu thành viên đã sống sót qua các thế giới phim trước, mang tâm lý cảnh giác cao độ và khát vọng sinh tồn mãnh liệt.';
     initialNpcs.push(NPCUtil.normalizeNPC({
-      npcId: 'guide_1',
+      npcId: 'squad_1',
       npcName: squadGuideName,
       npcType: 'squad_teammate',
       trust: 60,
@@ -206,7 +207,7 @@ export class GenesisController {
     // 1. Squad Teammates from genesisData.newbies
     if (Array.isArray(genesisData.newbies) && genesisData.newbies.length > 0) {
       genesisData.newbies.forEach((newbie: any, index: number) => {
-        const id = newbie.entityId || newbie.npcId || newbie.id || `sq_${index + 1}`;
+        const id = `squad_${index + 2}`;
         newbie.entityId = id;
         newbie.npcId = id;
         initialNpcs.push(NPCUtil.normalizeNPC({
@@ -227,30 +228,36 @@ export class GenesisController {
 
     // Ensure at least 2 squad teammates (besides the guide)
     while (initialNpcs.filter(n => n.npcType === 'squad_teammate').length < 3) {
-      const idx = initialNpcs.filter(n => n.npcType === 'squad_teammate').length;
-      const squadId = `sq_${idx}`;
+      const count = initialNpcs.filter(n => n.npcType === 'squad_teammate').length;
+      const squadId = `squad_${count + 1}`;
       initialNpcs.push(NPCUtil.normalizeNPC({
         npcId: squadId,
-        npcName: idx === 1 ? 'Cựu binh sinh tồn' : 'Tân binh hoảng loạn',
+        npcName: count === 1 ? 'Cựu binh sinh tồn' : 'Tân binh hoảng loạn',
         npcType: 'squad_teammate',
         trust: 50,
         affection: 50,
-        description: idx === 1 ? 'Người đàn ông từng trải qua nhiều trận chiến, ánh mắt sắc bén.' : 'Một thanh niên trẻ tuổi lần đầu tham gia vào không gian thử thách.',
-        skills: idx === 1 ? ['Cận chiến cao cấp', 'Độc lập tác chiến', 'Khả năng sinh tồn'] : ['Phản xạ tự nhiên', 'Trốn chạy nhanh'],
-        archetype: idx === 1 ? 'Chuyên gia tác chiến' : 'Tân binh hoảng loạn',
-        psychologicalState: idx === 1 ? 'Căng thẳng tích cực' : 'Hoảng loạn nhẹ',
+        description: count === 1 ? 'Người đàn ông từng trải qua nhiều trận chiến, ánh mắt sắc bén.' : 'Một thanh niên trẻ tuổi lần đầu tham gia vào không gian thử thách.',
+        skills: count === 1 ? ['Cận chiến cao cấp', 'Độc lập tác chiến', 'Khả năng sinh tồn'] : ['Phản xạ tự nhiên', 'Trốn chạy nhanh'],
+        archetype: count === 1 ? 'Chuyên gia tác chiến' : 'Tân binh hoảng loạn',
+        psychologicalState: count === 1 ? 'Căng thẳng tích cực' : 'Hoảng loạn nhẹ',
         status: 'active',
-        equipment: idx === 1 ? ['Dao găm tác chiến', 'Khẩu súng ngắn'] : ['Đèn pin nhỏ'],
+        equipment: count === 1 ? ['Dao găm tác chiến', 'Khẩu súng ngắn'] : ['Đèn pin nhỏ'],
       }, 'squad_teammate'));
     }
 
     // 2. Native NPCs from scenario or default movie local characters
+    const threatEvaluation = DifficultyEngineService.evaluateScenario(
+      genesisData.scenario,
+      genesisData.newbies?.length || 0,
+      !!isHellMode
+    );
 
     const initialCampaign = {
       id: campaignId,
       name: worldDisplayTitle,
       status: 'active',
       isHellMode: !!isHellMode,
+      threatEvaluation,
       ragStrategy,
       ragTelemetry: ragResult.telemetry,
       eventSeq: 1,
