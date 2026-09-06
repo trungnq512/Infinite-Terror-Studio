@@ -1,6 +1,7 @@
 import { CampaignSnapshot } from '../../types.js';
 import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../../app/core/utils/side-plot-consolidator.util.js';
 import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
+import { FatigueEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
 
 export class TurnController {
   public static processTurnDelta(
@@ -14,12 +15,14 @@ export class TurnController {
     const nextEventSeq = (campaign.eventSeq || 1) + 1;
     const prevSidebar = campaign.sidebar || {} as any;
     const prevSceneContext = prevSidebar.sceneContext || {};
-    const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
+    const prevFatigue = prevSidebar.character?.fatigue || { current: 0, max: 100 };
+    const prevFatigueState = prevSidebar.character?.fatigueState;
     const now = new Date().toISOString();
 
+    const elapsedTimeMinutes = 3; // Default turn duration in minutes
     const nextFormattedTime = TimeFormatterUtil.addMinutesToGameTime(
       prevSceneContext.timeLabel || 'Ngày 1 - 17:30',
-      3
+      elapsedTimeMinutes
     );
 
     const trimmedAction = (playerAction || '').trim();
@@ -32,14 +35,25 @@ export class TurnController {
       openSceneRef: `scene-${nextEventSeq}`,
     };
 
-    let fatigueDelta = Number(sidebarDelta.fatigueChange);
-    if (isNaN(fatigueDelta)) fatigueDelta = 0;
-    if (fatigueDelta < -15) fatigueDelta = -15;
-    if (fatigueDelta > 15) fatigueDelta = 15;
+    // Infer activity from action & narrative or sidebar delta
+    const inferredActivity = sidebarDelta.activity || FatigueEngineService.inferActivityFromAction(trimmedAction, narrativeText);
 
-    const nextFatigueCurrent = Math.min(prevFatigue.max, Math.max(0, prevFatigue.current + fatigueDelta));
+    // Run Fatigue Engine execution pipeline
+    const newFatigueState = FatigueEngineService.updateFatigue({
+      previousState: prevFatigueState,
+      previousFatigueValue: prevFatigue,
+      elapsedTimeMinutes,
+      activity: inferredActivity,
+      character: {
+        ...(prevSidebar.character || { name: campaign.name }),
+        attributes: prevSidebar.attributes,
+      },
+    });
+
+    const nextFatigueCurrent = newFatigueState.total;
     let nextStatus = campaign.status || 'active';
-    if (nextFatigueCurrent <= 0) {
+    // If composite fatigue reaches maximum exhaustion capacity (100), character collapses
+    if (nextFatigueCurrent >= 100) {
       nextStatus = 'dead';
     }
 
@@ -149,7 +163,8 @@ export class TurnController {
       },
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
-        fatigue: { ...prevFatigue, current: nextFatigueCurrent },
+        fatigue: { current: nextFatigueCurrent, max: 100 },
+        fatigueState: newFatigueState,
       },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),

@@ -8,6 +8,7 @@ import { ThemeService } from './core/services/theme.service';
   standalone: true,
   imports: [CommonModule, RouterOutlet],
   templateUrl: './app.component.html',
+  styleUrl: './app.component.scss'
 })
 export class AppComponent {
   readonly themeService = inject(ThemeService);

@@ -1,0 +1,54 @@
+.assets-box {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__title {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  &__points {
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  &__plots-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+    text-align: center;
+    font-size: 0.75rem;
+  }
+
+  &__plot-item {
+    padding: 0.375rem;
+    background-color: var(--surface-hover);
+    border-radius: 0.25rem;
+
+    span {
+      color: var(--muted);
+      display: block;
+      font-size: 0.625rem;
+    }
+
+    strong {
+      color: var(--foreground);
+    }
+  }
+}

@@ -44,10 +44,17 @@ export class GenesisRagService {
 
     switch (strategy) {
       case 'hybrid': {
-        const hybridResult = await this.executeHybridStrategy(character, chunks, graph, isHellMode, writingStyle, apiKey);
-        scoredChunks = hybridResult.chunks;
-        graphHops = hybridResult.hops;
-        hybridResult.facets.forEach((f) => facetsCovered.add(f));
+        try {
+          const hybridResult = await this.executeHybridStrategy(character, chunks, graph, isHellMode, writingStyle, apiKey);
+          scoredChunks = hybridResult.chunks;
+          graphHops = hybridResult.hops;
+          hybridResult.facets.forEach((f) => facetsCovered.add(f));
+        } catch (err: any) {
+          console.warn('[GenesisRagService] Hybrid strategy failed, falling back to agentic strategy:', err?.message || err);
+          const agenticResult = this.executeAgenticStrategy(character, chunks, isHellMode, writingStyle);
+          scoredChunks = agenticResult.chunks;
+          agenticResult.facets.forEach((f) => facetsCovered.add(f));
+        }
         break;
       }
       case 'agentic': {
@@ -129,7 +136,11 @@ export class GenesisRagService {
       
       for (const vectorChunk of vectorResults) {
         const chunk = chunks.find(c => c.id === vectorChunk.id) || vectorChunk;
-        const directScore = vectorChunk.score * 100 * facet.weight * (chunk.priority / 10);
+        
+        // Multi-Source Weighting & Direct Hit Guarantee (No LLM Re-ranking needed)
+        const sourceWeight = this.getSourceWeight(chunk);
+        const directHitMultiplier = this.calculateDirectHitMultiplier(chunk, facet.query);
+        const directScore = vectorChunk.score * 100 * facet.weight * (chunk.priority / 10) * sourceWeight * directHitMultiplier;
         
         if (directScore > 0.1) {
           this.accumulateScore(scoreMap, chunk, directScore, {
@@ -137,7 +148,7 @@ export class GenesisRagService {
             recencyOrWorldScore: 10,
             entityScore: chunk.entities.length * 2,
             priorityWeight: chunk.priority,
-            agenticRelevanceBonus: facet.weight * 15,
+            agenticRelevanceBonus: facet.weight * 15 * sourceWeight,
           }, [`Facet:${facet.name}`]);
 
           // BFS Hop 1 & Hop 2 traversal
@@ -517,16 +528,133 @@ export class GenesisRagService {
   }
 
   /**
-   * Trims scored chunks to fit within a strict token budget.
+   * Multi-Source Weighting standards:
+   * - Codex: 1.6
+   * - Memory: 1.5
+   * - History: 1.45
+   * - Lore: 1.4
+   * - Quest: 1.25
+   * - Item / Skill: 1.1
    */
-  private static trimToTokenBudget(chunks: ScoredRagChunk[], maxBudget: number): ScoredRagChunk[] {
+  public static getSourceWeight(chunk: RagChunk): number {
+    const tags = (chunk.tags || []).map((t) => t.toLowerCase());
+    const typeStr = String(chunk.type || '').toLowerCase();
+
+    // Codex: 1.6 (characters, NPCs, entity profiles, guide roster)
+    if (
+      typeStr.includes('codex') ||
+      typeStr.includes('character') ||
+      chunk.type === 'character_profile' ||
+      tags.some((t) => t.includes('codex') || t.includes('character') || t.includes('npc') || t.includes('roster') || t.includes('guide'))
+    ) {
+      return 1.6;
+    }
+
+    // Memory: 1.5 (AI memory, state, status, mental state)
+    if (
+      typeStr.includes('memory') ||
+      typeStr.includes('state') ||
+      tags.some((t) => t.includes('memory') || t.includes('state') || t.includes('status') || t.includes('log'))
+    ) {
+      return 1.5;
+    }
+
+    // History: 1.45 (narrative history, story turns, event log)
+    if (
+      typeStr.includes('history') ||
+      typeStr.includes('event') ||
+      tags.some((t) => t.includes('history') || t.includes('story') || t.includes('event') || t.includes('timeline'))
+    ) {
+      return 1.45;
+    }
+
+    // Lore: 1.4 (canon rules, world lore, physics, movie reality)
+    if (
+      chunk.type === 'canon_rule' ||
+      chunk.type === 'world_lore' ||
+      chunk.type === 'genesis_canon' ||
+      tags.some((t) => t.includes('lore') || t.includes('canon') || t.includes('rule') || t.includes('world') || t.includes('god_system'))
+    ) {
+      return 1.4;
+    }
+
+    // Quest: 1.25 (missions, objectives)
+    if (typeStr.includes('quest') || tags.some((t) => t.includes('quest') || t.includes('mission'))) {
+      return 1.25;
+    }
+
+    // Item / Skill: 1.1
+    if (chunk.type === 'item_rule' || typeStr.includes('skill') || tags.some((t) => t.includes('item') || t.includes('skill') || t.includes('inventory'))) {
+      return 1.1;
+    }
+
+    return 1.3;
+  }
+
+  /**
+   * Direct Hit Guarantee: Exact matching with entities or title gets a 2.0x multiplier.
+   */
+  public static calculateDirectHitMultiplier(chunk: RagChunk, query: string): number {
+    const normQuery = this.normalize(query);
+    if (!normQuery) return 1.0;
+
+    const normTitle = this.normalize(chunk.title);
+    if (normTitle && normTitle.length > 3 && normQuery.includes(normTitle)) {
+      return 2.0;
+    }
+
+    const entities = chunk.entities || [];
+    for (const ent of entities) {
+      const normEnt = this.normalize(ent);
+      if (normEnt && normEnt.length > 2 && normQuery.includes(normEnt)) {
+        return 2.0;
+      }
+    }
+
+    return 1.0;
+  }
+
+  /**
+   * Trims scored chunks to fit within a strict token budget,
+   * enforcing Force Codex Inclusion (reserving 1-2 slots for relevant Codex entries).
+   */
+  private static trimToTokenBudget(chunks: ScoredRagChunk[], maxBudget: number, reserveCodexCount = 2): ScoredRagChunk[] {
     const included: ScoredRagChunk[] = [];
+    const includedIds = new Set<string>();
     let currentTokens = 0;
 
-    for (const item of chunks) {
+    // 1. Force Codex Inclusion: Reserve 1-2 slots for relevant Codex / Roster / Character entities
+    const isCodexChunk = (c: RagChunk) => {
+      const tags = (c.tags || []).map((t) => t.toLowerCase());
+      const typeStr = String(c.type || '').toLowerCase();
+      return (
+        typeStr.includes('codex') ||
+        typeStr.includes('character') ||
+        c.type === 'character_profile' ||
+        tags.some((t) => t.includes('codex') || t.includes('character') || t.includes('roster') || t.includes('guide'))
+      );
+    };
+
+    const codexCandidates = chunks.filter((c) => isCodexChunk(c.chunk));
+    let codexReserved = 0;
+    for (const item of codexCandidates) {
+      if (codexReserved >= reserveCodexCount) break;
       const estimate = item.chunk.tokenEstimate || 150;
       if (currentTokens + estimate <= maxBudget) {
         included.push(item);
+        includedIds.add(item.chunk.id);
+        currentTokens += estimate;
+        codexReserved++;
+      }
+    }
+
+    // 2. Fill remaining budget by score
+    for (const item of chunks) {
+      if (includedIds.has(item.chunk.id)) continue;
+      const estimate = item.chunk.tokenEstimate || 150;
+      if (currentTokens + estimate <= maxBudget) {
+        included.push(item);
+        includedIds.add(item.chunk.id);
         currentTokens += estimate;
       }
       if (included.length >= 10) break;

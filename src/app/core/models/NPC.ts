@@ -1,12 +1,70 @@
 export type NpcType = 'squad_teammate' | 'native_npc';
 export type NpcStatus = 'active' | 'injured' | 'separated' | 'deceased';
 
+export interface RelationshipState {
+  affection: number;   // 0.0 - 100.0 (Continuous affection value)
+  trust: number;       // 0.0 - 100.0 (Continuous trust/loyalty value)
+  respect: number;     // 0.0 - 100.0 (Admiration and professional esteem)
+  attraction: number;  // 0.0 - 100.0 (Emotional/personal magnetism or romantic appeal)
+  familiarity: number; // 0.0 - 100.0 (Comfort, shared history, ease of interaction)
+  resentment: number;  // 0.0 - 100.0 (Accumulated grudge, bitterness, or feeling wronged)
+}
+
+export interface CharacterPersonality {
+  kindness: number;      // 0 - 100
+  patience: number;      // 0 - 100
+  pride: number;         // 0 - 100
+  trustfulness: number;  // 0 - 100
+  suspicion: number;     // 0 - 100
+  empathy: number;       // 0 - 100
+  sociability: number;   // 0 - 100
+  romanticism: number;   // 0 - 100
+  jealousy: number;      // 0 - 100
+  independence: number;  // 0 - 100
+  generosity: number;    // 0 - 100
+  honesty: number;       // 0 - 100
+  forgiveness: number;   // 0 - 100
+}
+
+export interface RelationshipEvent {
+  timestamp: number;
+  actorId: string;
+  targetId: string;
+  action: string;
+  context: string;
+  perceivedIntent?: string;
+  affectionDelta: number;
+  trustDelta: number;
+  respectDelta: number;
+  attractionDelta: number;
+  familiarityDelta: number;
+  resentmentDelta: number;
+  significance: number;
+  memoryImportance: number;
+  reasoningSummary?: string;
+}
+
+export interface SemanticAffectionStage {
+  level: number;
+  range: [number, number];
+  meaning: string;
+  label: string;
+  description: string;
+  colorClass: string;
+  barClass: string;
+}
+
 export interface NPCModel {
   npcId: string;
   npcName: string;
   npcType: NpcType;
   trust: number; // 0 - 100, used for squad teammates (Loyalty/Trust Meter)
   affection: number; // 0 - 100, used for native NPCs (Affection/Relationship Meter)
+  relationship?: RelationshipState; // Comprehensive multi-dimensional relationship state
+  personality?: CharacterPersonality; // Underlying persistent personality dimensions
+  relationshipHistory?: RelationshipEvent[]; // History of interactive milestones
+  relationshipMemories?: string[]; // Persistent narrative relationship memories
+  baselineAffection?: number; // Resting baseline affection value (0-100)
   description: string;
   skills: string[]; // List of skills or specialized abilities
   archetype?: string; // e.g. "Chuyên gia kỹ thuật", "Tân binh hoảng loạn", "Chỉ huy bản địa", "Bác sĩ chiến trường"
@@ -19,6 +77,108 @@ export interface NPCModel {
 }
 
 export class NPCUtil {
+  public static readonly AFFECTION_STAGES: SemanticAffectionStage[] = [
+    {
+      level: 0,
+      range: [0, 9],
+      meaning: 'Hostile / Reject',
+      label: 'Ách Cảm / Địch Ý (Cấp 0)',
+      description: 'Cực kỳ bài xích, chủ động lảng tránh hoặc phòng bị nghiêm ngặt.',
+      colorClass: 'text-red-500',
+      barClass: 'bg-red-600',
+    },
+    {
+      level: 1,
+      range: [10, 19],
+      meaning: 'Strong Dislike',
+      label: 'Ghét Bỏ / Lạnh Nhạt (Cấp 1)',
+      description: 'Có định kiến tiêu cực, không muốn tương tác trừ khi bị ép buộc.',
+      colorClass: 'text-rose-400',
+      barClass: 'bg-rose-500',
+    },
+    {
+      level: 2,
+      range: [20, 29],
+      meaning: 'Distrust',
+      label: 'Nghi Ngờ / Đề Phòng (Cấp 2)',
+      description: 'Dè chừng từng lời nói và hành vi, luôn giữ khoảng cách an toàn.',
+      colorClass: 'text-amber-500',
+      barClass: 'bg-amber-500',
+    },
+    {
+      level: 3,
+      range: [30, 39],
+      meaning: 'Neutral',
+      label: 'Bình Thường / Lãnh Đạm (Cấp 3)',
+      description: 'Chưa có ấn tượng đặc biệt, xem như người qua đường hoặc cộng sự tạm thời.',
+      colorClass: 'text-stone-400',
+      barClass: 'bg-stone-500',
+    },
+    {
+      level: 4,
+      range: [40, 49],
+      meaning: 'Acquaintance',
+      label: 'Quen Biết Sơ Giao (Cấp 4)',
+      description: 'Đủ thoải mái để trao đổi thông thường, có thiện chí hợp tác cơ bản.',
+      colorClass: 'text-blue-300',
+      barClass: 'bg-blue-400',
+    },
+    {
+      level: 5,
+      range: [50, 59],
+      meaning: 'Friendly',
+      label: 'Thân Thiện / Hòa Hợp (Cấp 5)',
+      description: 'Xem đối phương là bạn bè hoặc đồng đội đáng tin trong sinh tồn.',
+      colorClass: 'text-sky-400',
+      barClass: 'bg-sky-500',
+    },
+    {
+      level: 6,
+      range: [60, 69],
+      meaning: 'Close',
+      label: 'Thân Thiết / Tin Cậy (Cấp 6)',
+      description: 'Bắt đầu chủ động tìm kiếm tương tác, sẵn sàng chia sẻ tâm tư và phối hợp.',
+      colorClass: 'text-teal-400',
+      barClass: 'bg-teal-500',
+    },
+    {
+      level: 7,
+      range: [70, 79],
+      meaning: 'Attached',
+      label: 'Gắn Bó / Dựa Dẫm (Cấp 7)',
+      description: 'Có liên kết cảm xúc sâu đậm, lo lắng cho an nguy của đối phương.',
+      colorClass: 'text-emerald-400',
+      barClass: 'bg-emerald-500',
+    },
+    {
+      level: 8,
+      range: [80, 89],
+      meaning: 'Deep Bond',
+      label: 'Tri Kỷ / Khăng Khít (Cấp 8)',
+      description: 'Rất coi trọng sự hiện diện của đối phương, đặt mối quan hệ lên ưu tiên cao.',
+      colorClass: 'text-indigo-300',
+      barClass: 'bg-indigo-500',
+    },
+    {
+      level: 9,
+      range: [90, 99],
+      meaning: 'Devoted',
+      label: 'Tận Tụy / Sinh Tử Chi Giao (Cấp 9)',
+      description: 'Sẵn sàng hy sinh hoặc đồng hành qua mọi nghịch cảnh sinh tử.',
+      colorClass: 'text-purple-300',
+      barClass: 'bg-purple-500',
+    },
+    {
+      level: 10,
+      range: [100, 100],
+      meaning: 'Exceptional Bond',
+      label: 'Liên Kết Tuyệt Đối (Cấp 10)',
+      description: 'Mối liên kết tâm hồn ngoại lệ, bất khả lay chuyển trước mọi biến cố.',
+      colorClass: 'text-fuchsia-300',
+      barClass: 'bg-fuchsia-500',
+    },
+  ];
+
   public static normalizeNPC(raw: any, defaultType: NpcType = 'squad_teammate'): NPCModel {
     if (!raw || typeof raw !== 'object') {
       return {
@@ -27,6 +187,18 @@ export class NPCUtil {
         npcType: defaultType,
         trust: 50,
         affection: 50,
+        relationship: {
+          affection: 50,
+          trust: 50,
+          respect: 50,
+          attraction: 20,
+          familiarity: 20,
+          resentment: 0,
+        },
+        personality: NPCUtil.createDefaultPersonality(),
+        relationshipHistory: [],
+        relationshipMemories: [],
+        baselineAffection: 50,
         description: 'Chưa có thông tin chi tiết.',
         skills: [],
         archetype: defaultType === 'squad_teammate' ? 'Tân binh' : 'Người địa phương',
@@ -64,7 +236,19 @@ export class NPCUtil {
     const parseNum = (val: any, fallback: number): number => {
       const n = Number(val);
       if (isNaN(n)) return fallback;
-      return Math.max(0, Math.min(100, Math.round(n)));
+      return Math.round(Math.max(0, Math.min(100, n)) * 100) / 100;
+    };
+
+    const parsedTrust = parseNum(raw.relationship?.trust ?? raw.trust ?? raw.NPC_Trust, 50);
+    const parsedAffection = parseNum(raw.relationship?.affection ?? raw.affection ?? raw.NPC_Affection, 50);
+
+    const fullRelationship: RelationshipState = {
+      affection: parsedAffection,
+      trust: parsedTrust,
+      respect: parseNum(raw.relationship?.respect ?? raw.respect, 50),
+      attraction: parseNum(raw.relationship?.attraction ?? raw.attraction, 20),
+      familiarity: parseNum(raw.relationship?.familiarity ?? raw.familiarity, 20),
+      resentment: parseNum(raw.relationship?.resentment ?? raw.resentment, 0),
     };
 
     let parsedSkills: string[] = [];
@@ -84,13 +268,29 @@ export class NPCUtil {
     }
 
     const rawId = String(raw.npcId || raw.id || raw.entityId || '');
+    const personality = raw.personality && typeof raw.personality === 'object'
+      ? { ...NPCUtil.createDefaultPersonality(), ...raw.personality }
+      : NPCUtil.createDefaultPersonality();
+
+    const relationshipHistory: RelationshipEvent[] = Array.isArray(raw.relationshipHistory)
+      ? raw.relationshipHistory
+      : [];
+
+    const relationshipMemories: string[] = Array.isArray(raw.relationshipMemories)
+      ? raw.relationshipMemories
+      : (Array.isArray(raw.importantMemories) ? raw.importantMemories : []);
 
     return {
       npcId: NPCUtil.normalizeNpcId(rawId, type),
       npcName: nameVal,
       npcType: type,
-      trust: parseNum(raw.trust ?? raw.NPC_Trust, 50),
-      affection: parseNum(raw.affection ?? raw.NPC_Affection, 50),
+      trust: parsedTrust,
+      affection: parsedAffection,
+      relationship: fullRelationship,
+      personality,
+      relationshipHistory,
+      relationshipMemories,
+      baselineAffection: typeof raw.baselineAffection === 'number' ? raw.baselineAffection : 50,
       description: String(raw.description || raw.background || raw.appearance || 'Đồng đội sinh tồn.'),
       skills: parsedSkills,
       archetype: String(raw.archetype || raw.occupation || (type === 'squad_teammate' ? 'Tân binh sinh tồn' : 'Cư dân bản địa')),
@@ -100,6 +300,24 @@ export class NPCUtil {
       role: roleVal,
       age: typeof raw.age === 'number' ? raw.age : undefined,
       lastActionSummary: raw.lastActionSummary ? String(raw.lastActionSummary) : undefined,
+    };
+  }
+
+  public static createDefaultPersonality(archetype?: string, npcType?: string): CharacterPersonality {
+    return {
+      kindness: 50,
+      patience: 50,
+      pride: 50,
+      trustfulness: 50,
+      suspicion: 50,
+      empathy: 50,
+      sociability: 50,
+      romanticism: 40,
+      jealousy: 30,
+      independence: 50,
+      generosity: 50,
+      honesty: 60,
+      forgiveness: 50,
     };
   }
 
@@ -145,7 +363,6 @@ export class NPCUtil {
     const n = name.trim().toLowerCase();
     if (!n) return true;
 
-    // Extremely generic unnamed categories
     const exactGenericNames = [
       'đám đông', 'quần chúng', 'quần chúng vô danh', 'người qua đường', 'người đi đường',
       'người lạ', 'người bản địa', 'người địa phương', 'đám đông quần chúng', 'dân thường',
@@ -177,17 +394,23 @@ export class NPCUtil {
     return { label: 'Tuyệt Đối Trung Thành', colorClass: 'text-emerald-400', barClass: 'bg-emerald-500' };
   }
 
-  public static getAffectionStatus(affection: number): { label: string; colorClass: string; barClass: string } {
+  public static getAffectionStatus(affection: number): { label: string; colorClass: string; barClass: string; stage: SemanticAffectionStage } {
     const val = Math.max(0, Math.min(100, affection));
-    if (val < 25) {
-      return { label: 'Ách Cảm / Địch Ý', colorClass: 'text-red-400', barClass: 'bg-red-500' };
-    }
-    if (val < 50) {
-      return { label: 'Xa Lạ / Lạnh Nhạt', colorClass: 'text-amber-400', barClass: 'bg-amber-500' };
-    }
-    if (val < 75) {
-      return { label: 'Thiện Cảm / Thân Thiện', colorClass: 'text-sky-400', barClass: 'bg-sky-500' };
-    }
-    return { label: 'Tác Chiến / Đồng Minh Khăng Khít', colorClass: 'text-emerald-400', barClass: 'bg-emerald-500' };
+    const stage = NPCUtil.getAffectionStage(val);
+    return {
+      label: stage.label,
+      colorClass: stage.colorClass,
+      barClass: stage.barClass,
+      stage,
+    };
+  }
+
+  public static getAffectionStage(affection: number): SemanticAffectionStage {
+    const val = Math.max(0, Math.min(100, affection));
+    const rounded = Math.floor(val);
+
+    if (rounded >= 100) return NPCUtil.AFFECTION_STAGES[10];
+    const index = Math.floor(rounded / 10);
+    return NPCUtil.AFFECTION_STAGES[index] || NPCUtil.AFFECTION_STAGES[5];
   }
 }

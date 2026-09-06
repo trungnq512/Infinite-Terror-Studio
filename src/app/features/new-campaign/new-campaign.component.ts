@@ -3,17 +3,20 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, Validators, AbstractControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
+import { CharacterSetupFormComponent } from '../../components/character-setup-form/character-setup-form.component';
 import { HostApiService } from '../../core/services/host-api.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { CharacterSetupFormValue } from '../../../types';
 import { RagRetrievalService } from '../../core/ai/rag-retrieval.service';
+import { validateOccupation, validateHumanTalents, validateItem } from '../../core/utils/character-validation.util';
 
 @Component({
   selector: 'app-new-campaign',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, BackButtonComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, BackButtonComponent, CharacterSetupFormComponent],
   templateUrl: './new-campaign.component.html',
+  styleUrl: './new-campaign.component.scss'
 })
 export class NewCampaignComponent implements OnInit {
   private fb = inject(FormBuilder);
@@ -28,15 +31,11 @@ export class NewCampaignComponent implements OnInit {
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
 
-  readonly itemList = signal<string[]>([]);
-  readonly showAddInput = signal(false);
-  readonly newItemName = signal('');
-
   form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
     age: [26, [Validators.min(1), Validators.max(130)]],
     occupation: ['', [Validators.required, (c: AbstractControl) => {
-      const res = this.validateOccupation(c.value || '');
+      const res = validateOccupation(c.value || '');
       return res.valid ? null : { invalidOccupation: res.reason };
     }]],
     background: ['', Validators.required],
@@ -45,7 +44,7 @@ export class NewCampaignComponent implements OnInit {
     bgTurningPoint: [''],
     humanTalents: ['', {
       validators: [(c: AbstractControl) => {
-        const res = this.validateHumanTalents(c.value || '');
+        const res = validateHumanTalents(c.value || '');
         return res.valid ? null : { invalidTalent: res.reason };
       }],
       asyncValidators: [async (c: AbstractControl) => {
@@ -83,14 +82,6 @@ export class NewCampaignComponent implements OnInit {
       ].filter(Boolean).join('\n\n');
 
       this.form.get('background')?.setValue(combined, { emitEvent: false });
-    });
-
-    // Watch basicItems to sync with the interactive itemList signal
-    this.form.get('basicItems')?.valueChanges.subscribe(val => {
-      const items = (val || '').split(',').map(s => s.trim()).filter(Boolean);
-      if (JSON.stringify(items.slice(0, 5)) !== JSON.stringify(this.itemList())) {
-        this.itemList.set(items.slice(0, 5));
-      }
     });
 
     // Watch background changes to split when loaded from outside

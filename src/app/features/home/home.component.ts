@@ -9,12 +9,14 @@ import { ProviderProfile } from '../../../types';
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './home.component.html',
+  styleUrl: './home.component.scss'
 })
 export class HomeComponent implements OnInit {
   private readonly prefs = inject(HostPreferencesService);
 
   readonly activeProfile = signal<ProviderProfile | null>(null);
   readonly canUseProviderActions = signal(false);
+  readonly devModeEnabled = this.prefs.devModeEnabled;
 
   ngOnInit() {
     this.refreshProviderState();

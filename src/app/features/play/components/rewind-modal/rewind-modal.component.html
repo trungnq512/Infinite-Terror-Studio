@@ -1,0 +1,74 @@
+<div
+  *ngIf="rewindModalOpen()"
+  class="rewind-modal animate-fade-in"
+  id="dev-rewind-turn-modal"
+>
+  <div class="rewind-modal__card">
+    <div class="rewind-modal__header">
+      <div class="rewind-modal__title">
+        <span class="text-xl">⏪</span>
+        <span>THU HỒI LƯỢT CHƠI & RESET STATE (DEV MODE)</span>
+      </div>
+      <button
+        (click)="closeRewindModal.emit()"
+        class="rewind-modal__close-btn"
+        type="button"
+      >
+        &times;
+      </button>
+    </div>
+
+    <p class="rewind-modal__desc">
+      Bạn đang sử dụng công cụ Dev Mode. Lựa chọn này cho phép thu hồi lượt chơi vừa thực hiện hoặc reset toàn bộ trạng thái chiến dịch về ban đầu.
+    </p>
+
+    <div class="rewind-modal__options">
+      <!-- Option 1: Rewind 1 turn -->
+      <button
+        type="button"
+        (click)="rewindOneTurn.emit()"
+        [disabled]="(eventSeq() || 1) <= 1"
+        class="rewind-modal__opt-rewind group"
+      >
+        <div class="flex items-center justify-between font-bold text-sm text-amber-300 font-mono mb-1">
+          <span class="flex items-center gap-2">
+            <span>⏪</span>
+            <span>Thu hồi 1 lượt chơi (Quay về Lượt #{{ (eventSeq() || 1) > 1 ? (eventSeq()! - 1) : 1 }})</span>
+          </span>
+          <span class="text-xs font-normal text-amber-400/80 group-hover:translate-x-1 transition-transform">Thực hiện ➜</span>
+        </div>
+        <p class="text-[11px] text-[var(--muted)] leading-normal">
+          Khôi phục lại dữ liệu nhân vật, túi đồ, nhiệm vụ và loại bỏ đoạn tự sự của lượt chơi gần nhất.
+        </p>
+      </button>
+
+      <!-- Option 2: Reset State to Turn 1 -->
+      <button
+        type="button"
+        (click)="resetStateToGenesis.emit()"
+        class="rewind-modal__opt-reset group"
+      >
+        <div class="flex items-center justify-between font-bold text-sm text-red-300 font-mono mb-1">
+          <span class="flex items-center gap-2">
+            <span>🔄</span>
+            <span>Reset State về Lượt 1 (Khởi tạo Genesis)</span>
+          </span>
+          <span class="text-xs font-normal text-red-400/80 group-hover:translate-x-1 transition-transform">Thực hiện ➜</span>
+        </div>
+        <p class="text-[11px] text-[var(--muted)] leading-normal">
+          Reset toàn bộ trạng thái chiến dịch về lúc vừa khởi tạo (Lượt 1), xóa sạch lịch sử các lượt chơi sau.
+        </p>
+      </button>
+    </div>
+
+    <div class="rewind-modal__footer">
+      <button
+        (click)="closeRewindModal.emit()"
+        class="rewind-modal__cancel-btn"
+        type="button"
+      >
+        Hủy bỏ
+      </button>
+    </div>
+  </div>
+</div>

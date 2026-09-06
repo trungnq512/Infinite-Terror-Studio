@@ -1,0 +1,131 @@
+.rewind-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  transition: all 0.2s ease;
+
+  &__card {
+    background-color: var(--surface);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    max-width: 32rem;
+    width: 100%;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fbbf24;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+  }
+
+  &__close-btn {
+    color: var(--muted);
+    font-size: 1.125rem;
+    line-height: 1;
+    padding: 0.25rem;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: var(--foreground);
+    }
+  }
+
+  &__desc {
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.625;
+    font-family: var(--font-serif);
+  }
+
+  &__options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  &__opt-rewind {
+    width: 100%;
+    text-align: left;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: rgba(69, 26, 3, 0.3);
+    border: 1px solid rgba(146, 64, 14, 0.5);
+    transition: all 0.2s ease;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background-color: rgba(120, 53, 15, 0.4);
+      border-color: #d97706;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  &__opt-reset {
+    width: 100%;
+    text-align: left;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: rgba(69, 10, 10, 0.3);
+    border: 1px solid rgba(153, 27, 27, 0.5);
+    transition: all 0.2s ease;
+    cursor: pointer;
+
+    &:hover {
+      background-color: rgba(127, 29, 29, 0.4);
+      border-color: #dc2626;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  &__cancel-btn {
+    padding: 0.5rem 1.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border-radius: 0.75rem;
+    background-color: var(--surface-hover);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: var(--border);
+    }
+  }
+}

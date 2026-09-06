@@ -1,0 +1,36 @@
+<aside class="sidebar-container custom-scrollbar">
+  <!-- 1. Thời gian & địa điểm -->
+  <app-time-place-box
+    [locationLabel]="campaign()?.sidebar?.sceneContext?.locationLabel"
+    [timeLabel]="campaign()?.sidebar?.sceneContext?.timeLabel"
+    [mainMissionDeadline]="mainMissionDeadline()"
+  ></app-time-place-box>
+
+  <!-- 2. Thông tin nhân vật & Sáu tố chất -->
+  <app-stats
+    [characterName]="campaign()?.sidebar?.character?.name || campaign()?.name"
+    [publicIdentity]="campaign()?.sidebar?.character?.publicIdentity"
+    [fatigueState]="fatigueState()"
+    [attributes]="campaign()?.sidebar?.attributes"
+    (openFatigueDetailsModal)="openFatigueDetailsModal.emit()"
+  ></app-stats>
+
+  <!-- 3. Tài sản -->
+  <app-assets-box
+    [rewardPoints]="campaign()?.sidebar?.assets?.rewardPoints || 0"
+    [sidePlotDetails]="campaign()?.sidebar?.assets?.sidePlotDetails"
+  ></app-assets-box>
+
+  <!-- 4. Quick Panel Buttons -->
+  <app-quick-panel
+    [activeMissionsCount]="activeMissionsCount()"
+    [squadNpcCount]="squadNpcCount()"
+    [nativeNpcCount]="nativeNpcCount()"
+    (openDialog)="openDialog.emit($event)"
+  ></app-quick-panel>
+
+  <!-- 5. Lưu & Thoát Button -->
+  <app-save-exit-button
+    (openDialog)="openDialog.emit($event)"
+  ></app-save-exit-button>
+</aside>

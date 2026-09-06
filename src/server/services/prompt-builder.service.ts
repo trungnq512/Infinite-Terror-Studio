@@ -21,6 +21,7 @@ export interface ResolvedTurnPacket extends JsonRecord {
   targetWordRange: { min: number; max: number };
   approvedStatePatch: JsonRecord;
   approvedGodSystemAnnouncement: string | null;
+  relevantCodexEntries?: unknown[];
 }
 
 /**
@@ -52,6 +53,7 @@ export class PromptBuilderService {
     mentalState: null,
     bodyState: null,
     newStatuses: [],
+    badStatuses: [],
     removedStatusNames: [],
     removedItems: [],
     missionUpdates: [],
@@ -326,6 +328,31 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
   }
 
   /**
+   * Enforces Codex inclusion by reserving 1-2 slots for relevant Codex entries
+   * in the approved facts / RAG context of the ResolvedTurnPacket.
+   */
+  public static enforceCodexInclusion(
+    approvedFacts: unknown[],
+    codexEntries?: Array<Record<string, unknown>>,
+    maxCodexSlots = 2,
+  ): unknown[] {
+    if (!codexEntries || codexEntries.length === 0) {
+      return [...approvedFacts];
+    }
+
+    const codexFacts = codexEntries
+      .slice(0, maxCodexSlots)
+      .map((entry) => {
+        const title = entry['name'] || entry['title'] || 'Từ điển Codex';
+        const desc = entry['description'] || entry['content'] || '';
+        const kind = entry['kind'] ? `[${String(entry['kind']).toUpperCase()}] ` : '';
+        return `[CODEX ENTRY] ${kind}${title}: ${desc}`.trim();
+      });
+
+    return [...approvedFacts, ...codexFacts];
+  }
+
+  /**
    * Use this for every turn after the opening.
    * The caller must first resolve the action locally through RAG, validation,
    * simulation, and state calculation; this method does not create a brief.
@@ -333,11 +360,15 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
   public static buildTurnWriterPrompt(
     resolvedTurnPacket: ResolvedTurnPacket,
   ): string {
+    const rawApprovedFacts = this.asArray(resolvedTurnPacket.approvedFacts);
+    const codexList = this.asArray(resolvedTurnPacket.relevantCodexEntries) as Array<Record<string, unknown>>;
+    const enrichedApprovedFacts = this.enforceCodexInclusion(rawApprovedFacts, codexList, 2);
+
     const packet: ResolvedTurnPacket = {
       ...resolvedTurnPacket,
       styleMode: this.normalizeWritingStyle(resolvedTurnPacket.styleMode),
       contentMode: this.asText(resolvedTurnPacket.contentMode, 'non_18_plus'),
-      approvedFacts: this.asArray(resolvedTurnPacket.approvedFacts),
+      approvedFacts: enrichedApprovedFacts,
       visibleEntities: this.asArray(resolvedTurnPacket.visibleEntities),
       officialRosterProjection: this.asArray(
         resolvedTurnPacket.officialRosterProjection,
@@ -356,6 +387,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       targetWordRange: this.normalizeTargetWordRange(
         resolvedTurnPacket.targetWordRange,
       ),
+      relevantCodexEntries: codexList.slice(0, 2),
     };
 
     return [

@@ -1,0 +1,31 @@
+<div class="play-top-bar">
+  <div class="flex items-center gap-3">
+    <h1 class="play-top-bar__title">
+      {{ campaignName() }}
+    </h1>
+  </div>
+  <div class="play-top-bar__controls">
+    <button
+      *ngIf="isDevMode() && !isSubmitting()"
+      (click)="triggerStateAudit.emit()"
+      class="play-top-bar__audit-btn shadow-sm"
+      title="Rà soát và đồng bộ lại Túi đồ/Nhiệm vụ dựa trên Cốt truyện bằng AI"
+    >
+      <span class="text-sm leading-none">🔄</span> AI Audit State
+    </button>
+    <button
+      *ngIf="isDevMode() && !isSubmitting()"
+      (click)="openRewindModal.emit()"
+      class="play-top-bar__rewind-btn shadow-sm"
+      title="Thu hồi lượt chơi hoặc reset state (Dev Mode)"
+    >
+      <span class="text-sm leading-none">⏪</span> Thu hồi lượt
+    </button>
+    <span *ngIf="isHellMode()" class="play-top-bar__hell-mode animate-pulse">
+      HELL MODE
+    </span>
+    <span class="play-top-bar__seq-badge">
+      Lượt #{{ eventSeq() || 1 }}
+    </span>
+  </div>
+</div>

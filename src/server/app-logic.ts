@@ -24,6 +24,7 @@ import { NarrativeDirectorService, ContextSelectorService } from './narrative-ru
 import { NarrativeValidatorService } from './narrative-runtime/narrative-validator.service.js';
 import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extractor.service.js';
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
+import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation } from './models/index.js';
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
   const targetModel = modelId?.trim();
@@ -422,6 +423,40 @@ app.post('/api/initialize-campaign', async (req, res) => {
     return res.status(500).json({
       kind: 'technical_failure',
       publicMessage: `Lỗi khởi tạo chiến dịch: ${err?.message || 'Lỗi máy chủ'}`,
+    });
+  }
+});
+
+app.post('/api/initialize-god-space', async (req, res) => {
+  try {
+    const { character, rewardPoints, sidePlots, teammates, providerId, modelId, apiKey } = req.body;
+
+    if (!character || !character.name || !character.occupation) {
+      return res.status(400).json({
+        kind: 'invalid',
+        reason: 'Thiếu thông tin nhân vật cơ bản.',
+      });
+    }
+
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
+    const campaign = await GenesisController.initializeGodSpace(
+      character,
+      Number(rewardPoints) || 0,
+      sidePlots || {},
+      teammates || [],
+      resolvedApiKey,
+      modelId,
+      providerId
+    );
+
+    return res.status(200).json({
+      kind: 'success',
+      campaign,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      kind: 'technical_failure',
+      publicMessage: `Lỗi khởi tạo Không gian Chủ Thần: ${err?.message || 'Lỗi máy chủ'}`,
     });
   }
 });
@@ -954,7 +989,11 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * affection: Chỉ số thiện cảm ban đầu nếu là NPC bản địa (mặc định: 50, phạm vi: 0-100)
     * trustChange: Thay đổi độ tin tưởng lượt này (-10 đến +10)
     * affectionChange: Thay đổi độ thiện cảm lượt này (-10 đến +10)
+    * respectChange: (Tùy chọn) Thay đổi mức độ tôn trọng nể phục (-10 đến +10)
+    * resentmentChange: (Tùy chọn) Thay đổi mức độ bất mãn/oán hận (-10 đến +10)
+    * personality: (Tùy chọn/Mô hình tự sinh) Bộ chỉ số tính cách độc lập của nhân vật do AI quyết định (từ 0-100): { "kindness": 50, "patience": 50, "pride": 50, "trustfulness": 50, "suspicion": 50, "empathy": 50, "sociability": 50, "romanticism": 40, "jealousy": 30, "independence": 50, "generosity": 50, "honesty": 60, "forgiveness": 50 }
     * actionSummary: Tóm tắt hành động hoặc phản ứng cụ thể của NPC này trong phân cảnh hiện tại.
+    * relationshipInterpretation: (Tùy chọn) Diễn giải tương tác tình cảm/tâm lý sâu: { "perceivedIntent": "Ý đồ cảm nhận được", "emotionalImpact": { "positive": 0.0-1.0, "negative": 0.0-1.0 }, "significance": 0.1-1.0, "memoryImportance": 0.0-1.0, "reasoningSummary": "Lý do thay đổi thiện cảm/tin cậy" }
 - Trong MỖI LƯỢT mô phỏng, BẮT BUỘC mô phỏng phản ứng chủ động hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) cho ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs):
   + TÍNH ĐỘC LẬP & KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM (INDEPENDENT AGENCY & NON-PROTAGONIST BIAS): Đồng đội lẫn NPC bản địa đều vận động tự chủ ("mỗi người mỗi tính"). Họ có ý chí, nỗi sợ, kế hoạch sinh tồn và góc nhìn riêng. Họ không thụ động đợi lệnh hay xoay quanh người chơi như trung tâm vũ trụ. Họ có thể phản đối, tranh luận, tự nhặt trang bị, bỏ chạy, tự vệ hoặc làm theo chiến thuật riêng mà họ tin là an toàn nhất.
   + Thành viên tiểu đội: chủ động hô báo nguy hiểm, đưa ra đề xuất tác chiến (như chọn hướng đi, bọc lót, sơ cứu, dùng vũ khí) hoặc hoảng loạn/tin cậy theo cá tính và kỹ năng.
@@ -986,6 +1025,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     "mentalState": { "label": "Tỉnh táo", "description": "Đầu óc thanh tỉnh, tập trung cao." },
     "bodyState": { "label": "Khỏe mạnh", "description": "Chưa có chấn thương." },
     "newStatuses": [],
+    "badStatuses": [], // Mảng danh sách các trạng thái xấu / chấn thương hiện tại của nhân vật
     "removedStatusNames": [],
     "removedItems": [],
     "attributeChanges": {},
@@ -993,14 +1033,35 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
   }
 }`;
 
+      const badStatusesStr = (campaign.sidebar?.character?.badStatuses || []).join(', ') || 'Không có';
+      const activeInfluencesStr = (campaign.sidebar?.character?.fatigueState?.activeInfluencesSummary || []).join('; ') || 'Không có';
+      const charAttributesStr = Object.entries(campaign.sidebar?.attributes || {})
+        .map(([k, v]: [string, any]) => `${k}: ${v?.current ?? v?.base ?? v}`)
+        .join(', ') || 'Thông thường (20/20)';
+      const threatLevelStr = campaign.threatEvaluation
+        ? `Cấp độ đe dọa phim: ${campaign.threatEvaluation.threatLevel} (Điểm đánh giá: ${campaign.threatEvaluation.totalScore}/110)`
+        : 'Chưa đánh giá';
+
       const squadTeammatesList = (campaign.npcs || [])
         .filter((n: any) => n.npcType === 'squad_teammate')
-        .map((n: any) => `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'} | Độ tin cậy: ${n.trust ?? 50}/100 | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`)
+        .map((n: any) => {
+          const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
+          const relInfo = n.relationship 
+            ? ` | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100 | Oán hận: ${Math.round(n.relationship.resentment)}/100`
+            : ` | Độ tin cậy: ${n.trust ?? 50}/100`;
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
+        })
         .join('\n') || '- Chưa có đồng đội nào khác ghi nhận.';
 
       const nativeNpcsList = (campaign.npcs || [])
         .filter((n: any) => n.npcType === 'native_npc')
-        .map((n: any) => `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'} | Thiện cảm: ${n.affection ?? 50}/100 | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`)
+        .map((n: any) => {
+          const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
+          const relInfo = n.relationship 
+            ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100 | Oán hận: ${Math.round(n.relationship.resentment)}/100`
+            : ` | Thiện cảm: ${n.affection ?? 50}/100`;
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
+        })
         .join('\n') || '- Chưa có NPC bản địa nào tiếp xúc.';
 
       const simulationUserPrompt = `NARRATIVE CONTRACT VÀ CONTEXT PACK ĐÃ XÁC THỰC:
@@ -1014,7 +1075,11 @@ DỮ LIỆU HIỆN TẠI:
 Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Địa điểm: ${campaign.sidebar?.sceneContext?.locationLabel} (${campaign.sidebar?.sceneContext?.locationDetail})
 Thời gian hiện tại: ${currentSceneTime}
+Đánh giá thế giới phim: ${threatLevelStr}
+Chỉ số thuộc tính nhân vật: ${charAttributesStr}
 Thể lực hiện tại: ${prevFatigue.current}/${prevFatigue.max}
+Ảnh hưởng sinh lý & Mệt mỏi tích lũy (Fatigue Influences): ${activeInfluencesStr}
+Trạng thái xấu & Chấn thương hiện tại (Bad Statuses): ${badStatusesStr}
 
 DANH SÁCH ĐỒNG ĐỘI TIỂU ĐỘI (SQUAD TEAMMATES & TÂN BINH):
 ${squadTeammatesList}
@@ -1053,7 +1118,8 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         return res.status(500).json({ kind: 'provider_error', publicMessage: 'AI provider không trả về dữ liệu mô phỏng. Vui lòng thử lại.' });
       }
 
-      const turnResult = CommonJsonParser.parse(jsonResponseText, { contextName: 'Turn Simulation' });
+      const parsedSimRaw = CommonJsonParser.parse(jsonResponseText, { contextName: 'Turn Simulation' });
+      const turnResult: SimulationTurnResultModel = SimulationModelParser.parse(parsedSimRaw);
       const eventSummary = turnResult.eventSummary || '';
       const actionConsequences = turnResult.actionConsequences || '';
       lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
@@ -1133,7 +1199,6 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         approvedFacts: [
           eventSummary,
           actionConsequences,
-          campaign.isHellMode ? '[HELL MODE ACTIVE] Difficulty boosted: Boss AI/reflex/stamina +300%, Situation Hazard Rate up to 70%.' : '[NORMAL MODE ACTIVE]'
         ],
         visibleEntities: (campaign.npcs || [])
           .filter((n: any) => n.status !== 'deceased' && n.status !== 'dead')
@@ -1150,11 +1215,19 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
             } else {
               descriptor = n.archetype ? `${n.npcName} [${n.archetype}]` : n.npcName;
             }
+            const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
             return {
               entityId: n.npcId,
               descriptor,
               visibleStatus: n.status || 'active',
               relation: isSquad ? (isKnown ? 'teammate' : 'unknown_person') : 'film_native',
+              relationshipTone: {
+                stage: affectionStage.label,
+                stageLevel: affectionStage.level,
+                trust: Math.round(n.relationship?.trust ?? n.trust ?? 50),
+                respect: Math.round(n.relationship?.respect ?? 50),
+                resentment: Math.round(n.relationship?.resentment ?? 0),
+              },
             };
           }),
         officialRosterProjection: (campaign.npcs || [])
@@ -1181,6 +1254,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           mentalState: sidebarDelta.mentalState || null,
           bodyState: sidebarDelta.bodyState || null,
           newStatuses: sidebarDelta.newStatuses || [],
+          badStatuses: sidebarDelta.badStatuses || campaign.sidebar?.character?.badStatuses || [],
           removedStatusNames: sidebarDelta.removedStatusNames || [],
           removedItems: sidebarDelta.removedItems || [],
           missionUpdates: missionDelta.update || [],
@@ -1188,6 +1262,11 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           discoveredCodex: codexDelta.add || [],
         },
         approvedGodSystemAnnouncement: lordGodAnnouncement,
+        relevantCodexEntries: (campaign.codexEntries || []).slice(0, 2).map((c: any) => ({
+          name: c.name || c.title,
+          kind: c.kind,
+          description: c.description,
+        })),
       };
 
       const narrativePrompt = PromptBuilderService.buildTurnWriterPrompt(packet);
@@ -1206,8 +1285,11 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       timeToFirstTokenMs = Math.round(geminiCallDuration * 0.35);
 
       const writerResult = CommonJsonParser.parse(writerResponseText, { contextName: 'Turn Writer' });
-      const prose = writerResult.narrative || '';
-      const announcement = writerResult.godSystemAnnouncement !== undefined ? writerResult.godSystemAnnouncement : lordGodAnnouncement;
+      const parsedNarrativeModel = NarrativeModelParser.parse(writerResult);
+      const prose = parsedNarrativeModel.narrative || '';
+      const announcement = parsedNarrativeModel.godSystemAnnouncement !== undefined && parsedNarrativeModel.godSystemAnnouncement !== null
+        ? parsedNarrativeModel.godSystemAnnouncement
+        : lordGodAnnouncement;
 
       narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
       if (!narrativeText) {
@@ -1676,14 +1758,64 @@ ${narrativeText}`;
         if (up.psychologicalState && up.psychologicalState !== currentNpc.psychologicalState) {
           discrepancies.push(`Mâu thuẫn trạng thái tâm lý: Trích xuất "${up.psychologicalState}" vs Hiện tại "${currentNpc.psychologicalState}"`);
         }
-        const updatedTrust = Math.max(0, Math.min(100, (currentNpc.trust ?? 50) + Number(up.trustChange || 0)));
-        const updatedAffection = Math.max(0, Math.min(100, (currentNpc.affection ?? 50) + Number(up.affectionChange || 0)));
-        if (up.trust !== undefined && Number(up.trust) !== updatedTrust) {
-          discrepancies.push(`Mâu thuẫn giá trị tin cậy: Trích xuất "${up.trust}" vs Lũy kế tính toán "${updatedTrust}"`);
-        }
-        if (up.affection !== undefined && Number(up.affection) !== updatedAffection) {
-          discrepancies.push(`Mâu thuẫn giá trị thiện cảm: Trích xuất "${up.affection}" vs Lũy kế tính toán "${updatedAffection}"`);
-        }
+        const currentPersonality = up.personality
+          ? { ...(currentNpc.personality || NPCUtil.createDefaultPersonality()), ...up.personality }
+          : (currentNpc.personality || NPCUtil.createDefaultPersonality());
+        const currentRel = currentNpc.relationship || {
+          affection: currentNpc.affection ?? 50,
+          trust: currentNpc.trust ?? 50,
+          respect: 50,
+          attraction: 40,
+          familiarity: 30,
+          resentment: 0,
+        };
+
+        const existingHist = currentNpc.relationshipHistory || [];
+        const nextEventSeq = existingHist.length > 0 ? (existingHist[existingHist.length - 1].seq + 1) : 1;
+
+        const interpretation: ActionRelationshipInterpretation = up.relationshipInterpretation ||
+          (turnResult.relationshipInterpretations || []).find((ri: any) => ri.npcId === currentNpc.npcId || ri.npcName?.toLowerCase() === currentNpc.npcName?.toLowerCase()) ||
+          {
+            npcId: currentNpc.npcId,
+            action: trimmedAction,
+            perceivedIntent: 'Tương tác trong cảnh',
+            emotionalImpact: {
+              positive: Math.max(0, Number(up.trustChange || up.affectionChange || 0)) > 0 ? 0.4 : 0.1,
+              negative: Math.min(0, Number(up.trustChange || up.affectionChange || 0)) < 0 ? 0.4 : 0.0,
+            },
+            significance: (Number(up.trustChange) !== 0 || Number(up.affectionChange) !== 0) ? 0.4 : 0.2,
+            memoryImportance: (Math.abs(Number(up.trustChange || 0)) >= 5 || Math.abs(Number(up.affectionChange || 0)) >= 5) ? 0.7 : 0.1,
+            suggestedDeltas: {
+              affection: up.affectionChange !== undefined ? Number(up.affectionChange) : undefined,
+              trust: up.trustChange !== undefined ? Number(up.trustChange) : undefined,
+              respect: up.respectChange !== undefined ? Number(up.respectChange) : undefined,
+              attraction: up.attractionChange !== undefined ? Number(up.attractionChange) : undefined,
+              familiarity: up.familiarityChange !== undefined ? Number(up.familiarityChange) : undefined,
+              resentment: up.resentmentChange !== undefined ? Number(up.resentmentChange) : undefined,
+            },
+            reasoningSummary: changeCheck.reason,
+          };
+
+        const evalResult = RelationshipEngineService.evaluateAction({
+          actorId: 'player',
+          targetId: currentNpc.npcId,
+          action: trimmedAction,
+          context: eventSummary,
+          targetPersonality: currentPersonality,
+          currentRelationship: currentRel,
+          baselineAffection: 50,
+          currentEmotionalState: up.psychologicalState || currentNpc.psychologicalState || 'Tỉnh táo',
+          recentHistory: existingHist,
+          interpretation,
+          eventSeq: nextEventSeq,
+        });
+
+        const updatedTrust = Math.round(evalResult.updatedRelationship.trust * 10) / 10;
+        const updatedAffection = Math.round(evalResult.updatedRelationship.affection * 10) / 10;
+        const updatedHistory = [...existingHist, evalResult.event].slice(-20);
+        const updatedMemories = evalResult.isHighImpactMemory && evalResult.generatedMemoryNarrative
+          ? [...(currentNpc.relationshipMemories || []), evalResult.generatedMemoryNarrative].slice(-10)
+          : (currentNpc.relationshipMemories || []);
 
         if (discrepancies.length > 0) {
           console.warn(`[Sync-NPC-Registry][DISCREPANCY VERIFICATION] Phát hiện khác biệt dữ liệu cho NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}):\n- ` + discrepancies.join('\n- '));
@@ -1719,6 +1851,10 @@ ${narrativeText}`;
           description: up.description || currentNpc.description,
           trust: updatedTrust,
           affection: updatedAffection,
+          relationship: evalResult.updatedRelationship,
+          personality: currentPersonality,
+          relationshipHistory: updatedHistory,
+          relationshipMemories: updatedMemories,
           psychologicalState: up.psychologicalState || currentNpc.psychologicalState,
           status: up.status || currentNpc.status,
           skills: up.skills && up.skills.length > 0 ? Array.from(new Set([...(currentNpc.skills || []), ...up.skills])) : currentNpc.skills,
@@ -1750,12 +1886,30 @@ ${narrativeText}`;
         }
 
         const newNpcId = up.npcId || `npc_${Math.random().toString(36).substring(2, 9)}`;
+        const newPersonality = up.personality
+          ? { ...NPCUtil.createDefaultPersonality(), ...up.personality }
+          : NPCUtil.createDefaultPersonality();
+        const initialTrust = Math.max(0, Math.min(100, 50 + Number(up.trustChange || 0)));
+        const initialAffection = Math.max(0, Math.min(100, 50 + Number(up.affectionChange || 0)));
+        const initialRelationship = {
+          affection: initialAffection,
+          trust: initialTrust,
+          respect: 50,
+          attraction: 40,
+          familiarity: 30,
+          resentment: 0,
+        };
+
         existingNpcs.push(NPCUtil.normalizeNPC({
           npcId: newNpcId,
           npcName: up.npcName,
           npcType: up.npcType || 'native_npc',
-          trust: Math.max(0, Math.min(100, 50 + Number(up.trustChange || 0))),
-          affection: Math.max(0, Math.min(100, 50 + Number(up.affectionChange || 0))),
+          trust: initialTrust,
+          affection: initialAffection,
+          relationship: initialRelationship,
+          personality: newPersonality,
+          relationshipHistory: [],
+          relationshipMemories: [],
           description: up.description || 'Thực thể / NPC mới ghi nhận.',
           skills: up.skills || [],
           archetype: up.archetype || 'NPC',
@@ -1799,6 +1953,20 @@ ${narrativeText}`;
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
         fatigue: { current: nextFatigueCurrent, max: finalMaxFatigue },
+        badStatuses: (() => {
+          let currentBad = [...(prevSidebar.character?.badStatuses || [])];
+          if (Array.isArray(sidebarDelta.badStatuses)) {
+            currentBad = sidebarDelta.badStatuses;
+          } else if (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0) {
+            const addedNames = sidebarDelta.newStatuses.map((s: any) => s.name || s.label).filter(Boolean);
+            currentBad = Array.from(new Set([...currentBad, ...addedNames]));
+          }
+          if (sidebarDelta.removedStatusNames && sidebarDelta.removedStatusNames.length > 0) {
+            const remLowers = sidebarDelta.removedStatusNames.map((s: string) => String(s).toLowerCase().trim());
+            currentBad = currentBad.filter(bs => !remLowers.some(r => bs.toLowerCase().trim() === r || bs.toLowerCase().trim().includes(r)));
+          }
+          return currentBad;
+        })(),
       },
       attributes: nextAttributes,
       assets: {

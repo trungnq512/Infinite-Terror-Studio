@@ -10,6 +10,7 @@ import { CampaignSnapshot } from '../../../types';
   standalone: true,
   imports: [CommonModule, RouterLink, BackButtonComponent],
   templateUrl: './saved-games.component.html',
+  styleUrl: './saved-games.component.scss'
 })
 export class SavedGamesComponent implements OnInit {
   private storyMemory = inject(StoryMemoryService);

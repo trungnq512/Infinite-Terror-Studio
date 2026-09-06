@@ -1,0 +1,76 @@
+<div class="stats-box">
+  <div class="stats-box__header">
+    <div>
+      <h2 class="stats-box__name">
+        {{ characterName() }}
+      </h2>
+      <span class="stats-box__identity">
+        {{ publicIdentity() }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Fatigue Bar & Details Trigger -->
+  <div class="stats-box__fatigue">
+    <div class="stats-box__fatigue-header">
+      <span class="stats-box__fatigue-title">
+        <span>⚡ Mệt Mỏi (Fatigue)</span>
+        <span class="stats-box__fatigue-tag">
+          {{ fatigueState().activity.intensityLabel }}
+        </span>
+      </span>
+      <div class="stats-box__fatigue-controls">
+        <span [class.text-red-400]="fatigueState().total > 70" [class.text-amber-400]="fatigueState().total > 40" [class.text-emerald-400]="fatigueState().total <= 40">
+          {{ fatigueState().total }} / {{ fatigueState().maxCapacity || 100 }}
+        </span>
+        <button
+          type="button"
+          (click)="openFatigueDetailsModal.emit()"
+          class="stats-box__fatigue-btn"
+          title="Xem phân rã chi tiết mệt mỏi & tốc độ phục hồi"
+          id="btn-fatigue-details"
+        >
+          <span>📊 Chi tiết</span>
+        </button>
+      </div>
+    </div>
+    <div class="stats-box__fatigue-bar">
+      <div 
+        class="stats-box__fatigue-bar-fill" 
+        [style.width.%]="Math.min(100, (fatigueState().total / (fatigueState().maxCapacity || 100)) * 100)"
+        [ngClass]="{
+          'stats-box__fatigue-bar-fill--low': fatigueState().total <= 30,
+          'stats-box__fatigue-bar-fill--medium': fatigueState().total > 30 && fatigueState().total <= 70,
+          'stats-box__fatigue-bar-fill--high': fatigueState().total > 70
+        }"
+      ></div>
+    </div>
+  </div>
+
+  <div class="stats-box__attributes-grid">
+    <div class="stats-box__attributes-grid-item">
+      <span>Trí lực</span>
+      <strong>{{ attributes()?.intelligence?.current || 25 }}</strong>
+    </div>
+    <div class="stats-box__attributes-grid-item">
+      <span>Tinh thần lực</span>
+      <strong>{{ attributes()?.mentalForce?.current || 25 }}</strong>
+    </div>
+    <div class="stats-box__attributes-grid-item">
+      <span>Phản xạ thần kinh</span>
+      <strong>{{ attributes()?.neuralReflex?.current || 25 }}</strong>
+    </div>
+    <div class="stats-box__attributes-grid-item">
+      <span>Sức mạnh cơ bắp</span>
+      <strong>{{ attributes()?.muscleStrength?.current || 25 }}</strong>
+    </div>
+    <div class="stats-box__attributes-grid-item">
+      <span>Tế bào hoạt lực</span>
+      <strong>{{ attributes()?.cellVitality?.current || 25 }}</strong>
+    </div>
+    <div class="stats-box__attributes-grid-item">
+      <span>Miễn dịch lực</span>
+      <strong>{{ attributes()?.immunity?.current || 25 }}</strong>
+    </div>
+  </div>
+</div>

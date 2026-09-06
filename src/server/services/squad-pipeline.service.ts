@@ -1,4 +1,6 @@
-export interface NewbieData {
+import { NewbieEntityModel, CharacterProfileUtil } from '../models/character-profile.models.js';
+
+export interface NewbieData extends Partial<NewbieEntityModel> {
   entityId?: string;
   npcId?: string;
   appearance: string;
@@ -7,7 +9,7 @@ export interface NewbieData {
   occupation: string;
   background: string;
   talent: string;
-  status: 'active' | 'separated' | 'deceased';
+  status: 'active' | 'injured' | 'separated' | 'deceased';
   isNameKnown: boolean;
   isDetailsKnown: boolean;
 }
@@ -17,7 +19,7 @@ export interface ScenarioGuideData {
   guideDesc: string;
   worldName: string;
   location: string;
-  worldRole: string;
+  worldRole?: string;
   context: string;
 }
 
@@ -43,27 +45,28 @@ export class SquadPipelineService {
 
   /**
    * Sanitizes newcomer list to ensure anonymous stranger status at start.
-   * Maps entityId and npcId consistently to squad teammates.
+   * Maps entityId and npcId consistently to squad teammates while retaining full private identity.
    */
-  public static sanitizeNewbies(newbies: NewbieData[]): NewbieData[] {
+  public static sanitizeNewbies(newbies: Array<NewbieData | any>): NewbieData[] {
     if (!Array.isArray(newbies)) return [];
 
     return newbies.map((n, idx) => {
-      const eid = n.entityId || n.npcId || `squad_${idx + 2}`;
+      const unified: NewbieEntityModel = CharacterProfileUtil.unifyNewbie(n, idx);
       return {
-        entityId: eid,
-        npcId: eid,
-        ...n,
-        appearance: n.appearance || 'Một người lạ ngơ ngác',
-        name: n.name || `Tân binh #${idx + 1}`,
-        age: n.age || 25,
-        occupation: n.occupation || 'Dân thường',
-        background: n.background || 'Không rõ',
-        talent: n.talent || 'Không có năng khiếu đặc biệt',
-        status: n.status || 'active',
-        isNameKnown: !!n.isNameKnown,
-        isDetailsKnown: !!n.isDetailsKnown,
+        ...unified,
+        entityId: unified.entityId,
+        npcId: unified.npcId,
+        name: unified.name,
+        appearance: unified.appearance,
+        age: unified.age,
+        occupation: unified.occupation,
+        background: unified.background,
+        talent: unified.talent,
+        status: unified.status,
+        isNameKnown: unified.isNameKnown,
+        isDetailsKnown: unified.isDetailsKnown,
       };
     });
   }
 }
+

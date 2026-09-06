@@ -19,12 +19,7 @@ import * as d3 from 'd3';
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './codex-graph.component.html',
-  styles: [`
-    :host {
-      display: block;
-      width: 100%;
-    }
-  `]
+  styleUrl: './codex-graph.component.scss'
 })
 export class CodexGraphComponent implements OnChanges, OnDestroy {
   @Input() entries: any[] = [];

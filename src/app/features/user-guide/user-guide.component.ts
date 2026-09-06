@@ -16,6 +16,7 @@ export interface GuideStep {
   standalone: true,
   imports: [CommonModule, RouterLink, BackButtonComponent],
   templateUrl: './user-guide.component.html',
+  styleUrl: './user-guide.component.scss'
 })
 export class UserGuideComponent {
   readonly activeTab = signal<string>('all');

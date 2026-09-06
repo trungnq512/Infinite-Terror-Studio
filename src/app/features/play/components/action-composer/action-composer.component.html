@@ -1,0 +1,36 @@
+<div *ngIf="isSubmitting()" class="action-composer__progress-bar">
+  <div class="action-composer__progress-bar-inner"></div>
+</div>
+
+<div *ngIf="campaignStatus() !== 'dead'" class="action-composer">
+  <div class="action-composer__header">
+    <span>Hành động / Lời thoại / Quan sát:</span>
+    <span>{{ actionText().length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
+  </div>
+
+  <textarea
+    rows="3"
+    [ngModel]="actionText()"
+    (ngModelChange)="actionTextChange.emit($event)"
+    (keydown)="onKeyDown.emit($event)"
+    [disabled]="isSubmitting()"
+    placeholder="Viết nhân vật của bạn làm, nói, nghĩ hoặc quan sát điều gì..."
+    class="action-composer__textarea"
+  ></textarea>
+
+  <div class="action-composer__footer">
+    <span class="action-composer__tip">
+      💡 Nêu ý định và quan sát. Tránh tự khẳng định kết quả trúng đích hoặc sinh đồ bất hợp lệ.
+    </span>
+
+    <button
+      type="button"
+      (click)="sendAction.emit()"
+      [disabled]="!actionText().trim() || isSubmitting()"
+      class="action-composer__submit-btn"
+    >
+      <span *ngIf="!isSubmitting()">Gửi hành động ➜</span>
+      <span *ngIf="isSubmitting()">⏳ Đang xử lý...</span>
+    </button>
+  </div>
+</div>

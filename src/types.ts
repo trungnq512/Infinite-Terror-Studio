@@ -52,6 +52,8 @@ export interface SidebarSnapshot {
     name: string;
     publicIdentity?: string;
     fatigue?: { current: number; max: number };
+    fatigueState?: any;
+    badStatuses?: string[];
   };
   attributes: {
     intelligence: AttributePresentation;

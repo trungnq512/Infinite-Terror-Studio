@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './back-button.component.html',
+  styleUrl: './back-button.component.scss'
 })
 export class BackButtonComponent {
   @Input() to = '/';

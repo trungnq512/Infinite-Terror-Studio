@@ -1,0 +1,15 @@
+<div class="time-place-box">
+  <div class="time-place-box__header">
+    <strong class="time-place-box__title">Thời gian &amp; Địa điểm</strong>
+    <span class="time-place-box__dot"></span>
+  </div>
+  <div class="time-place-box__location">
+    📍 {{ locationLabel() || 'The Hive' }}
+  </div>
+  <div class="time-place-box__time">
+    <div>⏳ {{ timeLabel() || '20:00' }}</div>
+    <div *ngIf="mainMissionDeadline()" class="time-place-box__deadline animate-pulse" title="Thời hạn Nhiệm vụ chính">
+      ⏱️ Deadline: {{ mainMissionDeadline() }}
+    </div>
+  </div>
+</div>

@@ -73,7 +73,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
     try {
       if (normProvider === 'google' || normProvider === 'gemini') {
-        const geminiKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+        const geminiKeys = cleanKey
+          .split(/[,\;\n\r]+/)
+          .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+          .filter((k) => k.length > 0);
         if (geminiKeys.length === 0) {
           throw new Error('Không tìm thấy API key Google Gemini hợp lệ.');
         }
@@ -126,6 +129,11 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         }
         throw lastError || new Error('Không thể gọi Google Gemini với bất kỳ key nào.');
       } else if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
+        const agnesKey = cleanKey
+          .split(/[,\;\n\r]+/)
+          .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+          .filter((k) => k.length > 0)[0] || cleanKey.replace(/[\r\n\t]/g, '').trim();
+
         const targetModel = activeModelId;
         const messages: any[] = [];
         if (effectiveSystemInstruction) {
@@ -137,7 +145,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${cleanKey}`,
+            Authorization: `Bearer ${agnesKey}`,
           },
           body: JSON.stringify({
             model: targetModel,
@@ -158,7 +166,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         console.log(`[AI Raw Response] (agnes-ai/${targetModel}):\n${resText}`);
         return resText;
       } else if (normProvider === 'openrouter') {
-        const openrouterKeys = cleanKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+        const openrouterKeys = cleanKey
+          .split(/[,\;\n\r]+/)
+          .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+          .filter((k) => k.length > 0);
         if (openrouterKeys.length === 0) {
           throw new Error('Không tìm thấy API key OpenRouter hợp lệ.');
         }

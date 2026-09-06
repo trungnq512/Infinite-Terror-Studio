@@ -1,0 +1,15 @@
+import { Component, ChangeDetectionStrategy, input } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-time-place-box',
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './time-place-box.component.html',
+  styleUrl: './time-place-box.component.scss'
+})
+export class TimePlaceBoxComponent {
+  locationLabel = input<string | undefined>('The Hive');
+  timeLabel = input<string | undefined>('20:00');
+  mainMissionDeadline = input<string | undefined>();
+}

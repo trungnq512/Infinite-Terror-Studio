@@ -35,6 +35,24 @@
         <span>Khởi tạo thế giới</span>
       </a>
 
+      @if (devModeEnabled()) {
+        <a
+          routerLink="/god-space"
+          (click)="handleActionClick($event)"
+          [attr.aria-disabled]="!canUseProviderActions()"
+          [attr.tabindex]="canUseProviderActions() ? 0 : -1"
+          [class.pointer-events-none]="!canUseProviderActions()"
+          [class.opacity-60]="!canUseProviderActions()"
+          [class.cursor-not-allowed]="!canUseProviderActions()"
+          class="flex items-center justify-center gap-2.5 px-5 py-4 rounded-xl border border-emerald-500/40 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40 hover:border-emerald-400 font-semibold text-base transition-all cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.15)]"
+        >
+          <svg class="w-5 h-5 text-emerald-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <span>God Space</span>
+        </a>
+      }
+
       <a
         routerLink="/saved-games"
         (click)="handleActionClick($event)"

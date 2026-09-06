@@ -46,16 +46,29 @@ export class VectorDbService {
     return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
   }
 
-  private static getGeminiKeyForEmbedding(providedKey: string): string {
-    const trimmed = (providedKey || '').trim();
-    if (trimmed && (trimmed.startsWith('AIza') || trimmed.startsWith('AQ.') || trimmed.length > 20)) return trimmed;
-    const fallback = (getFallbackKey('google') || '').trim();
-    if (fallback && (fallback.startsWith('AIza') || fallback.startsWith('AQ.') || fallback.length > 20)) return fallback;
-    return trimmed;
+  public static extractGeminiKeys(providedKey: string): string[] {
+    const raw = (providedKey || '').trim();
+    const splitKeys = raw
+      .split(/[,\;\n\r]+/)
+      .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+      .filter((k) => k.length > 0);
+
+    const fallbackRaw = (getFallbackKey('google') || '').trim();
+    const fallbackKeys = fallbackRaw
+      .split(/[,\;\n\r]+/)
+      .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+      .filter((k) => k.length > 0);
+
+    const allKeys = [...splitKeys, ...fallbackKeys];
+    const validKeys = allKeys.filter(
+      (k) => k.startsWith('AIza') || k.startsWith('AQ.') || k.length >= 20
+    );
+
+    return Array.from(new Set(validKeys));
   }
 
   public static async initializeIndex(apiKey: string): Promise<void> {
-    if (this.isInitialized) return;
+    if (this.isInitialized && this.vectorIndex.length > 0) return;
 
     const indexPath = path.resolve(process.cwd(), 'docs', 'vector-index.json');
     const chunks = loadLegacyKnowledgeBase();
@@ -63,7 +76,7 @@ export class VectorDbService {
     if (fs.existsSync(indexPath)) {
       try {
         const cached = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
-        if (cached.length === chunks.length) {
+        if (Array.isArray(cached) && cached.length > 0) {
           this.vectorIndex = cached;
           this.isInitialized = true;
           console.log(`[VectorDbService] Loaded ${this.vectorIndex.length} vectors from cache.`);
@@ -74,20 +87,25 @@ export class VectorDbService {
       }
     }
 
-    console.log(`[VectorDbService] Generating embeddings for ${chunks.length} chunks...`);
-    const geminiKey = this.getGeminiKeyForEmbedding(apiKey);
-    if (!geminiKey || (!geminiKey.startsWith('AIza') && !geminiKey.startsWith('AQ.') && geminiKey.length < 20)) {
-      throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza hoặc AQ.) để sử dụng hệ thống Vector RAG.');
+    const geminiKeys = this.extractGeminiKeys(apiKey);
+    if (geminiKeys.length === 0) {
+      console.warn('[VectorDbService] Không tìm thấy API key Google Gemini hợp lệ. Bỏ qua khởi tạo vector embeddings.');
+      this.isInitialized = true;
+      return;
     }
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
+
+    console.log(`[VectorDbService] Generating embeddings for ${chunks.length} chunks using ${geminiKeys.length} keys...`);
     this.vectorIndex = [];
 
-    // Process in batches of 10 to avoid rate limits
-    for (let i = 0; i < chunks.length; i += 10) {
-      const batch = chunks.slice(i, i + 10);
+    // Process in batches of 8 with rotating keys to distribute quota
+    let keyIndex = 0;
+    for (let i = 0; i < chunks.length; i += 8) {
+      const batch = chunks.slice(i, i + 8);
       try {
         const batchResults = await Promise.all(
-          batch.map(async (chunk) => {
+          batch.map(async (chunk, batchItemIdx) => {
+            const currentKey = geminiKeys[(keyIndex + batchItemIdx) % geminiKeys.length];
+            const ai = new GoogleGenAI({ apiKey: currentKey });
             const response = await ai.models.embedContent({
               model: 'gemini-embedding-2',
               contents: chunk.title + ' ' + chunk.text,
@@ -98,54 +116,65 @@ export class VectorDbService {
             } as VectorChunk;
           })
         );
+        keyIndex = (keyIndex + batch.length) % geminiKeys.length;
         this.vectorIndex.push(...batchResults);
       } catch (err: any) {
-         console.error(`[VectorDbService] Embedding batch failed: ${err.message}.`);
-         if (isQuotaExceededError(err)) {
-           throw new QuotaExceededError(`Gemini embedding quota exceeded or rate limited: ${err.message}`);
-         }
-         throw new Error(`Lỗi tạo vector embedding: ${err.message}`);
+        console.warn(`[VectorDbService] Embedding batch at offset ${i} failed: ${err.message}. Saving partial index and continuing.`);
+        break;
       }
     }
 
-    try {
-      fs.writeFileSync(indexPath, JSON.stringify(this.vectorIndex), 'utf-8');
-      console.log(`[VectorDbService] Saved vector index to ${indexPath}`);
-    } catch (e) {
-      console.error('[VectorDbService] Failed to save vector index:', e);
+    if (this.vectorIndex.length > 0) {
+      try {
+        fs.writeFileSync(indexPath, JSON.stringify(this.vectorIndex), 'utf-8');
+        console.log(`[VectorDbService] Saved ${this.vectorIndex.length} vectors to ${indexPath}`);
+      } catch (e) {
+        console.error('[VectorDbService] Failed to save vector index:', e);
+      }
     }
-    
+
     this.isInitialized = true;
   }
 
   public static async search(query: string, apiKey: string, topK: number = 5): Promise<(VectorChunk & { score: number })[]> {
-    await this.initializeIndex(apiKey);
+    try {
+      await this.initializeIndex(apiKey);
+    } catch (initErr: any) {
+      console.warn(`[VectorDbService] initializeIndex error: ${initErr?.message}`);
+    }
+
+    if (!this.vectorIndex.length) {
+      return [];
+    }
+
+    const geminiKeys = this.extractGeminiKeys(apiKey);
+    if (!geminiKeys.length) {
+      return [];
+    }
 
     let queryEmbedding: number[] = [];
-    try {
-      const geminiKey = this.getGeminiKeyForEmbedding(apiKey);
-      if (!geminiKey || (!geminiKey.startsWith('AIza') && !geminiKey.startsWith('AQ.') && geminiKey.length < 20)) {
-        throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza hoặc AQ.) để sử dụng hệ thống Vector RAG.');
+    for (let kIdx = 0; kIdx < geminiKeys.length; kIdx++) {
+      const currentKey = geminiKeys[kIdx];
+      try {
+        const ai = new GoogleGenAI({ apiKey: currentKey });
+        const response = await ai.models.embedContent({
+          model: 'gemini-embedding-2',
+          contents: query,
+        });
+        queryEmbedding = response.embeddings?.[0]?.values || [];
+        if (queryEmbedding.length > 0) {
+          break;
+        }
+      } catch (err: any) {
+        console.warn(`[VectorDbService] Query embedding attempt with key ${kIdx + 1}/${geminiKeys.length} failed: ${err?.message}`);
       }
-      const ai = new GoogleGenAI({ apiKey: geminiKey });
-      const response = await ai.models.embedContent({
-        model: 'gemini-embedding-2',
-        contents: query,
-      });
-      queryEmbedding = response.embeddings?.[0]?.values || [];
-    } catch (err: any) {
-      console.error(`[VectorDbService] Failed to embed query: ${err.message}`);
-      if (isQuotaExceededError(err)) {
-        throw new QuotaExceededError(`Gemini embedding quota exceeded or rate limited for query search: ${err.message}`);
-      }
-      throw new Error(`Lỗi tạo vector embedding cho query: ${err.message}`);
     }
 
     if (!queryEmbedding.length) return [];
 
-    const scored = this.vectorIndex.map(chunk => ({
+    const scored = this.vectorIndex.map((chunk) => ({
       ...chunk,
-      score: this.cosineSimilarity(queryEmbedding, chunk.embedding)
+      score: this.cosineSimilarity(queryEmbedding, chunk.embedding),
     }));
 
     scored.sort((a, b) => b.score - a.score);

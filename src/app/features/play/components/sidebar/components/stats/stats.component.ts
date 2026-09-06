@@ -1,0 +1,24 @@
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-stats',
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './stats.component.html',
+  styleUrl: './stats.component.scss'
+})
+export class StatsComponent {
+  Math = Math;
+
+  characterName = input<string | undefined>('Người chơi');
+  publicIdentity = input<string | undefined>('Người mới');
+  fatigueState = input<any>({
+    total: 0,
+    maxCapacity: 100,
+    activity: { intensityLabel: 'Bình thường' }
+  });
+  attributes = input<any>({});
+
+  openFatigueDetailsModal = output<void>();
+}

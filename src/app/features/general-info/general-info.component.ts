@@ -16,6 +16,7 @@ export interface InfoTab {
   standalone: true,
   imports: [CommonModule, RouterLink, BackButtonComponent],
   templateUrl: './general-info.component.html',
+  styleUrl: './general-info.component.scss'
 })
 export class GeneralInfoComponent {
   searchQuery = signal<string>('');

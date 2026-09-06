@@ -1,0 +1,19 @@
+<div class="assets-box">
+  <div class="assets-box__header">
+    <strong class="assets-box__title">Tài sản</strong>
+    <span class="assets-box__points">
+      {{ rewardPoints() || 0 }} Điểm
+    </span>
+  </div>
+
+  <div class="assets-box__plots-grid">
+    <div class="assets-box__plot-item"><span>F</span><strong>{{ sidePlotDetails()?.F || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>D</span><strong>{{ sidePlotDetails()?.D || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>C</span><strong>{{ sidePlotDetails()?.C || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>B</span><strong>{{ sidePlotDetails()?.B || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>A</span><strong>{{ sidePlotDetails()?.A || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>S</span><strong>{{ sidePlotDetails()?.S || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>SS</span><strong>{{ sidePlotDetails()?.SS || 0 }}</strong></div>
+    <div class="assets-box__plot-item"><span>SSS</span><strong>{{ sidePlotDetails()?.SSS || 0 }}</strong></div>
+  </div>
+</div>

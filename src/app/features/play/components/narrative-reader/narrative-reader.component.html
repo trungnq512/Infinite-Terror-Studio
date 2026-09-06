@@ -1,0 +1,204 @@
+<div class="narrative-reader custom-scrollbar">
+  <div
+    *ngFor="let item of parsedNarratives(); let i = index"
+    class="narrative-reader__item"
+  >
+    <!-- Player Action Header -->
+    <div class="narrative-reader__header">
+      <div class="flex items-center gap-2 overflow-hidden">
+        <span class="narrative-reader__seq-chip">
+          Lượt #{{ item.eventSeq }}
+        </span>
+        <span *ngIf="item.playerAction && item.playerAction !== 'Khởi tạo chiến dịch'" class="italic text-[var(--muted)] truncate">
+          "{{ item.playerAction }}"
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Voice Narration Button -->
+        <button
+          type="button"
+          (click)="onToggleVoiceNarration(item.narrative, item.narrativeId || ('seq-' + item.eventSeq))"
+          *ngIf="voiceService.isSupported()"
+          class="narrative-reader__voice-btn"
+          [class.narrative-reader__voice-btn--speaking]="voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking()"
+          [title]="voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? 'Tạm dừng giọng đọc' : 'Đọc giọng kể chuyện (Voice Narration)'"
+        >
+          <span>{{ voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? '⏸️' : '🔊' }}</span>
+          <span class="hidden sm:inline">{{ voiceService.currentNarrativeId() === (item.narrativeId || ('seq-' + item.eventSeq)) && voiceService.isSpeaking() ? 'Đang đọc...' : 'Giọng đọc' }}</span>
+        </button>
+
+        <!-- Quick Speed Control Chip -->
+        <button
+          type="button"
+          (click)="voiceService.cycleRate()"
+          *ngIf="voiceService.isSupported()"
+          class="narrative-reader__rate-btn"
+          title="Tốc độ giọng đọc: Nhấp để đổi nhanh (x0.5, x0.75, x1, x1.5, x2, x3, x6) hoặc tinh chỉnh trong Cài đặt"
+        >
+          x{{ voiceService.speechRate() }}
+        </button>
+
+        <button
+          type="button"
+          (click)="startEditNarrative.emit(i)"
+          *ngIf="isDevMode() && editingNarrativeIndex() !== i"
+          class="narrative-reader__edit-btn"
+          title="Chỉnh sửa đoạn văn tự sự này"
+        >
+          <span>✏️</span>
+          <span>Sửa</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Inline Editor Form / Raw JSON -->
+    <div *ngIf="isDevMode() && editingNarrativeIndex() === i" class="narrative-reader__editor animate-fade-in">
+      <div class="flex items-center justify-between text-xs font-mono text-emerald-400 font-bold border-b border-emerald-500/20 pb-2">
+        <span class="flex items-center gap-2">
+          <span>✏️</span> CHỈNH SỬA TỰ SỰ - LƯỢT #{{ item.eventSeq }}
+        </span>
+        <!-- Mode Toggle Tabs -->
+        <div class="flex items-center gap-1 bg-[var(--surface-hover)] p-0.5 rounded-lg border border-[var(--border)]">
+          <button
+            type="button"
+            (click)="setEditingMode.emit('json')"
+            [class.bg-emerald-600]="editingNarrativeMode() === 'json'"
+            [class.text-white]="editingNarrativeMode() === 'json'"
+            [class.text-[var(--muted)]]="editingNarrativeMode() !== 'json'"
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-all cursor-pointer"
+          >
+            ⚡ RAW JSON
+          </button>
+          <button
+            type="button"
+            (click)="setEditingMode.emit('form')"
+            [class.bg-emerald-600]="editingNarrativeMode() === 'form'"
+            [class.text-white]="editingNarrativeMode() === 'form'"
+            [class.text-[var(--muted)]]="editingNarrativeMode() !== 'form'"
+            class="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-all cursor-pointer"
+          >
+            📝 GIAO DIỆN FORM
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode 1: RAW JSON Editor -->
+      <div *ngIf="editingNarrativeMode() === 'json'" class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] text-[var(--muted)] font-mono block">Chỉnh sửa trực tiếp RAW JSON ({{ '{' }} ... {{ '}' }}):</label>
+          <button
+            type="button"
+            (click)="formatNarrativeJson.emit()"
+            class="px-2 py-0.5 text-[10px] font-mono text-emerald-400 hover:text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 hover:border-emerald-400/50 rounded cursor-pointer transition-all"
+          >
+            ✨ Format JSON
+          </button>
+        </div>
+        <textarea
+          rows="12"
+          [ngModel]="editingNarrativeJson()"
+          (ngModelChange)="editingNarrativeJsonChange.emit($event)"
+          class="w-full px-3.5 py-2.5 rounded-xl border bg-slate-950 text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500 custom-scrollbar resize-y border-[var(--border)]"
+          [class.border-red-500]="editingJsonError()"
+          [placeholder]="narrativeJsonPlaceholder()"
+        ></textarea>
+        <div *ngIf="editingJsonError()" class="px-3 py-1.5 rounded-lg bg-red-950/70 border border-red-500/40 text-red-300 text-xs font-mono flex items-center gap-2">
+          <span>⚠️</span>
+          <span>{{ editingJsonError() }}</span>
+        </div>
+      </div>
+
+      <!-- Mode 2: Form Editor -->
+      <div *ngIf="editingNarrativeMode() === 'form'" class="space-y-3">
+        <div *ngIf="item.playerAction && item.playerAction !== 'Khởi tạo chiến dịch'" class="space-y-1">
+          <label class="text-[11px] text-[var(--muted)] font-mono block">Hành động của người chơi:</label>
+          <input
+            type="text"
+            [ngModel]="editingPlayerAction()"
+            (ngModelChange)="editingPlayerActionChange.emit($event)"
+            class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] text-xs font-serif focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            placeholder="Nhập hành động..."
+          />
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[11px] text-[var(--muted)] font-mono block">Nội dung đoạn văn tự sự:</label>
+          <textarea
+            rows="8"
+            [ngModel]="editingNarrativeText()"
+            (ngModelChange)="editingNarrativeTextChange.emit($event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] text-sm font-serif leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500 custom-scrollbar resize-y"
+            placeholder="Nội dung đoạn văn tự sự..."
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button
+          type="button"
+          (click)="cancelEditNarrative.emit()"
+          class="px-4 py-2 text-xs font-medium rounded-xl border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer"
+        >
+          Hủy
+        </button>
+        <button
+          type="button"
+          (click)="saveEditNarrative.emit()"
+          class="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>💾</span>
+          <span>Lưu thay đổi</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Standard Narrative Content Display when NOT editing -->
+    <ng-container *ngIf="editingNarrativeIndex() !== i">
+      <!-- Narrative Beats (Chips) -->
+      <div *ngIf="item.narrativeBeats && item.narrativeBeats.length > 0" class="flex flex-wrap gap-2 mb-2">
+        <span 
+          *ngFor="let beat of item.narrativeBeats" 
+          class="narrative-reader__beat-chip"
+        >
+          ✦ {{ beat }}
+        </span>
+      </div>
+
+      <!-- Narrative Text Body -->
+      <div class="text-[var(--foreground)] font-serif story-narrative-text text-sm sm:text-base whitespace-pre-wrap">
+        <ng-container *ngFor="let part of item.parsedText">
+          <span *ngIf="part.type === 'text'" [innerHTML]="formatMarkdown()(part.content)"></span>
+          <span *ngIf="part.type === 'dialog'" 
+                class="text-sky-300/90 italic font-medium drop-shadow-[0_0_3px_rgba(125,211,252,0.15)]"
+                [innerHTML]="formatMarkdown()(part.content)"></span>
+          <span *ngIf="part.type === 'codex'" 
+                class="codex-highlight transition-all" 
+                (click)="openCodexEntry.emit(part.entry)"
+                [innerHTML]="formatMarkdown()(part.content)"></span>
+          <!-- Standard inline notification/readout -->
+          <div *ngIf="part.type === 'notification'" 
+               class="my-3 p-3 bg-zinc-950/40 border border-zinc-800/40 rounded-lg font-mono text-xs text-zinc-400 leading-relaxed">
+            <div class="flex items-start gap-1.5">
+              <span class="text-zinc-600 select-none">▪</span>
+              <div class="flex-1 whitespace-pre-wrap" [innerHTML]="formatMarkdown()(part.content)"></div>
+            </div>
+          </div>
+
+          <!-- Lord God Announcement (Official System Notices) -->
+          <div *ngIf="part.type === 'lord-god-announcement'" 
+               class="god-system-notification my-4 p-4 bg-black/85 border border-emerald-500/30 border-l-4 border-l-emerald-500 rounded-lg font-mono text-xs text-emerald-400 leading-relaxed tracking-wide shadow-[0_0_15px_rgba(16,185,129,0.12)] relative overflow-hidden">
+            <div class="absolute top-0 right-0 px-2 py-0.5 bg-emerald-950/85 border-b border-l border-emerald-500/20 text-[8px] uppercase tracking-widest text-emerald-500 font-bold select-none">
+              Chủ Thần / God System
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-500 animate-pulse select-none">▶</span>
+              <div class="flex-1 whitespace-pre-wrap" [innerHTML]="formatMarkdown()(part.content)"></div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+    </ng-container>
+  </div>
+</div>

@@ -86,6 +86,27 @@ export class HostApiService {
     return res;
   }
 
+  async initializeGodSpace(
+    character: Partial<CharacterSetupFormValue>,
+    rewardPoints: number,
+    sidePlots: Record<string, number>,
+    teammates: any[],
+    profile: ProviderProfile | null
+  ): Promise<any> {
+    const res: any = await firstValueFrom(
+      this.http.post('/api/initialize-god-space', {
+        character,
+        rewardPoints,
+        sidePlots,
+        teammates,
+        providerId: profile?.providerId,
+        modelId: profile?.modelId,
+        apiKey: profile?.apiKey,
+      })
+    );
+    return res;
+  }
+
   async extractCodex(
     narrative: string,
     existingNames: string[],

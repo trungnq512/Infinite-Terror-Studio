@@ -1,5 +1,6 @@
 import { CampaignSnapshot } from '../../types.js';
 import { ContextPackV1, NarrativeValidationResultV1, StoryStateDeltaV1 } from './story-state.schemas.js';
+import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
 
 export class NarrativeValidatorService {
   validateNarrative(narrative: unknown, context: ContextPackV1): NarrativeValidationResultV1 {
@@ -8,6 +9,17 @@ export class NarrativeValidatorService {
     if (!text) issues.push({ code: 'NV-EMPTY', message: 'Narrative is empty.' });
     if (text.length < context.contract.minimumNarrativeCharacters) issues.push({ code: 'NV-MIN-LENGTH', message: 'Narrative is shorter than the contract minimum.' });
     for (const character of context.contract.requiredCharacters) if (!text.toLowerCase().includes(character.toLowerCase())) issues.push({ code: 'NV-REQUIRED-CHARACTER', message: 'Required character is absent: ' + character });
+    
+    // Check for ending question violating Open Scene Protocol
+    if (/\?\s*$/.test(text)) {
+      issues.push({ code: 'NV-ENDING-QUESTION', message: 'Narrative violates Open Scene Protocol by ending with a question mark.' });
+    }
+
+    // Check for AI internal memory / JSON leaks in narrative prose
+    if (NarrativeSanitizerUtil.detectAIMemoryLeaks(text)) {
+      issues.push({ code: 'NV-MEMORY-LEAK', message: 'Narrative contains leaked internal AI memory, JSON structures, or mechanical tags.' });
+    }
+
     return { valid: issues.length === 0, issues };
   }
   validateDelta(delta: StoryStateDeltaV1, campaign: CampaignSnapshot): NarrativeValidationResultV1 {

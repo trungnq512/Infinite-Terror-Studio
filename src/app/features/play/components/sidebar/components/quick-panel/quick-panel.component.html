@@ -1,0 +1,20 @@
+<div class="quick-panel">
+  <button (click)="openDialog.emit('missions')" class="quick-panel__btn">
+    <span>🎯 Nhiệm vụ ({{ activeMissionsCount() || 0 }})</span>
+  </button>
+  <button (click)="openDialog.emit('codex')" class="quick-panel__btn">
+    <span>📖 Từ điển Codex</span>
+  </button>
+  <button (click)="openDialog.emit('skills')" class="quick-panel__btn">
+    <span>⚡ Kỹ năng</span>
+  </button>
+  <button (click)="openDialog.emit('status')" class="quick-panel__btn">
+    <span>❤️ Trạng thái</span>
+  </button>
+  <button (click)="openDialog.emit('inventory')" class="quick-panel__btn">
+    <span>🎒 Trang bị</span>
+  </button>
+  <button (click)="openDialog.emit('npcs')" class="quick-panel__btn">
+    <span>👥 NPC ({{ (squadNpcCount() || 0) + (nativeNpcCount() || 0) }})</span>
+  </button>
+</div>

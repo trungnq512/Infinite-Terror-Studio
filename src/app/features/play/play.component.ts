@@ -20,14 +20,35 @@ import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
+import { FatigueEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
+import { FatigueState } from '../../core/fatigue-engine/models/fatigue-engine.models';
+
+import { PlayTopBarComponent } from './components/play-top-bar/play-top-bar.component';
+import { NarrativeReaderComponent } from './components/narrative-reader/narrative-reader.component';
+import { ActionComposerComponent } from './components/action-composer/action-composer.component';
+import { SidebarComponent } from './components/sidebar/sidebar.component';
+import { PopupNotificationModalComponent } from './components/popup-notification-modal/popup-notification-modal.component';
+import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
+import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
 
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector';
 
 @Component({
   selector: 'app-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, CodexGraphComponent, CharacterProfile],
+  imports: [
+    CommonModule,
+    FormsModule,
+    PlayTopBarComponent,
+    NarrativeReaderComponent,
+    ActionComposerComponent,
+    SidebarComponent,
+    PopupNotificationModalComponent,
+    RewindModalComponent,
+    DialogModalsComponent
+  ],
   templateUrl: './play.component.html',
+  styleUrl: './play.component.scss'
 })
 export class PlayComponent implements OnInit {
   private route = inject(ActivatedRoute);
@@ -44,6 +65,33 @@ export class PlayComponent implements OnInit {
   readonly voiceService = inject(VoiceNarrationService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
+  readonly fatigueDetailsModalOpen = signal<boolean>(false);
+  readonly Math = Math;
+
+  openFatigueDetailsModal(): void {
+    this.fatigueDetailsModalOpen.set(true);
+  }
+
+  closeFatigueDetailsModal(): void {
+    this.fatigueDetailsModalOpen.set(false);
+  }
+
+  readonly fatigueState = computed<FatigueState>(() => {
+    const camp = this.campaign();
+    const storedState = camp?.sidebar?.character?.fatigueState;
+    if (storedState && storedState.components) return storedState as FatigueState;
+
+    const currentVal = camp?.sidebar?.character?.fatigue?.current ?? 0;
+    return FatigueEngineService.updateFatigue({
+      elapsedTimeMinutes: 0,
+      activity: 'PASSIVE',
+      previousFatigueValue: { current: currentVal, max: 100 },
+      character: {
+        attributes: camp?.sidebar?.attributes,
+        badStatuses: camp?.sidebar?.character?.badStatuses || [],
+      },
+    });
+  });
 
   toggleVoiceNarration(text: string, id: string): void {
     this.voiceService.speak(text, id);
@@ -73,13 +121,13 @@ export class PlayComponent implements OnInit {
       score += 15;
     }
 
-    // Fatigue impact: lower fatigue = higher fear/threat
-    const fatigueCurrent = camp.sidebar?.character?.fatigue?.current ?? 100;
+    // Fatigue impact: higher accumulated fatigue = higher fear/threat
+    const fatigueCurrent = camp.sidebar?.character?.fatigue?.current ?? 0;
     const fatigueMax = camp.sidebar?.character?.fatigue?.max ?? 100;
-    const fatiguePercent = fatigueMax > 0 ? (fatigueCurrent / fatigueMax) * 100 : 100;
-    if (fatiguePercent < 30) {
+    const fatiguePercent = fatigueMax > 0 ? (fatigueCurrent / fatigueMax) * 100 : 0;
+    if (fatiguePercent > 70) {
       score += 25;
-    } else if (fatiguePercent < 60) {
+    } else if (fatiguePercent > 40) {
       score += 15;
     }
 
@@ -174,6 +222,8 @@ export class PlayComponent implements OnInit {
    * Markdown parser method supporting bold emphasis, italicized inner thoughts,
    * inline code badges, strikethrough, and headers.
    */
+  formatMarkdownBound = this.formatMarkdown.bind(this);
+
   formatMarkdown(text: string): SafeHtml {
     if (!text) return '';
 

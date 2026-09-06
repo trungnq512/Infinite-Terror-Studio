@@ -13,6 +13,7 @@ import { ProviderId, ProviderProfile } from '../../../types';
   standalone: true,
   imports: [CommonModule, FormsModule, BackButtonComponent],
   templateUrl: './settings.component.html',
+  styleUrl: './settings.component.scss'
 })
 export class SettingsComponent implements OnInit {
   private prefs = inject(HostPreferencesService);

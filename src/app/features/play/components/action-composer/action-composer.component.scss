@@ -1,0 +1,89 @@
+.action-composer {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex-shrink: 0;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  &__textarea {
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    resize: vertical;
+
+    &:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.25rem;
+  }
+
+  &__tip {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  &__submit-btn {
+    padding: 0.625rem 1.5rem;
+    border-radius: 0.75rem;
+    background-color: var(--accent);
+    color: #ffffff;
+    font-weight: 500;
+    font-size: 0.875rem;
+    border: none;
+    cursor: pointer;
+    transition: opacity 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+
+    &:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__progress-bar {
+    width: 100%;
+    background-color: var(--surface-hover);
+    height: 0.25rem;
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+
+    &-inner {
+      height: 100%;
+      background-color: var(--accent);
+      animation: progress 2s ease-in-out infinite;
+    }
+  }
+}
