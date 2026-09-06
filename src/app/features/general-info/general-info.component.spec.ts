@@ -29,4 +29,14 @@ describe('GeneralInfoComponent', () => {
     expect(text).toContain('tế bào hoạt lực');
     expect(text).toContain('miễn dịch lực');
   });
+
+  it('Displays the Section 10 User Manual and API Guide', () => {
+    const fixture = TestBed.createComponent(GeneralInfoComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Cẩm Nang Hướng Dẫn Sử Dụng & Vận Hành Ứng Dụng');
+    expect(text).toContain('Gemini API Key');
+    expect(text).toContain('Multi-Key');
+  });
 });

@@ -1,5 +1,6 @@
 import { Component, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
 
 export interface InfoTab {
@@ -13,7 +14,7 @@ export interface InfoTab {
 @Component({
   selector: 'app-general-info',
   standalone: true,
-  imports: [CommonModule, BackButtonComponent],
+  imports: [CommonModule, RouterLink, BackButtonComponent],
   templateUrl: './general-info.component.html',
 })
 export class GeneralInfoComponent {
@@ -90,6 +91,13 @@ export class GeneralInfoComponent {
       label: 'Khởi đầu & Người dẫn nhập',
       shortLabel: 'Tân binh & Dẫn nhập',
       keywords: 'khởi đầu việt nam 2026 câu hỏi yes no người dẫn nhập phục dựng construct đoàn diệt tân binh',
+    },
+    {
+      id: 'guide',
+      number: '10',
+      label: 'Hướng Dẫn Sử Dụng & Cấu Hình App',
+      shortLabel: 'Hướng dẫn sử dụng',
+      keywords: 'hướng dẫn sử dụng app google login đăng nhập gemini api key multi project nhiều key khởi tạo thế giới new campaign lưu xuất json dev mode tts giọng đọc',
     },
   ];
 

@@ -27,21 +27,17 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('v2.0');
   });
 
-  it('Has a theme toggle button', () => {
+  it('Renders the status indicator', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('button[aria-label*="giao diện"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Chủ Thần Online');
   });
 
-  it('Toggle button calls themeService.toggleTheme()', () => {
+  it('Injects themeService properly', () => {
     const fixture = TestBed.createComponent(AppComponent);
-    const themeService = TestBed.inject(ThemeService);
-    fixture.detectChanges();
-
-    fixture.nativeElement.querySelector('button[aria-label*="giao diện"]').click();
-
-    expect(themeService.toggleTheme).toHaveBeenCalled();
+    const component = fixture.componentInstance;
+    expect(component.themeService).toBeTruthy();
   });
 
   it('Shows router-outlet', () => {

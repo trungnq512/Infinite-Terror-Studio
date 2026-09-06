@@ -117,4 +117,16 @@ describe('HomeComponent', () => {
 
     expect(router.serializeUrl(link!.urlTree!)).toBe('/general-info');
   });
+
+  it('Has a link to /user-guide', () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+
+    const link = fixture.debugElement
+      .queryAll(By.directive(RouterLink))
+      .find((item) => item.nativeElement.textContent.includes('Hướng dẫn sử dụng'))
+      ?.injector.get(RouterLink);
+
+    expect(router.serializeUrl(link!.urlTree!)).toBe('/user-guide');
+  });
 });

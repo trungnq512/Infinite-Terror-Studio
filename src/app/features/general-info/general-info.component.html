@@ -66,6 +66,24 @@
     }
   </div>
 
+  <!-- Dedicated User Guide Link Banner -->
+  <div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">📘</span>
+      <div>
+        <strong class="text-[var(--foreground)] font-serif block">Bạn đang tìm Hướng dẫn sử dụng &amp; Tạo Gemini API Key với hình ảnh trực quan?</strong>
+        <span class="text-[var(--muted)]">Xem tài liệu hướng dẫn độc lập từng bước, kèm hình ảnh minh họa Google AI Studio và mẹo Multi-Key rotation.</span>
+      </div>
+    </div>
+    <a
+      routerLink="/user-guide"
+      class="px-4 py-2 rounded-xl bg-emerald-500 text-black font-semibold text-xs whitespace-nowrap hover:bg-emerald-400 transition-all flex items-center justify-center gap-1.5 self-start sm:self-auto cursor-pointer shrink-0"
+    >
+      <span>Mở trang Hướng dẫn sử dụng</span>
+      <span>➜</span>
+    </a>
+  </div>
+
   <!-- Main Content Container -->
   <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 space-y-12 text-sm sm:text-base leading-relaxed text-[var(--foreground)] shadow-sm">
 
@@ -759,6 +777,278 @@
               <li>Ký ức về thảm kịch đoàn diệt đã bị phong ấn. Họ tin rằng mình vẫn sống sót và đang nỗ lực tích điểm để trở về.</li>
               <li>Họ có thân phận hòa nhập tự nhiên vào bối cảnh phim (bác sĩ quân y, cảnh sát, kỹ sư tàu vũ trụ...).</li>
               <li>Họ không bao giờ tự nhận "Tôi là NPC hướng dẫn". Họ có thói quen, vết thương cũ và có thể tử vong vĩnh viễn.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         SECTION 10: HƯỚNG DẪN SỬ DỤNG & CẤU HÌNH APP
+         ========================================== -->
+    @if (isSectionVisible('guide', 'hướng dẫn sử dụng app google login đăng nhập gemini api key multi project nhiều key khởi tạo thế giới new campaign lưu xuất json dev mode tts giọng đọc round robin rate limit')) {
+      <section id="section-guide" class="space-y-6">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <h2 class="text-lg sm:text-xl font-bold text-[var(--accent)] font-serif flex items-center gap-2.5">
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--accent)]">10</span>
+            Cẩm Nang Hướng Dẫn Sử Dụng &amp; Vận Hành Ứng Dụng
+          </h2>
+          <span class="text-xs font-mono text-[var(--muted)] uppercase tracking-wider hidden sm:inline-block">User Manual &amp; Setup Guide</span>
+        </div>
+
+        <p class="text-[var(--muted)]">
+          Tài liệu hướng dẫn toàn diện dành cho người chơi: Từ cách đăng nhập Google, tạo và quản lý nhiều Gemini API Key để tối ưu hạn mức (Quota), đến các bước khởi tạo thế giới, quy tắc điều khiển chiến dịch và sử dụng các tính năng nâng cao trong Infinite Terror Studio.
+        </p>
+
+        <!-- SUBSECTION 1: GOOGLE LOGIN & GEMINI API KEY -->
+        <div class="space-y-3.5">
+          <h3 class="text-sm sm:text-base font-bold font-serif text-[var(--foreground)] flex items-center gap-2">
+            <span class="text-emerald-500 font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">BƯỚC 1</span>
+            <span>Hướng Dẫn Đăng Nhập Google &amp; Tạo Gemini API Key Miễn Phí</span>
+          </h3>
+
+          <p class="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
+            Hệ thống vận hành dựa trên các mô hình ngôn ngữ lớn (LLM) tiên tiến của Google như <strong>Gemini 2.5 Pro / Flash</strong> để mô phỏng thế giới và sinh lời dẫn tự sự chất lượng cao. Bạn có thể tự tạo API Key cá nhân hoàn toàn miễn phí theo các bước sau:
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <!-- Step 1 Card -->
+            <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-mono font-bold text-[var(--accent)]">01. Truy Cập</span>
+                  <span class="text-base">🌐</span>
+                </div>
+                <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">Đăng Nhập Google AI Studio</strong>
+                <p class="text-xs text-[var(--muted)] mt-1">
+                  Truy cập trang <code class="text-[11px] px-1 py-0.5 rounded bg-[var(--surface)] text-[var(--foreground)]">aistudio.google.com</code> và đăng nhập bằng tài khoản Google (Gmail) của bạn.
+                </p>
+              </div>
+            </div>
+
+            <!-- Step 2 Card -->
+            <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-mono font-bold text-[var(--accent)]">02. Tạo Key</span>
+                  <span class="text-base">🔑</span>
+                </div>
+                <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">Nhấn "Get API key"</strong>
+                <p class="text-xs text-[var(--muted)] mt-1">
+                  Tại thanh menu bên trái hoặc góc trên, nhấn nút <strong>"Get API key"</strong> ➔ chọn <strong>"Create API key"</strong>.
+                </p>
+              </div>
+            </div>
+
+            <!-- Step 3 Card -->
+            <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-mono font-bold text-[var(--accent)]">03. Sao Chép</span>
+                  <span class="text-base">📋</span>
+                </div>
+                <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">Copy Chuỗi Key</strong>
+                <p class="text-xs text-[var(--muted)] mt-1">
+                  Sao chép chuỗi mã bảo mật API Key vừa tạo (chuỗi bắt đầu bằng <code class="text-[11px] px-1 py-0.5 rounded bg-[var(--surface)] text-[var(--foreground)]">AIzaSy...</code>).
+                </p>
+              </div>
+            </div>
+
+            <!-- Step 4 Card -->
+            <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-mono font-bold text-[var(--accent)]">04. Lưu Vào App</span>
+                  <span class="text-base">⚙️</span>
+                </div>
+                <strong class="text-[var(--foreground)] text-xs sm:text-sm font-serif block">Dán Vào Cài Đặt Chung</strong>
+                <p class="text-xs text-[var(--muted)] mt-1">
+                  Vào trang <strong>Cài đặt chung</strong> trong App ➔ Chọn Profile Google ➔ Dán Key ➔ Nhấn <strong>"Lưu cấu hình"</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBSECTION 2: MULTI-PROJECT & MULTI-KEY ROTATION GUIDE -->
+        <div class="space-y-3.5 pt-2">
+          <h3 class="text-sm sm:text-base font-bold font-serif text-[var(--foreground)] flex items-center gap-2">
+            <span class="text-amber-500 font-mono text-xs px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">LƯU Ý QUAN TRỌNG</span>
+            <span>Mẹo Tạo Nhiều Project Để Sở Hữu Nhiều Key (Multi-Key Rotation &amp; Bypass Rate Limit)</span>
+          </h3>
+
+          <div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3 text-xs sm:text-sm leading-relaxed">
+            <div class="flex items-start gap-2.5">
+              <span class="text-amber-500 text-lg shrink-0 mt-0.5">💡</span>
+              <div class="space-y-1">
+                <strong class="text-[var(--foreground)] font-serif block">Tại sao nên tạo và sử dụng nhiều API Key?</strong>
+                <p class="text-[var(--muted)]">
+                  Gói dịch vụ miễn phí (Free Tier) của Google AI Studio áp dụng giới hạn yêu cầu (khoảng 15 RPM - 15 yêu cầu/phút và số token/ngày theo từng Google Cloud Project). Do game Infinite Terror liên tục phân tích thực thể chuyên sâu và sinh lời dẫn tự sự trường đoạn (1.500 - 3.000 từ), việc chỉ sử dụng 1 Key duy nhất có thể dễ chạm trần quota (lỗi <code>429 Too Many Requests / Resource Exhausted</code>).
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-amber-500/20 space-y-2">
+              <strong class="text-[var(--foreground)] block font-serif">Hướng dẫn 3 cách tạo nhiều Project/Key hoàn toàn miễn phí:</strong>
+              <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-2">
+                <li>
+                  <strong>Cách 1 (Nhanh nhất - Trong Google AI Studio):</strong> Mỗi khi bấm <strong>"Create API key"</strong>, chọn tùy chọn <strong>"Create API key in new project"</strong> thay vì chọn project cũ. Google sẽ tự động tạo một Google Cloud Project độc lập với hạn mức quota riêng.
+                </li>
+                <li>
+                  <strong>Cách 2 (Tạo trước trong Google Cloud Console):</strong> Truy cập <code class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--foreground)]">console.cloud.google.com</code> ➔ Nhấp vào menu chọn Project ở thanh tiêu đề trên cùng ➔ Chọn <strong>"New Project"</strong> ➔ Đặt tên các project phân biệt (ví dụ: <code class="text-[11px] text-amber-400 font-mono">infinite-terror-01</code>, <code class="text-[11px] text-amber-400 font-mono">infinite-terror-02</code>, <code class="text-[11px] text-amber-400 font-mono">infinite-terror-03</code>) ➔ Quay lại AI Studio tạo API Key tương ứng với từng Project.
+                </li>
+                <li>
+                  <strong>Cách 3 (Sử dụng nhiều tài khoản Google):</strong> Đăng nhập bằng 2-3 tài khoản Gmail khác nhau để tạo các bộ API Key riêng biệt.
+                </li>
+              </ul>
+            </div>
+
+            <div class="pt-2 border-t border-amber-500/20 space-y-1.5">
+              <strong class="text-[var(--foreground)] block font-serif flex items-center gap-1.5">
+                <span class="text-emerald-400">🔄</span>
+                <span>Cơ Chế Xoay Vòng Thông Minh (Round-Robin &amp; Auto-Failover) Trong App:</span>
+              </strong>
+              <p class="text-xs text-[var(--muted)]">
+                Trong ô nhập API Key tại <strong>Cài đặt chung</strong>, bạn chỉ cần dán toàn bộ danh sách key đã tạo, ngăn cách nhau bằng dấu phẩy (<code class="text-[11px] text-emerald-400">,</code>), dấu chấm phẩy (<code class="text-[11px] text-emerald-400">;</code>) hoặc xuống dòng.
+              </p>
+              <div class="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg font-mono text-[11px] text-emerald-400 overflow-x-auto">
+                AIzaSyKeyThuNhat..., AIzaSyKeyThuHai..., AIzaSyKeyThuBa...
+              </div>
+              <p class="text-xs text-[var(--muted)]">
+                Hệ thống Chủ Thần sẽ <strong>tự động luân chuyển</strong> các key theo từng lượt chơi và <strong>tự động kích hoạt key dự phòng ngay lập tức</strong> nếu một key gặp tình trạng nghẽn mạng hoặc hết hạn mức, đảm bảo trải nghiệm chơi liên tục, không bị gián đoạn.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBSECTION 3: WORLD INITIALIZATION (NEW CAMPAIGN) -->
+        <div class="space-y-3.5 pt-2">
+          <h3 class="text-sm sm:text-base font-bold font-serif text-[var(--foreground)] flex items-center gap-2">
+            <span class="text-cyan-400 font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20">BƯỚC 2</span>
+            <span>Hướng Dẫn Khởi Tạo Thế Giới &amp; Thiết Lập Chiến Dịch Mới</span>
+          </h3>
+
+          <p class="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
+            Từ menu chính, nhấn <strong>"Khởi tạo thế giới mới"</strong> để bắt đầu hành trình luân hồi. Bạn sẽ điền các thông số định hình nhân vật và bối cảnh đầu tiên:
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Character Profile -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>👤</span>
+                <span>1. Hồ Sơ Nhân Vật Luân Hồi</span>
+              </strong>
+              <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1.5">
+                <li><strong>Tên nhân vật:</strong> Đặt tên nhân vật chính của bạn.</li>
+                <li><strong>Bối cảnh &amp; Nghề nghiệp (Việt Nam 2026):</strong> Nghề nghiệp đời thực trước khi vào không gian (bác sĩ cấp cứu, cựu quân nhân, kỹ sư phần mềm, vận động viên điền kinh, thợ cơ khí...). Nghề nghiệp sẽ quyết định phân bổ 7 chỉ số khởi điểm tự nhiên.</li>
+                <li><strong>Tính cách &amp; Thói quen:</strong> Mô tả thói quen suy nghĩ, chấn thương tâm lý, phản xạ căng thẳng hoặc phong cách ứng xử của bạn.</li>
+              </ul>
+            </div>
+
+            <!-- World Selection & Modes -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>🎬</span>
+                <span>2. Thế Giới Phim &amp; Độ Khó</span>
+              </strong>
+              <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1.5">
+                <li><strong>Thế giới phim khởi đầu:</strong> Lựa chọn các thế giới kinh điển như <em>Resident Evil 1 (Biệt thự Spencer &amp; The Hive)</em>, <em>Alien (Quái vật không gian Nostromo)</em>, <em>Predator (Rừng rậm tử thần)</em>, <em>The Mist (Sương mù quái vật)</em>, <em>Silent Hill</em> hoặc nhập tùy chỉnh bất kỳ thế giới nào bạn muốn.</li>
+                <li><strong>Chế độ Normal:</strong> Trải nghiệm sinh tồn chuẩn Canon, cân bằng giữa thử thách và cơ hội sống sót.</li>
+                <li><strong>Chế độ Hell (Địa ngục):</strong> Thảm họa dồn dập, kẻ thù hung bạo, sai lầm nhỏ nhất cũng phải trả giá bằng mạng sống.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Utility Features in New Campaign -->
+          <div class="p-3.5 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-2 text-xs">
+            <strong class="text-[var(--accent)] font-serif block text-xs sm:text-sm">3 Tiện Ích Khởi Tạo Tiện Lợi Tại Thanh Công Cụ Trên Cùng:</strong>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div class="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+                <strong class="block text-[var(--foreground)] mb-0.5">✨ Khởi tạo bằng AI</strong>
+                <span class="text-[var(--muted)]">Tự động tạo ngẫu nhiên một hồ sơ nhân vật và bối cảnh sống động, chuẩn canon chỉ với 1 click.</span>
+              </div>
+              <div class="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+                <strong class="block text-[var(--foreground)] mb-0.5">📥 Nhập JSON</strong>
+                <span class="text-[var(--muted)]">Tải lên file kịch bản <code class="text-[10px]">.json</code> đã thiết lập từ trước để bắt đầu ngay lập tức.</span>
+              </div>
+              <div class="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
+                <strong class="block text-[var(--foreground)] mb-0.5">📤 Xuất JSON</strong>
+                <span class="text-[var(--muted)]">Xuất file cấu hình thế giới vừa nhập để lưu trữ hoặc chia sẻ cho người chơi khác.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBSECTION 4: GAMEPLAY & APP FEATURES GUIDE -->
+        <div class="space-y-3.5 pt-2">
+          <h3 class="text-sm sm:text-base font-bold font-serif text-[var(--foreground)] flex items-center gap-2">
+            <span class="text-indigo-400 font-mono text-xs px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20">BƯỚC 3</span>
+            <span>Hướng Dẫn Chơi, Bảng Quản Lý &amp; Tính Năng Nâng Cao</span>
+          </h3>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Inputting Action & Action Chips -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>⌨️</span>
+                <span>Nhập Hành Động &amp; Gợi Ý Chiến Thuật</span>
+              </strong>
+              <p class="text-xs text-[var(--muted)] leading-relaxed">
+                Tại ô nhập hành động ở đáy màn hình, hãy miêu tả <strong>ý định, tư thế, lời nói và nỗ lực</strong> của nhân vật. Không viết tắt kết quả. Bạn có thể nhấp trực tiếp vào các thẻ <strong>Gợi ý hành động nhanh (Action Chips)</strong> được AI đề xuất cho từng tình huống để phản ứng mau lẹ.
+              </p>
+            </div>
+
+            <!-- Quick Panel Management -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>🎛️</span>
+                <span>Bảng Quick Panel Thanh Bên (Sidebar)</span>
+              </strong>
+              <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1">
+                <li><strong>🎯 Nhiệm vụ:</strong> Xem danh sách nhiệm vụ chính, nhiệm vụ phụ và thời hạn.</li>
+                <li><strong>📖 Từ điển Codex:</strong> Tra cứu hồ sơ thực thể, NPC, quái vật, địa danh và mối quan hệ đã khám phá.</li>
+                <li><strong>⚡ Kỹ năng:</strong> Theo dõi cảnh giới Khóa Gen (Tầng 1-5) và tuyệt kỹ.</li>
+                <li><strong>❤️ Trạng thái:</strong> Theo dõi 7 chỉ số sinh tồn và danh sách thương tật/trạng thái cơ thể.</li>
+                <li><strong>🎒 Túi đồ:</strong> Quản lý vũ khí, đạn dược, thuốc men và trang bị.</li>
+              </ul>
+            </div>
+
+            <!-- Voice Narration & TTS -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>🔊</span>
+                <span>Giọng Đọc Dẫn Chuyện (Voice Narration &amp; Speed)</span>
+              </strong>
+              <p class="text-xs text-[var(--muted)] leading-relaxed">
+                Hệ thống tự động phát âm thanh dẫn chuyện tự sự tiếng Việt. Bạn có thể tùy chỉnh tốc độ phát âm thanh linh hoạt từ <strong>x0.5 đến x6.0</strong> tại mục <strong>Cài đặt chung</strong>, hoặc dùng các nút phát/tạm dừng trực tiếp trên thanh điều khiển.
+              </p>
+            </div>
+
+            <!-- Save & Backup System -->
+            <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] space-y-2">
+              <strong class="text-[var(--foreground)] font-serif text-sm block flex items-center gap-2">
+                <span>💾</span>
+                <span>Lưu Trữ &amp; Sao Lưu Đa Thiết Bị</span>
+              </strong>
+              <p class="text-xs text-[var(--muted)] leading-relaxed">
+                Mọi diễn biến đều được lưu tự động trên trình duyệt. Nhấn <strong>"💾 Lưu &amp; Thoát chiến dịch"</strong> để lưu an toàn. Tại trang <strong>"Trở về thế giới cũ"</strong>, bạn có thể tải về file backup <code>.json</code> hoặc nhập file save để chơi tiếp trên máy tính hoặc điện thoại khác.
+              </p>
+            </div>
+          </div>
+
+          <!-- Dev Mode & Rewind Turn Callout -->
+          <div class="p-4 rounded-xl border border-purple-500/30 bg-purple-500/5 space-y-2 text-xs sm:text-sm">
+            <div class="flex items-center gap-2 text-purple-400 font-serif font-bold">
+              <span>⏪</span>
+              <span>Công Cụ Dev Mode: Thu Hồi Lượt Chơi &amp; Reset State</span>
+            </div>
+            <p class="text-[var(--muted)] leading-relaxed">
+              Dành cho người chơi muốn thử nghiệm các hướng rẽ nhánh khác nhau hoặc khắc phục sự cố ngoài ý muốn: Khi bật <strong>Dev Mode</strong> (hoặc nhấn phím tắt <code class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface)] text-purple-300">Ctrl+Shift+E</code> / <code class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface)] text-purple-300">Alt+E</code>), trên thanh tiêu đề chiến dịch sẽ xuất hiện nút <strong>"⏪ Thu hồi lượt"</strong> cho phép:
+            </p>
+            <ul class="list-disc pl-5 text-xs text-[var(--muted)] space-y-1">
+              <li><strong>⏪ Thu hồi 1 lượt chơi (Rewind 1 Turn):</strong> Lùi lại trạng thái, túi đồ và chỉ số của lượt ngay trước đó, xóa bỏ đoạn tự sự vừa sinh để bạn thực hiện lại quyết định chiến thuật khác.</li>
+              <li><strong>🔄 Reset State về Lượt 1 (Reset to Genesis):</strong> Đưa toàn bộ dữ liệu chiến dịch về trạng thái khởi tạo ban đầu.</li>
             </ul>
           </div>
         </div>

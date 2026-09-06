@@ -25,9 +25,6 @@ import { NarrativeValidatorService } from './narrative-runtime/narrative-validat
 import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extractor.service.js';
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
 
-const __filename = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
-const __dirname = __filename ? path.dirname(__filename) : process.cwd();
-
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
   const targetModel = modelId?.trim();
   if (!targetModel) throw new Error("Missing modelId in provider configuration");

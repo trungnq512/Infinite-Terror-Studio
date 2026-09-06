@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@analogjs/vite-plugin-angular": "^1.14.0",
+    "@angular-devkit/core": "^19.2.0",
     "@angular/build": "^19.2.0",
     "@angular/common": "^19.2.0",
     "@angular/compiler": "^19.2.0",
@@ -29,9 +30,10 @@
     "@tailwindcss/vite": "^4.1.14",
     "@types/d3": "^7.4.3",
     "d3": "^7.9.0",
+    "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "lucide-angular": "^1.0.0",
     "rxjs": "^7.8.2",
-    "vite": "^6.2.3",
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
