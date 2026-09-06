@@ -145,7 +145,7 @@
               </div>
               <strong class="text-sm text-[var(--foreground)] font-serif block">Copy Chuỗi Key</strong>
               <p class="text-xs text-[var(--muted)] leading-relaxed">
-                Nhấp vào biểu tượng sao chép chuỗi API Key vừa được sinh ra (chuỗi mã ký tự bắt đầu bằng <code class="text-[11px] font-mono px-1 py-0.5 rounded bg-[var(--surface-hover)] text-emerald-400">AIzaSy...</code>).
+                Nhấp vào biểu tượng sao chép chuỗi API Key vừa được sinh ra. Chuỗi key chuẩn mới của Google thường bắt đầu bằng <code class="text-[11px] font-mono px-1 py-0.5 rounded bg-[var(--surface-hover)] text-emerald-400">AQ.Ab...</code> (Auth Key mới) hoặc <code class="text-[11px] font-mono px-1 py-0.5 rounded bg-[var(--surface-hover)] text-emerald-400">AIzaSy...</code> (Standard Key).
               </p>
             </div>
             <div class="pt-2 border-t border-[var(--border)] text-[11px] text-[var(--muted)]">
@@ -222,10 +222,10 @@
               Tại mục <strong>Cài đặt chung</strong>, bạn có thể dán toàn bộ danh sách các API Key của mình vào cùng một ô:
             </p>
             <div class="p-2.5 bg-black/60 border border-[var(--border)] rounded-lg font-mono text-[11px] text-emerald-400 overflow-x-auto flex items-center justify-between">
-              <code>AIzaSyKeyThuNhat..., AIzaSyKeyThuHai..., AIzaSyKeyThuBa...</code>
+              <code>AQ.AbKeyThuNhat..., AQ.AbKeyThuHai..., AIzaSyKeyThuBa...</code>
               <button
                 type="button"
-                (click)="copyToClipboard('AIzaSyKey1..., AIzaSyKey2..., AIzaSyKey3...', 'keys')"
+                (click)="copyToClipboard('AQ.AbKey1..., AQ.AbKey2..., AIzaSyKey3...', 'keys')"
                 class="ml-2 px-2 py-1 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-[var(--foreground)] hover:text-emerald-400 transition-colors shrink-0"
               >
                 {{ copiedSnippet() === 'keys' ? 'Đã chép!' : 'Sao chép mẫu' }}

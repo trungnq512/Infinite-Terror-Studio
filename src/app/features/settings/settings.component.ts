@@ -65,7 +65,7 @@ export class SettingsComponent implements OnInit {
   }
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
-    google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    google: ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro'],
     'agnes-ai': ['agnes-1', 'agnes-pro'],
     openrouter: [
       'google/gemini-2.5-flash',

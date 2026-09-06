@@ -47,10 +47,11 @@ export class VectorDbService {
   }
 
   private static getGeminiKeyForEmbedding(providedKey: string): string {
-    if (providedKey && providedKey.startsWith('AIza')) return providedKey;
-    const fallback = getFallbackKey('google');
-    if (fallback && fallback.startsWith('AIza')) return fallback;
-    return providedKey;
+    const trimmed = (providedKey || '').trim();
+    if (trimmed && (trimmed.startsWith('AIza') || trimmed.startsWith('AQ.') || trimmed.length > 20)) return trimmed;
+    const fallback = (getFallbackKey('google') || '').trim();
+    if (fallback && (fallback.startsWith('AIza') || fallback.startsWith('AQ.') || fallback.length > 20)) return fallback;
+    return trimmed;
   }
 
   public static async initializeIndex(apiKey: string): Promise<void> {
@@ -75,8 +76,8 @@ export class VectorDbService {
 
     console.log(`[VectorDbService] Generating embeddings for ${chunks.length} chunks...`);
     const geminiKey = this.getGeminiKeyForEmbedding(apiKey);
-    if (!geminiKey || !geminiKey.startsWith('AIza')) {
-      throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza) để sử dụng hệ thống Vector RAG.');
+    if (!geminiKey || (!geminiKey.startsWith('AIza') && !geminiKey.startsWith('AQ.') && geminiKey.length < 20)) {
+      throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza hoặc AQ.) để sử dụng hệ thống Vector RAG.');
     }
     const ai = new GoogleGenAI({ apiKey: geminiKey });
     this.vectorIndex = [];
@@ -123,8 +124,8 @@ export class VectorDbService {
     let queryEmbedding: number[] = [];
     try {
       const geminiKey = this.getGeminiKeyForEmbedding(apiKey);
-      if (!geminiKey || !geminiKey.startsWith('AIza')) {
-        throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza) để sử dụng hệ thống Vector RAG.');
+      if (!geminiKey || (!geminiKey.startsWith('AIza') && !geminiKey.startsWith('AQ.') && geminiKey.length < 20)) {
+        throw new Error('Vui lòng cung cấp Google Gemini API Key hợp lệ (bắt đầu bằng AIza hoặc AQ.) để sử dụng hệ thống Vector RAG.');
       }
       const ai = new GoogleGenAI({ apiKey: geminiKey });
       const response = await ai.models.embedContent({

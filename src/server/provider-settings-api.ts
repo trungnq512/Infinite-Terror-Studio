@@ -276,7 +276,12 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
       throw new ProviderApiError(400, 'Không tìm thấy API key Google Gemini hợp lệ.');
     }
     const primaryKey = keys[0];
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(primaryKey)}`);
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(primaryKey)}`, {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': primaryKey,
+      },
+    });
     const parsed = (await response.json().catch(() => ({}))) as {
       error?: { message?: string };
       models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
@@ -360,6 +365,9 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(primaryKey)}`,
       {
         method: 'GET',
+        headers: {
+          'x-goog-api-key': primaryKey,
+        },
       },
     );
     const parsed = (await response.json().catch(() => ({}))) as {

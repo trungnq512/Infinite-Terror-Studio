@@ -42,7 +42,7 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
   if (targetModel.startsWith('models/')) {
     targetModel = targetModel.replace(/^models\//, '');
   }
-  return `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
+  return `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
 }
 
 export async function callAIProvider(options: AICallOptions): Promise<string> {
@@ -100,7 +100,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
           try {
             const response = await fetch(geminiUrl, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': currentKey,
+              },
               body: JSON.stringify(bodyObj),
             });
 
