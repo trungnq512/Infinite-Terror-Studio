@@ -310,12 +310,6 @@ transition-all cursor-pointer
 #### **'context_inspector'** [DEV]
 - Shows AI context token budget breakdown (system, state, lore, memory, etc.)
 
-#### **'entity_debugger'** [DEV]
-- Entity extraction audit log, confidence scoring, merge history
-
-#### **'dice_roller'** [DEV]
-- Random number generator (currently not visible)
-
 ---
 
 ## 🎨 STYLING CONSTANTS
@@ -390,8 +384,6 @@ overflow-wrap: break-word;
 - Thu hồi lượt button (top bar)
 - Narrative edit modal and controls
 - Context Inspector dialog
-- Entity Debugger dialog
-- Dice Roller dialog
 
 ---
 
@@ -415,7 +407,7 @@ readonly mainMissionDeadline = computed(() => {...}); // Mission deadline
 ```typescript
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' 
                  | 'codex' | 'missions' | 'npcs' | 'save_exit' 
-                 | 'context_inspector' | 'dice_roller' | 'entity_debugger';
+                 | 'context_inspector';
 ```
 
 ---

@@ -800,7 +800,7 @@
 >
   <div 
     class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden transition-all"
-    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'entity_debugger' || activeDialog() === 'skills' || activeDialog() === 'inventory' || activeDialog() === 'npcs') ? 'max-w-4xl' : 'max-w-xl'"
+    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'skills' || activeDialog() === 'inventory' || activeDialog() === 'npcs') ? 'max-w-4xl' : 'max-w-xl'"
   >
     <!-- Dialog Header -->
     <div class="p-4 border-b border-[var(--border)] flex items-center justify-between">
@@ -813,9 +813,7 @@
           <span *ngSwitchCase="'missions'">🎯 Nhiệm vụ hiện tại</span>
           <span *ngSwitchCase="'npcs'">👥 Hồ Sơ Đồng Đội &amp; Native NPCs</span>
           <span *ngSwitchCase="'context_inspector'">🔍 Context Engine Inspector (AI Pipeline)</span>
-          <span *ngSwitchCase="'entity_debugger'">🔬 Trình Chẩn Đoán Nhận Diện &amp; Liên Kết Thực Thể (Entity Recognition Debugger)</span>
           <span *ngSwitchCase="'save_exit'">💾 Lưu &amp; Thoát Chiến Dịch</span>
-          <span *ngSwitchCase="'dice_roller'">🎲 Hệ Thống Tung Xúc Xắc (Dice Roller)</span>
         </ng-container>
       </h3>
       <button (click)="closeDialog()" class="text-[var(--muted)] hover:text-[var(--foreground)] p-1 cursor-pointer">
@@ -1261,16 +1259,6 @@
               [ngClass]="codexViewMode() === 'graph' ? 'bg-[var(--surface)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted)] hover:text-[var(--foreground)]'">
               <span>🕸️ Đồ thị quan hệ D3</span>
             </button>
-            <button
-              *ngIf="false"
-              type="button"
-              (click)="openEntityDebugger()"
-              title="Chẩn đoán độ tin cậy trích xuất thực thể (Ctrl+Shift+E)"
-              class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-purple-300 bg-purple-950/30 hover:bg-purple-900/50 border border-purple-800/40 transition-colors cursor-pointer flex items-center gap-1"
-              id="btn-codex-entity-debug"
-            >
-              <span>🔬 Debug Độ Tin Cậy</span>
-            </button>
           </div>
 
           <!-- Category Chips -->
@@ -1622,13 +1610,6 @@
         </ng-container>
       </div>
 
-      <!-- Entity Recognition & Linking Debugger Content -->
-      <div *ngIf="activeDialog() === 'entity_debugger'">
-        <app-entity-debugger
-          [campaign]="campaign()"
-        ></app-entity-debugger>
-      </div>
-
       <!-- Save & Exit Content -->
       <div *ngIf="activeDialog() === 'save_exit'" class="space-y-4 text-center py-2">
         <p class="text-sm text-[var(--foreground)]">
@@ -1650,88 +1631,7 @@
         </div>
       </div>
 
-      <!-- Dice Roller Content -->
-      <div *ngIf="activeDialog() === 'dice_roller'" class="space-y-6">
-        <div class="text-center space-y-1">
-          <h3 class="font-serif font-bold text-xl text-[var(--foreground)]">Hệ Thống Tung Xúc Xắc (Polyhedral Dice)</h3>
-          <p class="text-xs text-[var(--muted)]">Lựa chọn loại xúc xắc và thông số để giải quyết các kiểm tra kỹ năng trong Vô Hạn Lưu.</p>
-        </div>
-
-        <!-- Dice Selector Buttons -->
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-3">
-          <button
-            *ngFor="let die of ['d4', 'd6', 'd8', 'd10', 'd12', 'd20']"
-            (click)="selectedDie.set($any(die))"
-            class="p-4 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer"
-            [ngClass]="selectedDie() === die ? 'bg-[var(--accent)] text-white border-[var(--accent)] shadow-md font-bold' : 'bg-[var(--surface-hover)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--accent)]'"
-          >
-            <span class="text-xs uppercase font-mono text-[var(--muted)]" [ngClass]="selectedDie() === die ? 'text-white/80' : ''">{{ die }}</span>
-            <span class="text-lg font-serif font-bold">
-              @if (die === 'd4') { 🔺 }
-              @else if (die === 'd6') { 🎲 }
-              @else if (die === 'd8') { 🔶 }
-              @else if (die === 'd10') { 💠 }
-              @else if (die === 'd12') { ⬡ }
-              @else { 🔮 }
-            </span>
-          </button>
-        </div>
-
-        <!-- Count & Modifier Config -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-[var(--foreground)] flex justify-between">
-              <span>Số lượng xúc xắc (Count):</span>
-              <span class="font-mono text-[var(--accent)] font-bold">{{ diceCount() }}</span>
-            </label>
-            <div class="flex items-center gap-2">
-              <button (click)="decrementDiceCount()" class="px-3 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-sm font-bold">-</button>
-              <input type="range" min="1" max="10" [ngModel]="diceCount()" (ngModelChange)="diceCount.set($event)" class="flex-1 accent-[var(--accent)]" />
-              <button (click)="incrementDiceCount()" class="px-3 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-sm font-bold">+</button>
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-[var(--foreground)] flex justify-between">
-              <span>Điểm cộng kỹ năng (Modifier):</span>
-              <span class="font-mono text-[var(--accent)] font-bold">{{ diceModifier() >= 0 ? '+' + diceModifier() : diceModifier() }}</span>
-            </label>
-            <div class="flex items-center gap-2">
-              <button (click)="decrementModifier()" class="px-3 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-sm font-bold">-</button>
-              <input type="range" min="-10" max="25" [ngModel]="diceModifier()" (ngModelChange)="diceModifier.set(+$event)" class="flex-1 accent-[var(--accent)]" />
-              <button (click)="incrementModifier()" class="px-3 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-sm font-bold">+</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Roll Button -->
-        <button
-          (click)="performDiceRoll()"
-          class="w-full py-3.5 rounded-xl bg-[var(--accent)] text-white font-serif font-bold text-base shadow-lg hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2"
-        >
-          <span>🎲 Tung {{ diceCount() }}{{ selectedDie() }} {{ diceModifier() >= 0 ? '+' + diceModifier() : diceModifier() }} Ngay</span>
-        </button>
-
-        <!-- Last Roll Result Display -->
-        <div *ngIf="lastRollResult() as res" class="p-4 bg-[var(--surface)] border border-[var(--accent)] rounded-xl space-y-2 animate-fadeIn text-center">
-          <div class="text-xs font-mono text-[var(--muted)] uppercase">Kết quả tung xúc xắc gần nhất</div>
-          <div class="text-2xl font-serif font-bold text-[var(--accent)]">
-            Tổng điểm: {{ res.total }}
-          </div>
-          <div class="text-xs text-[var(--foreground)] space-x-2">
-            <span>Ký hiệu: <strong>{{ res.notation }}</strong></span>
-            <span>•</span>
-            <span>Mặt xúc xắc: [{{ res.rolls.join(', ') }}]</span>
-            @if (res.modifier !== 0) {
-              <span>•</span>
-              <span>Modifier: {{ res.modifier >= 0 ? '+' + res.modifier : res.modifier }}</span>
-            }
-          </div>
-          <p class="text-[11px] text-emerald-400 font-medium pt-1">✓ Đã tự động ghi lại kết quả vào lịch sử tường thuật chiến dịch!</p>
-        </div>
-      </div>
     </div>
   </div>
 </div>
-
 
