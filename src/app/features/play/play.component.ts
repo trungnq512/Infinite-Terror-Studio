@@ -15,23 +15,19 @@ import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot, NarrativeEntry } from '../../../types';
 import { NPCModel, NPCUtil } from '../../core/models/NPC';
 import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
-import { EntityDebuggerComponent } from './components/entity-debugger/entity-debugger.component';
 import { CharacterProfile } from './components/character-profile/character-profile';
 import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'dice_roller' | 'entity_debugger';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector';
 
 @Component({
   selector: 'app-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, CodexGraphComponent, EntityDebuggerComponent, CharacterProfile],
+  imports: [CommonModule, FormsModule, CodexGraphComponent, CharacterProfile],
   templateUrl: './play.component.html',
-  host: {
-    '(window:keydown)': 'onGlobalKeyDown($event)',
-  },
 })
 export class PlayComponent implements OnInit {
   private route = inject(ActivatedRoute);
@@ -419,63 +415,6 @@ export class PlayComponent implements OnInit {
   readonly sidebarCodexCollapsed = signal<boolean>(false);
   readonly sidebarCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest'>('all');
   readonly sidebarSearchText = signal<string>('');
-
-  // Dice Roller State
-  readonly selectedDie = signal<'d4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20'>('d20');
-  readonly diceCount = signal<number>(1);
-  readonly diceModifier = signal<number>(0);
-  readonly lastRollResult = signal<{ notation: string; rolls: number[]; modifier: number; total: number } | null>(null);
-
-  incrementDiceCount() {
-    this.diceCount.update(c => Math.min(10, c + 1));
-  }
-  decrementDiceCount() {
-    this.diceCount.update(c => Math.max(1, c - 1));
-  }
-  incrementModifier() {
-    this.diceModifier.update(m => m + 1);
-  }
-  decrementModifier() {
-    this.diceModifier.update(m => m - 1);
-  }
-
-  performDiceRoll() {
-    const die = this.selectedDie();
-    const count = this.diceCount();
-    const mod = this.diceModifier();
-    const sides = parseInt(die.substring(1), 10);
-    const rolls: number[] = [];
-    for (let i = 0; i < count; i++) {
-      rolls.push(Math.floor(Math.random() * sides) + 1);
-    }
-    const sum = rolls.reduce((a, b) => a + b, 0);
-    const total = sum + mod;
-    const notation = `${count}${die}${mod >= 0 ? '+' + mod : mod}`;
-    const result = { notation, rolls, modifier: mod, total };
-
-    this.lastRollResult.set(result);
-    this.logRollToNarrative(result);
-  }
-
-  private logRollToNarrative(result: { notation: string; rolls: number[]; modifier: number; total: number }) {
-    const camp = this.campaign();
-    if (!camp) return;
-    const nextEventSeq = (camp.eventSeq || 0) + 1;
-    const newNarrative = {
-      eventSeq: nextEventSeq,
-      playerAction: `🎲 Tung xúc xắc: ${result.notation}`,
-      narrative: `[HỆ THỐNG KIỂM TRA KỸ NĂNG - DICE ROLL]\nNgười chơi tiến hành tung xúc xắc **${result.notation}**.\n- Các mặt xúc xắc ra: [${result.rolls.join(', ')}]\n- Điểm cộng/trừ: ${result.modifier >= 0 ? '+' + result.modifier : result.modifier}\n- **Tổng điểm kết quả: ${result.total}**\n*(Sử dụng kết quả này để định đoạt mức độ thành công của hành động).*`,
-      createdAt: new Date().toISOString(),
-      openSceneRef: `scene-${nextEventSeq}`
-    };
-    const updatedCamp = {
-      ...camp,
-      eventSeq: nextEventSeq,
-      narratives: [...(camp.narratives || []), newNarrative]
-    };
-    this.campaign.set(updatedCamp);
-    this.storyMemory.saveCampaign(updatedCamp);
-  }
 
   selectedSidebarItem = signal<any | null>(null);
   selectedModalItem = signal<any | null>(null);
@@ -1324,19 +1263,6 @@ export class PlayComponent implements OnInit {
     } else {
       this.showPopup('⚠️ Không thể reset state về Lượt 1.');
     }
-  }
-
-  onGlobalKeyDown(event: KeyboardEvent) {
-    // Hidden shortcut: Ctrl+Shift+E or Alt+E to toggle Entity Extraction Debugger
-    if (((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key === 'E' || event.key === 'e')) ||
-        (event.altKey && (event.key === 'E' || event.key === 'e'))) {
-      event.preventDefault();
-      this.openDialog(this.activeDialog() === 'entity_debugger' ? 'none' : 'entity_debugger');
-    }
-  }
-
-  openEntityDebugger() {
-    this.openDialog('entity_debugger');
   }
 
   openContextInspector() {
