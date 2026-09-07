@@ -7,8 +7,6 @@ export class PhysiologicalProfileStrategy {
    */
   public static createProfile(character: any): PhysiologicalProfile {
     const attrs = character?.attributes || {};
-    const occ = (character?.occupation || '').toLowerCase();
-    const bg = (character?.background || '').toLowerCase();
 
     // Helper to extract numeric attribute value
     const getStat = (key: string): number => {
@@ -25,41 +23,16 @@ export class PhysiologicalProfileStrategy {
     const mental = getStat('mentalForce');
     const immunity = getStat('immunity');
 
-    // Determine conditioning multiplier (0.5 to 2.5)
+    // Retrieve conditioning decided by AI (stored in character attributes or root)
     let conditioning = 1.0;
-
-    // Athlete or military background check
-    const isAthlete =
-      occ.includes('vận động viên') ||
-      occ.includes('athlete') ||
-      occ.includes('điền kinh') ||
-      occ.includes('võ sĩ') ||
-      occ.includes('thể thao');
-
-    const isMilitary =
-      occ.includes('lính') ||
-      occ.includes('quân nhân') ||
-      occ.includes('sát thủ') ||
-      occ.includes('đánh thuê') ||
-      occ.includes('cảnh sát') ||
-      occ.includes('đặc nhiệm');
-
-    const isSedentary =
-      occ.includes('văn phòng') ||
-      occ.includes('lập trình') ||
-      occ.includes('kỹ sư') ||
-      occ.includes('cntt') ||
-      occ.includes('học sinh') ||
-      occ.includes('sinh viên') ||
-      occ.includes('hacker');
-
-    if (isAthlete) conditioning = 1.8;
-    else if (isMilitary) conditioning = 1.6;
-    else if (isSedentary) conditioning = 0.8;
-
-    // Adjust conditioning based on physical attributes
-    const avgPhysical = (vitality + muscle + reflex) / 3;
-    conditioning = conditioning * (avgPhysical / 25);
+    if (attrs.conditioning) {
+      const condVal = attrs.conditioning;
+      if (typeof condVal === 'number') conditioning = condVal;
+      else if (condVal && typeof condVal.current === 'number') conditioning = condVal.current;
+      else if (condVal && typeof condVal.base === 'number') conditioning = condVal.base;
+    } else if (typeof character?.conditioning === 'number') {
+      conditioning = character.conditioning;
+    }
 
     // Clamp conditioning between 0.5 and 3.0
     conditioning = Math.max(0.5, Math.min(3.0, conditioning));
@@ -72,7 +45,10 @@ export class PhysiologicalProfileStrategy {
 
     const recoveryCapacity = 1.0 * (vitality / 25) * (conditioning >= 1.0 ? 1.2 : 0.9);
 
+    const maxCapacity = Math.round(100 + (vitality - 25) * 1.5 + (muscle - 25) * 0.8 + (mental - 25) * 0.5 + (conditioning - 1) * 20);
+
     return {
+      maxCapacity,
       recoveryCapacity,
       physicalRecoveryRate,
       neuromuscularRecoveryRate,

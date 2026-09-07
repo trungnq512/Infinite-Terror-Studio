@@ -83,6 +83,9 @@ export class GenesisModelParser {
       return !isNaN(n) && n > 0 ? n : fallback;
     };
 
+    const rawConditioning = rawAttr.conditioning || rawAttr.fitness || rawAttr.conditioningMultiplier || 1.0;
+    const conditioningVal = !isNaN(Number(rawConditioning)) && Number(rawConditioning) > 0 ? Number(rawConditioning) : 1.0;
+
     const attributes: GenesisAttributesModel = {
       intelligence: parseAttrVal(rawAttr.intelligence, 20),
       mentalForce: parseAttrVal(rawAttr.mentalForce || rawAttr.mentalCapacity, 20),
@@ -90,6 +93,7 @@ export class GenesisModelParser {
       muscleStrength: parseAttrVal(rawAttr.muscleStrength, 20),
       cellVitality: parseAttrVal(rawAttr.cellVitality, 20),
       immunity: parseAttrVal(rawAttr.immunity || rawAttr.energyLimit, 20),
+      conditioning: conditioningVal,
     };
 
     // 2. Parse Skills

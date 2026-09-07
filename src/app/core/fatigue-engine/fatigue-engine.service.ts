@@ -162,7 +162,7 @@ export class FatigueEngineService {
 
     return {
       total: Math.round(compositeTotal * 10) / 10,
-      maxCapacity: 100,
+      maxCapacity: profile.maxCapacity || 100,
       components: {
         physical: Math.round(currentComponents.physical * 10) / 10,
         mental: Math.round(currentComponents.mental * 10) / 10,

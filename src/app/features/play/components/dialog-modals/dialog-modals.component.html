@@ -842,7 +842,7 @@
 
   <!-- Fatigue Details Popup Modal -->
   <div
-    *ngIf="fatigueDetailsModalOpen()"
+    *ngIf="activeDialog() === 'fatigue'"
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-all animate-fade-in"
     id="play-fatigue-details-modal"
   >
@@ -869,6 +869,20 @@
 
       <!-- Body: Individual Fatigue Components -->
       <div class="space-y-4 font-mono text-xs">
+        
+        <!-- Summary Box -->
+        <div class="p-3 bg-black/30 rounded-lg border border-[var(--border)] mb-2">
+          <div class="flex justify-between items-center text-sm font-bold mb-1">
+            <span class="text-[var(--foreground)]">⚡ Thể lực hiện tại (Stamina):</span>
+            <span [class.text-emerald-400]="((fatigueState().maxCapacity || 100) - fatigueState().total) > 60" [class.text-red-400]="((fatigueState().maxCapacity || 100) - fatigueState().total) <= 30">
+              {{ Math.max(0, (fatigueState().maxCapacity || 100) - fatigueState().total) | number:'1.0-0' }} / {{ fatigueState().maxCapacity || 100 }}
+            </span>
+          </div>
+          <div class="text-[11px] text-[var(--muted)]">
+            * Thể lực bị hao hụt bởi tổng lượng mệt mỏi tích lũy ({{ fatigueState().total | number:'1.0-0' }}). Dưới đây là phân rã các loại mệt mỏi đang ảnh hưởng đến cơ thể bạn.
+          </div>
+        </div>
+
         <!-- Physical Fatigue -->
         <div class="space-y-1">
           <div class="flex justify-between items-center text-[var(--foreground)]">

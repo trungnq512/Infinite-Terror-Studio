@@ -296,6 +296,7 @@ export class GenesisController {
           muscleStrength: { mode: 'numeric', base: genesisData.attributes?.muscleStrength || 18, current: genesisData.attributes?.muscleStrength || 18, modifiers: [] },
           cellVitality: { mode: 'numeric', base: genesisData.attributes?.cellVitality || 20, current: genesisData.attributes?.cellVitality || 20, modifiers: [] },
           immunity: { mode: 'numeric', base: genesisData.attributes?.immunity || 17, current: genesisData.attributes?.immunity || 17, modifiers: [] },
+          conditioning: { mode: 'numeric', base: genesisData.attributes?.conditioning || 1.0, current: genesisData.attributes?.conditioning || 1.0, modifiers: [] },
         },
         assets: {
           rewardPoints: 0,
@@ -576,6 +577,7 @@ YÊU CẦU TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (Không bọc Markdown):
           muscleStrength: { mode: 'numeric', base: 20, current: 20, modifiers: [] },
           cellVitality: { mode: 'numeric', base: 20, current: 20, modifiers: [] },
           immunity: { mode: 'numeric', base: 20, current: 20, modifiers: [] },
+          conditioning: { mode: 'numeric', base: 1.0, current: 1.0, modifiers: [] },
         },
         assets: {
           rewardPoints: Math.max(0, Number(rewardPoints) || 0),

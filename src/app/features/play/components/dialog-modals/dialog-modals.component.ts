@@ -77,7 +77,6 @@ export class DialogModalsComponent {
   justExit = output<void>();
 
   // Fatigue Details
-  fatigueDetailsModalOpen = input<boolean>(false);
   fatigueState = input<any>({
     total: 0,
     maxCapacity: 100,

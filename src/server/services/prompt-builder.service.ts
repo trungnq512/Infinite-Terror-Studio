@@ -102,6 +102,7 @@ ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KH
 3. Nhân vật chính
 - Phân bổ sáu chỉ số: intelligence, mentalForce, neuralReflex, muscleStrength, cellVitality, immunity dựa trên tuổi, nghề nghiệp, bối cảnh và tài năng đời thường đã khai báo.
 - Dùng thang khởi tạo của ứng dụng: người bình thường thường nằm trong khoảng 18-24, chuyên môn đã được dữ liệu chứng minh có thể nằm trong khoảng 25-35. Không cho chỉ số vượt 35 ở Genesis.
+- ĐÁNH GIÁ THỂ TRẠNG / ĐIỀU KIỆN THỂ CHẤT (conditioning): Dựa trên nghề nghiệp, bối cảnh, tuổi tác và các hoạt động thể chất thực tế của nhân vật để đưa ra chỉ số "conditioning" là một hệ số nhân (multiplier) nằm trong khoảng từ 0.5 đến 2.5 (ví dụ: vận động viên/quân nhân dẻo dai thường là 1.6-2.2, lập trình viên/nhân viên văn phòng/học sinh lười vận động thường là 0.6-0.8, người bình thường năng động là 1.0). Đảm bảo chỉ số này logic với nghề nghiệp thực tế của họ.
 - Không bắt buộc sáu chỉ số phải khác nhau. Không tự tạo siêu năng lực, khóa gen, huyết thống siêu nhiên khi dữ liệu nhân vật không chứng minh điều đó.
 - Phân tích 'Tài năng đời thường', 'Bối cảnh' và 'Nghề nghiệp' để trực tiếp khởi tạo danh sách skills (SkillModel). Mỗi kỹ năng bao gồm { name, description, category ('active'|'passive'|'buff_debuff'), rarity ('F'|'D'|'C'|'B'|'A'|'S'), action: 'add' }.
 
@@ -141,7 +142,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     "neuralReflex": 20,
     "muscleStrength": 20,
     "cellVitality": 20,
-    "immunity": 20
+    "immunity": 20,
+    "conditioning": 1.0
   },
   "skills": [
     {

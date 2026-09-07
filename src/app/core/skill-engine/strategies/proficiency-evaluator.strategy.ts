@@ -24,7 +24,7 @@ export class ProficiencyEvaluatorStrategy {
   ];
 
   /**
-   * Evaluates the starting proficiency and developmental potential of a capability based on real evidence.
+   * Evaluates the starting proficiency and developmental potential of a capability dynamically without hardcoded occupation strings.
    */
   public static evaluateStarting(
     capabilityName: string,
@@ -33,32 +33,26 @@ export class ProficiencyEvaluatorStrategy {
     affinity?: Partial<AttributeAffinityVector>
   ): ProficiencyEvaluationOutput {
     const basis: string[] = [];
-    let score = 25; // Default: FAMILIAR/COMPETENT baseline for plausible skills
+    let score = 25; // Default baseline score
 
-    // 1. Occupation & Background Alignment
-    const occ = (charContext.occupation || '').toLowerCase();
-    const bg = `${charContext.background || ''} ${charContext.bgOrigin || ''}`.toLowerCase();
+    const occ = (charContext.occupation || '').trim();
     const nameLower = capabilityName.toLowerCase();
 
-    const isDirectlyRelatedToOccupation =
-      (occ.includes('bác sĩ') || occ.includes('y tá') || occ.includes('paramedic')) && (nameLower.includes('y tế') || nameLower.includes('sơ cứu') || nameLower.includes('mổ'));
-    const isCombatJob =
-      (occ.includes('lính') || occ.includes('quân nhân') || occ.includes('công an') || occ.includes('sát thủ') || occ.includes('võ sư')) &&
-      (nameLower.includes('bắn súng') || nameLower.includes('chiến đấu') || nameLower.includes('võ thuật') || nameLower.includes('né tránh'));
-    const isTechJob =
-      (occ.includes('lập trình') || occ.includes('kỹ sư') || occ.includes('thợ máy')) &&
-      (nameLower.includes('lập trình') || nameLower.includes('cơ khí') || nameLower.includes('sửa chữa') || nameLower.includes('điện tử'));
-
-    if (isDirectlyRelatedToOccupation || isCombatJob || isTechJob) {
-      score += 35;
-      basis.push(`Nghề nghiệp chính (${charContext.occupation}) củng cố mức độ thuần thục cao.`);
+    // 1. Dynamic Relevance Evaluation: If the capability shares words with the occupation, increase score
+    if (occ) {
+      const occWords = occ.toLowerCase().split(/[\s/]+/);
+      const matchedWord = occWords.find(word => word.length > 2 && nameLower.includes(word));
+      if (matchedWord) {
+        score += 35;
+        basis.push(`Nghề nghiệp chính (${charContext.occupation}) củng cố mức độ thuần thục cao cho năng lực này.`);
+      }
     }
 
     // 2. Experience & Age Modifier
     const age = charContext.age || 25;
     if (age >= 30) {
       score += 10;
-      basis.push(`Kinh nghiệm tích lũy qua nhiều năm làm việc (Tuổi: ${age}).`);
+      basis.push(`Kinh nghiệm tích lũy qua năm tháng (Tuổi: ${age}).`);
     }
 
     // 3. Attribute Support Check
@@ -77,17 +71,17 @@ export class ProficiencyEvaluatorStrategy {
     }
     score += Math.min(20, attributeBonus);
 
-    // 4. Map Score to Proficiency (Clamped strictly to avoid premature MASTER at Phase 1)
+    // 4. Map Score to Proficiency
     let proficiency: ProficiencyLevel = 'BASIC';
     let mastery = 0.2;
 
-    if (score >= 75) {
+    if (score >= 60) {
       proficiency = 'PROFICIENT';
       mastery = 0.65;
-    } else if (score >= 55) {
+    } else if (score >= 45) {
       proficiency = 'COMPETENT';
       mastery = 0.5;
-    } else if (score >= 35) {
+    } else if (score >= 30) {
       proficiency = 'FAMILIAR';
       mastery = 0.35;
     } else {
@@ -95,14 +89,14 @@ export class ProficiencyEvaluatorStrategy {
       mastery = 0.2;
     }
 
-    // 5. Evaluate Potential (Can reach EXPERT or MASTER if talent/attributes support it)
+    // 5. Evaluate Potential
     let potential: ProficiencyLevel = 'COMPETENT';
-    const talentText = (charContext.humanTalents || '').toLowerCase();
-    if (talentText.length > 5 || attributeBonus > 10) {
-      potential = score >= 60 ? 'MASTER' : 'EXPERT';
-      basis.push('Tư chất và tài năng bẩm sinh cho phép đạt tới đỉnh cao.');
+    const talentText = (charContext.humanTalents || '').trim();
+    if (talentText.length > 3 || attributeBonus > 8) {
+      potential = score >= 50 ? 'MASTER' : 'EXPERT';
+      basis.push('Tư chất và tài năng bẩm sinh hỗ trợ khả năng đột phá lên đỉnh cao.');
     } else {
-      potential = score >= 50 ? 'EXPERT' : 'PROFICIENT';
+      potential = score >= 40 ? 'EXPERT' : 'PROFICIENT';
     }
 
     return {

@@ -31,7 +31,7 @@ import { PopupNotificationModalComponent } from './components/popup-notification
 import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
 import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'fatigue';
 
 @Component({
   selector: 'app-play',
@@ -65,15 +65,16 @@ export class PlayComponent implements OnInit {
   readonly voiceService = inject(VoiceNarrationService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
-  readonly fatigueDetailsModalOpen = signal<boolean>(false);
   readonly Math = Math;
 
   openFatigueDetailsModal(): void {
-    this.fatigueDetailsModalOpen.set(true);
+    this.openDialog('fatigue');
   }
 
   closeFatigueDetailsModal(): void {
-    this.fatigueDetailsModalOpen.set(false);
+    if (this.activeDialog() === 'fatigue') {
+      this.closeDialog();
+    }
   }
 
   readonly fatigueState = computed<FatigueState>(() => {

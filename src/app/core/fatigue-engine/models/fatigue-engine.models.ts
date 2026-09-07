@@ -72,6 +72,7 @@ export interface PhysiologicalProfile {
   sleepRecoveryMultiplier: number;   // Multiplier during SLEEPING
   passiveRecoveryMultiplier: number; // Multiplier during PASSIVE/RESTING
   conditioning: number;              // Conditioning level (0.5 = sedentary, 1.0 = fit, 2.0 = elite athlete)
+  maxCapacity?: number;              // Tailored operational capacity threshold reference
 }
 
 export interface ActivityTimeSegment {

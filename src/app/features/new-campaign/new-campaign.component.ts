@@ -34,10 +34,25 @@ export class NewCampaignComponent implements OnInit {
   form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
     age: [26, [Validators.min(1), Validators.max(130)]],
-    occupation: ['', [Validators.required, (c: AbstractControl) => {
-      const res = validateOccupation(c.value || '');
-      return res.valid ? null : { invalidOccupation: res.reason };
-    }]],
+    occupation: ['', {
+      validators: [Validators.required, (c: AbstractControl) => {
+        const res = validateOccupation(c.value || '');
+        return res.valid ? null : { invalidOccupation: res.reason };
+      }],
+      asyncValidators: [async (c: AbstractControl) => {
+        const val = (c.value || '').trim();
+        if (!val || val.length < 2) return null;
+        const profile = this.prefs.getActiveProfile();
+        if (!profile || !profile.apiKey) return null;
+        try {
+          const res = await this.api.validateOccupationAI(val, profile);
+          return res.valid ? null : { invalidOccupation: res.reason };
+        } catch {
+          return null;
+        }
+      }],
+      updateOn: 'blur'
+    }],
     background: ['', Validators.required],
     bgOrigin: ['', Validators.required],
     bgPersonality: ['', Validators.required],
@@ -61,7 +76,27 @@ export class NewCampaignComponent implements OnInit {
       }],
       updateOn: 'blur'
     }],
-    basicItems: [''],
+    basicItems: ['', {
+      asyncValidators: [async (c: AbstractControl) => {
+        const val = (c.value || '').trim();
+        if (!val) return null;
+        const profile = this.prefs.getActiveProfile();
+        if (!profile || !profile.apiKey) return null;
+        try {
+          const items = val.split(',').map(x => x.trim()).filter(Boolean);
+          for (const item of items) {
+            const res = await this.api.validateItemAI(item, profile);
+            if (!res.valid) {
+              return { invalidItem: res.reason || `Vật phẩm "${item}" không hợp lệ.` };
+            }
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }],
+      updateOn: 'blur'
+    }],
     adultConfirmed: [false],
     isHellMode: [false],
     writingStyle: ['creative_free', Validators.required],
@@ -131,252 +166,14 @@ export class NewCampaignComponent implements OnInit {
   }
 
   validateOccupation(occupation: string): { valid: boolean; reason?: string } {
-    const occTrimmed = (occupation || '').trim();
-    if (!occTrimmed) {
-      return { valid: true }; // Handled by 'required' validator
-    }
-    if (occTrimmed.length < 2) {
-      return { valid: false, reason: 'Nghề nghiệp phải có ít nhất 2 ký tự.' };
-    }
-
-    const occLower = occTrimmed.toLowerCase();
-
-    // Supernatural, mythical, or fictional entities
-    const supernaturalKeywords = [
-      'pháp sư', 'phù thủy', 'tu tiên', 'tu sĩ', 'thần tiên', 'thánh nữ', 'thần chết',
-      'ma vương', 'quỷ vương', 'ma cà rồng', 'người sói', 'thầy pháp', 'đại đế', 'chủ thần',
-      'thần thánh', 'tiên nhân', 'vô địch', 'thầy cúng', 'thần thông', 'nguyệt thần'
-    ];
-
-    for (const kw of supernaturalKeywords) {
-      if (occLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Nghề nghiệp chứa yếu tố siêu nhiên hoặc hư cấu ("${kw}") không thuộc giới hạn con người đời thường.`
-        };
-      }
-    }
-
-    // Superhero, pop culture, sci-fi
-    const superheroKeywords = [
-      'siêu nhân', 'người nhện', 'spider-man', 'spiderman', 'batman', 'superman',
-      'iron man', 'captain america', 'thor', 'cyborg', 'robot', 'người ngoài hành tinh',
-      'alien', 'mutant', 'x-man', 'god', 'hệ thống'
-    ];
-
-    for (const kw of superheroKeywords) {
-      if (occLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Nghề nghiệp chứa danh xưng viễn tưởng hoặc siêu anh hùng ("${kw}") không hợp lệ.`
-        };
-      }
-    }
-
-    // Overpowered godlike/unrealistic titles
-    const godlikeKeywords = [
-      'chúa tể', 'sát thủ xuyên không', 'thần chém gió', 'bá chủ', 'đế vương', 'đại vương',
-      'trùm vũ trụ', 'vô địch thiên hạ'
-    ];
-
-    for (const kw of godlikeKeywords) {
-      if (occLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Nghề nghiệp chứa danh xưng phi thực tế ("${kw}") không hợp lệ.`
-        };
-      }
-    }
-
-    return { valid: true };
+    return validateOccupation(occupation);
   }
 
   validateHumanTalents(talents: string): { valid: boolean; reason?: string } {
-    const talentTrimmed = (talents || '').trim();
-    if (!talentTrimmed) {
-      return { valid: true }; // Talent is optional
-    }
-
-    if (talentTrimmed.length > 300) {
-      return { valid: false, reason: 'Tài lẻ / Năng khiếu không được vượt quá 300 ký tự.' };
-    }
-
-    const talentLower = talentTrimmed.toLowerCase();
-
-    // Supernatural powers, magic, sci-fi superpowers
-    const illegalPowers = [
-      'phép thuật', 'ma pháp', 'ma thuật', 'nội lực', 'tu tiên', 'bất tử', 'toàn năng',
-      'phun lửa', 'bắn tia', 'laser', 'plasma', 'bay', 'lượn', 'lơ lửng', 'không trung', 'trên trời', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí',
-      'thôi miên điều khiển', 'di chuyển tức thời', 'xuyên tường', 'điều khiển thời gian',
-      'biến hình', 'thấu thị', 'thiên nhãn', 'chữa lành mọi', 'hồi máu', 'pháp bảo', 'hệ thống',
-      'siêu năng lực', 'sức mạnh thần', 'bất hoại', 'phân thân', 'huyết thống', 'mangekyou',
-      'sharingan', 'death note', 'teleport', 'telekinesis', 'spider-man', 'superman',
-      'iron man', 'batman', 'triệu hồi', 'ngoài hành tinh', 'vũ trụ'
-    ];
-
-    for (const kw of illegalPowers) {
-      if (talentLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Tài lẻ chứa năng lực siêu nhiên, ma thuật hoặc sức mạnh phi thực tế ("${kw}") không thuộc giới hạn con người đời thường.`
-        };
-      }
-    }
-
-    return { valid: true };
+    return validateHumanTalents(talents);
   }
 
-  validateItem(name: string): { valid: boolean; reason?: string } {
-    const itemLower = name.toLowerCase();
 
-    // Check against official server illegal keywords
-    const illegalServerKeywords = [
-      'kiếm có linh hồn', 'nhẫn không gian', 'pháp bảo', 'linh đan', 'ma thuật',
-      'súng laser', 'súng plasma', 'bình máu', 'ma pháp', 'thần dược', 'gậy phép', 'bí kíp'
-    ];
-
-    for (const kw of illegalServerKeywords) {
-      if (itemLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Vật phẩm chứa từ khóa siêu nhiên "${kw}" không được phép mang theo.`
-        };
-      }
-    }
-
-    // Additional magical, mythical, and superhuman items
-    const magicalKeywords = [
-      'phép thuật', 'ma pháp', 'ma thuật', 'thần thánh', 'vô địch', 'huyền bí', 'bất tử',
-      'linh hồn', 'huyết thống', 'tiên đan', 'linh đơn', 'bí kíp', 'pháp bảo', 'bùa hộ mệnh',
-      'gậy phép', 'đũa phép', 'chén thánh', 'vương miện', 'đá vô cực', 'nhẫn ma thuật',
-      'excalibur', 'mjolnir', 'găng tay vô cực', 'chấn thiên'
-    ];
-
-    for (const kw of magicalKeywords) {
-      if (itemLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Vật phẩm mang thuộc tính siêu nhiên, phép thuật hoặc thần thoại ("${kw}") không hợp lệ.`
-        };
-      }
-    }
-
-    // Highly futuristic, sci-fi, and empowered tech
-    const futuristicKeywords = [
-      'laser', 'plasma', 'lightsaber', 'kiếm ánh sáng', 'giáp nano', 'nanotech',
-      'cổng dịch chuyển', 'súng điện từ', 'súng năng lượng',
-      'omnitrix', 'tesseract', 'gundam', 'iron man', 'death note', 'mangekyou',
-      'sharingan', 'vật thể ngoài hành tinh', 'alien tech', 'phi thuyền', 'ufo'
-    ];
-
-    for (const kw of futuristicKeywords) {
-      if (itemLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Vật phẩm thuộc công nghệ viễn tưởng cao cấp hoặc vũ khí năng lượng tương lai ("${kw}") không hợp lệ.`
-        };
-      }
-    }
-
-    // Overpowered military-grade weaponry, bombs, or large explosives
-    const militaryKeywords = [
-      'lựu đạn', 'thuốc nổ', 'tnt', 'c4', 'bazooka', 'pháo', 'tên lửa', 'bom', 'súng chống tăng',
-      'mìn', 'súng đại liên', 'súng máy', 'vũ khí hạt nhân'
-    ];
-
-    for (const kw of militaryKeywords) {
-      if (itemLower.includes(kw)) {
-        return {
-          valid: false,
-          reason: `Vật phẩm là vũ khí quân dụng hạng nặng hoặc chất nổ sát thương diện rộng ("${kw}") không được phép.`
-        };
-      }
-    }
-
-    // Unrealistic large-scale property / vehicles
-    const unrealisticKeywords = [
-      'xe tăng', 'máy bay', 'tau chien', 'tàu chiến', 'ô tô', 'xe máy', 'nhà cửa', 'biệt thự'
-    ];
-
-    for (const kw of unrealisticKeywords) {
-      if (itemLower === kw || itemLower.includes(' ' + kw) || itemLower.includes(kw + ' ')) {
-        return {
-          valid: false,
-          reason: `Không thể mang theo tài sản lớn hoặc phương tiện giao thông hạng nặng ("${kw}") bên mình.`
-        };
-      }
-    }
-
-    return { valid: true };
-  }
-
-  readonly isValidatingItem = signal(false);
-
-  async addItem() {
-    const name = this.newItemName().trim();
-    if (!name) return;
-    const current = this.itemList();
-    if (current.length >= 5) {
-      this.showPopup('⚠️ Bạn chỉ được mang tối đa 5 vật dụng.');
-      return;
-    }
-    if (current.includes(name)) {
-      this.showPopup('⚠️ Vật dụng này đã tồn tại.');
-      return;
-    }
-
-    const validation = this.validateItem(name);
-    if (!validation.valid) {
-      this.showPopup(`❌ Vật dụng không hợp lệ!\n\n${validation.reason}\n\nCách sửa: Chỉ ghi nhận các vật phẩm đời thường, thực tế (ví dụ: bật lửa, ví tiền, điện thoại, dao xếp nhỏ...).`);
-      return;
-    }
-
-    // Dynamic AI validation if provider profile is configured and ready
-    const profile = this.prefs.getActiveProfile();
-    const hasKey = !!profile && !!profile.apiKey && profile.apiKey.trim().length > 0;
-
-    if (hasKey && profile) {
-      this.isValidatingItem.set(true);
-      try {
-        const aiValidation = await this.api.validateItemAI(name, profile);
-        if (aiValidation && aiValidation.valid === false) {
-          this.showPopup(`❌ Vật dụng không hợp lệ (Phát hiện bởi AI Game Master)!\n\n${aiValidation.reason || 'Vật phẩm mang yếu tố siêu nhiên hoặc không thực tế.'}\n\nCách sửa: Chỉ ghi nhận các vật phẩm đời thường, thực tế (ví dụ: bật lửa, ví tiền, điện thoại, dao xếp nhỏ...).`);
-          this.isValidatingItem.set(false);
-          return;
-        }
-      } catch (err) {
-        this.showPopup("❌ Lỗi kiểm tra vật phẩm bằng AI. Vui lòng thử lại sau.");
-        this.isValidatingItem.set(false);
-        return;
-      } finally {
-        this.isValidatingItem.set(false);
-      }
-    }
-
-    const updated = [...current, name];
-    this.itemList.set(updated);
-    this.form.get('basicItems')?.setValue(updated.join(', '), { emitEvent: false });
-    this.newItemName.set('');
-    this.showAddInput.set(false);
-  }
-
-  removeItem(index: number) {
-    const current = this.itemList();
-    const updated = current.filter((_, i) => i !== index);
-    this.itemList.set(updated);
-    this.form.get('basicItems')?.setValue(updated.join(', '), { emitEvent: false });
-  }
-
-  toggleAddInput() {
-    if (this.itemList().length >= 5) {
-      this.showPopup('⚠️ Bạn chỉ được mang tối đa 5 vật dụng.');
-      return;
-    }
-    this.showAddInput.set(!this.showAddInput());
-    if (this.showAddInput()) {
-      this.newItemName.set('');
-    }
-  }
 
   showPopup(message: string) {
     this.popupMessage.set(message);

@@ -43,10 +43,25 @@ export class GodSpaceComponent {
   form = this.fb.group({
     name: ['Chu Hiên', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
     age: [26, [Validators.min(1), Validators.max(130)]],
-    occupation: ['Sinh viên CNTT / Trí thức', [Validators.required, (c: AbstractControl) => {
-      const res = validateOccupation(c.value || '');
-      return res.valid ? null : { invalidOccupation: res.reason };
-    }]],
+    occupation: ['Sinh viên CNTT / Trí thức', {
+      validators: [Validators.required, (c: AbstractControl) => {
+        const res = validateOccupation(c.value || '');
+        return res.valid ? null : { invalidOccupation: res.reason };
+      }],
+      asyncValidators: [async (c: AbstractControl) => {
+        const val = (c.value || '').trim();
+        if (!val || val.length < 2) return null;
+        const profile = this.prefs.getActiveProfile();
+        if (!profile || !profile.apiKey) return null;
+        try {
+          const res = await this.api.validateOccupationAI(val, profile);
+          return res.valid ? null : { invalidOccupation: res.reason };
+        } catch {
+          return null;
+        }
+      }],
+      updateOn: 'blur'
+    }],
     bgOrigin: ['Gia đình trí thức, sinh ra và lớn lên ở đô thị.', Validators.required],
     bgPersonality: ['Bình tĩnh, nhạy bén, thích phân tích logic.', Validators.required],
     bgTurningPoint: ['Vô tình nhấp vào popup "Bạn có muốn hiểu được ý nghĩa của cuộc sống?" trên máy tính.'],
@@ -69,7 +84,27 @@ export class GodSpaceComponent {
       }],
       updateOn: 'blur'
     }],
-    basicItems: ['Điện thoại di động, Bật lửa, Dao xếp mini, Kính cận'],
+    basicItems: ['Điện thoại di động, Bật lửa, Dao xếp mini, Kính cận', {
+      asyncValidators: [async (c: AbstractControl) => {
+        const val = (c.value || '').trim();
+        if (!val) return null;
+        const profile = this.prefs.getActiveProfile();
+        if (!profile || !profile.apiKey) return null;
+        try {
+          const items = val.split(',').map(x => x.trim()).filter(Boolean);
+          for (const item of items) {
+            const res = await this.api.validateItemAI(item, profile);
+            if (!res.valid) {
+              return { invalidItem: res.reason || `Vật phẩm "${item}" không hợp lệ.` };
+            }
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }],
+      updateOn: 'blur'
+    }],
   });
 
   // Assets

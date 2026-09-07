@@ -298,4 +298,19 @@ export class HostApiService {
       throw new Error("Lỗi xác thực sở trường từ AI provider.");
     }
   }
+
+  async validateOccupationAI(occupation: string, profile: ProviderProfile): Promise<{ valid: boolean; reason?: string }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<{ valid: boolean; reason?: string }>('/api/validate-occupation-ai', {
+          occupation,
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        })
+      );
+    } catch {
+      throw new Error("Lỗi xác thực nghề nghiệp từ AI provider.");
+    }
+  }
 }

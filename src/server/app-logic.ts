@@ -251,6 +251,66 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
   }
 });
 
+// Validate occupation AI
+app.post('/api/validate-occupation-ai', async (req, res) => {
+  try {
+    const { occupation, providerId, modelId, apiKey } = req.body;
+    const cleanOccupation = (occupation || '').trim();
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
+
+    if (!cleanOccupation) {
+      return res.status(200).json({ valid: true });
+    }
+
+    if (!resolvedApiKey) {
+      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra nghề nghiệp.' });
+    }
+
+    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên, không phải thực thể siêu nhiên) có thể làm nghề nghiệp này hay không.
+Nghề nghiệp cần kiểm tra: "${cleanOccupation}"
+
+Các trường hợp BÁC BỎ (TRẢ VỀ "valid": false):
+1. Có tính chất siêu nhiên, phép thuật, thần thoại (ví dụ: pháp sư, phù thủy, người tu tiên, thần tiên, ma vương, vampire, người sói, thần chết, đại đế, thần thông, v.v.).
+2. Thuộc thế giới viễn tưởng tương lai hoặc siêu anh hùng có siêu năng lực (siêu nhân, người nhện, spiderman, cyborg, dị nhân, người ngoài hành tinh, v.v.).
+3. Các chức danh phi thực tế, cường điệu hóa không phải là một nghề nghiệp thực thụ kiếm sống của con người đời thường (chúa tể, bá chủ, trùm vũ trụ, sát thủ xuyên không, vô địch thiên hạ, v.v.).
+
+Các trường hợp CHẤP NHẬN (TRẢ VỀ "valid": true):
+- Tất cả các công việc đời thường, chuyên môn thực tế, nghề tự do, sinh viên, học sinh, thất nghiệp, nghiên cứu sinh, kỹ sư, bác sĩ, quân nhân, lính đánh thuê, cảnh sát, võ sư, thợ máy, nội trợ, lập trình viên, v.v.
+
+Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào:
+{
+  "valid": true,
+  "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ."
+}`;
+
+    const jsonResponseText = await callAIProvider({
+      providerId,
+      modelId,
+      apiKey: resolvedApiKey,
+      prompt: promptText,
+      isJsonMode: true,
+      temperature: 0.1,
+    });
+
+    if (jsonResponseText) {
+      const cleaned = jsonResponseText
+        .trim()
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '');
+      const parsed = AIJsonParser.parse(cleaned);
+      return res.status(200).json({
+        valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
+        reason: String(parsed.reason || ''),
+      });
+    }
+
+    return res.status(200).json({ valid: true });
+  } catch (err) {
+    return res.status(200).json({ valid: true });
+  }
+});
+
 // Validate talent AI
 app.post('/api/validate-talent-ai', async (req, res) => {
   try {
