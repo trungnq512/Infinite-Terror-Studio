@@ -5,10 +5,11 @@
   </button>
 </div>
 
-<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[calc(100vh-4.5rem)] lg:min-h-[650px]">
+<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
   <!-- LEFT COLUMN: Narrative Reader & Action Composer -->
-  <main class="lg:col-span-8 flex flex-col h-full min-h-0 space-y-3">
-    <!-- Top bar -->
+  <main class="lg:col-span-8 flex flex-col space-y-3 relative">
+    <div class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
+      <!-- Top bar -->
     <app-play-top-bar
       [campaignName]="campaign()?.name || ''"
       [eventSeq]="campaign()?.eventSeq || 1"
@@ -36,6 +37,7 @@
 
     <!-- Narrative Reader Timeline -->
     <app-narrative-reader
+      class="flex-1 min-h-0 flex flex-col"
       [parsedNarratives]="parsedNarratives()"
       [editingNarrativeIndex]="editingNarrativeIndex()"
       [editingNarrativeMode]="editingNarrativeMode()"
@@ -84,11 +86,12 @@
         Quay lại sảnh chờ
       </button>
     </div>
+    </div>
   </main>
 
   <!-- RIGHT COLUMN: Sidebar Snapshot & Panel Drawer Triggers -->
   <app-sidebar
-    class="lg:col-span-4 flex flex-col h-full min-h-0 space-y-3 overflow-y-auto custom-scrollbar pr-1"
+    class="lg:col-span-4 flex flex-col space-y-3 pr-1"
     [campaign]="campaign()"
     [mainMissionDeadline]="mainMissionDeadline() || undefined"
     [fatigueState]="fatigueState()"

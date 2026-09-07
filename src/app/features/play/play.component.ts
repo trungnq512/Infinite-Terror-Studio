@@ -971,7 +971,7 @@ export class PlayComponent implements OnInit {
           if (typeof activeAnnData === 'string') {
             cleanAnnouncement = activeAnnData.trim();
           } else if (Array.isArray(activeAnnData)) {
-            cleanAnnouncement = activeAnnData.map((m: any) => {
+            activeAnnData.forEach((m: any) => {
               const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
               let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
               if (m.description) {
@@ -987,8 +987,11 @@ export class PlayComponent implements OnInit {
               if (m.failurePenalty || m.penalty) {
                 msg += `* **Phạt thất bại**: ${m.failurePenalty || m.penalty}`;
               }
-              return msg;
-            }).join('\n\n');
+              if (!finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === msg)) {
+                finalParsedParts.push({ type: 'lord-god-announcement', content: msg });
+              }
+            });
+            cleanAnnouncement = ''; // Already pushed
           } else if (typeof activeAnnData === 'object' && activeAnnData !== null) {
             const m = activeAnnData as any;
             const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
