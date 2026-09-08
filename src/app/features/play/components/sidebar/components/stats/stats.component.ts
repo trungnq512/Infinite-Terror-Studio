@@ -13,12 +13,13 @@ export class StatsComponent {
 
   characterName = input<string | undefined>('Người chơi');
   publicIdentity = input<string | undefined>('Người mới');
-  fatigueState = input<any>({
-    total: 0,
+  staminaState = input<any>({
+    totalLoad: 0,
+    currentStamina: 100,
     maxCapacity: 100,
     activity: { intensityLabel: 'Bình thường' }
   });
   attributes = input<any>({});
 
-  openFatigueDetailsModal = output<void>();
+  openStaminaDetailsModal = output<void>();
 }

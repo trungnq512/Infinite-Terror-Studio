@@ -43,18 +43,60 @@ export class StoryMemoryService {
     try {
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
       const parsedIds = this.safeParseJson<string[]>(rawIndex);
-      const ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
+      let ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
 
+      // Robustness: Trim and filter out nulls
+      ids = ids.map(id => String(id || '').trim()).filter(id => id && id !== 'undefined' && id !== 'null');
+      
+      const foundIds = new Set<string>();
+
+      // First, process known IDs from index
       for (const id of ids) {
-        if (!id || id === 'undefined' || id === 'null') continue;
-        const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-        const parsed = this.safeParseJson<CampaignSnapshot>(raw);
-        if (parsed && parsed.id) {
-          list.push(parsed);
+        try {
+          const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
+          if (!raw) continue;
+          
+          const parsed = this.safeParseJson<CampaignSnapshot>(raw);
+          if (parsed) {
+            // Ensure the internal ID matches the storage ID
+            parsed.id = id;
+            list.push(parsed);
+            foundIds.add(id);
+          }
+        } catch (e) {
+          console.warn(`Failed to parse campaign ${id}:`, e);
         }
       }
-    } catch {
-      // ignore
+
+      // AUTO-REPAIR: Scan localStorage for orphan campaigns not in index
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(this.STORAGE_PREFIX)) {
+          const id = key.substring(this.STORAGE_PREFIX.length);
+          if (id && !foundIds.has(id)) {
+            try {
+              const raw = localStorage.getItem(key);
+              const parsed = this.safeParseJson<CampaignSnapshot>(raw);
+              if (parsed) {
+                parsed.id = id; // Ensure ID consistency
+                list.push(parsed);
+                foundIds.add(id);
+              }
+            } catch (e) {
+              console.warn(`Failed to parse orphan campaign ${id}:`, e);
+            }
+          }
+        }
+      }
+
+      // Sync the index if we found orphan records or had duplicates/bad entries
+      const finalIds = Array.from(foundIds);
+      if (JSON.stringify(finalIds.sort()) !== JSON.stringify(ids.sort())) {
+        localStorage.setItem(this.INDEX_KEY, JSON.stringify(finalIds));
+      }
+
+    } catch (err) {
+      console.error('Error refreshing campaign list:', err);
     }
 
     list.sort((a, b) => (b.eventSeq || 0) - (a.eventSeq || 0));
@@ -91,21 +133,28 @@ export class StoryMemoryService {
   }
 
   deleteCampaign(id: string) {
-    if (!id || id === 'undefined' || id === 'null') return;
+    if (!id || String(id) === 'undefined' || String(id) === 'null') return;
+    const normalizedId = String(id).trim();
+    
     try {
-      localStorage.removeItem(this.STORAGE_PREFIX + id);
-      localStorage.removeItem(this.MEMORY_PREFIX + id);
-      localStorage.removeItem(this.TURN_HISTORY_PREFIX + id);
+      localStorage.removeItem(this.STORAGE_PREFIX + normalizedId);
+      localStorage.removeItem(this.MEMORY_PREFIX + normalizedId);
+      localStorage.removeItem(this.TURN_HISTORY_PREFIX + normalizedId);
+      
+      // Also clear entity graph and audit data
+      localStorage.removeItem('it.entity-graph.v1.campaign.' + normalizedId);
+      localStorage.removeItem('it.entity-audit.v1.campaign.' + normalizedId);
+
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
       const parsedIds = this.safeParseJson<string[]>(rawIndex);
       let ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
 
-      ids = ids.filter((i) => i !== id && i !== 'undefined' && i !== 'null');
+      ids = ids.map(i => String(i || '').trim()).filter((i) => i && i !== normalizedId && i !== 'undefined' && i !== 'null');
       localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
 
       this.refreshList();
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('Error deleting campaign:', err);
     }
   }
 
@@ -322,7 +371,7 @@ export class StoryMemoryService {
 
     // 1. Create a scene summary
     const sceneSummaryText = unsummarized
-      .map((n) => `[Sự kiện #${n.eventSeq}] Hành động: ${n.playerAction.slice(0, 100)}... -> Diễn biến chính: ${n.narrative.slice(0, 150)}...`)
+      .map((n) => `[Sự kiện #${n.eventSeq}] Hành động: ${String(n.playerAction || '').slice(0, 100)}... -> Diễn biến chính: ${String(n.narrative || '').slice(0, 150)}...`)
       .join('\n');
 
     const sceneSummaryRecord: StructuredMemoryRecord = {

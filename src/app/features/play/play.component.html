@@ -94,11 +94,11 @@
     class="lg:col-span-4 flex flex-col space-y-3 pr-1"
     [campaign]="campaign()"
     [mainMissionDeadline]="mainMissionDeadline() || undefined"
-    [fatigueState]="fatigueState()"
+    [staminaState]="staminaState()"
     [activeMissionsCount]="activeMissions().length"
     [squadNpcCount]="squadTeammates().length"
     [nativeNpcCount]="nativeNpcs().length"
-    (openFatigueDetailsModal)="openFatigueDetailsModal()"
+    (openStaminaDetailsModal)="openStaminaDetailsModal()"
     (openDialog)="openDialog($any($event))"
   ></app-sidebar>
 </div>
@@ -124,6 +124,7 @@
   [skillPlaceholders]="skillPlaceholders()"
   [statusSummary]="campaign()?.sidebar?.statusSummary || {}"
   [actualStatuses]="actualStatuses()"
+  [actualFoundations]="actualFoundations()"
   [inventoryItems]="inventoryItems()"
   [modalInventoryList]="modalInventoryList()"
   [inventoryPlaceholders]="inventoryPlaceholders()"
@@ -150,7 +151,7 @@
   (copyAssembledContext)="copyAssembledContext()"
   (exportAndExit)="exportAndExit()"
   (justExit)="justExit()"
-  [fatigueState]="fatigueState()"
-  (closeFatigueDetailsModal)="closeFatigueDetailsModal()"
+  [staminaState]="staminaState()"
+  (closeStaminaDetailsModal)="closeStaminaDetailsModal()"
   (closeDialog)="closeDialog()"
 ></app-dialog-modals>

@@ -23,8 +23,9 @@ import { SaveExitButtonComponent } from './components/save-exit-button/save-exit
 export class SidebarComponent {
   campaign = input<any>(null);
   mainMissionDeadline = input<string | undefined>();
-  fatigueState = input<any>({
-    total: 0,
+  staminaState = input<any>({
+    totalLoad: 0,
+    currentStamina: 100,
     maxCapacity: 100,
     activity: { intensityLabel: 'Bình thường' }
   });
@@ -32,6 +33,6 @@ export class SidebarComponent {
   squadNpcCount = input<number>(0);
   nativeNpcCount = input<number>(0);
 
-  openFatigueDetailsModal = output<void>();
+  openStaminaDetailsModal = output<void>();
   openDialog = output<string>();
 }

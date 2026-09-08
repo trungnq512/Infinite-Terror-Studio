@@ -20,8 +20,8 @@ import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
-import { FatigueEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
-import { FatigueState } from '../../core/fatigue-engine/models/fatigue-engine.models';
+import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
+import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
 
 import { PlayTopBarComponent } from './components/play-top-bar/play-top-bar.component';
 import { NarrativeReaderComponent } from './components/narrative-reader/narrative-reader.component';
@@ -31,7 +31,7 @@ import { PopupNotificationModalComponent } from './components/popup-notification
 import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
 import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'fatigue';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina';
 
 @Component({
   selector: 'app-play',
@@ -67,26 +67,26 @@ export class PlayComponent implements OnInit {
   readonly campaign = signal<CampaignSnapshot | null>(null);
   readonly Math = Math;
 
-  openFatigueDetailsModal(): void {
-    this.openDialog('fatigue');
+  openStaminaDetailsModal(): void {
+    this.openDialog('stamina');
   }
 
-  closeFatigueDetailsModal(): void {
-    if (this.activeDialog() === 'fatigue') {
+  closeStaminaDetailsModal(): void {
+    if (this.activeDialog() === 'stamina') {
       this.closeDialog();
     }
   }
 
-  readonly fatigueState = computed<FatigueState>(() => {
+  readonly staminaState = computed<StaminaState>(() => {
     const camp = this.campaign();
-    const storedState = camp?.sidebar?.character?.fatigueState;
-    if (storedState && storedState.components) return storedState as FatigueState;
+    const storedState = camp?.sidebar?.character?.staminaState;
+    if (storedState && storedState.components) return storedState as StaminaState;
 
-    const currentVal = camp?.sidebar?.character?.fatigue?.current ?? 0;
-    return FatigueEngineService.updateFatigue({
+    const currentVal = camp?.sidebar?.character?.stamina?.current ?? 0;
+    return StaminaEngineService.updateStamina({
       elapsedTimeMinutes: 0,
       activity: 'PASSIVE',
-      previousFatigueValue: { current: currentVal, max: 100 },
+      previousStaminaValue: { current: currentVal, max: 100 },
       character: {
         attributes: camp?.sidebar?.attributes,
         badStatuses: camp?.sidebar?.character?.badStatuses || [],
@@ -122,13 +122,13 @@ export class PlayComponent implements OnInit {
       score += 15;
     }
 
-    // Fatigue impact: higher accumulated fatigue = higher fear/threat
-    const fatigueCurrent = camp.sidebar?.character?.fatigue?.current ?? 0;
-    const fatigueMax = camp.sidebar?.character?.fatigue?.max ?? 100;
-    const fatiguePercent = fatigueMax > 0 ? (fatigueCurrent / fatigueMax) * 100 : 0;
-    if (fatiguePercent > 70) {
+    // Stamina impact: higher accumulated mệt mỏi = higher fear/threat
+    const staminaCurrent = camp.sidebar?.character?.stamina?.current ?? 0;
+    const staminaMax = camp.sidebar?.character?.stamina?.max ?? 100;
+    const staminaPercent = staminaMax > 0 ? (staminaCurrent / staminaMax) * 100 : 0;
+    if (staminaPercent < 30) {
       score += 25;
-    } else if (fatiguePercent > 40) {
+    } else if (staminaPercent < 60) {
       score += 15;
     }
 
@@ -461,7 +461,7 @@ export class PlayComponent implements OnInit {
 
   // Codex & Entity Graph State
   readonly codexViewMode = signal<'list' | 'graph'>('list');
-  readonly codexCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status'>('all');
+  readonly codexCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status' | 'foundation'>('all');
   readonly sidebarCodexViewMode = signal<'list' | 'graph'>('list');
   readonly sidebarCodexCollapsed = signal<boolean>(false);
   readonly sidebarCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest'>('all');
@@ -625,7 +625,16 @@ export class PlayComponent implements OnInit {
       !explicitSkills.some(exp => exp.name.toLowerCase() === skill.name.toLowerCase())
     );
     
-    return [...explicitSkills, ...filteredExtracted];
+    return [...explicitSkills, ...filteredExtracted].map(skill => ({
+      ...skill,
+      activationType: (skill as any).activationType || (skill.description?.toLowerCase().includes('bị động') || skill.description?.toLowerCase().includes('nội tại') ? 'passive' : 'active')
+    }));
+  });
+
+  readonly actualFoundations = computed(() => {
+    const camp = this.campaign();
+    if (!camp) return [];
+    return camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'foundation' && !this.isNpcOwned(e)) : [];
   });
 
   readonly skillPlaceholders = computed(() => {
@@ -776,6 +785,8 @@ export class PlayComponent implements OnInit {
         matchCat = (e.kind === 'skill');
       } else if (category === 'status') {
         matchCat = (e.kind === 'status' || e.kind === 'buff_temporary');
+      } else if (category === 'foundation') {
+        matchCat = (e.kind === 'foundation');
       }
 
       if (!matchCat) return false;

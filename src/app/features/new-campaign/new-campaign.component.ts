@@ -33,7 +33,7 @@ export class NewCampaignComponent implements OnInit {
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
-    age: [26, [Validators.min(1), Validators.max(130)]],
+    age: [null as number | null, [Validators.min(1), Validators.max(130)]],
     occupation: ['', {
       validators: [Validators.required, (c: AbstractControl) => {
         const res = validateOccupation(c.value || '');

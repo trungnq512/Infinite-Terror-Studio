@@ -71,7 +71,7 @@ export class ArchitectCoordinatorService {
   }
 
   private route(action: string): TurnRoute {
-    const text = action.toLowerCase();
+    const text = String(action || '').toLowerCase();
     if (/\b(nghỉ|ngủ|hồi sức)\b/.test(text)) return 'rest';
     if (/\b(nói|hỏi|thuyết phục|gọi|trao đổi)\b/.test(text)) return 'dialogue';
     if (/\b(đi|chạy|tiến|lùi|rời|vào|ra|di chuyển)\b/.test(text)) return 'move';
@@ -88,10 +88,10 @@ export class ArchitectCoordinatorService {
   }
 
   private resolveReferences(campaign: CampaignSnapshot, action: string): EntityReferenceV1[] {
-    const lower = action.toLowerCase();
+    const lower = String(action || '').toLowerCase();
     const found: EntityReferenceV1[] = [];
     const addIfMentioned = (entity: EntityReferenceV1, names: string[]) => {
-      if (names.some((name) => name.length > 1 && lower.includes(name.toLowerCase()))) found.push(entity);
+      if (names.some((name) => name && name.length > 1 && lower.includes(String(name).toLowerCase()))) found.push(entity);
     };
 
     addIfMentioned({ entityId: `player:${campaign.id}`, label: campaign.sidebar.character?.name || campaign.name, kind: 'player' }, [campaign.name, campaign.sidebar.character?.name || '']);
@@ -110,7 +110,7 @@ export class ArchitectCoordinatorService {
   }
 
   private guard(campaign: CampaignSnapshot, action: string, route: TurnRoute, references: EntityReferenceV1[]): CoordinatorResult | null {
-    const text = action.toLowerCase();
+    const text = String(action || '').toLowerCase();
     const outcomes = ['tôi bắn chết ngay', 'tôi tiêu diệt được', 'tôi đã hạ gục', 'tôi tìm thấy ngay', 'hắn đồng ý giúp tôi', 'tôi né được toàn bộ', 'tôi đánh bại'];
     const outcome = outcomes.find((phrase) => text.includes(phrase));
     if (outcome) return this.reject('IV-OUTCOME', `Người chơi tự tuyên bố kết quả chắc chắn ("${outcome}").`, 'Chỉ nêu nỗ lực hoặc ý định; kết quả do thế giới mô phỏng quyết định.');
@@ -136,9 +136,9 @@ export class ArchitectCoordinatorService {
   ): NarrativeRetrievalBundleV1 {
     const codex = campaign.codexEntries || [];
     const toReference = (entry: { id: string; name: string }, kind: EntityReferenceV1['kind']): EntityReferenceV1 => ({ entityId: entry.id, label: entry.name, kind });
-    const queryWords = new Set(request.actionText.toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter((word) => word.length > 2));
+    const queryWords = new Set(String(request.actionText || '').toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter((word) => word.length > 2));
     const episodicEvidence = (campaign.narratives || [])
-      .map((entry) => ({ entry, score: [...queryWords].filter((word) => entry.narrative.toLowerCase().includes(word) || entry.playerAction.toLowerCase().includes(word)).length }))
+      .map((entry) => ({ entry, score: [...queryWords].filter((word) => String(entry.narrative || '').toLowerCase().includes(word) || String(entry.playerAction || '').toLowerCase().includes(word)).length }))
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score || b.entry.eventSeq - a.entry.eventSeq)
       .slice(0, 3)

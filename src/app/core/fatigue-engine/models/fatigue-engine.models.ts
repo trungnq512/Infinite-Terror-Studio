@@ -32,10 +32,10 @@ export interface PersistentCondition {
   active: boolean;
   isNew?: boolean; // Applies immediateImpact ONCE on creation, then set to false
 
-  immediateImpact?: Partial<FatigueComponents>; // Applied ONCE on creation
-  ongoingLoadPerMin?: Partial<FatigueComponents>; // Applied per minute
-  activityAccumulationMultiplier?: number; // e.g. 1.4 = +40% activity fatigue cost
-  recoveryMultiplier?: Partial<Record<keyof FatigueComponents, number>>; // e.g. { physical: 0.5 }
+  immediateImpact?: Partial<StaminaComponents>; // Applied ONCE on creation
+  ongoingLoadPerMin?: Partial<StaminaComponents>; // Applied per minute
+  activityAccumulationMultiplier?: number; // e.g. 1.4 = +40% activity stamina cost
+  recoveryMultiplier?: Partial<Record<keyof StaminaComponents, number>>; // e.g. { physical: 0.5 }
   stackingMode?: StackingMode;
   description?: string;
 }
@@ -51,16 +51,16 @@ export interface EnvironmentContext {
 export interface ExternalEvent {
   name: string;
   category: InfluenceCategory;
-  immediateImpact?: Partial<FatigueComponents>;
+  immediateImpact?: Partial<StaminaComponents>;
   condition?: PersistentCondition;
 }
 
-export interface FatigueComponents {
-  physical: number;       // Physical exertion fatigue
-  mental: number;         // Cognitive / mental focus fatigue
-  neuromuscular: number;  // Reflex, motor precision, explosive output fatigue
+export interface StaminaComponents {
+  physical: number;       // Physical exertion load
+  mental: number;         // Cognitive / mental focus load
+  neuromuscular: number;  // Reflex, motor precision, explosive output load
   stress: number;         // Psychological strain, fear & adrenaline wear
-  [key: string]: number;  // Extensible for future components (e.g. sensory, pain, heat)
+  [key: string]: number;  // Extensible for future components
 }
 
 export interface PhysiologicalProfile {
@@ -81,12 +81,13 @@ export interface ActivityTimeSegment {
   intensity?: number; // Intensity factor (default 1.0)
 }
 
-export interface FatigueState {
-  total: number; // Composite Fatigue derived from components using existing formula
+export interface StaminaState {
+  totalLoad: number; // Composite Exhaustion derived from components
+  currentStamina: number; // The actual stamina value (Max - totalLoad)
   maxCapacity?: number; // Operational capacity threshold reference (e.g. 100)
-  components: FatigueComponents;
+  components: StaminaComponents;
   recovery: {
-    ratePer10m: number; // Calculated net change over 10 minutes (-3.2 / 10m)
+    ratePer10m: number; // Calculated net change over 10 minutes
     mode: ActivityClassification;
     estimatedRecoveryTimeMinutes: number;
   };
@@ -100,9 +101,9 @@ export interface FatigueState {
   lastUpdatedTimestamp?: string;
 }
 
-export interface FatigueUpdateInput {
-  previousState?: FatigueState;
-  previousFatigueValue?: { current: number; max: number };
+export interface StaminaUpdateInput {
+  previousState?: StaminaState;
+  previousStaminaValue?: { current: number; max: number };
   elapsedTimeMinutes: number;
   activity?: ActivityClassification;
   activitySegments?: ActivityTimeSegment[];
@@ -114,7 +115,7 @@ export interface FatigueUpdateInput {
     occupation?: string;
     background?: string;
     conditioning?: number;
-    badStatuses?: string[]; // Statuses from character state (e.g. 'Broken leg', 'Poisoned')
+    badStatuses?: string[]; // Statuses from character state
   };
   recentHistory?: {
     recentExertionMinutes?: number;

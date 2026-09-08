@@ -1,16 +1,61 @@
 <main class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
   <!-- Top Bar -->
-  <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
-    <div class="flex items-center gap-3">
-      <app-back-button />
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-bold font-serif text-emerald-400 flex items-center gap-2">
-          <span>⚡ God Space Setup</span>
-          <span class="text-xs px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 uppercase tracking-widest font-mono">Dev Mode</span>
-        </h1>
-        <p class="text-xs sm:text-sm text-[var(--muted)] mt-1">
-          Khởi tạo môi trường Không Gian Chủ Thần (1 thế giới đã qua) để kiểm thử giao dịch Cửa Hàng Chủ Thần (God System Shop).
-        </p>
+  <div class="mb-6 pb-4 border-b border-[var(--border)] space-y-4">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <app-back-button />
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold font-serif text-emerald-400 flex items-center gap-2">
+            <span>⚡ God Space Setup</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 uppercase tracking-widest font-mono">Dev Mode</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted)] mt-1">
+            Khởi tạo môi trường Không Gian Chủ Thần (1 thế giới đã qua) để kiểm thử giao dịch Cửa Hàng Chủ Thần (God System Shop).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- God Space Setup Title & Buttons -->
+    <div class="space-y-3 pt-2">
+      <h3 class="text-sm font-bold text-[var(--muted)] text-center uppercase tracking-widest font-mono">God Space Setup</h3>
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          (click)="randomizeByAI()"
+          [disabled]="isGenerating() || isRandomizing()"
+          class="px-4 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+        >
+          <svg class="w-4 h-4" [class.animate-spin]="isRandomizing()" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <span>AI Randomize</span>
+        </button>
+
+        <div class="h-6 w-px bg-[var(--border)] mx-1 hidden sm:block"></div>
+
+        <button
+          type="button"
+          (click)="exportJson()"
+          class="px-4 py-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 text-sky-400 border border-sky-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          <span>Export Setup JSON</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="fileInput.click()"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+          </svg>
+          <span>Import Setup JSON</span>
+        </button>
+        <input #fileInput type="file" (change)="importJson($event)" accept=".json" class="hidden" />
       </div>
     </div>
   </div>

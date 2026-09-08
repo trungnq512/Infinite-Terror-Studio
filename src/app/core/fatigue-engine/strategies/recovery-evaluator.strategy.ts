@@ -1,6 +1,6 @@
 import {
   ActivityClassification,
-  FatigueComponents,
+  StaminaComponents,
   PhysiologicalProfile,
 } from '../models/fatigue-engine.models';
 
@@ -12,11 +12,11 @@ export class RecoveryEvaluatorStrategy {
   public static calculateSegmentRecovery(
     activity: ActivityClassification,
     durationMinutes: number,
-    postAccumulationState: FatigueComponents,
+    postAccumulationState: StaminaComponents,
     profile: PhysiologicalProfile,
     recentExertionMinutes: number = 0,
-    conditionRecoveryMultipliers?: Record<keyof FatigueComponents, number>
-  ): FatigueComponents {
+    conditionRecoveryMultipliers?: Record<keyof StaminaComponents, number>
+  ): StaminaComponents {
     const minutes = Math.max(0, durationMinutes);
     if (minutes === 0) {
       return { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
@@ -79,7 +79,7 @@ export class RecoveryEvaluatorStrategy {
 
     // Recovery is proportional to existing fatigue load (diminishing return near 0 fatigue)
     const calcComponentRecovery = (
-      compKey: keyof FatigueComponents,
+      compKey: keyof StaminaComponents,
       currentVal: number,
       baseRatePerMin: number,
       typeMult: number = 1.0

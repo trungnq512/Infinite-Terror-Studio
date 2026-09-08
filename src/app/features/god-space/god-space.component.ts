@@ -38,83 +38,39 @@ export class GodSpaceComponent {
   private prefs = inject(HostPreferencesService);
 
   readonly isGenerating = signal(false);
+  readonly isRandomizing = signal(false);
 
   // Character Setup Form
   form = this.fb.group({
-    name: ['Chu Hiên', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
-    age: [26, [Validators.min(1), Validators.max(130)]],
-    occupation: ['Sinh viên CNTT / Trí thức', {
-      validators: [Validators.required, (c: AbstractControl) => {
-        const res = validateOccupation(c.value || '');
-        return res.valid ? null : { invalidOccupation: res.reason };
-      }],
-      asyncValidators: [async (c: AbstractControl) => {
-        const val = (c.value || '').trim();
-        if (!val || val.length < 2) return null;
-        const profile = this.prefs.getActiveProfile();
-        if (!profile || !profile.apiKey) return null;
-        try {
-          const res = await this.api.validateOccupationAI(val, profile);
-          return res.valid ? null : { invalidOccupation: res.reason };
-        } catch {
-          return null;
-        }
-      }],
+    name: ['', []],
+    age: [null, []],
+    occupation: ['', {
+      validators: [],
+      asyncValidators: [],
       updateOn: 'blur'
     }],
-    bgOrigin: ['Gia đình trí thức, sinh ra và lớn lên ở đô thị.', Validators.required],
-    bgPersonality: ['Bình tĩnh, nhạy bén, thích phân tích logic.', Validators.required],
-    bgTurningPoint: ['Vô tình nhấp vào popup "Bạn có muốn hiểu được ý nghĩa của cuộc sống?" trên máy tính.'],
-    humanTalents: ['Lập trình, Tư duy phân tích, Sơ cứu cơ bản', {
-      validators: [(c: AbstractControl) => {
-        const res = validateHumanTalents(c.value || '');
-        return res.valid ? null : { invalidTalent: res.reason };
-      }],
-      asyncValidators: [async (c: AbstractControl) => {
-        const val = (c.value || '').trim();
-        if (!val || val.length < 3) return null;
-        const profile = this.prefs.getActiveProfile();
-        if (!profile || !profile.apiKey) return null;
-        try {
-          const res = await this.api.validateTalentAI(val, profile);
-          return res.valid ? null : { invalidTalent: res.reason };
-        } catch {
-          return null;
-        }
-      }],
+    bgOrigin: ['', []],
+    bgPersonality: ['', []],
+    bgTurningPoint: [''],
+    humanTalents: ['', {
+      validators: [],
+      asyncValidators: [],
       updateOn: 'blur'
     }],
-    basicItems: ['Điện thoại di động, Bật lửa, Dao xếp mini, Kính cận', {
-      asyncValidators: [async (c: AbstractControl) => {
-        const val = (c.value || '').trim();
-        if (!val) return null;
-        const profile = this.prefs.getActiveProfile();
-        if (!profile || !profile.apiKey) return null;
-        try {
-          const items = val.split(',').map(x => x.trim()).filter(Boolean);
-          for (const item of items) {
-            const res = await this.api.validateItemAI(item, profile);
-            if (!res.valid) {
-              return { invalidItem: res.reason || `Vật phẩm "${item}" không hợp lệ.` };
-            }
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      }],
+    basicItems: ['', {
+      asyncValidators: [],
       updateOn: 'blur'
     }],
   });
 
   // Assets
-  rewardPoints = signal(50000);
+  rewardPoints = signal(0);
   sidePlotF = signal(0);
-  sidePlotD = signal(5);
-  sidePlotC = signal(3);
-  sidePlotB = signal(2);
-  sidePlotA = signal(1);
-  sidePlotS = signal(1);
+  sidePlotD = signal(0);
+  sidePlotC = signal(0);
+  sidePlotB = signal(0);
+  sidePlotA = signal(0);
+  sidePlotS = signal(0);
   sidePlotSS = signal(0);
   sidePlotSSS = signal(0);
 
@@ -229,23 +185,129 @@ export class GodSpaceComponent {
     this.popupMessage.set(null);
   }
 
-  async enterGodSpaceCampaign() {
-    this.form.markAllAsTouched();
-
-    if (this.form.invalid) {
-      if (this.form.pending) {
-        this.showPopup('❌ Đang kiểm tra tính hợp lệ của dữ liệu với Chủ Thần, vui lòng đợi...');
-      } else {
-        this.showPopup('❌ Vui lòng kiểm tra lại thông tin hồ sơ nhân vật.');
-      }
-      return;
-    }
-
-    if (this.isGenerating()) return;
-    this.isGenerating.set(true);
+  async randomizeByAI() {
+    if (this.isRandomizing()) return;
+    this.isRandomizing.set(true);
 
     try {
-      const formValue = this.form.value;
+      const profile = this.prefs.getActiveProfile();
+      const setup = await this.api.generateGodSpaceSetup(profile);
+      
+      if (setup) {
+        if (setup.character) {
+          this.form.patchValue({
+            name: setup.character.name || '',
+            age: setup.character.age || 26,
+            occupation: setup.character.occupation || '',
+            bgOrigin: setup.character.bgOrigin || '',
+            bgPersonality: setup.character.bgPersonality || '',
+            bgTurningPoint: setup.character.bgTurningPoint || '',
+            humanTalents: setup.character.humanTalents || '',
+            basicItems: Array.isArray(setup.character.basicItems) ? setup.character.basicItems.join(', ') : (setup.character.basicItems || ''),
+          });
+        }
+
+        if (setup.rewardPoints !== undefined) {
+          this.rewardPoints.set(setup.rewardPoints);
+        }
+
+        if (setup.sidePlots) {
+          this.sidePlotF.set(setup.sidePlots.F || 0);
+          this.sidePlotD.set(setup.sidePlots.D || 0);
+          this.sidePlotC.set(setup.sidePlots.C || 0);
+          this.sidePlotB.set(setup.sidePlots.B || 0);
+          this.sidePlotA.set(setup.sidePlots.A || 0);
+          this.sidePlotS.set(setup.sidePlots.S || 0);
+          this.sidePlotSS.set(setup.sidePlots.SS || 0);
+          this.sidePlotSSS.set(setup.sidePlots.SSS || 0);
+        }
+
+        if (Array.isArray(setup.teammates)) {
+          this.teammates.set(setup.teammates.map((tm: any) => ({
+            ...tm,
+            status: tm.status || 'active'
+          })));
+        }
+        
+        this.showPopup('✅ AI đã hoàn tất việc ngẫu nhiên hóa thiết lập God Space cho bạn!');
+      }
+    } catch (err: any) {
+      this.showPopup(`❌ Lỗi ngẫu nhiên hóa: ${err?.message || 'Không rõ lỗi'}`);
+    } finally {
+      this.isRandomizing.set(false);
+    }
+  }
+
+  exportJson() {
+    const data = {
+      character: this.form.value,
+      rewardPoints: this.rewardPoints(),
+      sidePlots: {
+        F: this.sidePlotF(),
+        D: this.sidePlotD(),
+        C: this.sidePlotC(),
+        B: this.sidePlotB(),
+        A: this.sidePlotA(),
+        S: this.sidePlotS(),
+        SS: this.sidePlotSS(),
+        SSS: this.sidePlotSSS(),
+      },
+      teammates: this.teammates()
+    };
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `god-space-setup-${new Date().getTime()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  importJson(event: any) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e: any) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (data.character) {
+          this.form.patchValue(data.character);
+        }
+        if (data.rewardPoints !== undefined) {
+          this.rewardPoints.set(data.rewardPoints);
+        }
+        if (data.sidePlots) {
+          this.sidePlotF.set(data.sidePlots.F || 0);
+          this.sidePlotD.set(data.sidePlots.D || 0);
+          this.sidePlotC.set(data.sidePlots.C || 0);
+          this.sidePlotB.set(data.sidePlots.B || 0);
+          this.sidePlotA.set(data.sidePlots.A || 0);
+          this.sidePlotS.set(data.sidePlots.S || 0);
+          this.sidePlotSS.set(data.sidePlots.SS || 0);
+          this.sidePlotSSS.set(data.sidePlots.SSS || 0);
+        }
+        if (Array.isArray(data.teammates)) {
+          this.teammates.set(data.teammates);
+        }
+        this.showPopup('✅ Nhập dữ liệu JSON thành công!');
+      } catch (err) {
+        this.showPopup('❌ Lỗi định dạng JSON không hợp lệ.');
+      }
+    };
+    reader.readAsText(file);
+    // Reset file input
+    event.target.value = '';
+  }
+
+  async enterGodSpaceCampaign() {
+    // Skip validation because this is testing environment
+    if (this.isGenerating()) return;
+    this.isGenerating.set(true);
+    const formValue = this.form.getRawValue();
+
+    try {
       const character: Partial<CharacterSetupFormValue> = {
         name: formValue.name || '',
         age: formValue.age || 26,

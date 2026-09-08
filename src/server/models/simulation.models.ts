@@ -55,6 +55,7 @@ export interface SimulationCodexDeltaModel {
     tags?: string[];
     severity?: string;
   }>;
+  remove?: string[];
 }
 
 export interface SimulationSidebarDeltaModel {
@@ -122,6 +123,7 @@ export class SimulationModelParser {
     const codexDeltaRaw = raw.codexDelta && typeof raw.codexDelta === 'object' ? raw.codexDelta : {};
     const codexDelta: SimulationCodexDeltaModel = {
       add: Array.isArray(codexDeltaRaw.add) ? codexDeltaRaw.add : [],
+      remove: Array.isArray(codexDeltaRaw.remove) ? codexDeltaRaw.remove : [],
     };
 
     // If discoveredCodex exists on root or sidebarDelta, merge into codexDelta

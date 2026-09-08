@@ -69,6 +69,20 @@ export class HostApiService {
     throw new Error(res?.error || 'Không thể tạo nhân vật từ AI provider.');
   }
 
+  async generateGodSpaceSetup(profile: ProviderProfile | null): Promise<any> {
+    const res: any = await firstValueFrom(
+      this.http.post('/api/generate-god-space-setup', {
+        providerId: profile?.providerId || 'google',
+        modelId: profile?.modelId,
+        apiKey: profile?.apiKey,
+      })
+    );
+    if (res && res.success && res.setup) {
+      return res.setup;
+    }
+    throw new Error(res?.error || 'Không thể tạo thiết lập God Space từ AI provider.');
+  }
+
   async initializeCampaign(form: CharacterSetupFormValue, profile: ProviderProfile | null, clientRagResult?: any): Promise<any> {
     const res: any = await firstValueFrom(
       this.http.post('/api/initialize-campaign', {

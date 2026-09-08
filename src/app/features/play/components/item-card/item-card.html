@@ -1,0 +1,39 @@
+<div
+  (click)="cardClick.emit(item())"
+  class="group flex items-center justify-between p-3.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-[var(--accent)] rounded-xl transition-all duration-200 cursor-pointer shadow-sm relative overflow-hidden select-none"
+  id="item-card-{{ item()?.id || item()?.name }}"
+>
+  <!-- Active subtle highlight bar on hover -->
+  <div class="absolute inset-y-0 left-0 w-1 bg-[var(--accent)] transform -translate-x-full group-hover:translate-x-0 transition-transform duration-200"></div>
+
+  <div class="flex items-center gap-2.5 min-w-0 pr-1">
+    <!-- Icon Container -->
+    <span class="text-base flex-shrink-0" id="item-icon-{{ item()?.id || item()?.name }}">
+      {{ icon() }}
+    </span>
+    <!-- Item Title -->
+    <div class="flex flex-col min-w-0">
+      <span class="font-bold text-sm text-[var(--foreground)] group-hover:text-[var(--accent)] transition-colors truncate font-sans tracking-tight" id="item-title-{{ item()?.id || item()?.name }}">
+        {{ item()?.name }}
+      </span>
+      <!-- Badges row -->
+      <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+        <span *ngIf="item()?.isQuestItem" class="text-[9px] font-mono uppercase px-1 py-0.2 rounded bg-amber-950/70 text-amber-300 border border-amber-700/60 font-semibold leading-none whitespace-nowrap">
+          ⭐ Quest Item
+        </span>
+        <span class="text-[9px] font-mono uppercase px-1 py-0.2 rounded bg-[var(--background)] border border-[var(--border)] text-emerald-400/90 font-medium leading-none whitespace-nowrap">
+          {{ categoryLabel() }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right section: Quantity or arrow indicator -->
+  <div class="flex items-center gap-1.5 flex-shrink-0">
+    <span *ngIf="item()?.quantity !== undefined && item()?.quantity > 1" class="text-[10px] bg-black/45 text-[var(--muted)] border border-white/5 font-mono px-1.5 py-0.5 rounded-full font-bold">
+      x{{ item()?.quantity }}
+    </span>
+    <!-- Tiny clean chevron -->
+    <span class="text-[var(--muted)] opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-xs">▶</span>
+  </div>
+</div>

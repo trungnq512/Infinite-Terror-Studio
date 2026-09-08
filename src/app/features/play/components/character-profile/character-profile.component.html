@@ -138,6 +138,82 @@
     </div>
   </div>
 
+  <!-- Detailed Relations & Personality Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border)]/40">
+    <!-- Detailed Relationship Dimensions -->
+    <div class="space-y-3">
+      <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">📊 Chi Chiều Quan Hệ (Relations)</span>
+      <div class="space-y-2">
+        <div *ngFor="let dim of relationshipDimensions()" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl space-y-1">
+          <div class="flex justify-between text-[11px] font-mono items-center">
+            <span class="text-[var(--foreground)] flex items-center gap-1">
+              <span>{{ dim.icon }}</span> {{ dim.name }}
+            </span>
+            <span class="font-bold" [ngClass]="dim.color">{{ dim.val }}%</span>
+          </div>
+          <div class="h-1 w-full bg-black/40 rounded-full overflow-hidden">
+            <div class="h-full transition-all duration-500 rounded-full" [class]="dim.barColor" [style.width.%]="dim.val"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Underlying Personality DNA -->
+    <div class="space-y-3">
+      <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">🧬 Bản Sắc Tính Cách (Personality)</span>
+      <div class="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl space-y-2">
+        <div *ngFor="let prs of personalityTraits()" class="space-y-0.5">
+          <div class="flex justify-between text-[10px] font-mono items-center">
+            <span class="text-[var(--muted)] flex items-center gap-1">
+              <span>{{ prs.icon }}</span> {{ prs.name }}
+            </span>
+            <span class="font-bold text-[var(--foreground)]">{{ prs.val }}%</span>
+          </div>
+          <div class="h-1 w-full bg-black/30 rounded-full overflow-hidden">
+            <div class="h-full bg-sky-500/60 transition-all duration-500 rounded-full" [style.width.%]="prs.val"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Memories & Milestones History Ledger -->
+  <div class="space-y-2.5 pt-2 border-t border-[var(--border)]/40" *ngIf="(character.relationshipMemories && character.relationshipMemories.length > 0) || (character.relationshipHistory && character.relationshipHistory.length > 0)">
+    <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">📜 Nhật Ký Sự Kiện &amp; Ký Ức Đồng Hành</span>
+    <div class="space-y-2 max-h-[220px] overflow-y-auto custom-scrollbar pr-1">
+      <!-- Persistent Core Memories -->
+      <div *ngFor="let mem of character.relationshipMemories" class="p-3 bg-emerald-950/20 border border-emerald-500/20 rounded-xl text-xs text-[var(--foreground)] leading-relaxed relative flex gap-2">
+        <span class="text-sm select-none">🧠</span>
+        <div>
+          <span class="text-[9px] font-mono text-emerald-400 block uppercase font-bold tracking-wider mb-0.5">KÝ ỨC ĐỒNG HÀNH (CORE MEMORY)</span>
+          <p class="italic text-emerald-100/90 leading-normal">"{{ mem }}"</p>
+        </div>
+      </div>
+      
+      <!-- Interactive Milestone Events -->
+      <div *ngFor="let ev of character.relationshipHistory" class="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[11px] space-y-1.5">
+        <div class="flex items-start justify-between text-[10px] font-mono text-[var(--muted)]">
+          <span class="font-bold text-[var(--foreground)] flex items-center gap-1 leading-tight max-w-[70%]">
+            <span>▶</span> Hành động: {{ ev.action || 'Tương tác' }}
+          </span>
+          <span class="flex gap-1.5 shrink-0">
+            <span *ngIf="ev.trustDelta !== 0" [ngClass]="ev.trustDelta > 0 ? 'text-emerald-400' : 'text-rose-400'" class="font-semibold">
+              {{ ev.trustDelta > 0 ? '+' : '' }}{{ ev.trustDelta }} Trust
+            </span>
+            <span *ngIf="ev.affectionDelta !== 0" [ngClass]="ev.affectionDelta > 0 ? 'text-pink-400' : 'text-rose-400'" class="font-semibold">
+              {{ ev.affectionDelta > 0 ? '+' : '' }}{{ ev.affectionDelta }} Affection
+            </span>
+          </span>
+        </div>
+        <p class="text-[var(--muted)] text-xs leading-relaxed" *ngIf="ev.context">Bối cảnh: {{ ev.context }}</p>
+        <div class="p-2 bg-black/20 rounded border border-white/5 text-[10px] text-[var(--muted)] leading-normal flex gap-1.5" *ngIf="ev.reasoningSummary">
+          <span class="text-amber-400 select-none">💡</span>
+          <span>{{ ev.reasoningSummary }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Last Action Summary -->
   <div *ngIf="character.lastActionSummary" class="p-3.5 rounded-xl bg-black/30 border border-[var(--border)] text-xs space-y-1 shadow-sm">
     <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold tracking-wider block">👣 Hành Động &amp; Động Thái Gần Nhất:</span>

@@ -265,12 +265,12 @@ export class RelationshipEngineService {
   private static calculateRepetitionMultiplier(action: string, history: RelationshipEvent[]): number {
     if (!history || history.length === 0) return 1.0;
 
-    const actionLower = action.trim().toLowerCase();
+    const actionLower = String(action || '').trim().toLowerCase();
     const recentEvents = history.slice(-5);
     let matchCount = 0;
 
     for (const ev of recentEvents) {
-      const pastAction = (ev.action || '').trim().toLowerCase();
+      const pastAction = String(ev.action || '').trim().toLowerCase();
       if (pastAction === actionLower || (pastAction.length > 5 && actionLower.includes(pastAction))) {
         matchCount++;
       }
@@ -286,7 +286,7 @@ export class RelationshipEngineService {
    * Evaluates temporary psychological state modifiers.
    */
   private static getEmotionalStateModifier(state: string, positive: number, negative: number): number {
-    const s = state.toLowerCase();
+    const s = String(state || '').toLowerCase();
     if (s.includes('hoảng loạn') || s.includes('căng thẳng') || s.includes('sợ')) {
       // In high distress, positive saving actions are valued more, negative actions cause sharper panic
       return positive > negative ? 1.35 : 1.4;

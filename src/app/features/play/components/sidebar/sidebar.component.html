@@ -10,9 +10,9 @@
   <app-stats
     [characterName]="campaign()?.sidebar?.character?.name || campaign()?.name"
     [publicIdentity]="campaign()?.sidebar?.character?.publicIdentity"
-    [fatigueState]="fatigueState()"
+    [staminaState]="staminaState()"
     [attributes]="campaign()?.sidebar?.attributes"
-    (openFatigueDetailsModal)="openFatigueDetailsModal.emit()"
+    (openStaminaDetailsModal)="openStaminaDetailsModal.emit()"
   ></app-stats>
 
   <!-- 3. Tài sản -->

@@ -1,9 +1,9 @@
 import {
   ActivityClassification,
   ActivityTimeSegment,
-  FatigueComponents,
-  FatigueState,
-  FatigueUpdateInput,
+  StaminaComponents,
+  StaminaState,
+  StaminaUpdateInput,
   PersistentCondition,
   PhysiologicalProfile,
 } from './models/fatigue-engine.models';
@@ -12,24 +12,24 @@ import { AccumulationEvaluatorStrategy } from './strategies/accumulation-evaluat
 import { RecoveryEvaluatorStrategy } from './strategies/recovery-evaluator.strategy';
 import { ConditionEvaluatorStrategy } from './strategies/condition-evaluator.strategy';
 
-export class FatigueEngineService {
+export class StaminaEngineService {
   /**
-   * CANONICAL FATIGUE ENGINE EXECUTION PIPELINE
+   * CANONICAL STAMINA ENGINE EXECUTION PIPELINE
    * Strict Ordering Execution Pipeline:
    * 1. Time -> 2. Activity -> 3. External Events -> 4. Condition Creation/Update
    * -> 5. Immediate Impacts -> 6. Activity Accumulation -> 7. Ongoing Condition Load
    * -> 8. Apply Accumulation -> 9. Evaluate Post-Load State -> 10. Base Recovery
    * -> 11. Apply Recovery Modifiers -> 12. Apply Recovery -> 13. Update Condition Lifecycle
-   * -> 14. Composite Fatigue Calculation (Existing Invariant) -> 15. Persist Final State
+   * -> 14. Composite Stamina Calculation -> 15. Persist Final State
    */
-  public static updateFatigue(input: FatigueUpdateInput): FatigueState {
+  public static updateStamina(input: StaminaUpdateInput): StaminaState {
     const elapsedTime = Math.max(0.1, input.elapsedTimeMinutes || 3);
     const profile = PhysiologicalProfileStrategy.createProfile(input.character);
 
     // 1. Establish initial component state
-    let currentComponents: FatigueComponents = FatigueEngineService.extractPreviousComponents(
+    let currentComponents: StaminaComponents = StaminaEngineService.extractPreviousComponents(
       input.previousState,
-      input.previousFatigueValue
+      input.previousStaminaValue
     );
 
     // 2. Synchronize and resolve external conditions & badStatuses
@@ -70,14 +70,14 @@ export class FatigueEngineService {
       input.environment
     );
 
-    // 4. Step 5: Apply Immediate External Impacts (ONCE for newly registered conditions)
+    // 4. Apply Immediate External Impacts
     currentComponents.physical += conditionEval.immediateImpact.physical;
     currentComponents.mental += conditionEval.immediateImpact.mental;
     currentComponents.neuromuscular += conditionEval.immediateImpact.neuromuscular;
     currentComponents.stress += conditionEval.immediateImpact.stress;
 
     // 5. Resolve activity segments
-    const segments: ActivityTimeSegment[] = FatigueEngineService.resolveActivitySegments(
+    const segments: ActivityTimeSegment[] = StaminaEngineService.resolveActivitySegments(
       input,
       elapsedTime
     );
@@ -89,7 +89,7 @@ export class FatigueEngineService {
       lastActivity = segment.activity;
       const duration = segment.durationMinutes;
 
-      // Step 6: Base Activity Accumulation * Condition Multipliers
+      // Activity Accumulation
       const baseAccumulation = AccumulationEvaluatorStrategy.calculateSegmentAccumulation(
         segment.activity,
         duration,
@@ -97,24 +97,24 @@ export class FatigueEngineService {
         (segment.intensity || 1.0) * conditionEval.activityAccumulationMultiplier
       );
 
-      // Step 7: Ongoing Condition Load over segment duration
+      // Ongoing Condition Load
       const segmentFraction = duration / elapsedTime;
-      const ongoingSegmentLoad: FatigueComponents = {
+      const ongoingSegmentLoad: StaminaComponents = {
         physical: conditionEval.ongoingLoad.physical * segmentFraction,
         mental: conditionEval.ongoingLoad.mental * segmentFraction,
         neuromuscular: conditionEval.ongoingLoad.neuromuscular * segmentFraction,
         stress: conditionEval.ongoingLoad.stress * segmentFraction,
       };
 
-      // Step 8: Apply Accumulation to temporary components
-      const tempComponents: FatigueComponents = {
+      // Apply Accumulation
+      const tempComponents: StaminaComponents = {
         physical: currentComponents.physical + baseAccumulation.physical + ongoingSegmentLoad.physical,
         mental: currentComponents.mental + baseAccumulation.mental + ongoingSegmentLoad.mental,
         neuromuscular: currentComponents.neuromuscular + baseAccumulation.neuromuscular + ongoingSegmentLoad.neuromuscular,
         stress: currentComponents.stress + baseAccumulation.stress + ongoingSegmentLoad.stress,
       };
 
-      // Step 9 & 10 & 11: Evaluate Post-Load State, Calculate Base Recovery & Apply Recovery Modifiers
+      // Calculate Recovery
       const recentExertion = input.recentHistory?.recentExertionMinutes || 0;
       const recovery = RecoveryEvaluatorStrategy.calculateSegmentRecovery(
         segment.activity,
@@ -125,7 +125,7 @@ export class FatigueEngineService {
         conditionEval.recoveryMultipliers
       );
 
-      // Step 12: Apply Recovery to components
+      // Apply Recovery
       currentComponents = {
         physical: Math.max(0, tempComponents.physical - recovery.physical),
         mental: Math.max(0, tempComponents.mental - recovery.mental),
@@ -134,13 +134,16 @@ export class FatigueEngineService {
       };
     }
 
-    // Step 14: Calculate Composite Total Fatigue using existing invariant formula
-    const compositeTotal = FatigueEngineService.componentsToCompositeFatigue(currentComponents);
+    // Step 14: Calculate Composite Total Load
+    const compositeTotalLoad = StaminaEngineService.componentsToCompositeStamina(currentComponents);
+    const maxCap = profile.maxCapacity || 100;
+    const currentStamina = Math.max(0, maxCap - compositeTotalLoad);
 
     // Step 15: Estimate 10m recovery projection
-    const sample10mInput: FatigueUpdateInput = {
+    const sample10mInput: StaminaUpdateInput = {
       previousState: {
-        total: compositeTotal,
+        totalLoad: compositeTotalLoad,
+        currentStamina: currentStamina,
         components: { ...currentComponents },
         recovery: { ratePer10m: 0, mode: lastActivity, estimatedRecoveryTimeMinutes: 0 },
         activity: { classification: lastActivity, intensityLabel: 'Bình thường' },
@@ -151,9 +154,9 @@ export class FatigueEngineService {
       character: input.character,
       environment: input.environment,
     };
-    const projected10m = FatigueEngineService.project10mDelta(sample10mInput, profile);
+    const projected10m = StaminaEngineService.project10mDelta(sample10mInput, profile);
 
-    const estRecoveryMinutes = FatigueEngineService.estimateRecoveryTime(
+    const estRecoveryMinutes = StaminaEngineService.estimateRecoveryTime(
       currentComponents,
       profile,
       lastActivity,
@@ -161,8 +164,9 @@ export class FatigueEngineService {
     );
 
     return {
-      total: Math.round(compositeTotal * 10) / 10,
-      maxCapacity: profile.maxCapacity || 100,
+      totalLoad: Math.round(compositeTotalLoad * 10) / 10,
+      currentStamina: Math.round(currentStamina * 10) / 10,
+      maxCapacity: maxCap,
       components: {
         physical: Math.round(currentComponents.physical * 10) / 10,
         mental: Math.round(currentComponents.mental * 10) / 10,
@@ -176,7 +180,7 @@ export class FatigueEngineService {
       },
       activity: {
         classification: lastActivity,
-        intensityLabel: FatigueEngineService.getActivityLabel(lastActivity),
+        intensityLabel: StaminaEngineService.getActivityLabel(lastActivity),
       },
       activeConditions: conditionEval.updatedConditions,
       activeInfluencesSummary: conditionEval.influencesSummary,
@@ -186,11 +190,10 @@ export class FatigueEngineService {
   }
 
   /**
-   * Existing Invariant Composite Fatigue Formula:
-   * Combines component values into one primary Total Fatigue number.
-   * Lower = fresh condition, Higher = exhausted.
+   * Existing Invariant Composite Load Formula:
+   * Combines component values into one primary Total Load number.
    */
-  public static componentsToCompositeFatigue(components: FatigueComponents): number {
+  public static componentsToCompositeStamina(components: StaminaComponents): number {
     const phys = components.physical || 0;
     const neuro = components.neuromuscular || 0;
     const ment = components.mental || 0;
@@ -236,9 +239,9 @@ export class FatigueEngineService {
   }
 
   private static extractPreviousComponents(
-    prevState?: FatigueState,
-    legacyFatigue?: { current: number; max: number }
-  ): FatigueComponents {
+    prevState?: StaminaState,
+    legacyStamina?: { current: number; max: number }
+  ): StaminaComponents {
     if (prevState && prevState.components) {
       return {
         physical: prevState.components.physical || 0,
@@ -248,9 +251,9 @@ export class FatigueEngineService {
       };
     }
 
-    if (legacyFatigue && typeof legacyFatigue.current === 'number') {
-      const max = legacyFatigue.max || 100;
-      const legacyLoad = Math.max(0, max - legacyFatigue.current);
+    if (legacyStamina && typeof legacyStamina.current === 'number') {
+      const max = legacyStamina.max || 100;
+      const legacyLoad = Math.max(0, max - legacyStamina.current);
       return {
         physical: legacyLoad * 0.35,
         neuromuscular: legacyLoad * 0.25,
@@ -263,7 +266,7 @@ export class FatigueEngineService {
   }
 
   private static resolveActivitySegments(
-    input: FatigueUpdateInput,
+    input: StaminaUpdateInput,
     elapsedTime: number
   ): ActivityTimeSegment[] {
     if (input.activitySegments && input.activitySegments.length > 0) {
@@ -275,7 +278,7 @@ export class FatigueEngineService {
   }
 
   private static project10mDelta(
-    sampleInput: FatigueUpdateInput,
+    sampleInput: StaminaUpdateInput,
     profile: PhysiologicalProfile
   ): number {
     const act = sampleInput.activity || 'PASSIVE';
@@ -298,12 +301,12 @@ export class FatigueEngineService {
   }
 
   private static estimateRecoveryTime(
-    comps: FatigueComponents,
+    comps: StaminaComponents,
     profile: PhysiologicalProfile,
     currentActivity: ActivityClassification,
-    recoveryMults?: Record<keyof FatigueComponents, number>
+    recoveryMults?: Record<keyof StaminaComponents, number>
   ): number {
-    const totalLoad = FatigueEngineService.componentsToCompositeFatigue(comps);
+    const totalLoad = StaminaEngineService.componentsToCompositeStamina(comps);
     if (totalLoad <= 1.0) return 0;
 
     const physMult = recoveryMults?.physical ?? 1.0;

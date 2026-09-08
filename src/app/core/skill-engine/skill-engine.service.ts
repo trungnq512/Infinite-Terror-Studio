@@ -23,10 +23,13 @@ export class SkillEngineService {
    * 3. Evaluate starting proficiency and potential based on real evidence.
    * 4. Produce fully validated SkillCapabilityModel objects.
    */
-  public static inferStartingSkills(
-    context: CharacterInferenceContext
-  ): SkillCapabilityModel[] {
-    const candidates = CapabilityInferenceStrategy.inferCandidateCapabilities(context);
+  public static async inferStartingSkills(
+    context: CharacterInferenceContext,
+    aiInferenceHandler?: (context: CharacterInferenceContext) => Promise<CandidateCapability[]>
+  ): Promise<SkillCapabilityModel[]> {
+    const candidates = aiInferenceHandler
+      ? await aiInferenceHandler(context)
+      : CapabilityInferenceStrategy.inferCandidateCapabilities(context);
     const validatedSkills: SkillCapabilityModel[] = [];
 
     for (let idx = 0; idx < candidates.length; idx++) {

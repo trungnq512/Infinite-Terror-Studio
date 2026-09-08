@@ -24,6 +24,7 @@ export interface FormattedSkill {
   category: 'active' | 'passive' | 'buff_debuff';
   kind: 'skill';
   tags: string[];
+  activationType?: 'active' | 'passive';
 }
 
 export class StoryParserUtil {
@@ -350,7 +351,8 @@ export class StoryParserUtil {
           description,
           category,
           kind: 'skill',
-          tags: ['parsed-skill', category]
+          tags: ['parsed-skill', category],
+          activationType: category === 'active' ? 'active' : 'passive'
         });
       }
     }
@@ -435,7 +437,8 @@ export class StoryParserUtil {
       description: finalDesc,
       category,
       kind: 'skill',
-      tags: ['parsed-skill', category]
+      tags: ['parsed-skill', category],
+      activationType: category === 'active' ? 'active' : 'passive'
     };
   }
 
@@ -624,10 +627,10 @@ export class StoryParserUtil {
   }
 
   /**
-   * Calculates Max Fatigue based on character attributes and skill bonuses.
+   * Calculates Max Stamina based on character attributes and skill bonuses.
    * Formula: (cellVitality * 4) + (muscleStrength * 2) + (mentalForce * 1) + skillBonus
    */
-  public static calculateMaxFatigue(
+  public static calculateMaxStamina(
     attributes: { cellVitality: number; muscleStrength: number; mentalForce: number },
     skills: Array<{ title: string }>
   ): number {
@@ -651,10 +654,10 @@ export class StoryParserUtil {
   }
 
   /**
-   * Calculates fatigue decay or recovery based on action intensity and character efficiency.
+   * Calculates stamina decay or recovery based on action intensity and character efficiency.
    * Returns a delta (positive for recovery, negative for decay).
    */
-  public static calculateFatigueDelta(
+  public static calculateStaminaDelta(
     intensity: number, // 0 to 100
     attributes: { cellVitality: number; muscleStrength: number; immunity: number },
     isResting: boolean = false
@@ -665,7 +668,8 @@ export class StoryParserUtil {
 
     if (isResting) {
       const efficiency = (cv + im) / 40;
-      const baseRecovery = 15; // Standard rest recovery
+      // Map intensity 0-100 to base recovery 5-35
+      const baseRecovery = 5 + (intensity * 0.3); 
       return Math.round(baseRecovery * Math.max(0.5, efficiency));
     } else {
       const efficiency = (cv + ms) / 40;

@@ -14,11 +14,11 @@ describe('StateCheckEngineService', () => {
     service = TestBed.inject(StateCheckEngineService);
   });
 
-  it('should initialize character fatigue at 100% capacity', () => {
+  it('should initialize character stamina at 100% capacity', () => {
     const mockSidebar = {
       eventSeq: 1,
       sceneContext: { timeLabel: '00:00', locationLabel: 'Lab', updatedEventSeq: 1 },
-      character: { name: 'Player One', fatigue: { current: 30, max: 100 } },
+      character: { name: 'Player One', stamina: { current: 30, max: 100 } },
       attributes: {} as any,
       assets: {} as any,
       skillsSummary: { knownCount: 0 },
@@ -27,9 +27,9 @@ describe('StateCheckEngineService', () => {
       codexSummary: { entryCount: 0 }
     } as SidebarSnapshot;
 
-    const initialized = service.initializeCharacterFatigue(mockSidebar);
-    expect(initialized.character.fatigue?.current).toBe(100);
-    expect(initialized.character.fatigue?.max).toBe(100);
+    const initialized = service.initializeCharacterStamina(mockSidebar);
+    expect(initialized.character.stamina?.current).toBe(100);
+    expect(initialized.character.stamina?.max).toBe(100);
   });
 
   it('should auto-expire active statuses when eventSeq reaches expiresAtSeq', () => {

@@ -51,8 +51,8 @@ export interface SidebarSnapshot {
   character: {
     name: string;
     publicIdentity?: string;
-    fatigue?: { current: number; max: number };
-    fatigueState?: any;
+    stamina?: { current: number; max: number };
+    staminaState?: any;
     badStatuses?: string[];
   };
   attributes: {
@@ -132,6 +132,7 @@ export type CodexEntry = {
   confidence?: number;
   isQuestItem?: boolean;
   status?: string;
+  activationType?: 'active' | 'passive';
 };
 
 export interface CampaignSnapshot {

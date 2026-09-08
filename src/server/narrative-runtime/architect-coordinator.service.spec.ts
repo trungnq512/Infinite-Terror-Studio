@@ -9,7 +9,7 @@ const campaign = (): CampaignSnapshot => ({
   sidebar: {
     eventSeq: 4,
     sceneContext: { locationLabel: 'The Hive', timeLabel: 'Ngày 1 - 17:30', updatedEventSeq: 4 },
-    character: { name: 'Lan', fatigue: { current: 90, max: 100 } }, attributes: {} as any,
+    character: { name: 'Lan', stamina: { current: 90, max: 100 } }, attributes: {} as any,
     assets: { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 }, lastUpdatedEventSeq: 4 },
     skillsSummary: { knownCount: 0 }, statusSummary: { activeIssueCount: 0 }, inventorySummary: { carriedCount: 1 }, codexSummary: { entryCount: 1 },
   },

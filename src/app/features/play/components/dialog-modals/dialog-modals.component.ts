@@ -1,12 +1,23 @@
-import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CodexGraphComponent } from '../codex-graph/codex-graph.component';
 import { CharacterProfile } from '../character-profile/character-profile';
+import { ItemCardComponent } from '../item-card/item-card';
+import { SkillCardComponent } from '../skill-card/skill-card';
+import { DetailPopupComponent } from '../detail-popup/detail-popup';
 
 @Component({
   selector: 'app-dialog-modals',
-  imports: [CommonModule, FormsModule, CodexGraphComponent, CharacterProfile],
+  imports: [
+    CommonModule,
+    FormsModule,
+    CodexGraphComponent,
+    CharacterProfile,
+    ItemCardComponent,
+    SkillCardComponent,
+    DetailPopupComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dialog-modals.component.html',
   styleUrl: './dialog-modals.component.scss'
@@ -16,6 +27,19 @@ export class DialogModalsComponent {
 
   activeDialog = input<string>('none');
   campaignName = input<string>('');
+
+  // Local state for detail popup
+  selectedDetailEntry = signal<any>(null);
+  selectedDetailType = signal<'item' | 'skill'>('item');
+
+  openDetailPopup(entry: any, type: 'item' | 'skill') {
+    this.selectedDetailEntry.set(entry);
+    this.selectedDetailType.set(type);
+  }
+
+  closeDetailPopup() {
+    this.selectedDetailEntry.set(null);
+  }
 
   // Missions
   activeMissions = input<any[]>([]);
@@ -41,6 +65,7 @@ export class DialogModalsComponent {
   // Status
   statusSummary = input<any>({});
   actualStatuses = input<any[]>([]);
+  actualFoundations = input<any[]>([]);
 
   // Inventory
   inventoryItems = input<any[]>([]);
@@ -76,15 +101,16 @@ export class DialogModalsComponent {
   exportAndExit = output<void>();
   justExit = output<void>();
 
-  // Fatigue Details
-  fatigueState = input<any>({
-    total: 0,
+  // Stamina Details
+  staminaState = input<any>({
+    totalLoad: 0,
+    currentStamina: 100,
     maxCapacity: 100,
     components: { physical: 0, mental: 0, neuromuscular: 0, stress: 0 },
     recovery: { ratePer10m: 0 },
     activity: { intensityLabel: 'Bình thường' }
   });
-  closeFatigueDetailsModal = output<void>();
+  closeStaminaDetailsModal = output<void>();
 
   closeDialog = output<void>();
 }

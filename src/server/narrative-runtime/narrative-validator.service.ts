@@ -8,7 +8,7 @@ export class NarrativeValidatorService {
     const issues: NarrativeValidationResultV1['issues'] = [];
     if (!text) issues.push({ code: 'NV-EMPTY', message: 'Narrative is empty.' });
     if (text.length < context.contract.minimumNarrativeCharacters) issues.push({ code: 'NV-MIN-LENGTH', message: 'Narrative is shorter than the contract minimum.' });
-    for (const character of context.contract.requiredCharacters) if (!text.toLowerCase().includes(character.toLowerCase())) issues.push({ code: 'NV-REQUIRED-CHARACTER', message: 'Required character is absent: ' + character });
+    for (const character of context.contract.requiredCharacters) if (!text.toLowerCase().includes(String(character || '').toLowerCase())) issues.push({ code: 'NV-REQUIRED-CHARACTER', message: 'Required character is absent: ' + character });
     
     // Check for ending question violating Open Scene Protocol
     if (/\?\s*$/.test(text)) {
@@ -25,7 +25,7 @@ export class NarrativeValidatorService {
   validateDelta(delta: StoryStateDeltaV1, campaign: CampaignSnapshot): NarrativeValidationResultV1 {
     const issues: NarrativeValidationResultV1['issues'] = [];
     if (delta.baseEventSeq !== campaign.eventSeq) issues.push({ code: 'DV-STALE-BASE', message: 'State delta has a stale base sequence.' });
-    if (!Number.isFinite(delta.fatigueChange) || delta.fatigueChange < -15 || delta.fatigueChange > 15) issues.push({ code: 'DV-FATIGUE-RANGE', message: 'Fatigue change is outside the allowed range.' });
+    if (!Number.isFinite(delta.fatigueChange) || delta.fatigueChange < -35 || delta.fatigueChange > 30) issues.push({ code: 'DV-FATIGUE-RANGE', message: 'Fatigue change is outside the allowed range.' });
     const missionIds = new Set((campaign.missions || []).map((mission) => mission.id));
     for (const update of delta.missionUpdates) if (!missionIds.has(update.id)) issues.push({ code: 'DV-UNKNOWN-MISSION', message: 'Unknown mission: ' + update.id });
     const npcIds = new Set((campaign.npcs || []).map((npc) => npc.npcId));

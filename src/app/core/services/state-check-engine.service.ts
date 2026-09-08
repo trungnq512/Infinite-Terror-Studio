@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { EntityRegistryService } from './entity-registry.service';
 import { ActiveStatusInstance, StatusRegistryEntity } from '../domain/entity-registry.models';
 import { SidebarSnapshot } from '../../../types';
-import { FatigueEngineService } from '../fatigue-engine/fatigue-engine.service';
+import { StaminaEngineService } from '../fatigue-engine/fatigue-engine.service';
 
 export interface AttributeStats {
   intelligence: number;
@@ -27,13 +27,13 @@ export class StateCheckEngineService {
   private readonly registryService = inject(EntityRegistryService);
 
   /**
-   * Initialize character fatigue to baseline (0 accumulated tiredness load),
+   * Initialize character stamina to baseline (full energy),
    * while strictly preserving all active debuffs, injuries, and bad statuses.
    */
-  public initializeCharacterFatigue(sidebar: SidebarSnapshot): SidebarSnapshot {
+  public initializeCharacterStamina(sidebar: SidebarSnapshot): SidebarSnapshot {
     const updatedSidebar = { ...sidebar };
 
-    const freshFatigueState = FatigueEngineService.updateFatigue({
+    const freshStaminaState = StaminaEngineService.updateStamina({
       elapsedTimeMinutes: 0,
       activity: 'RESTING',
       previousState: undefined,
@@ -42,8 +42,8 @@ export class StateCheckEngineService {
 
     updatedSidebar.character = {
       ...sidebar.character,
-      fatigue: { current: freshFatigueState.total, max: 100 },
-      fatigueState: freshFatigueState as any
+      stamina: { current: freshStaminaState.currentStamina, max: 100 },
+      staminaState: freshStaminaState as any
     };
 
     return updatedSidebar;

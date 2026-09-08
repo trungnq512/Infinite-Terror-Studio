@@ -1,16 +1,16 @@
 import {
   EnvironmentContext,
-  FatigueComponents,
+  StaminaComponents,
   PersistentCondition,
   InfluenceCategory,
 } from '../models/fatigue-engine.models';
 
 export interface ConditionEvaluationResult {
   updatedConditions: PersistentCondition[];
-  immediateImpact: FatigueComponents;
-  ongoingLoad: FatigueComponents;
+  immediateImpact: StaminaComponents;
+  ongoingLoad: StaminaComponents;
   activityAccumulationMultiplier: number;
-  recoveryMultipliers: Record<keyof FatigueComponents, number>;
+  recoveryMultipliers: Record<keyof StaminaComponents, number>;
   influencesSummary: string[];
 }
 
@@ -29,9 +29,20 @@ export class ConditionEvaluatorStrategy {
 
     const synced: PersistentCondition[] = [];
 
-    for (const statusStr of badStatuses) {
+    for (let statusStr of badStatuses) {
       if (!statusStr) continue;
-      const key = statusStr.trim().toLowerCase();
+      // Defensive: Ensure we are dealing with a string
+      if (typeof statusStr !== 'string') {
+        try {
+          statusStr = String((statusStr as any).name || (statusStr as any).title || JSON.stringify(statusStr));
+        } catch {
+          continue;
+        }
+      }
+      
+      const key = String(statusStr || '').trim().toLowerCase();
+      if (!key) continue;
+
       if (activeMap.has(key)) {
         synced.push(activeMap.get(key)!);
         activeMap.delete(key);
@@ -158,12 +169,12 @@ export class ConditionEvaluatorStrategy {
     env?: EnvironmentContext
   ): ConditionEvaluationResult {
     const updatedConditions: PersistentCondition[] = [];
-    const immediateImpact: FatigueComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
-    const ongoingLoad: FatigueComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+    const immediateImpact: StaminaComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+    const ongoingLoad: StaminaComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
     const influencesSummary: string[] = [];
 
     let activityAccumulationMultiplier = 1.0;
-    const recoveryMultipliers: Record<keyof FatigueComponents, number> = {
+    const recoveryMultipliers: Record<keyof StaminaComponents, number> = {
       physical: 1.0,
       mental: 1.0,
       neuromuscular: 1.0,

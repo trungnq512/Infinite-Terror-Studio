@@ -190,38 +190,55 @@ Lưu ý basicItems là một MẢNG chứa các vật dụng, tối đa 5 vật 
   }
 });
 
-// Validate item AI
-app.post('/api/validate-item-ai', async (req, res) => {
+// Generate Full God Space Setup via AI
+app.post('/api/generate-god-space-setup', async (req, res) => {
   try {
-    const { itemName, providerId, modelId, apiKey } = req.body;
-    const cleanItemName = (itemName || '').trim();
+    const { providerId, modelId, apiKey } = req.body;
     const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
-    if (!cleanItemName) {
-      return res.status(200).json({ valid: false, reason: 'Tên vật dụng không được bỏ trống.' });
-    }
-
     if (!resolvedApiKey) {
-      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra vật phẩm.' });
+      return res.status(400).json({
+        success: false,
+        error: 'Thiếu API key của provider. Vui lòng cấu hình trong Cài đặt chung.',
+      });
     }
 
-    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người bình thường (người trần mắt thịt trong thế giới thực, kể cả một tỷ phú giàu nhất thế giới) có thể thực sự sở hữu hoặc mua/mang theo vật phẩm này bên mình một cách hợp pháp/thực tế hay không.
-Vật phẩm cần kiểm tra: "${cleanItemName}"
-
-Các quy tắc bác bỏ (TRẢ VỀ "valid": false):
-1. Có tính chất siêu nhiên, ma thuật, phép thuật, thần thoại (ví dụ: gậy phép, kiếm có linh hồn, bùa hộ mệnh thực sự có tác dụng, linh đan, thần dược, nhẫn không gian, sổ sinh tử, đá vô cực, v.v.).
-2. Thuộc công nghệ viễn tưởng tương lai, ngoài hành tinh hoặc khoa học giả tưởng (ví dụ: Omnitrix, T-virus, huyết thanh siêu chiến binh, súng laser, súng plasma, nanotech, giáp nano, v.v.).
-3. Vũ khí quân dụng hạng nặng bị cấm hoặc chất nổ sát thương diện rộng (ví dụ: lựu đạn, mìn, bom, tên lửa, bazooka, súng chống tăng, v.v. - cho phép mang các loại dao xếp dã ngoại, bật lửa thông thường, đèn pin).
-4. Các phương tiện, tài sản quá lớn không thể mang theo người thông thường (xe tăng, ô tô, biệt thự, máy bay).
-
-Các trường hợp chấp nhận (TRẢ VỀ "valid": true):
-- Các vật dụng đời thường, thực tế, hữu hình, hợp lý, có thể mua bằng tiền hoặc sở hữu trong thực tế (kể cả hàng cao cấp nếu tỷ phú mua được): ví tiền, điện thoại thông minh, bật lửa Zippo, dao xếp nhỏ dã ngoại, thuốc men thực tế (như huyết thanh chống độc rắn, insulin, thuốc giảm đau thực tế), đèn pin, sổ tay, bút viết, đồng hồ đeo tay thường, dây xích, la bàn thường, kính râm, v.v.
-
-Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào (không bọc trong \`\`\`json):
+    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy tạo ngẫu nhiên một kịch bản hoàn chỉnh sau khi kết thúc một bộ phim kinh dị (Resident Evil 1).
+Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kèm lời dẫn, không bọc markdown \`\`\`json) có đầy đủ các trường sau:
 {
-  "valid": true,
-  "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ theo quy chuẩn trên."
-}`;
+  "character": {
+    "name": "Họ và tên nhân vật thực tế (người Việt)",
+    "age": 26,
+    "occupation": "Nghề nghiệp cụ thể đời thường",
+    "bgOrigin": "Xuất thân & Hoàn cảnh gia đình",
+    "bgPersonality": "Tính cách & Thế giới quan",
+    "bgTurningPoint": "Sự kiện bước ngoặt",
+    "humanTalents": "Kỹ năng đời thường con người",
+    "basicItems": ["Điện thoại", "Ví tiền", "Bật lửa"]
+  },
+  "rewardPoints": 5000,
+  "sidePlots": { "F": 0, "D": 3, "C": 1, "B": 0, "A": 0, "S": 0, "SS": 0, "SSS": 0 },
+  "teammates": [
+    {
+      "npcName": "Tên đồng đội 1",
+      "archetype": "Hình mẫu nhân vật",
+      "description": "Mô tả ngắn",
+      "affection": 60,
+      "trust": 70,
+      "respect": 65,
+      "skills": "Kỹ năng (ngăn cách bởi dấu phẩy)",
+      "equipment": "Trang bị (ngăn cách bởi dấu phẩy)"
+    }
+  ]
+}
+Lưu ý QUAN TRỌNG:
+- Sử dụng thuật ngữ "Điểm thưởng" thay cho "Reward points" và "Chi tiết phụ tuyến" thay cho "Side plots" trong các phần mô tả văn bản (nếu có).
+- TUYỆT ĐỐI NGHIÊM CẤM dùng từ "Thẻ mở rộng" hay "Thẻ nâng cấp".
+- Ở Không Gian Chủ Thần, không có nhiệm vụ nào được giao. Chỉ có 10 ngày nghỉ ngơi và chuẩn bị trước khi bắt đầu truyền tống vào bộ phim kinh dị tiếp theo.
+- Tạo từ 2-4 đồng đội.
+- RewardPoints từ 3000 - 15000.
+- SidePlots hợp lý với RewardPoints.
+- Character phải là người thường.`;
 
     const jsonResponseText = await callAIProvider({
       providerId,
@@ -229,149 +246,49 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn
       apiKey: resolvedApiKey,
       prompt: promptText,
       isJsonMode: true,
-      temperature: 0.1,
+      temperature: 0.9,
     });
 
-    if (jsonResponseText) {
-      const cleaned = jsonResponseText
-        .trim()
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/\s*```$/i, '');
-      const parsed = AIJsonParser.parse(cleaned);
-      return res.status(200).json({
-        valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
-        reason: String(parsed.reason || ''),
+    if (!jsonResponseText) {
+      return res.status(500).json({
+        success: false,
+        error: 'AI provider không trả về dữ liệu. Vui lòng thử lại.',
       });
     }
 
-    return res.status(200).json({ valid: true });
-  } catch (err) {
-    return res.status(200).json({ valid: true });
+    const cleaned = jsonResponseText
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '');
+
+    const parsed = AIJsonParser.parse(cleaned);
+
+    return res.status(200).json({
+      success: true,
+      setup: parsed
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: `Lỗi xử lý tạo thiết lập AI: ${err?.message || 'Không rõ lỗi'}`,
+    });
   }
+});
+
+// Validate item AI
+app.post('/api/validate-item-ai', async (req, res) => {
+  return res.status(200).json({ valid: true });
 });
 
 // Validate occupation AI
 app.post('/api/validate-occupation-ai', async (req, res) => {
-  try {
-    const { occupation, providerId, modelId, apiKey } = req.body;
-    const cleanOccupation = (occupation || '').trim();
-    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
-
-    if (!cleanOccupation) {
-      return res.status(200).json({ valid: true });
-    }
-
-    if (!resolvedApiKey) {
-      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra nghề nghiệp.' });
-    }
-
-    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên, không phải thực thể siêu nhiên) có thể làm nghề nghiệp này hay không.
-Nghề nghiệp cần kiểm tra: "${cleanOccupation}"
-
-Các trường hợp BÁC BỎ (TRẢ VỀ "valid": false):
-1. Có tính chất siêu nhiên, phép thuật, thần thoại (ví dụ: pháp sư, phù thủy, người tu tiên, thần tiên, ma vương, vampire, người sói, thần chết, đại đế, thần thông, v.v.).
-2. Thuộc thế giới viễn tưởng tương lai hoặc siêu anh hùng có siêu năng lực (siêu nhân, người nhện, spiderman, cyborg, dị nhân, người ngoài hành tinh, v.v.).
-3. Các chức danh phi thực tế, cường điệu hóa không phải là một nghề nghiệp thực thụ kiếm sống của con người đời thường (chúa tể, bá chủ, trùm vũ trụ, sát thủ xuyên không, vô địch thiên hạ, v.v.).
-
-Các trường hợp CHẤP NHẬN (TRẢ VỀ "valid": true):
-- Tất cả các công việc đời thường, chuyên môn thực tế, nghề tự do, sinh viên, học sinh, thất nghiệp, nghiên cứu sinh, kỹ sư, bác sĩ, quân nhân, lính đánh thuê, cảnh sát, võ sư, thợ máy, nội trợ, lập trình viên, v.v.
-
-Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào:
-{
-  "valid": true,
-  "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ."
-}`;
-
-    const jsonResponseText = await callAIProvider({
-      providerId,
-      modelId,
-      apiKey: resolvedApiKey,
-      prompt: promptText,
-      isJsonMode: true,
-      temperature: 0.1,
-    });
-
-    if (jsonResponseText) {
-      const cleaned = jsonResponseText
-        .trim()
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/\s*```$/i, '');
-      const parsed = AIJsonParser.parse(cleaned);
-      return res.status(200).json({
-        valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
-        reason: String(parsed.reason || ''),
-      });
-    }
-
-    return res.status(200).json({ valid: true });
-  } catch (err) {
-    return res.status(200).json({ valid: true });
-  }
+  return res.status(200).json({ valid: true });
 });
 
 // Validate talent AI
 app.post('/api/validate-talent-ai', async (req, res) => {
-  try {
-    const { talent, providerId, modelId, apiKey } = req.body;
-    const cleanTalent = (talent || '').trim();
-    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
-
-    if (!cleanTalent) {
-      return res.status(200).json({ valid: true });
-    }
-
-    if (!resolvedApiKey) {
-      return res.status(400).json({ valid: false, reason: 'Thiếu API key để kiểm tra tài năng.' });
-    }
-
-    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy phân tích xem một con người trong thế giới thực (không phải siêu anh hùng, không phải phù thủy, không phải người tu tiên) có thể sở hữu "Sở trường/Tài năng/Năng khiếu" này hay không.
-Sở trường cần kiểm tra: "${cleanTalent}"
-
-LƯU Ý QUAN TRỌNG VỀ NĂNG KHIẾU & TÀI NĂNG ĐỜI THƯỜNG (BẮT BUỘC "valid": true):
-- Các hiện tượng y học, thần kinh, tâm lý hoặc giác quan hiếm gặp nhưng CÓ THẬT ở con người thế giới thực ĐỀU LÀ HỢP LỆ ("valid": true).
-- Ví dụ kinh điển: Hiện tượng Cảm giác kèm/Synesthesia (cảm giác xuyên quãng, như khả năng quy đổi mùi hương thành màu sắc hoặc âm thanh thành hình ảnh thông qua hệ thống thần kinh đặc thù). Đây là biến đổi sinh học có thật trong y văn tế, tuyệt đối KHÔNG phải siêu năng lực hay ma thuật giả tưởng.
-- Các khả năng đặc biệt khác có thật: Tuyệt đối âm cảm (absolute pitch), Trí nhớ siêu phàm (hyperthymesia), Giác quan nhạy bén, Khả năng chịu đau vượt trội, Cơ khớp dẻo dai tự nhiên, Khả năng tập trung cực cao dưới áp lực cực độ.
-- Dù hiếm đến mức nào đi chăng nữa, hễ có căn cứ sinh học thực tế hoặc y học ghi nhận ở người thật thì BẮT BUỘC trả về "valid": true.
-
-Các trường hợp BÁC BỎ (TRẢ VỀ "valid": false) - CHỈ BÁC BỎ KHI LÀ NĂNG LỰC SIÊU NHIÊN / GIẢ TƯỞNG:
-1. Ma thuật, tâm linh hư cấu: Bay lượn không trung, tàng hình, đọc suy nghĩ/tâm trí người khác, dịch chuyển tức thời, đi xuyên tường, hồi phục vết thương thần tốc, gọi hồn.
-2. Sức mạnh phi vật lý/phi sinh học hư cấu: Nâng xe tăng bằng tay không, chạy nhanh hơn vận tốc âm thanh, nín thở hàng tiếng đồng hồ không dùng bình khí, phát ra tia năng lượng từ cơ thể.
-3. Kỹ năng từ thế giới giả tưởng: Chakra, Ki, Mana, Pháp lực, Tu tiên, Sharingan, Hệ thống (System), Ma pháp.
-
-Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ không kèm lời dẫn nào:
-{
-  "valid": true,
-  "reason": "Giải thích ngắn gọn (tối đa 2 câu bằng tiếng Việt) lý do hợp lệ hoặc không hợp lệ."
-}`;
-
-    const jsonResponseText = await callAIProvider({
-      providerId,
-      modelId,
-      apiKey: resolvedApiKey,
-      prompt: promptText,
-      isJsonMode: true,
-      temperature: 0.1,
-    });
-
-    if (jsonResponseText) {
-      const cleaned = jsonResponseText
-        .trim()
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/\s*```$/i, '');
-      const parsed = AIJsonParser.parse(cleaned);
-      return res.status(200).json({
-        valid: typeof parsed.valid === 'boolean' ? parsed.valid : true,
-        reason: String(parsed.reason || ''),
-      });
-    }
-
-    return res.status(200).json({ valid: true });
-  } catch (err) {
-    return res.status(200).json({ valid: true });
-  }
+  return res.status(200).json({ valid: true });
 });
 
 app.post('/api/initialize-campaign', async (req, res) => {
@@ -491,10 +408,10 @@ app.post('/api/initialize-god-space', async (req, res) => {
   try {
     const { character, rewardPoints, sidePlots, teammates, providerId, modelId, apiKey } = req.body;
 
-    if (!character || !character.name || !character.occupation) {
+    if (!character || !character.name) {
       return res.status(400).json({
         kind: 'invalid',
-        reason: 'Thiếu thông tin nhân vật cơ bản.',
+        reason: 'Thiếu thông tin tên nhân vật.',
       });
     }
 
@@ -686,7 +603,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (Không Markdown, Không Lời Dẫn
 
     newItems.forEach((newItem) => {
       const existingItem = updatedCodexEntries.find(
-        (e) => e.kind === 'item' && e.name.toLowerCase() === newItem.name.toLowerCase()
+        (e) => e.kind === 'item' && (e.name || '').toLowerCase() === (newItem.name || '').toLowerCase()
       );
       if (existingItem) {
         existingItem.quantity = (existingItem.quantity || 1) + (newItem.quantity || 1);
@@ -799,7 +716,7 @@ app.post('/api/submit-turn', async (req, res) => {
     const narrativeContract = narrativeDirector.buildContract(storyState, architectResult.request, retrievalBundle);
     const contextPack = contextSelector.select(storyState, narrativeContract, retrievalBundle);
     const trimmedAction = actionText.trim();
-    const actionLower = trimmedAction.toLowerCase();
+    const actionLower = String(trimmedAction || '').toLowerCase();
 
     // PREFLIGHT VALIDATOR
     const outcomeKeywords = [
@@ -886,7 +803,16 @@ app.post('/api/submit-turn', async (req, res) => {
       : '(Chưa có nhiệm vụ)';
 
     const prevSidebar = campaign.sidebar || {};
-    const prevFatigue = prevSidebar.character?.fatigue || { current: 100, max: 100 };
+
+    // Build Assets Summary for AI Simulation context
+    const assets = prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } };
+    const sidePlotsStr = Object.entries(assets.sidePlotDetails || {})
+      .filter(([_, v]) => Number(v) > 0)
+      .map(([k, v]) => `${v} Chi tiết phụ tuyến cấp ${k}`)
+      .join(', ') || 'Không có';
+    const assetsListStr = `Điểm thưởng: ${assets.rewardPoints}\nChi tiết phụ tuyến: ${sidePlotsStr}`;
+
+    const prevStamina = prevSidebar.character?.stamina || { current: 100, max: 100 };
     const currentSceneTime = prevSidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:05';
     const nextFormattedTime = calculateGameTime(currentSceneTime, nextEventSeq);
 
@@ -922,32 +848,36 @@ QUY TẮC NPC CANON CÓ TÊN VÀ TƯƠNG TÁC THÔNG TIN (NAMED CANON NPCS & INF
 QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
 - Người chơi ĐANG THỰC SỰ MANG THEO các vật phẩm trong danh sách Túi đồ (như Dao đa năng Thụy Sĩ, Bật lửa điện, Điện thoại, Ví tiền...).
 - Khi người chơi sử dụng hoặc kiểm tra các vật phẩm này, bạn BẮT BUỘC PHẢI THỪA NHẬN và mô phỏng tương tác thành công/thực tế với chúng. TUYỆT ĐỐI KHÔNG ĐƯỢC phủ nhận hay nói rằng người chơi không có vật phẩm.
+- QUY TẮC BẢO MẬT TÀI SẢN (STRICT ASSET SECRECY): Điểm thưởng và Chi tiết phụ tuyến là tài sản CÁ NHÂN. Các NPC đồng đội và NPC bản địa KHÔNG THỂ BIẾT số dư tài sản của người chơi trừ khi người chơi chủ động thông báo hoặc thực hiện giao dịch công khai trước mặt họ. Tuyệt đối không để NPC nói về số điểm của người chơi một cách tự nhiên.
 - Nếu người chơi nhặt được đồ mới: thêm vào codexDelta.add với kind: "item" và quy định rõ "quantity" (số dương).
+- Nếu người chơi nhận được nâng cấp Huyết thống, Nghề nghiệp hoặc Cải tạo từ Chủ Thần: thêm vào codexDelta.add với kind: "foundation" (để xuất hiện trong mục Cường hóa & Nền tảng).
+- QUY TẮC NÂNG CẤP NỀN TẢNG & CƯỜNG HOÁ (TIERED UPGRADES): Nếu một Nền tảng hoặc Kỹ năng mới là cấp bậc cao hơn của cái cũ (ví dụ: 'Vampire Sơ cấp' -> 'Vampire Trung cấp', 'Lục mạch thần kiếm - Tầng 1' -> 'Tầng 2'), bạn BẮT BUỘC phải thực hiện một trong hai cách:
+  1. Thêm thuộc tính "replacesName": "Tên bản cũ" vào vật phẩm mới trong codexDelta.add.
+  2. Hoặc ghi tên bản cũ vào mảng codexDelta.remove để hệ thống xóa bỏ bản cũ.
+- Điều này giúp tránh việc hiển thị nhiều cấp bậc của cùng một loại cường hóa đồng thời. Nếu là hai nhánh khác nhau hoặc kỹ năng độc lập, hãy giữ cả hai.
   + QUY TẮC MÔ TẢ VẬT PHẨM: "description" phải bao gồm 3 phần rõ ràng: Mô tả chi tiết vật phẩm (vật liệu, hình dáng, công năng), nguồn gốc của vật phẩm (đến từ đâu, làm thế nào để có nó), và hướng dẫn sử dụng (cách dùng, tác dụng khi kích hoạt/sử dụng).
 - Nếu người chơi làm mất, vứt bỏ toàn bộ, hoặc hỏng đồ: ghi tên vào sidebarDelta.removedItems.
 - Nếu vật phẩm có số lượng (ví dụ tiêu hao đạn dược, thuốc men) và chỉ bị giảm một phần: KHÔNG dùng removedItems, mà HÃY thêm vào codexDelta.add với kind: "item" cùng tên vật phẩm đó và "quantity" là số ÂM (ví dụ: -1, -5) để trừ đi số lượng tương ứng.
 
-QUY TẮC KỸ NĂNG:
-- Nếu người chơi học được kỹ năng mới, khai mở khóa gen (huyết kế giới hạn, genetic lock) hoặc được Chủ Thần cường hóa kỹ năng: thêm vào codexDelta.add hoặc discoveredCodex với kind: "skill" và mô tả đầy đủ.
-  + QUY TẮC MÔ TẢ KỸ NĂNG: "name" và cấp độ danh xưng của Kỹ năng BẮT BUỘC PHẢI DỰA VÀO CHỈ SỐ (STATS) VÀ TRÌNH ĐỘ THỰC TẾ CỦA NHÂN VẬT. Tuyệt đối KHÔNG ĐƯỢC tự động phong/nâng mọi sở trường lên cấp độ "Bậc Thầy / Master / Thượng Thừa" nếu chỉ số nhân vật ở mức bình thường.
-    * Với chỉ số phổ thông/thấp (<22): Sử dụng tiêu đề vừa phải chỉ mức độ khả năng/biết làm (ví dụ: "Khả Năng Sử Dụng Súng / Basic Marksmanship", "Biết Sơ Cứu / Basic First Aid", "Biết Bơi / Able to Swim").
-    * Với chỉ số khá/trung bình (22-28): Sử dụng tiêu đề thể hiện sự thành thạo/khéo léo (ví dụ: "Thành Thạo Xạ Kích / Proficient Marksman", "Thành Thạo Cận Chiến / Proficient Martial Artist", "Might / Proficient...").
-    * Với chỉ số cao (>=29 hoặc Khóa Gen): Mới dùng tiêu đề tinh anh/bậc thầy (ví dụ: "Bậc Thầy Khí Giới / Master of Arms", "Đấu Sĩ Thượng Thừa / Master of Combat").
-    "description" phải được biên soạn chi tiết, phản ánh đúng trình độ thực tế tương ứng với chỉ số của nhân vật.
-  + LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân nhân vật (như bắn súng, võ thuật, nhạy bén giác quan, khóa gen). Tuyệt đối KHÔNG ĐƯỢC nhầm lẫn với Buff/Debuff. Buff/Debuff (newStatuses) CHỈ LÀ các trạng thái, chấn thương hoặc hiệu ứng tạm thời TÁC ĐỘNG TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI / NHÂN VẬT CHÍNH (như trúng độc, chảy máu, gãy xương, nhiễm virus T, sốc nhiệt, kích hoạt Adrenaline, tăng tốc độ tạm thời). TUYỆT ĐỐI KHÔNG ĐƯỢC đưa các trạng thái môi trường (như Màn sáng bảo hộ, Trời mưa, Môi trường độc hại) hoặc trạng thái của kẻ địch/NPC vào Buff/Debuff của người chơi.
-- PHÂN TÍCH SỞ TRƯỜNG/TÀI NĂNG ĐỜI THƯỜNG: Hãy liên tục theo dõi hành động của người chơi. Nếu người chơi thể hiện hoặc vận dụng một sở trường/tài năng đời thường (humanTalents) của họ chưa có sẵn trong danh sách Kỹ năng, hãy tạo mới kỹ năng đó với kind: "skill", phân tích chỉ số liên quan của nhân vật để tổng hợp tiêu đề danh xưng phù hợp trình độ (Cơ bản/Khả năng vs Thành thạo vs Bậc thầy) cho trường "name", và viết mô tả tương ứng trình độ cho trường "description", đưa vào discoveredCodex/codexDelta.add.
+QUY TẮC KỸ NĂNG (SKILL SYSTEM CONSTRAINTS):
+- HỆ THỐNG KỸ NĂNG CỐ ĐỊNH: Tuyệt đối KHÔNG tự động thêm kỹ năng mới (kind: 'skill') cho người chơi trong suốt quá trình chơi game thông qua phân tích hành động (tài lẻ, năng khiếu đời thường chỉ được phân tích duy nhất một lần tại màn hình khởi tạo - Genesis).
+- CÁCH THÊM KỸ NĂNG DUY NHẤT: Kỹ năng mới CHỈ được thêm vào codexDelta.add khi:
+  1. Người chơi THỰC HIỆN GIAO DỊCH MUA SẮM (Purchase) thành công tại Cửa hàng Chủ Thần (Shop catalog) bằng Điểm thưởng và Chi tiết cốt truyện phụ.
+  2. Người chơi đạt được bước ngoặt cực lớn (Ví dụ: Khai mở Khóa Gen / Genetic Lock) do diễn biến truyện đặc biệt quan trọng quyết định.
+- QUY TẮC MÔ TẢ KỸ NĂNG: Khi thêm kỹ năng mới, bạn BẮT BUỘC phải xác định rõ đó là "Chủ động" (Active) hay "Bị động" (Passive) bằng cách thêm tiền tố vào đầu description (Ví dụ: "[Chủ động] Bắn súng chuẩn xác" hoặc "[Bị động] Sức chịu đựng phi thường"). "name" và cấp độ danh xưng BẮT BUỘC dựa vào trình độ thực tế. "description" phải chi tiết, thực tế, phản ánh đúng giá trị sinh tồn.
+- LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân. Đừng nhầm với Buff/Debuff (newStatuses) là các trạng thái tạm thời tác động lên cơ thể/tinh thần (trúng độc, chảy máu, adrenaline...). Nâng cấp nền tảng (Huyết thống, Nghề nghiệp) dùng kind: 'foundation'.
 
 QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / SHOP LOOKUP TURN):
 - TURN TRA CỨU (Shop Lookup / Codex Search / Next Movie Inquiry):
   + Kích hoạt khi người chơi yêu cầu tra cứu thông tin (như "tra cứu huyết thống Vampire", "tra cứu giá súng bắn tỉa", "xem catalog công pháp", "tra cứu bộ phim tiếp theo", "tra cứu thông tin Codex").
   + Tra cứu hợp lệ: Cửa hàng Chủ Thần (Shop catalog), Bộ phim tiếp theo (Next movie - dành cho Đội trưởng), Từ điển Codex & Nhật ký.
   + Phạm vi cấm tra cứu: Không được dùng tra cứu để đọc trước kịch bản phim, dò hỏi bí mật phim, vị trí boss, bí mật nhiệm vụ hay cách giải đố. Nếu người chơi tra cứu ngoài phạm vi, Chủ Thần trả về: "[Thông báo Chủ Thần: Nội dung không thuộc phạm vi tra cứu.]". Shop không tư vấn build, không cảnh báo xung đột cường hóa miễn phí.
-  + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Nếu có ghi nhận thông tin catalog vào codexDelta.add, BẮT BUỘC dùng kind: 'lore'. FatigueChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
+  + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Nếu có ghi nhận thông tin catalog vào codexDelta.add, BẮT BUỘC dùng kind: 'lore'. StaminaChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
   + Output Catalog chuẩn Chủ Thần: Hiển thị lạnh lùng, công khai, đủ cấu trúc (Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Stability/Overload, Interaction). Phân biệt Canon vs System-derived.
   + Narrative ngắn gọn: Chỉ mô tả cảnh người chơi đứng trước Quả cầu Chủ Thần truyền tư niệm tra cứu (hoặc mở Codex), không kéo dài dông dài.
 - TURN CHƠI (Gameplay Action / Progression):
   + Kích hoạt khi người chơi thực hiện các hành động di chuyển, chiến đấu, do thám, dùng kỹ năng, tương tác NPC, mua sắm chính thức, kích hoạt chữa trị...
-  + Thúc đẩy thời gian, tính toán fatigueChange, bodyState/mentalState, nguy cơ biến cố.
+  + Thúc đẩy thời gian, tính toán staminaChange, bodyState/mentalState, nguy cơ biến cố.
   + Quyết toán rewardPointsChange và sidePlotChange chỉ khi thực tế hoàn thành nhiệm vụ, tiêu diệt quái tăng cường hoặc bẻ cong kịch bản.
 
 QUY TẮC TIẾN TRÌNH THỜI GIAN PHIM, ĐÁNH GIÁ SỰ KIỆN CANON VÀ HỒI KẾT ĐÚNG HẠN:
@@ -955,13 +885,14 @@ QUY TẮC TIẾN TRÌNH THỜI GIAN PHIM, ĐÁNH GIÁ SỰ KIỆN CANON VÀ HỒ
 - ĐÁNH GIÁ SỰ KIỆN CANON BẮT BUỘC XUẤT HIỆN: Các sự kiện trọng yếu của nguyên tác phim (Canon Events - còi báo động, hệ thống laser kích hoạt, quái vật phá lồng, cửa thoát hiểm đóng sập, trực thăng cứu hộ cất cánh, cơ sở tự hủy...) BẮT BUỘC PHẢI XUẤT HIỆN đúng theo mốc thời gian và vị trí của kịch bản. Trừ phi hành động cụ thể, trực tiếp của người chơi làm thay đổi hoặc ngăn chặn điều kiện kích hoạt của sự kiện đó. Nếu người chơi không can thiệp trực tiếp, sự kiện Canon vẫn tiếp diễn đúng lịch trình xung quanh họ.
 - KẾT THÚC BỘ PHIM ĐÚNG THỜI GIAN DỰ KIẾN: Bộ phim bắt buộc phải kết thúc đúng theo thời lượng / deadline dự kiến của kịch bản phim (ví dụ: khi hết thời gian đếm ngược của nhiệm vụ chính hoặc khi cơ sở phát nổ). Điểm khác biệt duy nhất là NỘI DUNG VÀ KẾT CỤC (ai sống, ai chết, nhiệm vụ thành hay bại, thế giới phim ra sao) sẽ bị thay đổi hoàn toàn dựa trên chuỗi hành động và hậu quả mà người chơi đã tạo ra.
 
-QUY TẮC TIÊU HAO THỂ LỰC (FATIGUE CHANGE):
-- Nói chuyện, quan sát, đi bộ chậm, suy nghĩ, kiểm tra đồ đạc: fatigueChange = 0.
-- Hoạt động nhẹ (lục lọi phòng, đi nhanh, leo thang): fatigueChange = -1 đến -2.
-- Hoạt động vừa phải (chạy nhanh thoát hiểm ngắn, đẩy vật cản): fatigueChange = -3 đến -5.
-- Gắng sức dữ dội / đánh cận chiến: fatigueChange = -6 đến -10.
-- Nghỉ ngơi, hồi sức, uống nước/thuốc: fatigueChange = +2 đến +8.
-- TUYỆT ĐỐI KHÔNG TRỪ THỂ LỰC quá mức trên các lượt đối thoại hoặc hành động nhẹ.
+QUY TẮC TIÊU HAO THỂ LỰC & SỨC BỀN (STAMINA CHANGE):
+- CẬP NHẬT STAMINA BẮT BUỘC: Mỗi lượt hành động có nỗ lực vật lý hoặc căng thẳng tinh thần, bạn BẮT BUỘC phải tính toán và trả về "staminaChange". TUYỆT ĐỐI KHÔNG được để staminaChange là 0 nếu người chơi đang di chuyển, chiến đấu hoặc vận động.
+- GIỚI HẠN DELTA: staminaChange phải nằm trong khoảng [-30, 35]. Âm (-) là tiêu hao thể lực, Dương (+) là hồi phục.
+- HÀNH ĐỘNG TIÊU HAO (Âm): Chạy nước rút (-10 đến -15), Giao tranh (-15 đến -25), Leo trèo (-10), Căng thẳng tột độ (-8), Sử dụng kỹ năng chủ động (-5 đến -20 tùy mức độ).
+- HÀNH ĐỘNG HỒI PHỤC (Dương): Nghỉ ngơi hoàn toàn (+20), Ngồi nghỉ (+8), Sử dụng thuốc hồi phục (+30).
+- Nếu hành động quá nhẹ nhàng hoặc không đáng kể, staminaChange có thể là 0. Tuyệt đối không để staminaChange trống nếu có hoạt động.
+- QUY TẮC GAME OVER: Nếu Thể lực hiện tại (Stamina) giảm xuống mức 0 hoặc thấp hơn, nhân vật sẽ KIỆT SỨC TỬ VONG hoặc RƠI VÀO TRẠNG THÁI CHẾT LÂM SÀNG -> GAME OVER NGAY LẬP TỨC.
+- TUYỆT ĐỐI KHÔNG TRỪ STAMINA quá mức trên các lượt đối thoại hoặc hành động nhẹ.
 
 QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 - sidebarDelta.mentalState: Trạng thái tinh thần & ý thức (Tùy chọn cập nhật khi có biến chuyển, vd: "Tỉnh táo", "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn", "Tập trung cao độ").
@@ -973,7 +904,7 @@ QUY TẮC CƠ CHẾ CHỮA TRỊ CỦA CHỦ THẦN (GOD SPACE HEALING PROTOCOL)
 - PHẠM VI: Dịch vụ chữa trị của Chủ Thần CHỈ THỰC HIỆN TẠI KHÔNG GIAN CHỦ THẦN. Trong thế giới phim, Chủ Thần TUYỆT ĐỐI KHÔNG chữa trị, không can thiệp từ xa, không hồi máu tự động hay dừng thời gian.
 - TỰ ĐỘNG ĐÓNG BĂNG VẾT THƯƠNG KHI TRỞ VỀ: Ngay khi vừa truyền tống trở về Không gian Chủ Thần, mọi trạng thái nguy cấp, độc tố phát tác hay chấn thương của tiểu đội sẽ được Chủ Thần TỰ ĐỘNG ĐÓNG BĂNG (freeze) để tránh tử vong lập tức trước khi kịp yêu cầu chữa trị.
 - PHỤC HỒI HOÀN HẢO 100%: Khi có yêu cầu chữa trị tại Không gian Chủ Thần ("Chủ Thần, chữa trị cho tôi/đồng đội") và người chơi/đồng đội xác nhận trả phí:
-  + Thể lực (fatigue): Đặt fatigue/fatigueChange giảm kiệt sức hoàn toàn về 0 (trừ sạch mệt mỏi tích lũy, đưa thể lực về 100% tràn trề).
+  + Thể lực (stamina): Đặt stamina/staminaChange phục hồi 100% về mức tối đa (hồi phục hoàn toàn mệt mỏi, đưa stamina về 100% tràn trề).
   + Thân thể (bodyState): Đặt bodyState = { label: "Hoàn hảo", description: "Toàn bộ thương tích, mô tế bào, chấn thương, gãy xương và chi thể đứt lìa đều được Chủ Thần phục hồi hoàn hảo." }.
   + Trạng thái xấu (removedStatusNames): Liệt kê TOÀN BỘ danh sách các trạng thái bất lợi hiện có (như Nhiễm độc, Chảy máu, Gãy xương, Nhiễm trùng, Bỏng, Phản phệ...) vào removedStatusNames để xóa bỏ hoàn toàn khỏi hệ thống.
 - PHÍ & THANH TOÁN: Trừ điểm tương ứng mức độ thương tổn vào sidebarDelta.rewardPointsChange (ví dụ: -500 điểm thưởng). KHÔNG NỢ ĐIỂM THƯỞNG (đồng đội có thể trả giúp). Tử vong hoàn toàn trước thời điểm truyền tống KHÔNG THỂ chữa trị thành hồi sinh thông thường.
@@ -1066,15 +997,16 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
   "lordGodAnnouncement": null,
   "codexDelta": {
-    "add": [ // Tùy chọn: Thêm { "name": "...", "description": "...", "kind": "item" | "skill", "quantity": 1 }
-    ]
+    "add": [ // { "name": "...", "description": "...", "kind": "item" | "skill" | "foundation", "quantity": 1, "replacesName": "Tên bản cũ (nếu có)" }
+    ],
+    "remove": [] // Mảng tên các vật phẩm/kỹ năng cần xóa bỏ (ví dụ: ["Vampire Sơ cấp"])
   },
   "missionDelta": {
     "update": [],
     "add": []
   },
   "sidebarDelta": {
-    "fatigueChange": 0,
+    "staminaChange": 0,
     "rewardPointsChange": 0,
     "sidePlotChange": {},
     "sceneContext": {
@@ -1094,7 +1026,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
 }`;
 
       const badStatusesStr = (campaign.sidebar?.character?.badStatuses || []).join(', ') || 'Không có';
-      const activeInfluencesStr = (campaign.sidebar?.character?.fatigueState?.activeInfluencesSummary || []).join('; ') || 'Không có';
+      const activeInfluencesStr = (campaign.sidebar?.character?.staminaState?.activeInfluencesSummary || []).join('; ') || 'Không có';
       const charAttributesStr = Object.entries(campaign.sidebar?.attributes || {})
         .map(([k, v]: [string, any]) => `${k}: ${v?.current ?? v?.base ?? v}`)
         .join(', ') || 'Thông thường (20/20)';
@@ -1137,8 +1069,8 @@ Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Thời gian hiện tại: ${currentSceneTime}
 Đánh giá thế giới phim: ${threatLevelStr}
 Chỉ số thuộc tính nhân vật: ${charAttributesStr}
-Thể lực hiện tại: ${prevFatigue.current}/${prevFatigue.max}
-Ảnh hưởng sinh lý & Mệt mỏi tích lũy (Fatigue Influences): ${activeInfluencesStr}
+Thể lực hiện tại (Stamina): ${prevStamina.current}/${prevStamina.max}
+Ảnh hưởng sinh lý & Mệt mỏi tích lũy (Stamina Influences): ${activeInfluencesStr}
 Trạng thái xấu & Chấn thương hiện tại (Bad Statuses): ${badStatusesStr}
 
 DANH SÁCH ĐỒNG ĐỘI TIỂU ĐỘI (SQUAD TEAMMATES & TÂN BINH):
@@ -1156,6 +1088,9 @@ ${skillsListStr}
 TRẠNG THÁI HIỆN TẠI:
 ${statusesListStr}
 
+TÀI SẢN HIỆN CÓ (Chỉ dùng cho simulation, bảo mật với NPC):
+${assetsListStr}
+
 NHIỆM VỤ HIỆN TẠI:
 ${missionsListStr}
 
@@ -1165,11 +1100,17 @@ ${historyContext}
 HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 "${trimmedAction}"`;
 
+      const simulationSystemPromptFinal = simulationSystemPrompt
+        .replace(/fatigueChange/g, 'staminaChange')
+        .replace(/fatigue/g, 'stamina')
+        .replace(/Fatigue/g, 'Stamina')
+        .replace(/Thể lực/g, 'Stamina');
+
       const jsonResponseText = await callAIProvider({
         providerId,
         modelId,
         apiKey: cleanKey,
-        prompt: `${simulationSystemPrompt}\n\n${simulationUserPrompt}`,
+        prompt: `${simulationSystemPromptFinal}\n\n${simulationUserPrompt}`,
         isJsonMode: true,
         temperature: 0.4,
       });
@@ -1308,7 +1249,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         stopPoint: 'Dừng khi hành động đã giải quyết xong và người chơi cần phải đưa ra quyết định tiếp theo.',
         targetWordRange: { min: 250, max: 600 },
         approvedStatePatch: {
-          fatigueChange: Number(sidebarDelta.fatigueChange || 0),
+          staminaChange: Number(sidebarDelta.staminaChange || 0),
           rewardPointsChange: Number(sidebarDelta.rewardPointsChange || 0),
           sidePlotChange: sidebarDelta.sidePlotChange || {},
           mentalState: sidebarDelta.mentalState || null,
@@ -1385,6 +1326,16 @@ ${narrativeText}`;
         return res.status(422).json({ kind: 'narrative_invalid', code: narrativeValidation.issues[0].code, issues: narrativeValidation.issues, narrativeContract });
       }
 
+    // Process Codex Updates
+    const removedCodexNames = (codexDelta.remove || []).map((s: string) => String(s).toLowerCase().trim());
+    
+    // Auto-remove entries replaced by new ones via replacesName property
+    (codexDelta.add || []).forEach((entry: any) => {
+      if (entry.replacesName) {
+        removedCodexNames.push(String(entry.replacesName).toLowerCase().trim());
+      }
+    });
+
     const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
       id: `codex-${nextEventSeq}-${i}`,
       name: entry.name,
@@ -1407,8 +1358,8 @@ ${narrativeText}`;
       lordGodAnnouncement: lordGodAnnouncement || null,
     };
 
-    // Calculate fatigue safely based on real-world human exertion utility
-    const aiFatigueChange = Number(sidebarDelta.fatigueChange || 0);
+    // Calculate stamina safely based on real-world human exertion utility
+    const aiStaminaChange = Number(sidebarDelta.staminaChange || 0);
     const attributes = campaign.sidebar?.attributes || {};
     const attrValues = {
       cellVitality: attributes.cellVitality?.current || 20,
@@ -1416,23 +1367,26 @@ ${narrativeText}`;
       immunity: attributes.immunity?.current || 20
     };
 
-    let fatigueDelta = 0;
-    if (aiFatigueChange < 0) {
-      const intensity = Math.min(100, Math.abs(aiFatigueChange) * 10);
-      fatigueDelta = StoryParserUtil.calculateFatigueDelta(intensity, attrValues, false);
-    } else if (aiFatigueChange > 0) {
-      fatigueDelta = StoryParserUtil.calculateFatigueDelta(aiFatigueChange, attrValues, true);
+    let staminaDelta = 0;
+    if (aiStaminaChange < 0) {
+      // AI says CONSUME stamina (Tiredness) -> isResting = false
+      const intensity = Math.min(100, Math.abs(aiStaminaChange) * 4);
+      staminaDelta = StoryParserUtil.calculateStaminaDelta(intensity, attrValues, false); // Returns negative
+    } else if (aiStaminaChange > 0) {
+      // AI says RECOVER stamina (Recovery) -> isResting = true
+      const intensity = Math.min(100, aiStaminaChange * 4);
+      staminaDelta = StoryParserUtil.calculateStaminaDelta(intensity, attrValues, true); // Returns positive
     } else {
-      fatigueDelta = StoryParserUtil.calculateFatigueDelta(5, attrValues, false);
+      staminaDelta = 0;
     }
 
-    if (fatigueDelta < -35) fatigueDelta = -35;
-    if (fatigueDelta > 30) fatigueDelta = 30;
+    if (staminaDelta < -30) staminaDelta = -30;
+    if (staminaDelta > 35) staminaDelta = 35;
 
-    const nextFatigueCurrent = Math.min(prevFatigue.max, Math.max(0, prevFatigue.current + fatigueDelta));
+    const nextStaminaCurrent = Math.min(prevStamina.max, Math.max(0, prevStamina.current + staminaDelta));
     
     let nextStatus = campaign.status || 'active';
-    if (nextFatigueCurrent <= 0) {
+    if (nextStaminaCurrent <= 0) {
       nextStatus = 'dead';
     }
 
@@ -1444,15 +1398,20 @@ ${narrativeText}`;
 
     const removedItemNames = (sidebarDelta.removedItems || []).map((s: string) => String(s).toLowerCase().trim());
 
-    // 1. Filter out removed statuses and items from existing codexEntries
+    // 1. Filter out removed statuses, items, and explicit codex removals from existing codexEntries
     let updatedCodexEntries = (campaign.codexEntries || []).filter((entry: any) => {
+      const entryNameLower = (entry.name || '').toLowerCase().trim();
+
+      // Handle explicit removals (Foundations, Skills, Lore, etc.)
+      if (removedCodexNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)))) {
+        return false;
+      }
+
       if (entry.kind === 'status') {
-        const entryNameLower = (entry.name || '').toLowerCase().trim();
         return !removedStatusNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
       if (entry.kind === 'item') {
         if (isAssetOrCurrencyItem(entry.name)) return false;
-        const entryNameLower = (entry.name || '').toLowerCase().trim();
         return !removedItemNames.some((r: string) => r && (entryNameLower === r || entryNameLower.includes(r)));
       }
       return true;
@@ -1494,7 +1453,7 @@ ${narrativeText}`;
     // Merge items into updatedCodexEntries
     newItems.forEach((newItem: any) => {
       const existingItem = updatedCodexEntries.find(
-        (e: any) => e.kind === 'item' && e.name.toLowerCase() === newItem.name.toLowerCase()
+        (e: any) => e.kind === 'item' && (e.name || '').toLowerCase() === (newItem.name || '').toLowerCase()
       );
       if (existingItem) {
         existingItem.quantity = (existingItem.quantity || 1) + (newItem.quantity || 1);
@@ -1584,8 +1543,8 @@ ${narrativeText}`;
             mainM.sidePlotDetails = {};
           }
         } else {
-          const titleLower = parsedM.title.toLowerCase().trim();
-          const existingM = updatedMissions.find(m => m.title?.toLowerCase().trim() === titleLower);
+          const titleLower = (parsedM.title || '').toLowerCase().trim();
+          const existingM = updatedMissions.find(m => (m.title || '').toLowerCase().trim() === titleLower);
           if (existingM) {
             existingM.goal = parsedM.goal || existingM.goal;
             if (parsedM.description) existingM.description = parsedM.description;
@@ -1620,13 +1579,13 @@ ${narrativeText}`;
 
     (missionDelta.add || []).forEach((newM: any, idx: number) => {
       if (!newM || !newM.title) return;
-      const titleLower = newM.title.trim().toLowerCase();
+      const titleLower = String(newM.title || '').trim().toLowerCase();
 
       // Check if title or goal is virtually identical to an active mission
       const alreadyExists = updatedMissions.some((em: any) => {
-        const emTitle = (em.title || '').trim().toLowerCase();
-        const emGoal = (em.goal || '').trim().toLowerCase();
-        const newGoal = (newM.goal || '').trim().toLowerCase();
+        const emTitle = String(em.title || '').trim().toLowerCase();
+        const emGoal = String(em.goal || '').trim().toLowerCase();
+        const newGoal = String(newM.goal || '').trim().toLowerCase();
         return emTitle === titleLower || (emGoal && newGoal && emGoal === newGoal);
       });
 
@@ -1661,10 +1620,10 @@ ${narrativeText}`;
       }
     });
 
-    // Recalculate Max Fatigue if attributes or skills changed
-    let finalMaxFatigue = prevFatigue.max;
+    // Recalculate Max Stamina if attributes or skills changed
+    let finalMaxStamina = prevStamina.max;
     if (attributesChanged || (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0)) {
-      finalMaxFatigue = StoryParserUtil.calculateMaxFatigue(
+      finalMaxStamina = StoryParserUtil.calculateMaxStamina(
         {
           cellVitality: nextAttributes.cellVitality?.current || 20,
           muscleStrength: nextAttributes.muscleStrength?.current || 20,
@@ -1681,8 +1640,8 @@ ${narrativeText}`;
     // Helper to determine if an NPC is mentioned in the narrative context
     const isNpcMentioned = (npcName: string, npcId?: string): boolean => {
       if (!narrativeText || !npcName) return false;
-      const textLower = narrativeText.toLowerCase();
-      const nameLower = npcName.toLowerCase();
+      const textLower = String(narrativeText || '').toLowerCase();
+      const nameLower = String(npcName || '').toLowerCase();
 
       // Direct match
       if (textLower.includes(nameLower)) return true;
@@ -1734,8 +1693,8 @@ ${narrativeText}`;
 
       // Identify why the NPC was identified/mentioned
       let identifyReason = '';
-      const textLower = text.toLowerCase();
-      const nameLower = npcName.toLowerCase();
+      const textLower = (text || '').toLowerCase();
+      const nameLower = (npcName || '').toLowerCase();
       if (textLower.includes(nameLower)) {
         identifyReason = `Tên NPC "${npcName}" khớp trực tiếp`;
       } else {
@@ -1793,10 +1752,55 @@ ${narrativeText}`;
 
     console.log(`[Sync-NPC-Registry] Triggered. Processing ${npcUpdates.length} prospective NPC updates against narrative context.`);
 
+    // ==========================================
+    // ADVANCED SCAN & IDENTIFY SCANNER STRATEGY
+    // ==========================================
+    const mentionedNpcIdsInUpdates = new Set(npcUpdates.map((up: any) => up.npcId).filter(Boolean));
+    const mentionedNpcNamesInUpdates = new Set(npcUpdates.map((up: any) => up.npcName?.toLowerCase()).filter(Boolean));
+
+    existingNpcs.forEach((n: any) => {
+      // If already handled in raw updates, skip
+      if (mentionedNpcIdsInUpdates.has(n.npcId) || mentionedNpcNamesInUpdates.has((n.npcName || '').toLowerCase())) {
+        return;
+      }
+
+      // Scan narrative text to see if this NPC is present
+      if (isNpcMentioned(n.npcName, n.npcId)) {
+        console.log(`[Sync-NPC-Registry][SCANNER] Identified NPC "${n.npcName}" (ID: ${n.npcId}) active in narrative but omitted in AI updates list. Creating synthetic scan entry.`);
+        
+        // Extract exact sentence containing the name/descriptor to set as dynamic actionSummary
+        let actionSummary = '';
+        if (narrativeText) {
+          const sentences = narrativeText.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
+          const matchSentence = sentences.find(s => {
+            const sLower = String(s || '').toLowerCase();
+            if (sLower.includes((n.npcName || '').toLowerCase())) return true;
+            const nameParts = (n.npcName || '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
+            if (nameParts.length > 1 && nameParts.every(part => sLower.includes(part))) return true;
+            return false;
+          });
+          if (matchSentence) {
+            actionSummary = matchSentence + '.';
+          }
+        }
+
+        npcUpdates.push({
+          npcId: n.npcId,
+          npcName: n.npcName,
+          npcType: n.npcType,
+          trustChange: 0,
+          affectionChange: 0,
+          actionSummary: actionSummary || 'Có mặt và tham gia vào bối cảnh hiện tại.',
+          status: n.status,
+          psychologicalState: n.psychologicalState,
+        });
+      }
+    });
+
     npcUpdates.forEach((up: any) => {
       const targetIndex = existingNpcs.findIndex(n => 
         n.npcId === up.npcId || 
-        n.npcName?.toLowerCase() === up.npcName?.toLowerCase() ||
+        String(n.npcName || '').toLowerCase() === String(up.npcName || '').toLowerCase() ||
         (up.npcId && (up.npcId.replace('-', '_') === n.npcId.replace('-', '_')))
       );
       
@@ -1834,7 +1838,7 @@ ${narrativeText}`;
         const nextEventSeq = existingHist.length > 0 ? (existingHist[existingHist.length - 1].seq + 1) : 1;
 
         const interpretation: ActionRelationshipInterpretation = up.relationshipInterpretation ||
-          (turnResult.relationshipInterpretations || []).find((ri: any) => ri.npcId === currentNpc.npcId || ri.npcName?.toLowerCase() === currentNpc.npcName?.toLowerCase()) ||
+          (turnResult.relationshipInterpretations || []).find((ri: any) => ri.npcId === currentNpc.npcId || String(ri.npcName || '').toLowerCase() === String(currentNpc.npcName || '').toLowerCase()) ||
           {
             npcId: currentNpc.npcId,
             action: trimmedAction,
@@ -1901,6 +1905,53 @@ ${narrativeText}`;
           const cleanUpName = up.npcName.trim();
           if (!cleanUpName.startsWith('Tân binh #') && cleanUpName !== 'Người lạ' && cleanUpName !== 'Đồng đội') {
             updatedName = cleanUpName;
+          }
+        }
+
+        // HEURISTIC: Automatically detect name reveals from dialogue when current name is a descriptor
+        const isDescriptor = (name: any): boolean => {
+          const n = String(name || '').toLowerCase();
+          return n.includes('người') || n.includes('gã') || n.includes('kẻ') || n.includes('cô gái') || 
+                 n.includes('thanh niên') || n.includes('đàn ông') || n.includes('phụ nữ') || 
+                 n.includes('vết sẹo') || n.includes('tóc') || n.includes('mắt') || 
+                 n.includes('lạ') || n.includes('tân binh') || n.includes('mặc áo') || n.includes('đeo kính');
+        };
+
+        if (isDescriptor(updatedName) && typeof narrativeText === 'string') {
+          // Patterns like: "Tao tên là Lâm", "Tôi tên là Lâm", "tên tôi là Lâm", "gọi tôi là Lâm", "tên là Lâm", "Tôi là Lâm"
+          const nameRevealRegexes = [
+            /(?:tao|tôi|tớ|mình|anh|chị|hắn|gã)\s+(?:tên\s+)?là\s+([A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯĂẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼỀỀỂỬỰỲỴÝ][a-zàáâãèéêìíòóôõùúăđĩũơưăạảấầẩẫậắằẳẵặẹẻẽềềểửựỳỵýA-Za-z]*)/g,
+            /(?:gọi|tên)\s+(?:tôi|tao|tớ|mình|anh|chị|hắn|gã)\s+là\s+([A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯĂẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼỀỀỂỬỰỲỴÝ][a-zàáâãèéêìíòóôõùúăđĩũơưăạảấầẩẫậắằẳẵặẹẻẽềềểửựỳỵýA-Za-z]*)/g,
+            /([A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯĂẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼỀỀỂỬỰỲỴÝ][a-zàáâãèéêìíòóôõùúăđĩũơưăạảấầẩẫậắằẳẵặẹẻẽềềểửựỳỵýA-Za-z]*)\s+là\s+tên\s+(?:tôi|tao|tớ|mình)/g
+          ];
+
+          let foundName: string | null = null;
+          for (const rx of nameRevealRegexes) {
+            rx.lastIndex = 0;
+            let match;
+            while ((match = rx.exec(narrativeText)) !== null) {
+              const detected = match[1]?.trim();
+              if (detected && detected.length > 1 && detected.length < 25) {
+                // Verify proximity: check if current NPC descriptive terms exist in 150 characters around match
+                const matchIndex = match.index;
+                const surroundingText = narrativeText.substring(Math.max(0, matchIndex - 150), Math.min(narrativeText.length, matchIndex + 150)).toLowerCase();
+                
+                const npcKeywords = (updatedName || '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
+                const isClose = npcKeywords.some(kw => surroundingText.includes(kw)) || 
+                                ((updatedName || '').toLowerCase().includes('sẹo') && surroundingText.includes('sẹo'));
+                
+                if (isClose) {
+                  foundName = detected;
+                  break;
+                }
+              }
+            }
+            if (foundName) break;
+          }
+
+          if (foundName) {
+            console.log(`[Sync-NPC-Registry] HEURISTIC: Automatically mapped descriptor NPC "${updatedName}" to newly revealed name "${foundName}" from narrative dialog.`);
+            updatedName = foundName;
           }
         }
 
@@ -2012,7 +2063,7 @@ ${narrativeText}`;
       },
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
-        fatigue: { current: nextFatigueCurrent, max: finalMaxFatigue },
+        stamina: { current: nextStaminaCurrent, max: finalMaxStamina },
         badStatuses: (() => {
           let currentBad = [...(prevSidebar.character?.badStatuses || [])];
           if (Array.isArray(sidebarDelta.badStatuses)) {
@@ -2023,7 +2074,7 @@ ${narrativeText}`;
           }
           if (sidebarDelta.removedStatusNames && sidebarDelta.removedStatusNames.length > 0) {
             const remLowers = sidebarDelta.removedStatusNames.map((s: string) => String(s).toLowerCase().trim());
-            currentBad = currentBad.filter(bs => !remLowers.some(r => bs.toLowerCase().trim() === r || bs.toLowerCase().trim().includes(r)));
+            currentBad = currentBad.filter(bs => bs && !remLowers.some(r => String(bs).toLowerCase().trim() === r || String(bs).toLowerCase().trim().includes(r)));
           }
           return currentBad;
         })(),

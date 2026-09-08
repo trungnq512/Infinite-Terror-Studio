@@ -1,6 +1,6 @@
 import {
   ActivityClassification,
-  FatigueComponents,
+  StaminaComponents,
   PhysiologicalProfile,
 } from '../models/fatigue-engine.models';
 
@@ -13,7 +13,7 @@ export class AccumulationEvaluatorStrategy {
     durationMinutes: number,
     profile: PhysiologicalProfile,
     intensity: number = 1.0
-  ): FatigueComponents {
+  ): StaminaComponents {
     const minutes = Math.max(0, durationMinutes);
     const cond = Math.max(0.4, profile.conditioning);
 

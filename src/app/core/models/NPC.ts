@@ -359,8 +359,8 @@ export class NPCUtil {
     }
   }
 
-  public static isGenericCrowd(name: string): boolean {
-    const n = name.trim().toLowerCase();
+  public static isGenericCrowd(name: any): boolean {
+    const n = String(name || '').trim().toLowerCase();
     if (!n) return true;
 
     const exactGenericNames = [

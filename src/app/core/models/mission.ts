@@ -105,7 +105,7 @@ export class MissionUtil {
     }
 
     const titleLower = String(raw.title || '').toLowerCase();
-    const isMain = raw.isMain === true || raw.isMainMission === true || titleLower.includes('chính') || (!titleLower.includes('phụ') && !raw.id?.includes('side'));
+    const isMain = raw.isMain === true || raw.isMainMission === true || titleLower.includes('chính') || (!titleLower.includes('phụ') && !String(raw.id || '').includes('side'));
     
     const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(raw.reward || raw, isMain);
     const rewardFormatted = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);

@@ -4,6 +4,7 @@ export type SkillAction = 'add' | 'update' | 'remove' | 'validate';
 
 export * from '../skill-engine/models/skill-engine.models';
 export * from '../skill-engine/skill-engine.service';
+export * from '../skill-engine/strategies/inference-handler.strategy';
 
 export interface SkillModel {
   id?: string;

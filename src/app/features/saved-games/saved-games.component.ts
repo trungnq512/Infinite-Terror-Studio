@@ -19,6 +19,7 @@ export class SavedGamesComponent implements OnInit {
   readonly campaignList = signal<CampaignSnapshot[]>([]);
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
+  readonly confirmDeleteId = signal<string | null>(null);
 
   ngOnInit() {
     this.refresh();
@@ -46,10 +47,20 @@ export class SavedGamesComponent implements OnInit {
   }
 
   deleteSave(id: string) {
-    if (confirm('Bạn có chắc chắn muốn xóa chiến dịch này không? Hành động này không thể hoàn tác.')) {
+    this.confirmDeleteId.set(id);
+  }
+
+  cancelDelete() {
+    this.confirmDeleteId.set(null);
+  }
+
+  executeDelete() {
+    const id = this.confirmDeleteId();
+    if (id) {
       this.storyMemory.deleteCampaign(id);
       this.refresh();
       this.statusMessage.set(null);
+      this.confirmDeleteId.set(null);
     }
   }
 

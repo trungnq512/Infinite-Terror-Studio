@@ -81,7 +81,7 @@
               <div class="space-y-1 mt-auto pt-1 border-t border-white/5">
                 <div class="flex items-center justify-between text-[9px] font-mono text-[var(--muted)]">
                   <span>Tiến trình mục tiêu</span>
-                  <span class="text-emerald-400 font-semibold font-mono">{{ getMissionProgress(mission) }}%</span>
+                  <span class="text-emerald-400 font-semibold font-mono">{{ getMissionProgress()(mission) }}%</span>
                 </div>
                 <div class="w-full bg-black/40 h-1.5 rounded-full overflow-hidden border border-white/5">
                   <div 
@@ -91,7 +91,7 @@
                       'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]': mission.status === 'failed',
                       'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]': mission.status === 'active'
                     }"
-                    [style.width.%]="getMissionProgress(mission)"
+                    [style.width.%]="getMissionProgress()(mission)"
                   ></div>
                 </div>
               </div>
@@ -237,14 +237,14 @@
                 </span>
               </div>
 
-              <!-- Trust Bar for Squad Teammates -->
+               <!-- Trust Bar for Squad Teammates -->
               <div *ngIf="npc.npcType === 'squad_teammate'" class="space-y-1 pt-1 border-t border-[var(--border)]/50">
                 <div class="flex justify-between text-[10px] font-mono">
                   <span class="text-[var(--muted)]">Lòng trung thành (Trust)</span>
-                  <span [class]="getTrustInfo(npc.trust).colorClass">{{ npc.trust }}%</span>
+                  <span [class]="getTrustInfo()(npc.trust).colorClass">{{ npc.trust }}%</span>
                 </div>
                 <div class="h-1.5 w-full bg-black/40 rounded-full overflow-hidden border border-white/5">
-                  <div class="h-full transition-all duration-500 rounded-full" [class]="getTrustInfo(npc.trust).barClass" [style.width.%]="npc.trust"></div>
+                  <div class="h-full transition-all duration-500 rounded-full" [class]="getTrustInfo()(npc.trust).barClass" [style.width.%]="npc.trust"></div>
                 </div>
               </div>
 
@@ -252,10 +252,10 @@
               <div *ngIf="npc.npcType === 'native_npc'" class="space-y-1 pt-1 border-t border-[var(--border)]/50">
                 <div class="flex justify-between text-[10px] font-mono">
                   <span class="text-[var(--muted)]">Thiện cảm (Affection)</span>
-                  <span [class]="getAffectionInfo(npc.affection).colorClass">{{ npc.affection }}%</span>
+                  <span [class]="getAffectionInfo()(npc.affection).colorClass">{{ npc.affection }}%</span>
                 </div>
                 <div class="h-1.5 w-full bg-black/40 rounded-full overflow-hidden border border-white/5">
-                  <div class="h-full transition-all duration-500 rounded-full" [class]="getAffectionInfo(npc.affection).barClass" [style.width.%]="npc.affection"></div>
+                  <div class="h-full transition-all duration-500 rounded-full" [class]="getAffectionInfo()(npc.affection).barClass" [style.width.%]="npc.affection"></div>
                 </div>
               </div>
             </div>
@@ -273,25 +273,11 @@
         <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Kỹ năng</strong>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pr-2 pb-2 flex-1 content-start custom-scrollbar">
           <!-- Actual Skills -->
-          <div *ngFor="let skill of actualSkills()" class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl hover:border-[var(--accent)] transition-all duration-200 flex flex-col gap-2 min-h-[7rem] max-h-48 overflow-y-auto custom-scrollbar shadow-sm">
-            <div class="flex items-start justify-between gap-2 border-b border-[var(--border)] pb-1.5 shrink-0">
-              <span class="font-bold text-sm text-[var(--foreground)] flex items-center gap-1.5">
-                ⚡ {{ skill.title || skill.name }}
-              </span>
-              <!-- Category Badge -->
-              <span [ngClass]="{
-                'bg-emerald-950/40 border-emerald-800/40 text-emerald-300': skill.category === 'active',
-                'bg-slate-900/40 border-slate-700/40 text-slate-300': !skill.category || skill.category === 'passive',
-                'bg-purple-950/40 border-purple-800/40 text-purple-300': skill.category === 'buff_debuff'
-              }" class="px-2 py-0.5 rounded text-[10px] font-medium border font-mono tracking-wide uppercase whitespace-nowrap shrink-0">
-                {{ skill.category === 'active' ? '⚡ Chủ động' : (skill.category === 'buff_debuff' ? '🌀 Hiệu ứng' : '👁️ Nội tại') }}
-              </span>
-            </div>
-            
-            <div class="text-xs text-[var(--muted)] leading-relaxed flex-1 flex flex-col justify-between space-y-2 overflow-y-auto custom-scrollbar pr-1">
-              <p class="font-normal">{{ skill.description }}</p>
-            </div>
-          </div>
+          <app-skill-card
+            *ngFor="let skill of actualSkills()"
+            [skill]="skill"
+            (cardClick)="openDetailPopup($event, 'skill')"
+          ></app-skill-card>
           <!-- Skill Cards (Placeholder) -->
           <div *ngFor="let placeholder of skillPlaceholders()" class="p-3 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[5rem]">
             <span class="text-xs text-[var(--muted)]">Ô kỹ năng trống</span>
@@ -357,7 +343,15 @@
 
         <div class="space-y-3">
           <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">3. Cường hóa &amp; Nền tảng</strong>
-          <div class="grid grid-cols-1 gap-3">
+          <div *ngIf="actualFoundations().length > 0" class="grid grid-cols-1 gap-3">
+            <div *ngFor="let foundation of actualFoundations()" class="p-3 bg-indigo-950/20 border border-indigo-500/30 rounded-xl flex flex-col gap-1">
+              <strong class="text-sm text-indigo-300 flex items-center gap-1.5">
+                🧬 {{ foundation.name }}
+              </strong>
+              <p class="text-xs text-indigo-200/80 leading-relaxed">{{ foundation.description }}</p>
+            </div>
+          </div>
+          <div *ngIf="actualFoundations().length === 0" class="grid grid-cols-1 gap-3">
             <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1 items-center justify-center text-center opacity-60 border-dashed min-h-[4rem]">
               <p class="text-xs text-[var(--muted)]">Chưa mở khóa huyết thống siêu phàm hoặc cải tạo sinh học tại Chủ Thần.</p>
             </div>
@@ -405,41 +399,13 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pr-2 pb-2 flex-1 content-start custom-scrollbar">
-          <div *ngFor="let item of modalInventoryList()" class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl hover:border-[var(--accent)] transition-all duration-200 flex flex-col gap-2.5 min-h-[9rem] max-h-64 overflow-y-auto custom-scrollbar shadow-sm">
-            <div class="flex items-start justify-between gap-2 border-b border-[var(--border)] pb-2 shrink-0">
-              <span class="font-bold text-sm text-[var(--foreground)] flex items-center gap-1.5">
-                <span>{{ getItemIcon(item) }}</span> {{ item.name }}<span *ngIf="item.quantity !== undefined" class="text-[10px] text-[var(--muted)] font-mono ml-1 font-semibold">x{{ item.quantity }}</span>
-              </span>
-              <div class="flex items-center gap-1 shrink-0">
-                <span *ngIf="item.isQuestItem" class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/60 font-semibold">
-                  ⭐ Quest Item
-                </span>
-                <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-emerald-400">
-                  {{ getItemCategoryLabel(item) }}
-                </span>
-              </div>
-            </div>
-            
-            <div class="text-xs text-[var(--muted)] leading-relaxed flex-1 flex flex-col justify-between space-y-2 overflow-y-auto custom-scrollbar pr-1">
-              <p class="font-normal text-[var(--foreground)]/90">{{ item.description }}</p>
-              
-              <!-- Source & Usage Section -->
-              <div class="pt-2 border-t border-[var(--border)]/40 space-y-1.5 text-[11px] shrink-0">
-                <div *ngIf="item.source" class="flex items-start gap-1">
-                  <span class="text-[var(--foreground)] font-semibold font-mono whitespace-nowrap">📍 Nguồn:</span>
-                  <span class="italic text-[var(--muted)]">{{ item.source }}</span>
-                </div>
-                <div *ngIf="item.usageInstructions" class="flex items-start gap-1">
-                  <span class="text-[var(--accent)] font-semibold font-mono whitespace-nowrap">🔧 HDSD & Chỉ số:</span>
-                  <span class="text-[var(--foreground)]">{{ item.usageInstructions }}</span>
-                </div>
-                <div class="flex items-center justify-between pt-1 font-mono text-[10px] text-[var(--muted)]">
-                  <span>Tình trạng: <span class="text-emerald-400 font-semibold">{{ item.condition || 'Hoàn hảo' }}</span></span>
-                  <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[9px]">Sẵn sàng</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <app-item-card
+            *ngFor="let item of modalInventoryList()"
+            [item]="item"
+            [icon]="getItemIcon()(item)"
+            [categoryLabel]="getItemCategoryLabel()(item)"
+            (cardClick)="openDetailPopup($event, 'item')"
+          ></app-item-card>
           <!-- Placeholders for remaining slots up to 6 -->
           <div *ngFor="let placeholder of inventoryPlaceholders()" class="p-4 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[6rem]">
             <span class="text-xl">🎒</span>
@@ -840,25 +806,25 @@
     </div>
   </div>
 
-  <!-- Fatigue Details Popup Modal -->
+  <!-- Stamina Details Popup Modal -->
   <div
-    *ngIf="activeDialog() === 'fatigue'"
+    *ngIf="activeDialog() === 'stamina'"
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-all animate-fade-in"
-    id="play-fatigue-details-modal"
+    id="play-stamina-details-modal"
   >
     <div class="bg-[var(--surface)] border border-cyan-500/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl flex flex-col gap-5">
       <!-- Header -->
       <div class="flex items-start justify-between border-b border-[var(--border)] pb-3">
         <div>
           <h3 class="text-base font-bold text-[var(--foreground)] font-serif flex items-center gap-2">
-            <span>⚡ PHÂN RÃ CHI TIẾT MỆT MỎI (FATIGUE DETAILS)</span>
+            <span>⚡ CHI TIẾT SỨC BỀN & THỂ LỰC (STAMINA DETAILS)</span>
           </h3>
           <p class="text-xs text-[var(--muted)] font-mono mt-0.5">
             Hệ thống mô phỏng sinh lý &amp; phục hồi liên tục
           </p>
         </div>
         <button
-          (click)="closeFatigueDetailsModal.emit()"
+          (click)="closeStaminaDetailsModal.emit()"
           class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
           type="button"
           aria-label="Đóng"
@@ -867,60 +833,60 @@
         </button>
       </div>
 
-      <!-- Body: Individual Fatigue Components -->
+      <!-- Body: Individual Stamina Components -->
       <div class="space-y-4 font-mono text-xs">
         
         <!-- Summary Box -->
         <div class="p-3 bg-black/30 rounded-lg border border-[var(--border)] mb-2">
           <div class="flex justify-between items-center text-sm font-bold mb-1">
-            <span class="text-[var(--foreground)]">⚡ Thể lực hiện tại (Stamina):</span>
-            <span [class.text-emerald-400]="((fatigueState().maxCapacity || 100) - fatigueState().total) > 60" [class.text-red-400]="((fatigueState().maxCapacity || 100) - fatigueState().total) <= 30">
-              {{ Math.max(0, (fatigueState().maxCapacity || 100) - fatigueState().total) | number:'1.0-0' }} / {{ fatigueState().maxCapacity || 100 }}
+            <span class="text-[var(--foreground)]">⚡ Sức bền hiện tại (Stamina):</span>
+            <span [class.text-emerald-400]="staminaState().currentStamina > 60" [class.text-red-400]="staminaState().currentStamina <= 30">
+              {{ staminaState().currentStamina | number:'1.0-0' }} / {{ staminaState().maxCapacity || 100 }}
             </span>
           </div>
           <div class="text-[11px] text-[var(--muted)]">
-            * Thể lực bị hao hụt bởi tổng lượng mệt mỏi tích lũy ({{ fatigueState().total | number:'1.0-0' }}). Dưới đây là phân rã các loại mệt mỏi đang ảnh hưởng đến cơ thể bạn.
+            * Thể lực bị hao hụt bởi tổng lượng mệt mỏi tích lũy ({{ staminaState().totalLoad | number:'1.0-0' }}). Dưới đây là phân rã các loại mệt mỏi đang ảnh hưởng đến cơ thể bạn.
           </div>
         </div>
 
-        <!-- Physical Fatigue -->
+        <!-- Physical Load -->
         <div class="space-y-1">
           <div class="flex justify-between items-center text-[var(--foreground)]">
-            <span>🏃 Mệt mỏi Thể chất (Physical Fatigue)</span>
-            <span class="font-bold text-cyan-300">{{ fatigueState().components.physical }}</span>
+            <span>🏃 Mệt mỏi Thể chất (Physical Load)</span>
+            <span class="font-bold text-cyan-300">{{ staminaState().components.physical }}</span>
           </div>
           <div class="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
             <div
               class="h-full bg-cyan-500 transition-all duration-500"
-              [style.width.%]="Math.min(100, fatigueState().components.physical)"
+              [style.width.%]="Math.min(100, staminaState().components.physical)"
             ></div>
           </div>
         </div>
 
-        <!-- Mental Fatigue -->
+        <!-- Mental Load -->
         <div class="space-y-1">
           <div class="flex justify-between items-center text-[var(--foreground)]">
-            <span>🧠 Mệt mỏi Tinh thần (Mental Fatigue)</span>
-            <span class="font-bold text-indigo-300">{{ fatigueState().components.mental }}</span>
+            <span>🧠 Mệt mỏi Tinh thần (Mental Load)</span>
+            <span class="font-bold text-indigo-300">{{ staminaState().components.mental }}</span>
           </div>
           <div class="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
             <div
               class="h-full bg-indigo-500 transition-all duration-500"
-              [style.width.%]="Math.min(100, fatigueState().components.mental)"
+              [style.width.%]="Math.min(100, staminaState().components.mental)"
             ></div>
           </div>
         </div>
 
-        <!-- Neuromuscular Fatigue -->
+        <!-- Neuromuscular Load -->
         <div class="space-y-1">
           <div class="flex justify-between items-center text-[var(--foreground)]">
             <span>⚡ Mệt mỏi Cơ thần kinh (Neuromuscular)</span>
-            <span class="font-bold text-amber-300">{{ fatigueState().components.neuromuscular }}</span>
+            <span class="font-bold text-amber-300">{{ staminaState().components.neuromuscular }}</span>
           </div>
           <div class="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
             <div
               class="h-full bg-amber-500 transition-all duration-500"
-              [style.width.%]="Math.min(100, fatigueState().components.neuromuscular)"
+              [style.width.%]="Math.min(100, staminaState().components.neuromuscular)"
             ></div>
           </div>
         </div>
@@ -929,12 +895,12 @@
         <div class="space-y-1">
           <div class="flex justify-between items-center text-[var(--foreground)]">
             <span>🔥 Tải trọng Căng thẳng (Stress Load)</span>
-            <span class="font-bold text-rose-300">{{ fatigueState().components.stress }}</span>
+            <span class="font-bold text-rose-300">{{ staminaState().components.stress }}</span>
           </div>
           <div class="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
             <div
               class="h-full bg-rose-500 transition-all duration-500"
-              [style.width.%]="Math.min(100, fatigueState().components.stress)"
+              [style.width.%]="Math.min(100, staminaState().components.stress)"
             ></div>
           </div>
         </div>
@@ -943,38 +909,38 @@
       <!-- Composite Summary Box -->
       <div class="p-4 bg-[var(--background)] rounded-xl border border-[var(--border)] space-y-2.5 font-mono text-xs">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
-          <span class="text-[var(--muted)] font-bold uppercase">TỔNG MỆT MỎI (TOTAL FATIGUE):</span>
-          <span class="text-sm font-bold" [class.text-red-400]="fatigueState().total > 70" [class.text-amber-400]="fatigueState().total > 40" [class.text-emerald-400]="fatigueState().total <= 40">
-            {{ fatigueState().total }}
+          <span class="text-[var(--muted)] font-bold uppercase">TỔNG MỆT MỎI (TOTAL LOAD):</span>
+          <span class="text-sm font-bold" [class.text-red-400]="staminaState().totalLoad > 70" [class.text-amber-400]="staminaState().totalLoad > 40" [class.text-emerald-400]="staminaState().totalLoad <= 40">
+            {{ staminaState().totalLoad }}
           </span>
         </div>
 
         <div class="flex items-center justify-between text-[var(--muted)]">
           <span>Tốc độ Phục hồi Dự kiến:</span>
-          <span class="font-bold" [class.text-emerald-400]="fatigueState().recovery.ratePer10m < 0" [class.text-rose-400]="fatigueState().recovery.ratePer10m > 0">
-            {{ fatigueState().recovery.ratePer10m }} / 10m
+          <span class="font-bold" [class.text-emerald-400]="staminaState().recovery.ratePer10m < 0" [class.text-rose-400]="staminaState().recovery.ratePer10m > 0">
+            {{ staminaState().recovery.ratePer10m }} / 10m
           </span>
         </div>
 
         <div class="flex items-center justify-between text-[var(--muted)]">
           <span>Trạng thái Hoạt động Hiện tại:</span>
           <span class="font-semibold text-cyan-300">
-            {{ fatigueState().activity.intensityLabel }}
+            {{ staminaState().activity.intensityLabel }}
           </span>
         </div>
 
-        <div *ngIf="fatigueState().physiologicalProfile" class="flex items-center justify-between text-[var(--muted)] text-[11px] pt-1 border-t border-[var(--border)]">
+        <div *ngIf="staminaState().physiologicalProfile" class="flex items-center justify-between text-[var(--muted)] text-[11px] pt-1 border-t border-[var(--border)]">
           <span>Hệ số Thích ứng Thể lực:</span>
           <span class="text-zinc-300">
-            x{{ (fatigueState().physiologicalProfile?.conditioning || 1.0).toFixed(2) }} ({{ (fatigueState().physiologicalProfile?.conditioning || 1) >= 1.5 ? 'Vận động viên / Lính' : ((fatigueState().physiologicalProfile?.conditioning || 1) <= 0.8 ? 'Văn phòng / Thụ động' : 'Bình thường') }})
+            x{{ (staminaState().physiologicalProfile?.conditioning || 1.0).toFixed(2) }} ({{ (staminaState().physiologicalProfile?.conditioning || 1) >= 1.5 ? 'Vận động viên / Lính' : ((staminaState().physiologicalProfile?.conditioning || 1) <= 0.8 ? 'Văn phòng / Thụ động' : 'Bình thường') }})
           </span>
         </div>
 
         <!-- Active Influences Section -->
-        <div *ngIf="fatigueState().activeInfluencesSummary && fatigueState().activeInfluencesSummary!.length > 0" class="pt-2 border-t border-[var(--border)] space-y-1">
+        <div *ngIf="staminaState().activeInfluencesSummary && staminaState().activeInfluencesSummary!.length > 0" class="pt-2 border-t border-[var(--border)] space-y-1">
           <span class="text-[var(--muted)] font-bold text-[11px] uppercase tracking-wider block">TÁC ĐỘNG NGOẠI CẢNH & TRẠNG THÁI (ACTIVE INFLUENCES):</span>
           <div class="space-y-1 text-[11px] text-amber-300/90 max-h-32 overflow-y-auto pr-1">
-            <div *ngFor="let item of fatigueState().activeInfluencesSummary" class="leading-snug">
+            <div *ngFor="let item of staminaState().activeInfluencesSummary" class="leading-snug">
               {{ item }}
             </div>
           </div>
@@ -985,9 +951,9 @@
       <div class="flex justify-end pt-2 border-t border-[var(--border)]">
         <button
           type="button"
-          (click)="closeFatigueDetailsModal.emit()"
+          (click)="closeStaminaDetailsModal.emit()"
           class="px-5 py-2 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] text-xs font-medium transition-all cursor-pointer"
-          id="btn-close-fatigue-details"
+          id="btn-close-stamina-details"
         >
           Đóng
         </button>
@@ -995,3 +961,12 @@
     </div>
   </div>
 </div>
+
+<app-detail-popup
+  *ngIf="selectedDetailEntry()"
+  [entry]="selectedDetailEntry()"
+  [type]="selectedDetailType()"
+  [icon]="selectedDetailType() === 'item' && selectedDetailEntry() ? getItemIcon()(selectedDetailEntry()) : '⚡'"
+  [categoryLabel]="selectedDetailType() === 'item' && selectedDetailEntry() ? getItemCategoryLabel()(selectedDetailEntry()) : ''"
+  (close)="closeDetailPopup()"
+></app-detail-popup>

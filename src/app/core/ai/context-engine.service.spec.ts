@@ -61,7 +61,7 @@ describe('ContextEngineService', () => {
       character: {
         name: 'Trịnh Xá',
         publicIdentity: 'Nhân viên văn phòng',
-        fatigue: { current: 95, max: 100 },
+        stamina: { current: 95, max: 100 },
       },
       sceneContext: {
         locationLabel: 'Toa tàu ngầm The Hive',

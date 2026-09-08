@@ -66,28 +66,28 @@ export class CharacterSetupFormComponent implements OnInit {
     }
 
     // Client local validation
-    const localCheck = validateItem(name);
-    if (!localCheck.valid) {
-      this.showPopupMessage.emit(`❌ ${localCheck.reason}`);
-      return;
-    }
+    // const localCheck = validateItem(name);
+    // if (!localCheck.valid) {
+    //   this.showPopupMessage.emit(`❌ ${localCheck.reason}`);
+    //   return;
+    // }
 
     // AI validation if profile API key available
-    const profile = this.prefs.getActiveProfile();
-    if (profile && profile.apiKey) {
-      this.isValidatingItem.set(true);
-      try {
-        const aiCheck = await this.api.validateItemAI(name, profile);
-        if (!aiCheck.valid) {
-          this.showPopupMessage.emit(`❌ ${aiCheck.reason}`);
-          return;
-        }
-      } catch (err) {
-        console.warn('[CharacterSetup] AI Item validation failed, passing local check:', err);
-      } finally {
-        this.isValidatingItem.set(false);
-      }
-    }
+    // const profile = this.prefs.getActiveProfile();
+    // if (profile && profile.apiKey) {
+    //   this.isValidatingItem.set(true);
+    //   try {
+    //     const aiCheck = await this.api.validateItemAI(name, profile);
+    //     if (!aiCheck.valid) {
+    //       this.showPopupMessage.emit(`❌ ${aiCheck.reason}`);
+    //       return;
+    //     }
+    //   } catch (err) {
+    //     console.warn('[CharacterSetup] AI Item validation failed, passing local check:', err);
+    //   } finally {
+    //     this.isValidatingItem.set(false);
+    //   }
+    // }
 
     const updated = [...this.itemList(), name];
     this.itemList.set(updated);

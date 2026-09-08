@@ -1,7 +1,7 @@
 import { CampaignSnapshot } from '../../types.js';
 import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../../app/core/utils/side-plot-consolidator.util.js';
 import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
-import { FatigueEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
+import { StaminaEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
 
 export class TurnController {
   public static processTurnDelta(
@@ -15,8 +15,8 @@ export class TurnController {
     const nextEventSeq = (campaign.eventSeq || 1) + 1;
     const prevSidebar = campaign.sidebar || {} as any;
     const prevSceneContext = prevSidebar.sceneContext || {};
-    const prevFatigue = prevSidebar.character?.fatigue || { current: 0, max: 100 };
-    const prevFatigueState = prevSidebar.character?.fatigueState;
+    const prevStamina = prevSidebar.character?.stamina || { current: 100, max: 100 };
+    const prevStaminaState = prevSidebar.character?.staminaState;
     const now = new Date().toISOString();
 
     const elapsedTimeMinutes = 3; // Default turn duration in minutes
@@ -36,12 +36,12 @@ export class TurnController {
     };
 
     // Infer activity from action & narrative or sidebar delta
-    const inferredActivity = sidebarDelta.activity || FatigueEngineService.inferActivityFromAction(trimmedAction, narrativeText);
+    const inferredActivity = sidebarDelta.activity || StaminaEngineService.inferActivityFromAction(trimmedAction, narrativeText);
 
-    // Run Fatigue Engine execution pipeline
-    const newFatigueState = FatigueEngineService.updateFatigue({
-      previousState: prevFatigueState,
-      previousFatigueValue: prevFatigue,
+    // Run Stamina Engine execution pipeline
+    const newStaminaState = StaminaEngineService.updateStamina({
+      previousState: prevStaminaState,
+      previousStaminaValue: prevStamina,
       elapsedTimeMinutes,
       activity: inferredActivity,
       character: {
@@ -50,10 +50,10 @@ export class TurnController {
       },
     });
 
-    const nextFatigueCurrent = newFatigueState.total;
+    const nextStaminaCurrent = newStaminaState.currentStamina;
     let nextStatus = campaign.status || 'active';
-    // If composite fatigue reaches maximum exhaustion capacity (100), character collapses
-    if (nextFatigueCurrent >= 100) {
+    // If stamina reaches 0 or below, character collapses (GAME OVER)
+    if (nextStaminaCurrent <= 0) {
       nextStatus = 'dead';
     }
 
@@ -105,12 +105,12 @@ export class TurnController {
 
     (missionDelta.add || []).forEach((newM: any, idx: number) => {
       if (!newM || !newM.title) return;
-      const titleLower = newM.title.trim().toLowerCase();
+      const titleLower = String(newM.title || '').trim().toLowerCase();
 
       const alreadyExists = updatedMissions.some((em: any) => {
-        const emTitle = (em.title || '').trim().toLowerCase();
-        const emGoal = (em.goal || '').trim().toLowerCase();
-        const newGoal = (newM.goal || '').trim().toLowerCase();
+        const emTitle = String(em.title || '').trim().toLowerCase();
+        const emGoal = String(em.goal || '').trim().toLowerCase();
+        const newGoal = String(newM.goal || '').trim().toLowerCase();
         return emTitle === titleLower || (emGoal && newGoal && emGoal === newGoal);
       });
 
@@ -163,8 +163,8 @@ export class TurnController {
       },
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
-        fatigue: { current: nextFatigueCurrent, max: 100 },
-        fatigueState: newFatigueState,
+        stamina: { current: nextStaminaCurrent, max: 100 },
+        staminaState: newStaminaState,
       },
       assets: {
         ...(prevSidebar.assets || { rewardPoints: 0, sidePlotDetails: { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 } }),
