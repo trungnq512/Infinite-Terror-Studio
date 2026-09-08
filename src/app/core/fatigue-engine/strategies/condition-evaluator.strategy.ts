@@ -3,7 +3,7 @@ import {
   StaminaComponents,
   PersistentCondition,
   InfluenceCategory,
-} from '../models/fatigue-engine.models';
+} from '../models/fatigue-engine.models.js';
 
 export interface ConditionEvaluationResult {
   updatedConditions: PersistentCondition[];

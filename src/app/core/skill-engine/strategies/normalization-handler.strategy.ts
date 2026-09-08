@@ -1,6 +1,6 @@
 import {
   CandidateCapability,
-} from '../models/skill-engine.models';
+} from '../models/skill-engine.models.js';
 
 export interface NormalizationOutput {
   normalized: boolean;

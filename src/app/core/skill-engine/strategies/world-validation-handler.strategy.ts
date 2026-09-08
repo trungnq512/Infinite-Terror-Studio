@@ -3,7 +3,7 @@ import {
   SkillCapabilityModel,
   ValidationResult,
   WorldCapabilityRules,
-} from '../models/skill-engine.models';
+} from '../models/skill-engine.models.js';
 
 export class WorldCapabilityValidatorStrategy {
   /**

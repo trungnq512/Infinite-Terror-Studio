@@ -5,9 +5,9 @@ import {
   SkillCapabilityModel,
   ValidationResult,
   WorldCapabilityRules,
-} from '../models/skill-engine.models';
-import { ProficiencyEvaluatorStrategy } from './proficiency-evaluator.strategy';
-import { WorldCapabilityValidatorStrategy } from './world-validation-handler.strategy';
+} from '../models/skill-engine.models.js';
+import { ProficiencyEvaluatorStrategy } from './proficiency-evaluator.strategy.js';
+import { WorldCapabilityValidatorStrategy } from './world-validation-handler.strategy.js';
 
 export class SkillAcquisitionStrategy {
   /**

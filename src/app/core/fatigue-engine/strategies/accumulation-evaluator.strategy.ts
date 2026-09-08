@@ -2,7 +2,7 @@ import {
   ActivityClassification,
   StaminaComponents,
   PhysiologicalProfile,
-} from '../models/fatigue-engine.models';
+} from '../models/fatigue-engine.models.js';
 
 export class AccumulationEvaluatorStrategy {
   /**

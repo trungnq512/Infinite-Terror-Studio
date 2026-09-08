@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { CampaignSnapshot } from '../../types';
-import { NarrativeDirectorService, ContextSelectorService } from './narrative-director.service';
-import { NarrativeValidatorService } from './narrative-validator.service';
-import { StateDeltaExtractorService } from './state-delta-extractor.service';
-import { projectStoryState } from './story-state.schemas';
+import { CampaignSnapshot } from '../../types.js';
+import { NarrativeDirectorService, ContextSelectorService } from './narrative-director.service.js';
+import { NarrativeValidatorService } from './narrative-validator.service.js';
+import { StateDeltaExtractorService } from './state-delta-extractor.service.js';
+import { projectStoryState } from './story-state.schemas.js';
 
 const campaign: CampaignSnapshot = {
   id: 'campaign-1', name: 'Lan', status: 'active', eventSeq: 4,

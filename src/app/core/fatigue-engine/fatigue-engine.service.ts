@@ -6,11 +6,11 @@ import {
   StaminaUpdateInput,
   PersistentCondition,
   PhysiologicalProfile,
-} from './models/fatigue-engine.models';
-import { PhysiologicalProfileStrategy } from './strategies/physiological-profile.strategy';
-import { AccumulationEvaluatorStrategy } from './strategies/accumulation-evaluator.strategy';
-import { RecoveryEvaluatorStrategy } from './strategies/recovery-evaluator.strategy';
-import { ConditionEvaluatorStrategy } from './strategies/condition-evaluator.strategy';
+} from './models/fatigue-engine.models.js';
+import { PhysiologicalProfileStrategy } from './strategies/physiological-profile.strategy.js';
+import { AccumulationEvaluatorStrategy } from './strategies/accumulation-evaluator.strategy.js';
+import { RecoveryEvaluatorStrategy } from './strategies/recovery-evaluator.strategy.js';
+import { ConditionEvaluatorStrategy } from './strategies/condition-evaluator.strategy.js';
 
 export class StaminaEngineService {
   /**

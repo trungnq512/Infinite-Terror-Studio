@@ -1,7 +1,7 @@
 import {
   ProficiencyLevel,
   SkillCapabilityModel,
-} from '../models/skill-engine.models';
+} from '../models/skill-engine.models.js';
 
 export interface EvolutionTriggerResult {
   canEvolve: boolean;

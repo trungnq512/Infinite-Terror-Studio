@@ -1,4 +1,4 @@
-import { PhysiologicalProfile } from '../models/fatigue-engine.models';
+import { PhysiologicalProfile } from '../models/fatigue-engine.models.js';
 
 export class PhysiologicalProfileStrategy {
   /**

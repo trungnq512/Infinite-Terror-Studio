@@ -2,7 +2,7 @@ import {
   CandidateCapability,
   CapabilityCategory,
   CharacterInferenceContext,
-} from '../models/skill-engine.models';
+} from '../models/skill-engine.models.js';
 
 const SKILL_DICTIONARY: Array<{
   keywords: string[];

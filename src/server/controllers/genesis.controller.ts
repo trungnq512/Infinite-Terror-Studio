@@ -1,9 +1,9 @@
-import { CommonJsonParser } from '../utils/common-json-parser.util';
-import { callAIProvider } from '../services/ai-provider-runner.service';
+import { CommonJsonParser } from '../utils/common-json-parser.util.js';
+import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { NPCUtil } from '../../app/core/models/NPC.js';
-import { SkillEngineService } from '../../app/core/skill-engine/skill-engine.service';
-import { StoryParserUtil } from '../../app/core/utils/story-parser.util';
-import { CapabilityInferenceStrategy } from '../../app/core/skill-engine/strategies/inference-handler.strategy';
+import { SkillEngineService } from '../../app/core/skill-engine/skill-engine.service.js';
+import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
+import { CapabilityInferenceStrategy } from '../../app/core/skill-engine/strategies/inference-handler.strategy.js';
 
 export class GenesisController {
   static async initializeCampaign(character: any, apiKey: string, modelId: string, isHellMode: boolean, writingStyle: string, providerId: string, clientRagResult?: any) {

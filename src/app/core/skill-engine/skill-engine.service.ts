@@ -5,14 +5,14 @@ import {
   CharacterInferenceContext,
   SkillCapabilityModel,
   WorldCapabilityRules,
-} from './models/skill-engine.models';
-import { CapabilityInferenceStrategy } from './strategies/inference-handler.strategy';
-import { HumanCapabilityValidatorStrategy } from './strategies/human-validation-handler.strategy';
-import { ProficiencyEvaluatorStrategy } from './strategies/proficiency-evaluator.strategy';
-import { WorldCapabilityValidatorStrategy } from './strategies/world-validation-handler.strategy';
-import { SkillAcquisitionStrategy } from './strategies/acquisition-handler.strategy';
-import { SkillEvolutionStrategy } from './strategies/evolution-handler.strategy';
-import { SkillModel, SkillCategory, SkillRarity } from '../models/Skill';
+} from './models/skill-engine.models.js';
+import { CapabilityInferenceStrategy } from './strategies/inference-handler.strategy.js';
+import { HumanCapabilityValidatorStrategy } from './strategies/human-validation-handler.strategy.js';
+import { ProficiencyEvaluatorStrategy } from './strategies/proficiency-evaluator.strategy.js';
+import { WorldCapabilityValidatorStrategy } from './strategies/world-validation-handler.strategy.js';
+import { SkillAcquisitionStrategy } from './strategies/acquisition-handler.strategy.js';
+import { SkillEvolutionStrategy } from './strategies/evolution-handler.strategy.js';
+import { SkillModel, SkillCategory, SkillRarity } from '../models/Skill.js';
 
 export class SkillEngineService {
   /**

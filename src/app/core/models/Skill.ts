@@ -2,9 +2,9 @@ export type SkillCategory = 'active' | 'passive' | 'buff_debuff';
 export type SkillRarity = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 export type SkillAction = 'add' | 'update' | 'remove' | 'validate';
 
-export * from '../skill-engine/models/skill-engine.models';
-export * from '../skill-engine/skill-engine.service';
-export * from '../skill-engine/strategies/inference-handler.strategy';
+export * from '../skill-engine/models/skill-engine.models.js';
+export * from '../skill-engine/skill-engine.service.js';
+export * from '../skill-engine/strategies/inference-handler.strategy.js';
 
 export interface SkillModel {
   id?: string;

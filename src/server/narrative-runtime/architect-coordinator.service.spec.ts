@@ -1,8 +1,8 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { CampaignSnapshot } from '../../types';
-import { ArchitectCoordinatorService } from './architect-coordinator.service';
+import { CampaignSnapshot } from '../../types.js';
+import { ArchitectCoordinatorService } from './architect-coordinator.service.js';
 
 const campaign = (): CampaignSnapshot => ({
   id: 'campaign-1', name: 'Lan', status: 'active', eventSeq: 4,
