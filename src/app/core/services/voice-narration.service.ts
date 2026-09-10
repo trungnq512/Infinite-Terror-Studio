@@ -16,6 +16,7 @@ export class VoiceNarrationService {
   private synth: SpeechSynthesis | null = null;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
   private currentText: string | null = null;
+  private availableVoices: SpeechSynthesisVoice[] = [];
 
   constructor() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -27,6 +28,23 @@ export class VoiceNarrationService {
           this.speechRate.set(parsed);
         }
       }
+
+      // Pre-fetch available voices and listen for changes
+      this.loadVoices();
+      if (this.synth.onvoiceschanged !== undefined) {
+        this.synth.onvoiceschanged = () => {
+          this.loadVoices();
+        };
+      }
+    }
+  }
+
+  private loadVoices(): void {
+    if (!this.synth) return;
+    try {
+      this.availableVoices = this.synth.getVoices() || [];
+    } catch {
+      this.availableVoices = [];
     }
   }
 
@@ -117,9 +135,17 @@ export class VoiceNarrationService {
     utterance.rate = this.speechRate();
     utterance.pitch = 0.95;
 
-    // Try finding Vietnamese voice, or fallback
-    const voices = this.synth.getVoices();
-    const viVoice = voices.find(v => v.lang.startsWith('vi') || v.lang.includes('VIE'));
+    // Ensure voices are loaded
+    if (this.availableVoices.length === 0) {
+      this.loadVoices();
+    }
+
+    const viVoice = this.availableVoices.find(v => 
+      v.lang.toLowerCase().startsWith('vi') || 
+      v.lang.toLowerCase().includes('vie') || 
+      v.name.toLowerCase().includes('vietnam')
+    );
+
     if (viVoice) {
       utterance.voice = viVoice;
       utterance.lang = viVoice.lang;
@@ -138,17 +164,25 @@ export class VoiceNarrationService {
       this.isPaused.set(false);
       this.currentNarrativeId.set(null);
       this.currentUtterance = null;
+      if (typeof window !== 'undefined') {
+        delete (window as any).__activeUtterance;
+      }
     };
 
-    utterance.onerror = (e) => {
-      // Ignore canceled error if intentional
+    utterance.onerror = () => {
       this.isSpeaking.set(false);
       this.isPaused.set(false);
       this.currentNarrativeId.set(null);
       this.currentUtterance = null;
+      if (typeof window !== 'undefined') {
+        delete (window as any).__activeUtterance;
+      }
     };
 
     this.currentUtterance = utterance;
+    if (typeof window !== 'undefined') {
+      (window as any).__activeUtterance = utterance;
+    }
     this.synth.speak(utterance);
   }
 
@@ -163,6 +197,9 @@ export class VoiceNarrationService {
     this.isPaused.set(false);
     this.currentNarrativeId.set(null);
     this.currentUtterance = null;
+    if (typeof window !== 'undefined') {
+      delete (window as any).__activeUtterance;
+    }
   }
 
   private cleanTextForSpeech(text: string): string {

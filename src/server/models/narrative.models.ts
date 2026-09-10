@@ -63,9 +63,13 @@ export interface ResolvedTurnPacketModel {
   relevantCodexEntries?: RelevantCodexEntryModel[];
 }
 
+import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
+import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
+
 export interface NarrativeWriterResponseModel {
   narrative: string;
   godSystemAnnouncement?: string | null;
+  lordGodAnnouncement?: string | null;
 }
 
 export class NarrativeModelParser {
@@ -75,39 +79,42 @@ export class NarrativeModelParser {
    */
   public static sanitizeProse(text: string): string {
     if (!text || typeof text !== 'string') return '';
-    let cleaned = text;
-
-    // Remove any meta labels leaking from simulation prompts
-    cleaned = cleaned.replace(/\[HELL\s*MODE\s*ACTIVE\][^\n]*\n?/gi, '');
-    cleaned = cleaned.replace(/\[NORMAL\s*MODE\s*ACTIVE\][^\n]*\n?/gi, '');
-    cleaned = cleaned.replace(/\[HELL\s*MODE\]/gi, '');
-    cleaned = cleaned.replace(/\[CHẾ\s*ĐỘ\s*ĐỊA\s*NGỤC\]/gi, '');
-    cleaned = cleaned.replace(/CHẾ\s*ĐỘ\s*ĐỊA\s*NGỤC\s*BẬT:?/gi, '');
-
-    // Ensure no ending question
-    cleaned = cleaned.trim();
-    return cleaned;
+    return NarrativeSanitizerUtil.sanitizeProse(text);
   }
 
   /**
    * Parses raw LLM JSON response from Pass 2 Narrative Writer into NarrativeWriterResponseModel.
    */
   public static parse(raw: any): NarrativeWriterResponseModel {
-    if (!raw || typeof raw !== 'object') {
-      return {
-        narrative: this.sanitizeProse(String(raw || '')),
-        godSystemAnnouncement: null,
-      };
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          return this.parse(parsed);
+        } catch {
+          // fallback
+        }
+      }
+      return GodSystemNotificationService.attachToPayload({
+        narrative: this.sanitizeProse(trimmed),
+      }, null);
     }
 
-    const rawNarrative = String(raw.narrative || raw.story || raw.prose || '').trim();
-    const rawAnnouncement = raw.godSystemAnnouncement || raw.lordGodAnnouncement || null;
+    if (!raw || typeof raw !== 'object') {
+      return GodSystemNotificationService.attachToPayload({
+        narrative: this.sanitizeProse(String(raw || '')),
+      }, null);
+    }
 
-    return {
-      narrative: this.sanitizeProse(rawNarrative),
-      godSystemAnnouncement: rawAnnouncement && typeof rawAnnouncement === 'string' && rawAnnouncement.trim().length > 0
-        ? this.sanitizeProse(rawAnnouncement.trim())
-        : null,
-    };
+    let rawNarrative = raw.narrative || raw.story || raw.prose || '';
+    if (typeof rawNarrative === 'object' && rawNarrative !== null) {
+      rawNarrative = rawNarrative.narrative || rawNarrative.story || rawNarrative.prose || JSON.stringify(rawNarrative);
+    }
+    const cleanAnnouncement = GodSystemNotificationService.normalize(raw);
+
+    return GodSystemNotificationService.attachToPayload({
+      narrative: this.sanitizeProse(String(rawNarrative)),
+    }, cleanAnnouncement);
   }
 }

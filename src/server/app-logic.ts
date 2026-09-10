@@ -24,7 +24,9 @@ import { NarrativeDirectorService, ContextSelectorService } from './narrative-ru
 import { NarrativeValidatorService } from './narrative-runtime/narrative-validator.service.js';
 import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extractor.service.js';
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
-import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation } from './models/index.js';
+import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation, ScenarioJsonProcessorService, DecomposedPipelineService, CharacterInformationBoundaryService, AuditorLightService } from './models/index.js';
+import { GodSystemNotificationService } from '../app/core/services/god-system-notification.service.js';
+import { MovieWorldPacingBudget } from '../types.js';
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
   const targetModel = modelId?.trim();
@@ -81,11 +83,13 @@ app.get('/api/settings/providers/catalog', async (_req, res) => {
 });
 
 app.get('/api/settings/env-keys', (_req, res) => {
+  const rawDevMode = String(process.env.DEV_MODE || '').trim().replace(/^['"]|['"]$/g, '');
+  const isDevMode = /^(true|1|yes|y)$/i.test(rawDevMode);
   return res.status(200).json({
     google: !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
     groq: !!(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY.trim()),
     'agnes-ai': !!(process.env.AGNES_API_KEY && process.env.AGNES_API_KEY.trim()),
-    devMode: process.env.DEV_MODE === 'true',
+    devMode: isDevMode,
   });
 });
 
@@ -203,7 +207,7 @@ app.post('/api/generate-god-space-setup', async (req, res) => {
       });
     }
 
-    const promptText = `Bạn là Game Master tối cao của Thế Giới Vô Hạn (Infinite World). Hãy tạo ngẫu nhiên một kịch bản hoàn chỉnh sau khi kết thúc một bộ phim kinh dị (Resident Evil 1).
+    const promptText = `Bạn là Game Master tối cao của hệ thống Không Gian Chủ Thần (God System / Infinite Realm). Hãy tạo ngẫu nhiên một kịch bản hoàn chỉnh cho một nhân vật sau khi sống sót qua một bộ phim kinh dị sinh tồn và trở về Không Gian Chủ Thần.
 Yêu cầu bắt buộc: Trả về DUY NHẤT một JSON hợp lệ (không kèm lời dẫn, không bọc markdown \`\`\`json) có đầy đủ các trường sau:
 {
   "character": {
@@ -991,11 +995,51 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
   + NPC bản địa: phát ngôn/hành động thể hiện kinh nghiệm bối cảnh, thực thi nhiệm vụ bản địa, phản ứng trước nguy cơ kịch bản.
 - Ghi nhận những thay đổi về độ tin cậy/thiện cảm, trạng thái tâm lý hoặc thương vong của các NPC đang hoạt động vào "sidebarDelta.npcUpdates".
 
+- QUY TẮC PHÂN LOẠI HÀNH ĐỘNG, ĐẨY NHỊP NGOẠI CẢNH (ENVIRONMENTAL PRESSING), NGÂN SÁCH LƯỢT VÀ TỬ VONG BẮT BUỘC (HARD DEATH PROTOCOL):
+  + PHÂN LOẠI HÀNH ĐỘNG ("actionClassification"):
+    * "type": "progression" (hành động chiến thuật dứt khoát, tiến công, đối đầu, mở đường, can thiệp cốt truyện thực chất) | "minor" (hành động vi mô, do dự, dông dài vặt vãnh, lãng phí thời cơ) | "inquiry" (tra cứu shop/codex).
+    * "turnCost": Chi phí lượt tương ứng (1.0 cho progression, 1.0 cho minor nhưng minor bị phạt lãng phí thời cơ, 0.0 cho inquiry tra cứu thông tin thuần túy).
+    * "wasteOpportunityAssessment": Nếu là hành động vi mô ("minor"), bắt buộc đánh giá thời cơ vàng đã bị lãng phí ra sao và kẻ địch/môi trường đã chớp lấy cơ hội này để dồn ép nhân vật như thế nào.
+    * "environmentalPressing": Mô tả áp lực ngoại cảnh dồn dập trong lượt này (ví dụ: bão lửa lan rộng, cửa ngăn cách đóng sập nấc thứ 2, bầy Licker bám trần siết vòng vây, khí độc dâng ngập gối). Ép người chơi đến tuyệt cảnh sinh tử nhưng vẫn chừa một tia hy vọng mong manh cho hành động quyết đoán tiếp theo.
+    * "softElasticityAdjustment": Co giãn mềm ngân sách (-1 đến +1). Nếu người chơi có nước đi chiến thuật xuất sắc, dám mạo hiểm hy sinh để mở đường máu -> nới nhẹ cơ hội (+1 lượt hoặc giảm áp lực). Nếu người chơi liên tục lãng phí thời gian hoặc sai lầm -> siết chặt dồn dập (-1 lượt hoặc gia tăng thảm họa).
+  + NGÂN SÁCH LƯỢT THẾ GIỚI PHIM ("turnBudgetDelta"):
+    * Cập nhật ngân sách lượt động của bộ phim: "worldName", "maxTurns", "currentTurns", "allocatedActs" (act1MaxTurns, act2MaxTurns, act3MaxTurns), "environmentalPressureProfile", "isBudgetExhausted", "hardDeathTriggered", "hardDeathReason".
+    * QUY TẮC TỬ VONG BẮT BUỘC (HARD DEATH PROTOCOL): Nếu "currentTurns" vượt quá "maxTurns" mà nhân vật chưa hoàn thành nhiệm vụ hoặc chưa giải quyết bối cảnh thoát hiểm:
+      - BẮT BUỘC đặt "hardDeathTriggered": true.
+      - "hardDeathReason": Mô tả thảm họa môi trường xóa sổ hoàn toàn nhân vật (sóng xung kích tự hủy, bầy quái vật nhấn chìm, laser cắt vụn).
+      - TUYỆT ĐỐI CẤM PLOT ARMOR, CẤM SỰ CỨU VỚT VÔ CĂN CỨ, CẤM BOSS TỰ LĂN RA CHẾT.
+
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
   "eventSummary": "Tóm tắt sự kiện vật lý, phản ứng chủ động của ít nhất 2 đồng đội tiểu đội và 2 NPC bản địa...",
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
   "lordGodAnnouncement": null,
+  "actionClassification": {
+    "type": "progression",
+    "turnCost": 1.0,
+    "wasteOpportunityAssessment": "Đánh giá nếu là hành động vi mô lãng phí thời cơ...",
+    "environmentalPressing": "Ngoại cảnh siết chặt dồn dập...",
+    "softElasticityAdjustment": 0,
+    "rationale": "Lý do phân loại..."
+  },
+  "turnBudgetDelta": {
+    "worldName": "Tên phim hiện tại",
+    "maxTurns": 40,
+    "currentTurns": 1,
+    "allocatedActs": {
+      "act1MaxTurns": 14,
+      "act2MaxTurns": 16,
+      "act3MaxTurns": 10
+    },
+    "environmentalPressureProfile": {
+      "urgencyVector": "Hệ thống tự hủy The Hive và đàn Licker",
+      "collapseCondition": "Hết thời gian đếm ngược hoặc trễ chuyến tàu cuối cùng",
+      "elasticityNotes": "Nới lỏng nếu hack được Red Queen, siết chặt nếu kích hoạt laser"
+    },
+    "isBudgetExhausted": false,
+    "hardDeathTriggered": false,
+    "hardDeathReason": null
+  },
   "codexDelta": {
     "add": [ // { "name": "...", "description": "...", "kind": "item" | "skill" | "foundation", "quantity": 1, "replacesName": "Tên bản cũ (nếu có)" }
     ],
@@ -1068,6 +1112,7 @@ Nhân vật: ${campaign.sidebar?.character?.name || campaign.name}
 Địa điểm: ${campaign.sidebar?.sceneContext?.locationLabel} (${campaign.sidebar?.sceneContext?.locationDetail})
 Thời gian hiện tại: ${currentSceneTime}
 Đánh giá thế giới phim: ${threatLevelStr}
+Ngân sách & Tiến trình nhịp độ thế giới phim (Movie World Pacing Budget): ${JSON.stringify(campaign.movieWorldBudget || { maxTurns: 40, currentTurns: campaign.eventSeq || 1 })}
 Chỉ số thuộc tính nhân vật: ${charAttributesStr}
 Thể lực hiện tại (Stamina): ${prevStamina.current}/${prevStamina.max}
 Ảnh hưởng sinh lý & Mệt mỏi tích lũy (Stamina Influences): ${activeInfluencesStr}
@@ -1123,7 +1168,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       const turnResult: SimulationTurnResultModel = SimulationModelParser.parse(parsedSimRaw);
       const eventSummary = turnResult.eventSummary || '';
       const actionConsequences = turnResult.actionConsequences || '';
-      lordGodAnnouncement = turnResult.lordGodAnnouncement || null;
+      lordGodAnnouncement = GodSystemNotificationService.normalize(turnResult);
       codexDelta = turnResult.codexDelta || { add: [] };
       missionDelta = turnResult.missionDelta || { update: [], add: [] };
       sidebarDelta = turnResult.sidebarDelta || {};
@@ -1172,8 +1217,26 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         return res.status(422).json({ kind: 'invalid_state_delta', code: deltaValidation.issues[0].code, issues: deltaValidation.issues });
       }
 
+      // DECOMPOSED SIMULATION PASS (10-Role Architecture: Radar, Planner, Composer, Architect, Observer, Reflector, Normalizer)
+      const decomposedSim = DecomposedPipelineService.executeSimulationPass({
+        campaign,
+        actionText: trimmedAction,
+        nextEventSeq,
+        isHellMode: !!campaign.isHellMode,
+        rawSimulationResult: turnResult,
+        ragContextFacts: (req as any).matchedFacts || [],
+      });
+
+      const processedScenario = decomposedSim.normalizedScenario;
+      const actionClassification = processedScenario.progression.actionClassification;
+      const nextMovieWorldBudget = processedScenario.movieWorldBudget;
+      const isHardDeathTriggered = processedScenario.progression.hardDeathTriggered;
+      const hardDeathReason = processedScenario.progression.hardDeathReason;
+      const environmentalPressing = processedScenario.environmentalPressure.environmentalPressing;
+      const charInfoBoundaryDirective = CharacterInformationBoundaryService.formatPromptDirective(decomposedSim.observerMatrix);
+
       // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation via single-call Narrative Writer)
-      console.log(`[Unified Narrative Generation] Preparing ResolvedTurnPacket...`);
+      console.log(`[Unified Narrative Generation] Preparing ResolvedTurnPacket with Decomposed Intelligence...`);
       const writingStyle = campaign.sidebar?.writingStyle || 'flexible';
       const packet: ResolvedTurnPacket = {
         turnKind: 'action',
@@ -1201,6 +1264,11 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           eventSummary,
           actionConsequences,
         ],
+        actionClassification: actionClassification as any,
+        environmentalPressing: environmentalPressing || actionClassification?.environmentalPressing,
+        hardDeathTriggered: isHardDeathTriggered,
+        hardDeathReason: hardDeathReason || undefined,
+        characterInformationBoundaryDirective: charInfoBoundaryDirective,
         visibleEntities: (campaign.npcs || [])
           .filter((n: any) => n.status !== 'deceased' && n.status !== 'dead')
           .map((n: any) => {
@@ -1268,6 +1336,10 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           kind: c.kind,
           description: c.description,
         })),
+        rollingCompass: contextPack.rollingArcPlan?.compass,
+        rollingVision: contextPack.rollingArcPlan?.vision,
+        hierarchicalSummary: contextPack.hierarchicalSummary,
+        modularRulesDirective: contextPack.modularRulesPrompt,
       };
 
       const narrativePrompt = PromptBuilderService.buildTurnWriterPrompt(packet);
@@ -1288,9 +1360,7 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       const writerResult = CommonJsonParser.parse(writerResponseText, { contextName: 'Turn Writer' });
       const parsedNarrativeModel = NarrativeModelParser.parse(writerResult);
       const prose = parsedNarrativeModel.narrative || '';
-      const announcement = parsedNarrativeModel.godSystemAnnouncement !== undefined && parsedNarrativeModel.godSystemAnnouncement !== null
-        ? parsedNarrativeModel.godSystemAnnouncement
-        : lordGodAnnouncement;
+      const announcement = GodSystemNotificationService.normalize(parsedNarrativeModel) || lordGodAnnouncement;
 
       narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
       if (!narrativeText) {
@@ -1298,13 +1368,25 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       }
       lordGodAnnouncement = announcement;
 
-      let narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack);
-      // One bounded correction attempt: validation failures are explicit and never mutate state.
-      if (!narrativeValidation.valid) {
+      // PASS 2 QUALITY CONTROL: Auditor Light & Reviser Execution
+      const narrativeAuditAndRevision = DecomposedPipelineService.executeNarrativeAuditAndRevision(
+        narrativeText,
+        packet,
+        decomposedSim.observerMatrix
+      );
+      narrativeText = narrativeAuditAndRevision.prose;
+
+      let narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack, packet);
+      // One bounded correction attempt if validation or auditor fails
+      if (!narrativeValidation.valid || !narrativeAuditAndRevision.auditReport.passed) {
+        const auditIssues = [
+          ...narrativeValidation.issues,
+          ...narrativeAuditAndRevision.auditReport.issues.map(iss => ({ code: iss.code, message: iss.message })),
+        ];
         const correctionPrompt = `${narrativePrompt}
 
-SỬA BẢN NHÁP THEO CÁC LỖI XÁC MINH SAU (chỉ trả JSON writer hợp lệ):
-${JSON.stringify(narrativeValidation.issues)}
+SỬA BẢN NHÁP THEO CÁC LỖI XÁC MINH VÀ BIÊN TẬP (AUDITOR LIGHT & REVISER CRITIQUE) SAU (chỉ trả JSON writer hợp lệ):
+${JSON.stringify(auditIssues, null, 2)}
 
 BẢN NHÁP CẦN SỬA:
 ${narrativeText}`;
@@ -1319,8 +1401,14 @@ ${narrativeText}`;
         });
         geminiCallCount++;
         const rewriteResult = CommonJsonParser.parse(rewriteResponseText, { contextName: 'Turn Writer Rewrite' });
-        narrativeText = NarrativeSanitizerUtil.sanitizeProse(rewriteResult.narrative || '');
-        narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack);
+        const rawRewrittenProse = NarrativeSanitizerUtil.sanitizeProse(rewriteResult.narrative || '');
+        const postRewriteAudit = DecomposedPipelineService.executeNarrativeAuditAndRevision(
+          rawRewrittenProse,
+          packet,
+          decomposedSim.observerMatrix
+        );
+        narrativeText = postRewriteAudit.prose;
+        narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack, packet);
       }
       if (!narrativeValidation.valid) {
         return res.status(422).json({ kind: 'narrative_invalid', code: narrativeValidation.issues[0].code, issues: narrativeValidation.issues, narrativeContract });
@@ -1348,15 +1436,14 @@ ${narrativeText}`;
       sourceEventSeq: nextEventSeq
     }));
 
-    const nextNarrative = {
+    const nextNarrative = GodSystemNotificationService.attachToPayload({
       eventSeq: nextEventSeq,
       playerAction: trimmedAction,
       narrative: narrativeText,
       narrativeSummary: (req as any).narrativeSummary || null,
       createdAt: now,
       openSceneRef: `scene-${nextEventSeq}`,
-      lordGodAnnouncement: lordGodAnnouncement || null,
-    };
+    }, lordGodAnnouncement);
 
     // Calculate stamina safely based on real-world human exertion utility
     const aiStaminaChange = Number(sidebarDelta.staminaChange || 0);
@@ -1386,7 +1473,7 @@ ${narrativeText}`;
     const nextStaminaCurrent = Math.min(prevStamina.max, Math.max(0, prevStamina.current + staminaDelta));
     
     let nextStatus = campaign.status || 'active';
-    if (nextStaminaCurrent <= 0) {
+    if (nextStaminaCurrent <= 0 || isHardDeathTriggered) {
       nextStatus = 'dead';
     }
 
@@ -1888,7 +1975,7 @@ ${narrativeText}`;
         }
 
         // 3. Dev Mode Identifier check: If dev_mode is on, shows the text contains why we identify that NPC
-        const isDevModeOn = process.env.DEV_MODE === 'true';
+        const isDevModeOn = /^(true|1|yes|y)$/i.test(String(process.env.DEV_MODE || '').trim().replace(/^['"]|['"]$/g, ''));
         let finalActionSummary = up.actionSummary || currentNpc.lastActionSummary || '';
         if (isDevModeOn) {
           const devModeExplanation = `[DEV MODE] Nhận dạng nhờ: ${changeCheck.identifyReason}. Trạng thái biến đổi: ${changeCheck.reason}.`;
@@ -2119,6 +2206,7 @@ ${narrativeText}`;
       ...campaign,
       status: nextStatus,
       eventSeq: nextEventSeq,
+      movieWorldBudget: nextMovieWorldBudget,
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
       missions: updatedMissions,
@@ -2165,7 +2253,7 @@ ${narrativeText}`;
 });
 
 export async function startServer() {
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
   
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {

@@ -14,12 +14,101 @@ export interface ConditionEvaluationResult {
   influencesSummary: string[];
 }
 
+export type AIConditionQueryFn = (prompt: string, systemInstruction?: string) => Promise<string>;
+
+function parseConditionFromJson(jsonStrOrObj: any, defaultName: string): PersistentCondition {
+  let data = jsonStrOrObj;
+  if (typeof data === 'string') {
+    let cleaned = data.trim();
+    if (cleaned.startsWith('```')) {
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    }
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+      cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+    }
+    data = JSON.parse(cleaned);
+  }
+
+  const id = data.id || `cond-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const name = data.name || data.title || defaultName;
+  const category: InfluenceCategory = [
+    'PHYSICAL',
+    'MENTAL_PSYCHOLOGICAL',
+    'MEDICAL_PHYSIOLOGICAL',
+    'TOXIC_CHEMICAL',
+    'ENVIRONMENTAL',
+    'EQUIPMENT_LOAD',
+    'METABOLIC',
+  ].includes(data.category)
+    ? data.category
+    : 'PHYSICAL';
+
+  return {
+    id,
+    name,
+    category,
+    type: data.type === 'TEMPORARY' ? 'TEMPORARY' : 'PERSISTENT',
+    severity: data.severity || 'moderate',
+    durationMinutes: typeof data.durationMinutes === 'number' ? data.durationMinutes : undefined,
+    active: true,
+    isNew: true,
+    immediateImpact: data.immediateImpact || {},
+    ongoingLoadPerMin: data.ongoingLoadPerMin || {},
+    activityAccumulationMultiplier: typeof data.activityAccumulationMultiplier === 'number' ? data.activityAccumulationMultiplier : 1.0,
+    recoveryMultiplier: data.recoveryMultiplier || {},
+    stackingMode: data.stackingMode || 'HIGHEST_ONLY',
+    description: data.description || `Trạng thái: ${name}`,
+  };
+}
+
 export class ConditionEvaluatorStrategy {
+  /**
+   * Always queries the AI model to define condition impact, fatigue load, and multipliers dynamically.
+   * Strictly forbids any hardcoded keywords, assumptions, or static fallbacks.
+   */
+  public static async inferConditionWithAI(
+    statusStr: string,
+    aiCaller: AIConditionQueryFn
+  ): Promise<PersistentCondition> {
+    if (!aiCaller) {
+      throw new Error('[ConditionEvaluatorStrategy] Bắt buộc phải cung cấp AI query handler. Không chấp nhận fallback.');
+    }
+
+    const promptText = `Phân tích trạng thái sức khỏe/chấn thương/tâm lý sau để xác định các chỉ số tác động thể lực và sinh tồn:
+Trạng thái: "${statusStr}"
+
+QUY TẮC BẮT BUỘC:
+1. Đánh giá khách quan mức độ ảnh hưởng của trạng thái này trong bối cảnh sinh tồn dã chiến/nguy hiểm.
+2. Trả về đúng 1 JSON Object chứa cấu trúc PersistentCondition:
+{
+  "name": "${statusStr}",
+  "category": "PHYSICAL" | "MENTAL_PSYCHOLOGICAL" | "MEDICAL_PHYSIOLOGICAL" | "TOXIC_CHEMICAL" | "ENVIRONMENTAL" | "EQUIPMENT_LOAD" | "METABOLIC",
+  "type": "PERSISTENT" | "TEMPORARY",
+  "severity": "minor" | "moderate" | "severe" | "critical",
+  "durationMinutes": 30, // số phút kéo dài nếu là TEMPORARY, hoặc null/undefined nếu PERSISTENT
+  "immediateImpact": { "physical": 0, "mental": 0, "neuromuscular": 0, "stress": 0 },
+  "ongoingLoadPerMin": { "physical": 0, "mental": 0, "neuromuscular": 0, "stress": 0 },
+  "activityAccumulationMultiplier": 1.2, // Tỉ lệ tăng hao tổn thể lực khi vận động (1.0 = bình thường)
+  "recoveryMultiplier": { "physical": 0.5, "mental": 0.5, "neuromuscular": 0.5, "stress": 0.5 },
+  "stackingMode": "HIGHEST_ONLY" | "ADDITIVE" | "MULTIPLICATIVE" | "DIMINISHING",
+  "description": "Mô tả chi tiết tác động sinh lý hoặc tâm lý của trạng thái này lên cơ thể nhân vật."
+}`;
+
+    const systemInstruction = `Bạn là Động cơ Thẩm định Trạng thái Sinh lý Chủ Thần (Lord God Fatigue & Condition Engine).
+Hãy đánh giá chính xác tác động sinh tồn thực tế mà không sử dụng quy tắc giả định hay fallback cứng.
+Chỉ trả về chuỗi JSON Object hợp lệ.`;
+
+    const response = await aiCaller(promptText, systemInstruction);
+    return parseConditionFromJson(response, statusStr);
+  }
+
   /**
    * Synchronizes string badStatuses from character state into structured PersistentConditions.
    */
   public static syncBadStatusesToConditions(
-    badStatuses: string[] = [],
+    badStatuses: Array<string | any> = [],
     existingConditions: PersistentCondition[] = []
   ): PersistentCondition[] {
     const activeMap = new Map<string, PersistentCondition>();
@@ -29,25 +118,43 @@ export class ConditionEvaluatorStrategy {
 
     const synced: PersistentCondition[] = [];
 
-    for (let statusStr of badStatuses) {
-      if (!statusStr) continue;
-      // Defensive: Ensure we are dealing with a string
-      if (typeof statusStr !== 'string') {
-        try {
-          statusStr = String((statusStr as any).name || (statusStr as any).title || JSON.stringify(statusStr));
-        } catch {
+    for (let statusItem of badStatuses) {
+      if (!statusItem) continue;
+
+      // Case 1: Already a structured condition or object from AI
+      if (typeof statusItem === 'object' && statusItem !== null) {
+        const condName = String(statusItem.name || statusItem.title || '').trim();
+        if (condName) {
+          const lower = condName.toLowerCase();
+          if (activeMap.has(lower)) {
+            synced.push(activeMap.get(lower)!);
+            activeMap.delete(lower);
+          } else {
+            synced.push(parseConditionFromJson(statusItem, condName));
+          }
           continue;
         }
       }
-      
-      const key = String(statusStr || '').trim().toLowerCase();
+
+      // Case 2: String status
+      let statusStr = typeof statusItem === 'string' ? statusItem : String(statusItem);
+      const key = statusStr.trim().toLowerCase();
       if (!key) continue;
 
       if (activeMap.has(key)) {
         synced.push(activeMap.get(key)!);
         activeMap.delete(key);
       } else {
-        // Parse & create structured condition from string status
+        // If string contains JSON representation from AI
+        if (statusStr.trim().startsWith('{')) {
+          try {
+            synced.push(parseConditionFromJson(statusStr, statusStr));
+            continue;
+          } catch {
+            // not valid json
+          }
+        }
+
         const created = ConditionEvaluatorStrategy.inferConditionFromStatusString(statusStr);
         synced.push(created);
       }
@@ -62,101 +169,34 @@ export class ConditionEvaluatorStrategy {
   }
 
   /**
-   * Infers structured PersistentCondition rules from status string (e.g., "Broken leg", "Poisoned", "Severe Fear").
+   * Infers structured PersistentCondition rules from status string.
+   * If an AI query handler is passed or structured json exists, it parses it without hardcoded keyword branches.
    */
   public static inferConditionFromStatusString(statusStr: string): PersistentCondition {
-    const s = statusStr.toLowerCase();
     const id = `cond-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-    if (s.includes('gãy') || s.includes('vết thương') || s.includes('broken') || s.includes('chấn thương') || s.includes('bỏngthể')) {
-      return {
-        id,
-        name: statusStr,
-        category: 'PHYSICAL',
-        type: 'PERSISTENT',
-        severity: 'severe',
-        active: true,
-        isNew: true,
-        immediateImpact: { physical: 12, stress: 8 },
-        ongoingLoadPerMin: { physical: 0.1, stress: 0.1 },
-        activityAccumulationMultiplier: 1.5, // +50% physical cost
-        recoveryMultiplier: { physical: 0.3, neuromuscular: 0.4 },
-        stackingMode: 'HIGHEST_ONLY',
-        description: 'Vết thương thể chất gây đau đớn và tăng tải trọng khi vận động.',
-      };
+    if (statusStr.trim().startsWith('{')) {
+      try {
+        return parseConditionFromJson(statusStr, statusStr);
+      } catch {
+        // continue
+      }
     }
 
-    if (s.includes('độc') || s.includes('poison') || s.includes('venom') || s.includes('nhiễm độc')) {
-      return {
-        id,
-        name: statusStr,
-        category: 'TOXIC_CHEMICAL',
-        type: 'PERSISTENT',
-        severity: 'moderate',
-        active: true,
-        isNew: true,
-        immediateImpact: { physical: 5, stress: 5 },
-        ongoingLoadPerMin: { physical: 0.4, stress: 0.3 },
-        activityAccumulationMultiplier: 1.25,
-        recoveryMultiplier: { physical: 0.5, mental: 0.6, neuromuscular: 0.5, stress: 0.6 },
-        stackingMode: 'MULTIPLICATIVE',
-        description: 'Tộc tính gây suy nhược cơ thể và cản trở quá trình tự phục hồi.',
-      };
-    }
-
-    if (s.includes('sợ') || s.includes('hoảng') || s.includes('fear') || s.includes('panic') || s.includes('căng thẳng') || s.includes('stress')) {
-      return {
-        id,
-        name: statusStr,
-        category: 'MENTAL_PSYCHOLOGICAL',
-        type: 'TEMPORARY',
-        severity: 'moderate',
-        durationMinutes: 30,
-        active: true,
-        isNew: true,
-        immediateImpact: { stress: 10, mental: 6 },
-        ongoingLoadPerMin: { stress: 0.3, mental: 0.2 },
-        activityAccumulationMultiplier: 1.2,
-        recoveryMultiplier: { mental: 0.5, stress: 0.4 },
-        stackingMode: 'DIMINISHING',
-        description: 'Căng thẳng tâm lý đè nặng làm suy giảm khả năng tập trung.',
-      };
-    }
-
-    if (s.includes('mất ngủ') || s.includes('thiếu ngủ') || s.includes('kiệt sức') || s.includes('exhausted')) {
-      return {
-        id,
-        name: statusStr,
-        category: 'MEDICAL_PHYSIOLOGICAL',
-        type: 'PERSISTENT',
-        severity: 'severe',
-        active: true,
-        isNew: true,
-        immediateImpact: { physical: 8, mental: 10, neuromuscular: 10 },
-        ongoingLoadPerMin: { mental: 0.2, neuromuscular: 0.2 },
-        activityAccumulationMultiplier: 1.4,
-        recoveryMultiplier: { physical: 0.5, mental: 0.3, neuromuscular: 0.4 },
-        stackingMode: 'ADDITIVE',
-        description: 'Thiếu hụt giấc ngủ làm giảm sút phản xạ và tư duy.',
-      };
-    }
-
-    // Default generic persistent status
     return {
       id,
       name: statusStr,
       category: 'PHYSICAL',
-      type: 'TEMPORARY',
-      severity: 'minor',
-      durationMinutes: 20,
+      type: 'PERSISTENT',
+      severity: 'moderate',
       active: true,
       isNew: true,
-      immediateImpact: { stress: 3 },
-      ongoingLoadPerMin: { physical: 0.05, stress: 0.05 },
-      activityAccumulationMultiplier: 1.1,
-      recoveryMultiplier: { physical: 0.8 },
-      stackingMode: 'DIMINISHING',
-      description: 'Trạng thái bất lợi tác động nhẹ đến cơ thể.',
+      immediateImpact: {},
+      ongoingLoadPerMin: {},
+      activityAccumulationMultiplier: 1.0,
+      recoveryMultiplier: {},
+      stackingMode: 'HIGHEST_ONLY',
+      description: `Trạng thái: ${statusStr}`,
     };
   }
 

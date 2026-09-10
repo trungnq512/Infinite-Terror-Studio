@@ -1,4 +1,5 @@
 import { ActionRelationshipInterpretation, CharacterPersonality } from './relationship.models.js';
+import { ScenarioJsonProcessorService } from '../services/scenario-json-processor.service.js';
 
 export interface SimulationNpcUpdateModel {
   npcId?: string;
@@ -84,6 +85,35 @@ export interface SimulationSidebarDeltaModel {
   deadline?: string;
 }
 
+export interface SimulationActionClassificationModel {
+  type: 'progression' | 'minor' | 'inquiry';
+  turnCost: number;
+  wasteOpportunityAssessment?: string;
+  environmentalPressing: string;
+  softElasticityAdjustment?: number;
+  rationale?: string;
+}
+
+export interface SimulationTurnBudgetDeltaModel {
+  worldName?: string;
+  maxTurns?: number;
+  currentTurns?: number;
+  allocatedActs?: {
+    act1MaxTurns: number;
+    act2MaxTurns: number;
+    act3MaxTurns: number;
+  };
+  environmentalPressureProfile?: {
+    urgencyVector: string;
+    collapseCondition: string;
+    elasticityNotes?: string;
+  };
+  difficultyFactorRationale?: string;
+  isBudgetExhausted?: boolean;
+  hardDeathTriggered?: boolean;
+  hardDeathReason?: string;
+}
+
 export interface SimulationTurnResultModel {
   eventSummary: string;
   actionConsequences: string;
@@ -94,6 +124,8 @@ export interface SimulationTurnResultModel {
   missionDelta: SimulationMissionDeltaModel;
   codexDelta: SimulationCodexDeltaModel;
   relationshipInterpretations?: ActionRelationshipInterpretation[];
+  actionClassification?: SimulationActionClassificationModel;
+  turnBudgetDelta?: SimulationTurnBudgetDeltaModel;
 }
 
 export class SimulationModelParser {
@@ -104,50 +136,6 @@ export class SimulationModelParser {
     if (!raw || typeof raw !== 'object') {
       throw new Error('Simulation output must be a valid JSON object.');
     }
-
-    const eventSummary = String(raw.eventSummary || raw.summary || raw.actionSummary || 'Hành động đã được thực hiện.').trim();
-    const actionConsequences = String(raw.actionConsequences || raw.consequences || raw.result || 'Môi trường xung quanh có biến chuyển.').trim();
-    const suggestedAction = String(raw.suggestedAction || raw.suggestion || 'Quan sát tình huống và quyết định tiếp theo.').trim();
-    const lordGodAnnouncement = raw.lordGodAnnouncement || raw.godSystemAnnouncement || null;
-
-    const sidebarDelta: SimulationSidebarDeltaModel = raw.sidebarDelta && typeof raw.sidebarDelta === 'object'
-      ? raw.sidebarDelta
-      : {};
-
-    const missionDeltaRaw = raw.missionDelta && typeof raw.missionDelta === 'object' ? raw.missionDelta : {};
-    const missionDelta: SimulationMissionDeltaModel = {
-      update: Array.isArray(missionDeltaRaw.update) ? missionDeltaRaw.update : [],
-      add: Array.isArray(missionDeltaRaw.add) ? missionDeltaRaw.add : [],
-    };
-
-    const codexDeltaRaw = raw.codexDelta && typeof raw.codexDelta === 'object' ? raw.codexDelta : {};
-    const codexDelta: SimulationCodexDeltaModel = {
-      add: Array.isArray(codexDeltaRaw.add) ? codexDeltaRaw.add : [],
-      remove: Array.isArray(codexDeltaRaw.remove) ? codexDeltaRaw.remove : [],
-    };
-
-    // If discoveredCodex exists on root or sidebarDelta, merge into codexDelta
-    if (Array.isArray(raw.discoveredCodex)) {
-      codexDelta.add.push(...raw.discoveredCodex);
-    }
-    if (Array.isArray((sidebarDelta as any).discoveredCodex)) {
-      codexDelta.add.push(...(sidebarDelta as any).discoveredCodex);
-    }
-
-    const relationshipInterpretations = Array.isArray(raw.relationshipInterpretations)
-      ? raw.relationshipInterpretations
-      : (Array.isArray(sidebarDelta.relationshipInterpretations) ? sidebarDelta.relationshipInterpretations : undefined);
-
-    return {
-      eventSummary,
-      actionConsequences,
-      suggestedAction,
-      lordGodAnnouncement: typeof lordGodAnnouncement === 'string' && lordGodAnnouncement.trim().length > 0 ? lordGodAnnouncement.trim() : null,
-      godSystemAnnouncement: typeof lordGodAnnouncement === 'string' && lordGodAnnouncement.trim().length > 0 ? lordGodAnnouncement.trim() : null,
-      sidebarDelta,
-      missionDelta,
-      codexDelta,
-      relationshipInterpretations,
-    };
+    return ScenarioJsonProcessorService.normalizeSimulationResult(raw);
   }
 }

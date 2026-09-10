@@ -1,9 +1,13 @@
 import { CampaignSnapshot } from '../../types.js';
 import { ContextPackV1, NarrativeValidationResultV1, StoryStateDeltaV1 } from './story-state.schemas.js';
 import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
+import { NarrativeArbiterService } from './narrative-arbiter.service.js';
+import { ResolvedTurnPacket } from '../services/prompt-builder.service.js';
 
 export class NarrativeValidatorService {
-  validateNarrative(narrative: unknown, context: ContextPackV1): NarrativeValidationResultV1 {
+  private arbiter = new NarrativeArbiterService();
+
+  validateNarrative(narrative: unknown, context: ContextPackV1, packet?: ResolvedTurnPacket): NarrativeValidationResultV1 {
     const text = typeof narrative === 'string' ? narrative.trim() : '';
     const issues: NarrativeValidationResultV1['issues'] = [];
     if (!text) issues.push({ code: 'NV-EMPTY', message: 'Narrative is empty.' });
@@ -20,6 +24,19 @@ export class NarrativeValidatorService {
       issues.push({ code: 'NV-MEMORY-LEAK', message: 'Narrative contains leaked internal AI memory, JSON structures, or mechanical tags.' });
     }
 
+    // Arbiter Pass: Deep physical consistency, inventory integrity, NPC agency and secrecy
+    if (packet && text) {
+      const arbiterResult = this.arbiter.arbitrate(text, packet);
+      if (!arbiterResult.valid) {
+        for (const issue of arbiterResult.issues) {
+          issues.push({
+            code: issue.code,
+            message: `${issue.message} (Yêu cầu sửa: ${issue.suggestedCorrection})`,
+          });
+        }
+      }
+    }
+
     return { valid: issues.length === 0, issues };
   }
   validateDelta(delta: StoryStateDeltaV1, campaign: CampaignSnapshot): NarrativeValidationResultV1 {
@@ -33,3 +50,4 @@ export class NarrativeValidatorService {
     return { valid: issues.length === 0, issues };
   }
 }
+

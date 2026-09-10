@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, inject, ElementRef, ViewChild, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VoiceNarrationService } from '../../../../core/services/voice-narration.service';
@@ -11,6 +11,8 @@ import { VoiceNarrationService } from '../../../../core/services/voice-narration
   styleUrl: './narrative-reader.component.scss'
 })
 export class NarrativeReaderComponent {
+  @ViewChild('scrollContainer') scrollContainer?: ElementRef<HTMLDivElement>;
+
   voiceService = inject(VoiceNarrationService);
 
   parsedNarratives = input<any[]>([]);
@@ -35,6 +37,25 @@ export class NarrativeReaderComponent {
   editingPlayerActionChange = output<string>();
   editingNarrativeTextChange = output<string>();
   editingNarrativeJsonChange = output<string>();
+
+  constructor() {
+    effect(() => {
+      const list = this.parsedNarratives();
+      if (list && list.length > 0) {
+        setTimeout(() => this.scrollToBottom(), 60);
+      }
+    });
+  }
+
+  scrollToBottom(smooth: boolean = true) {
+    if (this.scrollContainer?.nativeElement) {
+      const el = this.scrollContainer.nativeElement;
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto'
+      });
+    }
+  }
 
   onToggleVoiceNarration(text: string, narrativeId: string) {
     this.toggleVoiceNarration.emit({ text, narrativeId });

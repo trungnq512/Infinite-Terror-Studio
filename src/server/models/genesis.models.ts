@@ -66,6 +66,8 @@ export interface GenesisSimulationResponseModel {
   }>;
 }
 
+import { MovieWorldPoolService } from '../services/movie-world-pool.service.js';
+
 export class GenesisModelParser {
   /**
    * Parses raw LLM JSON output from Genesis Pass 1 into a validated, typed GenesisSimulationResponseModel.
@@ -132,7 +134,8 @@ export class GenesisModelParser {
       }
     }
     if (!candidateWorldName) {
-      candidateWorldName = 'Resident Evil (Thế giới Phim)';
+      const rolled = MovieWorldPoolService.rollRandomMovieWorld();
+      candidateWorldName = rolled.title;
     }
 
     const location = String(rawScenario.entryLocation || rawScenario.location || rawScenario.entry_location || 'Khu vực nhập cảnh').trim();

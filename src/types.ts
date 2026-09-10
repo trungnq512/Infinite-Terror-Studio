@@ -87,6 +87,7 @@ export interface NarrativeEntry {
   backgroundEcho?: { title: string; content: string }; // Optional flashback/echo from character background
   createdAt: string;
   openSceneRef: string;
+  godSystemAnnouncement?: any;
   lordGodAnnouncement?: any;
 }
 
@@ -135,6 +136,24 @@ export type CodexEntry = {
   activationType?: 'active' | 'passive';
 };
 
+export interface MovieWorldPacingBudget {
+  worldName: string;
+  maxTurns: number;
+  currentTurns: number;
+  allocatedActs: {
+    act1MaxTurns: number;
+    act2MaxTurns: number;
+    act3MaxTurns: number;
+  };
+  environmentalPressureProfile: {
+    urgencyVector: string;
+    collapseCondition: string;
+    elasticityNotes?: string;
+  };
+  difficultyFactorRationale?: string;
+  isBudgetExhausted?: boolean;
+}
+
 export interface CampaignSnapshot {
   id: string;
   name: string;
@@ -150,6 +169,7 @@ export interface CampaignSnapshot {
   codexEntries: CodexEntry[];
   npcs?: NPCModel[];
   narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
+  movieWorldBudget?: MovieWorldPacingBudget;
 }
 
 export interface CharacterSetupFileV1 {

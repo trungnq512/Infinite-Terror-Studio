@@ -274,7 +274,30 @@ export class NarrativeSanitizerUtil {
    */
   public static sanitizeProse(narrative: string, previousNarrativeEnding?: string): string {
     if (!narrative) return '';
-    let cleaned = narrative;
+    let cleaned = typeof narrative === 'string' ? narrative.trim() : String(narrative);
+
+    // 0. Unwrap JSON string if the narrative itself is a JSON object string (e.g. {"narrative": "..."})
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    if (cleaned.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (parsed && typeof parsed === 'object') {
+          const inner = parsed.narrative || parsed.story || parsed.prose || parsed.content;
+          if (inner && typeof inner === 'string') {
+            cleaned = inner.trim();
+          }
+        }
+      } catch {
+        const match = cleaned.match(/"(?:narrative|story|prose)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+        if (match && match[1]) {
+          try {
+            cleaned = JSON.parse(`"${match[1]}"`);
+          } catch {
+            cleaned = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+          }
+        }
+      }
+    }
 
     // 1. Clean JSON markdown codeblocks if accidentally included
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();

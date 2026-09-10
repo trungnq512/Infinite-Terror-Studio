@@ -94,6 +94,9 @@ export class SettingsComponent implements OnInit {
     try {
       const keys = await this.api.fetchEnvKeys();
       this.envKeys.set(keys);
+      if (typeof keys.devMode === 'boolean') {
+        this.prefs.syncServerDevMode(keys.devMode);
+      }
     } catch (err) {
       console.error('Lỗi khi lấy thông tin env keys từ máy chủ:', err);
     }

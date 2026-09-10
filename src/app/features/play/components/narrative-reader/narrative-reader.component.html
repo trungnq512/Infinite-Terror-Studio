@@ -1,4 +1,4 @@
-<div class="narrative-reader custom-scrollbar">
+<div #scrollContainer class="narrative-reader custom-scrollbar">
   <div
     *ngFor="let item of parsedNarratives(); let i = index"
     class="narrative-reader__item"
@@ -167,22 +167,15 @@
       </div>
 
       <!-- Narrative Text Body -->
-      <div class="text-[var(--foreground)] font-serif story-narrative-text text-sm sm:text-base whitespace-pre-wrap">
+      <div class="text-[var(--foreground)] font-serif story-narrative-text text-sm sm:text-base leading-relaxed space-y-2">
         <ng-container *ngFor="let part of item.parsedText">
-          <span *ngIf="part.type === 'text'" [innerHTML]="formatMarkdown()(part.content)"></span>
-          <span *ngIf="part.type === 'dialog'" 
-                class="text-sky-300/90 italic font-medium drop-shadow-[0_0_3px_rgba(125,211,252,0.15)]"
-                [innerHTML]="formatMarkdown()(part.content)"></span>
-          <span *ngIf="part.type === 'codex'" 
-                class="codex-highlight transition-all" 
-                (click)="openCodexEntry.emit(part.entry)"
-                [innerHTML]="formatMarkdown()(part.content)"></span>
+          <span *ngIf="part.type === 'text'" [innerHTML]="formatMarkdown()(part.content)"></span><span *ngIf="part.type === 'dialog'" class="text-sky-300/95 italic font-medium drop-shadow-[0_0_2px_rgba(125,211,252,0.2)]" [innerHTML]="formatMarkdown()(part.content)"></span><span *ngIf="part.type === 'codex'" class="codex-highlight transition-all cursor-pointer font-semibold" (click)="openCodexEntry.emit(part.entry)" [innerHTML]="formatMarkdown()(part.content)"></span>
           <!-- Standard inline notification/readout -->
           <div *ngIf="part.type === 'notification'" 
-               class="my-3 p-3 bg-zinc-950/40 border border-zinc-800/40 rounded-lg font-mono text-xs text-zinc-400 leading-relaxed">
+               class="my-3 p-3 bg-zinc-950/60 border border-zinc-800/60 rounded-lg font-mono text-xs text-zinc-300 leading-relaxed">
             <div class="flex items-start gap-1.5">
-              <span class="text-zinc-600 select-none">▪</span>
-              <div class="flex-1 whitespace-pre-wrap" [innerHTML]="formatMarkdown()(part.content)"></div>
+              <span class="text-zinc-500 select-none">▪</span>
+              <div class="flex-1" [innerHTML]="formatMarkdown()(part.content)"></div>
             </div>
           </div>
 
@@ -194,7 +187,7 @@
             </div>
             <div class="flex items-start gap-2">
               <span class="text-emerald-500 animate-pulse select-none">▶</span>
-              <div class="flex-1 whitespace-pre-wrap" [innerHTML]="formatMarkdown()(part.content)"></div>
+              <div class="flex-1" [innerHTML]="formatMarkdown()(part.content)"></div>
             </div>
           </div>
         </ng-container>

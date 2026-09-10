@@ -4,160 +4,129 @@ import {
   CharacterInferenceContext,
 } from '../models/skill-engine.models.js';
 
-const SKILL_DICTIONARY: Array<{
-  keywords: string[];
-  name: string;
-  category: CapabilityCategory;
-  description: string;
-}> = [
-  {
-    keywords: ['bác sĩ', 'y tá', 'y học', 'sơ cứu', 'cứu thương', 'y dược', 'bệnh viện', 'doctor', 'nurse', 'medicine', 'first aid', 'thú y'],
-    name: 'Y học Dã chiến & Cấp cứu Sinh tồn',
-    category: 'TECHNICAL',
-    description: 'Năng lực chẩn đoán lâm sàng nhanh, băng bó vết thương, khử trùng và sơ cứu dập tắt các chấn thương chí mạng trong môi trường chiến đấu dã ngoại.'
-  },
-  {
-    keywords: ['bắn súng', 'xạ thủ', 'bắn cung', 'xạ kích', 'bắn', 'súng', 'gun', 'archery', 'shooting', 'marksman', 'cung'],
-    name: 'Phản xạ Xạ kích & Cân bằng Khí lực',
-    category: 'MARTIAL',
-    description: 'Phản xạ ổn định bả vai, kiểm soát nhịp thở dồn dập và căn góc lệch tâm lý để đạt độ chính xác tối ưu khi sử dụng vũ khí tầm xa.'
-  },
-  {
-    keywords: ['võ', 'cận chiến', 'boxing', 'karate', 'taekwondo', 'đấm', 'đá', 'martial', 'combat', 'melee', 'sát thủ', 'assassin', 'vật lộn'],
-    name: 'Kỹ năng Cận chiến & Triệt hạ Quân dụng',
-    category: 'MARTIAL',
-    description: 'Bộ pháp cận chiến linh hoạt, kỹ thuật cận thân vật lộn, triệt hạ đối phương bằng các đòn hiểm hiểm hóc và kiểm soát khoảng cách vật lý.'
-  },
-  {
-    keywords: ['quan sát', 'nhạy bén', 'thính giác', 'thấy', 'nhìn', 'nghe', 'phát hiện', 'nhạy cảm', 'sensory', 'observation', 'hearing', 'âm thanh'],
-    name: 'Cảnh giác Bối cảnh & Thính giác Nhạy bén',
-    category: 'SENSORY',
-    description: 'Khả năng thu nhận sóng âm tần số thấp, nhạy bén phát hiện các thay đổi bất thường về ánh sáng, bóng tối và chuyển động ẩn nấp xung quanh.'
-  },
-  {
-    keywords: ['chạy', 'thể lực', 'điền kinh', 'bền bỉ', 'leo núi', 'dẻo dai', 'running', 'athletics', 'stamina', 'endurance', 'bơi'],
-    name: 'Sức bền Kháng áp & Điều hòa Thể chất',
-    category: 'PHYSICAL',
-    description: 'Khả năng duy trì nhịp tim ổn định khi gắng sức kéo dài, tối ưu lượng oxy trong cơ thể để chống chịu mệt mỏi và bứt tốc sinh tồn.'
-  },
-  {
-    keywords: ['kỹ sư', 'cơ khí', 'sửa chữa', 'chế tạo', 'hacker', 'máy tính', 'lập trình', 'điện thoại', 'điện', 'engineer', 'mechanic', 'repair'],
-    name: 'Cơ điện Khôi phục & Kỹ thuật Thiết bị',
-    category: 'TECHNICAL',
-    description: 'Tri thức phân tích sơ đồ mạch điện dã chiến, khôi phục hệ thống cơ khí hư hại và chế tạo hoặc tái sử dụng linh kiện hỏng hóc.'
-  },
-  {
-    keywords: ['lái xe', 'phi công', 'tài xế', 'điều khiển', 'driving', 'pilot', 'driver', 'lái'],
-    name: 'Kỹ thuật Điều khiển Phương tiện Địa hình',
-    category: 'MOTOR',
-    description: 'Phản xạ cầm lái tuyệt vời trên mọi địa hình phức tạp, khả năng ứng biến với các sự cố động cơ và trượt bánh trong thảm họa.'
-  },
-  {
-    keywords: ['tâm lý', 'thuyết phục', 'đàm phán', 'lãnh đạo', 'leader', 'psychology', 'persuasion', 'negotiation', 'nói chuyện'],
-    name: 'Thuật Lãnh đạo & Động viên Tập thể',
-    category: 'SOCIAL',
-    description: 'Kỹ năng trấn an tâm lý đám đông, phân tích hành vi biểu cảm để thuyết phục, đàm phán hoặc tổ chức dẫn dắt tiểu đội qua khủng hoảng.'
-  },
-  {
-    keywords: ['ẩn nấp', 'ám sát', 'lẻn', 'ngụy trang', 'stealth', 'camo', 'infiltration', 'trốn'],
-    name: 'Ngụy trang Môi trường & Bộ pháp Ẩn nấp',
-    category: 'MOTOR',
-    description: 'Kỹ thuật ẩn giấu hơi thở, hòa mình vào bóng tối và di chuyển không phát ra tiếng động trên các bề mặt phức tạp.'
+export type AICapabilityQueryFn = (prompt: string, systemInstruction?: string) => Promise<string>;
+
+function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
+  let cleaned = text.trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   }
-];
+  const firstBracket = cleaned.indexOf('[');
+  const lastBracket = cleaned.lastIndexOf(']');
+  if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+    cleaned = cleaned.substring(firstBracket, lastBracket + 1);
+  }
+
+  const parsed = JSON.parse(cleaned);
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('AI không trả về danh sách kỹ năng hợp lệ (mảng JSON rỗng hoặc sai định dạng).');
+  }
+
+  return parsed.map((item: any) => {
+    const rawName = String(item.name || item.title || '').trim();
+    if (!rawName) {
+      throw new Error('Kỹ năng từ AI thiếu tên định danh (name).');
+    }
+
+    const category: CapabilityCategory = [
+      'TECHNICAL',
+      'MARTIAL',
+      'SENSORY',
+      'PHYSICAL',
+      'MOTOR',
+      'SOCIAL',
+      'COGNITIVE',
+    ].includes(item.category)
+      ? item.category
+      : 'TECHNICAL';
+
+    return {
+      name: rawName,
+      type: item.type === 'CAPABILITY' ? 'CAPABILITY' : 'SKILL',
+      category,
+      description: String(item.description || item.summary || '').trim() || `Kỹ năng chuyên môn ${rawName}`,
+      evidence: Array.isArray(item.evidence) && item.evidence.length > 0
+        ? item.evidence.map((e: any) => String(e))
+        : [`Suy luận từ hồ sơ nhân vật: ${rawName}`],
+      suggestedProficiency: item.suggestedProficiency || 'BASIC',
+      suggestedPotential: item.suggestedPotential || 'COMPETENT',
+      affinity: item.affinity && typeof item.affinity === 'object' ? item.affinity : undefined,
+    };
+  });
+}
 
 export class CapabilityInferenceStrategy {
   /**
-   * Helper to format raw text beautifully as a professional survival skill if no dict keyword matches.
+   * Always queries the AI model to define skills and capabilities dynamically based on character context.
+   * Assumes nothing and strictly forbids any hardcoded dictionaries, canned keywords, or runtime fallbacks.
    */
-  private static formatAestheticSkill(rawText: string, isOccupation: boolean): { name: string; description: string; category: CapabilityCategory } {
-    const clean = rawText.trim();
-    const lower = clean.toLowerCase();
-    
-    // Check against dictionary first
-    for (const item of SKILL_DICTIONARY) {
-      if (item.keywords.some(kw => lower.includes(kw))) {
-        return {
-          name: item.name,
-          category: item.category,
-          description: item.description
-        };
-      }
+  public static async inferCandidateCapabilitiesWithAI(
+    charContext: CharacterInferenceContext,
+    aiCaller: AICapabilityQueryFn
+  ): Promise<CandidateCapability[]> {
+    if (!aiCaller) {
+      throw new Error(
+        '[CapabilityInferenceStrategy] Bắt buộc phải cung cấp AI query handler. Không cho phép fallback cố định.'
+      );
     }
 
-    // Default formatting if not matched in dict
-    if (isOccupation) {
-      return {
-        name: `Nghiệp vụ ${clean} Chuyên sâu`,
-        category: 'TECHNICAL',
-        description: `Hệ thống hóa toàn bộ tri thức thực tiễn và kỹ năng nghiệp vụ chuyên nghiệp của ngành nghề "${clean}" áp dụng tối ưu vào các tình huống sinh tồn dã chiến.`
-      };
-    } else {
-      return {
-        name: `Bản năng ${clean} Thực chiến`,
-        category: 'COGNITIVE',
-        description: `Năng lực phản xạ nhạy bén và kỹ năng thực tiễn có được từ năng khiếu bẩm sinh hoặc tích lũy đặc biệt trong đời sống: ${clean}.`
-      };
+    const promptText = `Phân tích toàn diện hồ sơ nhân vật để suy luận và định nghĩa chính xác danh sách các kỹ năng/năng lực thực tế (Phase 1 Human Capabilities):
+- Tên nhân vật: ${charContext.name}
+- Độ tuổi: ${charContext.age}
+- Nghề nghiệp / Thân phận: ${charContext.occupation || 'Tự do'}
+- Bối cảnh xuất thân: ${charContext.background || charContext.bgOrigin || 'Chưa rõ'}
+- Tính cách & Phong cách: ${charContext.bgPersonality || 'Bình thường'}
+- Bước ngoặt cuộc đời: ${charContext.bgTurningPoint || 'Chưa rõ'}
+- Năng khiếu / Tài năng bẩm sinh: ${charContext.humanTalents || 'Không có ghi chép năng khiếu riêng'}
+- Chỉ số thể chất & trí tuệ: ${JSON.stringify(charContext.attributes || {})}
+
+QUY TẮC BẮT BUỘC:
+1. Suy luận và định nghĩa từ 1 đến 4 kỹ năng sinh tồn thực tế chuyên sâu phản ánh trực tiếp nghề nghiệp, tài năng và chỉ số.
+2. Đây là Phase 1 người thường trong Vô Hạn Khủng Bố, tuyệt đối KHÔNG sáng tạo phép thuật, siêu năng lực hay dị năng.
+3. Không sử dụng tên chung chung như "Quan sát", "Biết sơ cứu"; hãy dùng tên mang tính nghiệp vụ và phản xạ sinh tồn (ví dụ: "Phản xạ Xạ kích & Phân tích Đạn đạo", "Y học Dã chiến & Cấp cứu Chấn thương").
+4. Trả về đúng định dạng JSON Array chứa các CandidateCapability:
+[
+  {
+    "name": "Tên kỹ năng",
+    "type": "SKILL" | "CAPABILITY",
+    "category": "TECHNICAL" | "MARTIAL" | "SENSORY" | "PHYSICAL" | "MOTOR" | "SOCIAL" | "COGNITIVE",
+    "description": "Mô tả cơ chế vận hành, tác dụng và giá trị chiến thuật trong môi trường sinh tồn dã chiến.",
+    "evidence": ["Căn cứ cụ thể từ nghề nghiệp, tài năng hoặc quá khứ của nhân vật"],
+    "suggestedProficiency": "BASIC" | "FAMILIAR" | "COMPETENT" | "PROFICIENT" | "EXPERT",
+    "suggestedPotential": "COMPETENT" | "PROFICIENT" | "EXPERT" | "MASTER",
+    "affinity": {
+      "strength"?: number,
+      "agility"?: number,
+      "intelligence"?: number,
+      "spirit"?: number
     }
+  }
+]`;
+
+    const systemInstruction = `Bạn là Động cơ Thẩm định Năng lực Chủ Thần (Lord God Capability Inference Engine).
+Bạn phải tự suy luận năng lực độc nhất cho từng nhân vật dựa trên hồ sơ thực tế.
+Tuyệt đối không dùng danh sách mẫu cố định, không dùng fallback.
+Chỉ trả về chuỗi JSON Array hợp lệ.`;
+
+    const response = await aiCaller(promptText, systemInstruction);
+    return parseCandidateCapabilitiesJson(response);
   }
 
   /**
-   * Infers plausible candidate capabilities for Phase 1 based on character context.
+   * Infers candidate capabilities by delegating directly to the AI model query handler.
+   * If no AI handler is provided, an Error is thrown to guarantee no runtime fallback exists.
    */
-  public static inferCandidateCapabilities(
-    charContext: CharacterInferenceContext
-  ): CandidateCapability[] {
-    const candidates: CandidateCapability[] = [];
-
-    // 1. Occupation-based dynamic inference
-    if (charContext.occupation && charContext.occupation.trim()) {
-      const formatted = this.formatAestheticSkill(charContext.occupation, true);
-      candidates.push({
-        name: formatted.name,
-        type: 'SKILL',
-        category: formatted.category,
-        description: formatted.description,
-        evidence: [`Nghề nghiệp: ${charContext.occupation}`],
-        suggestedProficiency: 'PROFICIENT',
-        suggestedPotential: 'EXPERT',
-      });
+  public static async inferCandidateCapabilities(
+    charContext: CharacterInferenceContext,
+    aiCaller?: AICapabilityQueryFn
+  ): Promise<CandidateCapability[]> {
+    if (!aiCaller) {
+      throw new Error(
+        '[CapabilityInferenceStrategy] Không có AI query handler để xác định kỹ năng. Hệ thống bắt buộc phải truy vấn AI và không chấp nhận fallback cứng.'
+      );
     }
-
-    // 2. Talent-based dynamic inference
-    if (charContext.humanTalents && charContext.humanTalents.trim()) {
-      const talentsList = charContext.humanTalents
-        .split(/[.\n,;]+/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 1);
-
-      for (const talent of talentsList) {
-        const formatted = this.formatAestheticSkill(talent, false);
-        candidates.push({
-          name: formatted.name,
-          type: 'CAPABILITY',
-          category: formatted.category,
-          description: formatted.description,
-          evidence: [`Tài năng bẩm sinh: ${talent}`],
-          suggestedProficiency: 'COMPETENT',
-          suggestedPotential: 'EXPERT',
-        });
-      }
-    }
-
-    // 3. Fallback: Always ensure at least one baseline human capability
-    if (candidates.length === 0) {
-      candidates.push({
-        name: 'Quan sát & Nhận diện quy luật bối cảnh',
-        type: 'CAPABILITY',
-        category: 'COGNITIVE',
-        description: 'Khả năng tập trung quan sát các chi tiết nổi bật trong môi trường sống.',
-        evidence: ['Bản năng sinh tồn con người bình thường'],
-        suggestedProficiency: 'BASIC',
-        suggestedPotential: 'COMPETENT',
-      });
-    }
-
-    return candidates;
+    return this.inferCandidateCapabilitiesWithAI(charContext, aiCaller);
   }
 }
+
 

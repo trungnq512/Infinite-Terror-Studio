@@ -4,3 +4,7 @@ export * from './simulation.models.js';
 export * from './narrative.models.js';
 export * from './relationship.models.js';
 export * from '../services/relationship-engine.service.js';
+export * from '../services/scenario-json-processor.service.js';
+export * from '../services/character-information-boundary.service.js';
+export * from '../services/auditor-light.service.js';
+export * from '../services/decomposed-pipeline.service.js';

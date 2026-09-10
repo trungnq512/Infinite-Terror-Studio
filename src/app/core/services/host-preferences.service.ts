@@ -12,7 +12,7 @@ export class HostPreferencesService {
 
   readonly profiles = signal<ProviderProfile[]>([]);
   readonly activeProfileId = signal<string>('google-default');
-  readonly devModeEnabled = signal<boolean>(true);
+  readonly devModeEnabled = signal<boolean>(false);
 
   constructor() {
     this.loadInitial();
@@ -35,10 +35,10 @@ export class HostPreferencesService {
       if (devRaw !== null && devRaw.trim() !== 'undefined') {
         this.devModeEnabled.set(devRaw.trim() === 'true');
       } else {
-        this.devModeEnabled.set(true);
+        this.devModeEnabled.set(false);
       }
     } catch {
-      this.devModeEnabled.set(true);
+      this.devModeEnabled.set(false);
     }
 
     const defaultProfiles: ProviderProfile[] = [
@@ -199,6 +199,23 @@ export class HostPreferencesService {
       credentialState: 'missing',
       credentialLast4: undefined,
     });
+  }
+
+  syncServerDevMode(serverDevMode?: boolean) {
+    if (serverDevMode === true) {
+      this.devModeEnabled.set(true);
+      return;
+    }
+    try {
+      const devRaw = localStorage.getItem(this.DEV_MODE_KEY);
+      if (devRaw !== null && devRaw.trim() !== 'undefined') {
+        this.devModeEnabled.set(devRaw.trim() === 'true');
+      } else if (typeof serverDevMode === 'boolean') {
+        this.devModeEnabled.set(serverDevMode);
+      }
+    } catch {
+      // ignore
+    }
   }
 
   setDevMode(enabled: boolean) {

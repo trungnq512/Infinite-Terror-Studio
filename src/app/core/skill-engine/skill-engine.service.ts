@@ -29,7 +29,10 @@ export class SkillEngineService {
   ): Promise<SkillCapabilityModel[]> {
     const candidates = aiInferenceHandler
       ? await aiInferenceHandler(context)
-      : CapabilityInferenceStrategy.inferCandidateCapabilities(context);
+      : await CapabilityInferenceStrategy.inferCandidateCapabilities(context);
+    if (!candidates || candidates.length === 0) {
+      throw new Error('[SkillEngineService] Không tìm thấy kỹ năng hợp lệ từ mô hình AI. Hệ thống không cho phép fallback.');
+    }
     const validatedSkills: SkillCapabilityModel[] = [];
 
     for (let idx = 0; idx < candidates.length; idx++) {

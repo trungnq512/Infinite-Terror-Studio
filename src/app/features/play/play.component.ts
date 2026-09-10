@@ -22,6 +22,7 @@ import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
 import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
 import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
+import { GodSystemNotificationService } from '../../core/services/god-system-notification.service';
 
 import { PlayTopBarComponent } from './components/play-top-bar/play-top-bar.component';
 import { NarrativeReaderComponent } from './components/narrative-reader/narrative-reader.component';
@@ -908,127 +909,113 @@ export class PlayComponent implements OnInit {
       }
 
       let rawText = item.narrative;
+      if (typeof rawText === 'string') {
+        let trimmed = rawText.trim();
+        // Remove markdown code fences if wrapped in ```json ... ```
+        if (trimmed.startsWith('```')) {
+          trimmed = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        }
+        // If it starts with { and contains "narrative", unwrap it
+        if (trimmed.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object') {
+              const candidate = parsed.narrative || parsed.story || parsed.prose || parsed.content;
+              if (candidate && typeof candidate === 'string') {
+                rawText = candidate;
+              }
+              // If the JSON object also contains an announcement, adopt it if not already present
+              const ann = GodSystemNotificationService.normalize(parsed);
+              if (ann && !item.godSystemAnnouncement && !item.lordGodAnnouncement) {
+                item.godSystemAnnouncement = ann;
+                item.lordGodAnnouncement = ann;
+              }
+            }
+          } catch {
+            const match = trimmed.match(/"(?:narrative|story|prose)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+            if (match && match[1]) {
+              try {
+                rawText = JSON.parse(`"${match[1]}"`);
+              } catch {
+                rawText = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+              }
+            }
+          }
+        }
+      }
+
       // Cleanup AI injected markdown links or internal IDs (e.g. [Alice](squad_1) -> Alice)
       rawText = rawText.replace(/\[([^\]]+)\]\((?:squad|world|npc|native)[_a-zA-Z0-9-]+\)/gi, '$1');
       // Cleanup stray [squad_1] or (squad_1)
       rawText = rawText.replace(/\s*[\[\(](?:squad|world|npc|native)[_a-zA-Z0-9-]+[\]\)]/gi, '');
 
-      // Step 1: Detect [...] and separate into parts
-      const bracketRegex = /(\[[^\]]+\])/g;
-      const narrativeParts = rawText.split(bracketRegex);
-
       const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog' | 'lord-god-announcement', content: string, entry?: any }[] = [];
 
       const processCodexInner = (text: string, type: 'text' | 'dialog') => {
+        if (!text) return;
         if (!regex) {
           finalParsedParts.push({ type, content: text });
-        } else {
-          const codexParts = text.split(regex);
-          codexParts.forEach(codexPart => {
-            if (!codexPart) return;
-            const partLower = codexPart.toLowerCase();
-            const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
-            if (found) {
-              finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
-            } else {
-              finalParsedParts.push({ type, content: codexPart });
-            }
-          });
+          return;
         }
-      };
-
-      const parseCodexInText = (text: string) => {
-        if (!text) return;
-
-        // Step 1: Detect brackets inside this text (though usually notifications are handled line-by-line, small ones might be here)
-        const bracketParts = text.split(/(\[[^\]]+\])/g);
-        
-        bracketParts.forEach(bracketPart => {
-          if (!bracketPart) return;
-          
-          if (bracketPart.startsWith('[') && bracketPart.endsWith(']')) {
-            const cleanContent = bracketPart.slice(1, -1).trim();
-            finalParsedParts.push({ type: 'notification', content: cleanContent });
+        const codexParts = text.split(regex);
+        codexParts.forEach(codexPart => {
+          if (!codexPart) return;
+          const partLower = codexPart.toLowerCase();
+          const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
+          if (found) {
+            finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
           } else {
-            // Step 2: Detect Dialog inside non-bracketed text
-            // Detect quotes and lines starting with long dashes or hyphens
-            const dialogRegex = /("[^"]*"|“[^”]*”|«[^»]*»)/g;
-            const dialogParts = bracketPart.split(dialogRegex);
-            
-            dialogParts.forEach(dialogPart => {
-              if (!dialogPart) return;
-              
-              const isQuoted = dialogPart.match(/^("[^"]*"|“[^”]*”|«[^»]*»)$/);
-              const isDashDialog = dialogPart.trim().startsWith('- ') || dialogPart.trim().startsWith('— ');
-              
-              if (isQuoted || isDashDialog) {
-                processCodexInner(dialogPart, 'dialog');
-              } else {
-                processCodexInner(dialogPart, 'text');
-              }
-            });
+            finalParsedParts.push({ type, content: codexPart });
           }
         });
       };
 
-      parseCodexInText(item.narrative);
+      // Split narrative by blocks or lines to preserve paragraphs and recognize system notices
+      const rawLines = rawText.split('\n');
+      let currentProseBuffer: string[] = [];
 
-      if (item.lordGodAnnouncement) {
-        let cleanAnnouncement = '';
-        const campaignMissions = this.campaign()?.missions || [];
-        const activeAnnData = MissionUtil.filterActiveAnnouncements(item.lordGodAnnouncement, campaignMissions);
+      const flushProseBuffer = () => {
+        if (currentProseBuffer.length === 0) return;
+        const textBlock = currentProseBuffer.join('\n');
+        currentProseBuffer = [];
 
-        if (activeAnnData) {
-          if (typeof activeAnnData === 'string') {
-            cleanAnnouncement = activeAnnData.trim();
-          } else if (Array.isArray(activeAnnData)) {
-            activeAnnData.forEach((m: any) => {
-              const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
-              let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
-              if (m.description) {
-                msg += `* **Mô tả**: ${m.description}\n`;
-              }
-              msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
-              if (m.deadline) {
-                msg += `* **Thời hạn**: ${m.deadline}\n`;
-              }
-              if (m.reward) {
-                msg += `* **Thưởng**: ${m.reward}\n`;
-              }
-              if (m.failurePenalty || m.penalty) {
-                msg += `* **Phạt thất bại**: ${m.failurePenalty || m.penalty}`;
-              }
-              if (!finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === msg)) {
-                finalParsedParts.push({ type: 'lord-god-announcement', content: msg });
-              }
-            });
-            cleanAnnouncement = ''; // Already pushed
-          } else if (typeof activeAnnData === 'object' && activeAnnData !== null) {
-            const m = activeAnnData as any;
-            const missionType = m.isMainMission !== false && m.isMain !== false ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ';
-            let msg = `**[${missionType}: ${m.title || 'Không tên'}]**\n`;
-            if (m.description) {
-              msg += `* **Mô tả**: ${m.description}\n`;
-            }
-            msg += `* **Mục tiêu**: ${m.goal || 'Sinh tồn'}\n`;
-            if (m.deadline) {
-              msg += `* **Thời hạn**: ${m.deadline}\n`;
-            }
-            if (m.reward) {
-              msg += `* **Thưởng**: ${m.reward}\n`;
-            }
-            if (m.failurePenalty || m.penalty) {
-              msg += `* **Phạt thất bại**: ${m.failurePenalty || m.penalty}`;
-            }
-            cleanAnnouncement = msg;
+        // Detect dialogue vs prose in this block
+        const dialogRegex = /("[^"]*"|“[^”]*”|«[^»]*»)/g;
+        const dialogParts = textBlock.split(dialogRegex);
+        
+        dialogParts.forEach(dialogPart => {
+          if (!dialogPart) return;
+          const isQuoted = dialogPart.match(/^("[^"]*"|“[^”]*”|«[^»]*»)$/);
+          if (isQuoted) {
+            processCodexInner(dialogPart, 'dialog');
+          } else {
+            processCodexInner(dialogPart, 'text');
           }
+        });
+      };
+
+      for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
+        const line = rawLines[lineIndex];
+        const trimmed = line.trim();
+
+        // Check if line is a Lord God announcement / System notice
+        const isGodNotice = GodSystemNotificationService.isGodNoticeLine(trimmed);
+
+        if (isGodNotice) {
+          flushProseBuffer();
+          const cleanContent = GodSystemNotificationService.cleanNoticeText(trimmed);
+          finalParsedParts.push({ type: 'lord-god-announcement', content: cleanContent });
+        } else {
+          currentProseBuffer.push(line);
         }
-        if (cleanAnnouncement && cleanAnnouncement.startsWith('[CHỦ THẦN:') && cleanAnnouncement.endsWith(']')) {
-          cleanAnnouncement = cleanAnnouncement.substring(10, cleanAnnouncement.length - 1).trim();
-        }
-        if (cleanAnnouncement && !finalParsedParts.some(p => p.type === 'lord-god-announcement' && p.content === cleanAnnouncement)) {
-          finalParsedParts.push({ type: 'lord-god-announcement', content: cleanAnnouncement });
-        }
+      }
+
+      flushProseBuffer();
+
+      const announcementData = item.godSystemAnnouncement || item.lordGodAnnouncement;
+      if (announcementData) {
+        const renderableParts = GodSystemNotificationService.extractRenderableParts(announcementData, finalParsedParts);
+        finalParsedParts.push(...renderableParts);
       }
 
       return { 
@@ -1130,7 +1117,10 @@ export class PlayComponent implements OnInit {
 
   ngOnInit() {
     this.api.fetchEnvKeys().then((keys) => {
-      this.isDevMode.set(!!keys.devMode || this.prefs.devModeEnabled());
+      if (typeof keys.devMode === 'boolean') {
+        this.prefs.syncServerDevMode(keys.devMode);
+      }
+      this.isDevMode.set(this.prefs.devModeEnabled());
     });
     this.route.paramMap.subscribe((params) => {
       const id = params.get('campaignId');
