@@ -182,8 +182,8 @@
       <div *ngIf="showAddInput()" class="mt-2.5 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-wrap sm:flex-nowrap items-center gap-2 animate-fade-in">
         <input
           type="text"
-          [ngModel]="newItemName()"
-          (ngModelChange)="newItemName.set($event)"
+          [value]="newItemName()"
+          (input)="onNewItemInput($event)"
           [disabled]="isValidatingItem()"
           (keydown.enter)="$event.preventDefault(); confirmAddItem()"
           placeholder="Nhập tên vật dụng (ví dụ: Điện thoại, Bật lửa...)"

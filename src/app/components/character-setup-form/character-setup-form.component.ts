@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, signal, inject, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormGroup, ReactiveFormsModule, FormsModule } from '@angular/forms';
+import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { validateItem } from '../../core/utils/character-validation.util';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
@@ -8,7 +8,7 @@ import { HostApiService } from '../../core/services/host-api.service';
 @Component({
   selector: 'app-character-setup-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './character-setup-form.component.html',
   styleUrl: './character-setup-form.component.scss',
@@ -29,6 +29,11 @@ export class CharacterSetupFormComponent implements OnInit {
   readonly showAddInput = signal(false);
   readonly newItemName = signal('');
   readonly isValidatingItem = signal(false);
+
+  onNewItemInput(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.newItemName.set(target?.value || '');
+  }
 
   ngOnInit() {
     if (this.form) {
