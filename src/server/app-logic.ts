@@ -15,6 +15,7 @@ import { SidePlotConsolidatorUtil, isAssetOrCurrencyItem } from '../app/core/uti
 import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util.js';
 import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util.js';
 import { StoryParserUtil } from '../app/core/utils/story-parser.util.js';
+import { StaminaEngineService } from '../app/core/fatigue-engine/fatigue-engine.service.js';
 import { NPCUtil } from '../app/core/models/NPC.js';
 import { MissionUtil } from '../app/core/models/mission.js';
 import { parseMissionFromAnnouncement, extractMissionsFromAnnouncement } from '../app/core/utils/mission-parser.util.js';
@@ -26,6 +27,7 @@ import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extr
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
 import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation, ScenarioJsonProcessorService, DecomposedPipelineService, CharacterInformationBoundaryService, AuditorLightService } from './models/index.js';
 import { GodSystemNotificationService } from '../app/core/services/god-system-notification.service.js';
+import { MovieMissionEngineService } from './services/movie-mission-engine.service.js';
 import { MovieWorldPacingBudget } from '../types.js';
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
@@ -410,7 +412,7 @@ app.post('/api/initialize-campaign', async (req, res) => {
 
 app.post('/api/initialize-god-space', async (req, res) => {
   try {
-    const { character, rewardPoints, sidePlots, teammates, providerId, modelId, apiKey } = req.body;
+    const { character, rewardPoints, sidePlots, teammates, providerId, modelId, apiKey, writingStyle } = req.body;
 
     if (!character || !character.name) {
       return res.status(400).json({
@@ -427,7 +429,8 @@ app.post('/api/initialize-god-space', async (req, res) => {
       teammates || [],
       resolvedApiKey,
       modelId,
-      providerId
+      providerId,
+      writingStyle
     );
 
     return res.status(200).json({
@@ -816,7 +819,7 @@ app.post('/api/submit-turn', async (req, res) => {
       .join(', ') || 'Không có';
     const assetsListStr = `Điểm thưởng: ${assets.rewardPoints}\nChi tiết phụ tuyến: ${sidePlotsStr}`;
 
-    const prevStamina = prevSidebar.character?.stamina || { current: 100, max: 100 };
+    const prevStamina = prevSidebar.character?.stamina || prevSidebar.character?.fatigue || { current: 100, max: 100 };
     const currentSceneTime = prevSidebar.sceneContext?.timeLabel || 'Ngày 1 - 00:05';
     const nextFormattedTime = calculateGameTime(currentSceneTime, nextEventSeq);
 
@@ -955,11 +958,11 @@ QUY TẮC CAN THIỆP KỊCH BẢN NGUYÊN TÁC (PLOT INTERVENTION & CAUSALITY R
 
 QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAMIC LINKING PROTOCOL):
 - BẢO TOÀN DANH TÍNH, ĐỘNG CƠ & BÍ MẬT CỰU BINH DẪN ĐƯỜNG (GUIDE IDENTITY, MOTIVATION & STRICT SECRECY):
-  + Cựu binh dẫn đường (ID: 'guide_1') BẮT BUỘC là thành viên tiểu đội chính thức (Squad Teammate), tuyệt đối KHÔNG ĐƯỢC phân loại là NPC bản địa (Native NPC).
+  + Cựu binh dẫn đường (ID: 'squad_1') BẮT BUỘC là thành viên tiểu đội chính thức (Squad Teammate), tuyệt đối KHÔNG ĐƯỢC phân loại là NPC bản địa (Native NPC).
   + TỰ NHẬN THỨC VÀ ĐỘNG CƠ SINH TỒN: Cựu binh hoàn toàn KHÔNG BIẾT mình là người dẫn nhập hay bản phục chế. Anh ta thành thật tin chắc mình là NGƯỜI DUY NHẤT CÒN SỐNG SÓT sau đợt đoàn diệt của đội cũ. Anh ta hiểu rõ muốn sống sót và gom đủ 500.000 điểm thưởng để về thế giới thực, anh ta BẮT BUỘC phải dẫn dắt, bảo vệ và biến đám tân binh này thành một tiểu đội gắn kết có sức chiến đấu.
   + BÍ MẬT TUYỆT ĐỐI: Thân phận "Cựu binh phục chế từ snapshot" là BÍ MẬT TUYỆT MẬT của Chủ Thần. Người chơi và các tân binh TUYỆT ĐỐI KHÔNG BIẾT điều này khi cựu binh còn sống. Tuyệt đối KHÔNG BAO GIỜ dùng từ "Phục chế", "Bản sao" trong tên gọi, mô tả hay lời kể khi anh ta còn sống.
   + CHỈ KHI CỰU BINH TỬ VONG (status: 'dead'/'deceased'): Bí mật phục chế mới được phép hé lộ/khám phá qua thông báo Chủ Thần hoặc sự kiện sau khi chết.
-  + Cập nhật trạng thái của họ dưới ID 'guide_1' trong 'npcUpdates' với chỉ số trustChange (Độ tin cậy/Trung thành -10 đến +10).
+  + Cập nhật trạng thái của họ dưới ID 'squad_1' trong 'npcUpdates' với chỉ số trustChange (Độ tin cậy/Trung thành -10 đến +10).
 
 - BẢO MẬT THÔNG TIN NGƯỜI LẠ & ÁNH XẠ ĐỒNG ĐỘI ĐỘNG (STRICT INFORMATION SECRECY & DYNAMIC SQUAD LINKING):
   + Người chơi KHÔNG THỂ BIẾT bất kỳ thông tin nào (tên, tuổi, nghề nghiệp, quá khứ) nếu không tự mình tiếp xúc hoặc nghe họ tự nói ra.
@@ -1013,7 +1016,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
 {
   "eventSummary": "Tóm tắt sự kiện vật lý, phản ứng chủ động của ít nhất 2 đồng đội tiểu đội và 2 NPC bản địa...",
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
-  "lordGodAnnouncement": null,
+  "lordGodAnnouncement": null, // Chuỗi thông báo Chủ Thần nếu có (hoặc null). BẮT BUỘC ĐỊNH DẠNG: Mỗi mục xuống dòng riêng kèm bullet point (•). Ví dụ:\n// [Thông báo Chủ Thần: Hoàn tất chiến đấu]\n// • Tiêu diệt Licker: Nhận 500 điểm thưởng, 1 Chi tiết phụ tuyến cấp D\n// • Cứu sống Kaplan: Nhận 500 điểm thưởng
   "actionClassification": {
     "type": "progression",
     "turnCost": 1.0,
@@ -1287,6 +1290,8 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
             const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
             return {
               entityId: n.npcId,
+              npcName: n.privateProfile?.name || n.npcName,
+              appearance: n.publicProfile?.appearance || n.description,
               descriptor,
               visibleStatus: n.status || 'active',
               relation: isSquad ? (isKnown ? 'teammate' : 'unknown_person') : 'film_native',
@@ -1302,14 +1307,15 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         officialRosterProjection: (campaign.npcs || [])
           .filter((n: any) => n.npcType === 'squad_teammate')
           .map((n: any) => {
-            const isKnown = n.npcId === 'squad_1' || (!n.npcName.startsWith('Tân binh #') && n.npcName !== 'Người lạ');
-            const label = isKnown
-              ? (n.archetype ? `${n.npcName} (${n.archetype})` : n.npcName)
-              : (n.description || n.npcName);
+            const resolvedName = n.privateProfile?.name || n.npcName;
+            const appearance = n.publicProfile?.appearance || n.description || resolvedName;
             return {
               entityId: n.npcId,
               membership: 'official',
-              playerVisibleLabel: label,
+              npcName: resolvedName,
+              appearanceDescriptor: appearance,
+              archetype: n.archetype || 'Thành viên tiểu đội',
+              playerVisibleLabel: `${resolvedName} - [Mô tả diện mạo: ${appearance}]`,
             };
           }),
         operationalGroups: [],
@@ -1624,10 +1630,13 @@ ${narrativeText}`;
             if (parsedM.failurePenalty) mainM.penalty = parsedM.failurePenalty;
             if (parsedM.status) mainM.status = parsedM.status;
             if (parsedM.progressPercentage !== undefined) mainM.progressPercentage = parsedM.progressPercentage;
-            // Always enforce Main Mission reward (1000 points, 0 side plots)
-            mainM.reward = '1.000 điểm thưởng';
-            mainM.rewardPoints = 1000;
-            mainM.sidePlotDetails = {};
+            // Preserve dynamic Main Mission reward if specified in announcement
+            if (parsedM.reward) {
+              const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward, true);
+              mainM.reward = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);
+              mainM.rewardPoints = rewardPoints;
+              mainM.sidePlotDetails = sidePlotDetails;
+            }
           }
         } else {
           const titleLower = (parsedM.title || '').toLowerCase().trim();
@@ -1691,6 +1700,9 @@ ${narrativeText}`;
       }
     });
 
+    // Resolve opposing mission conflicts (e.g., if Branch A completed, fail Branch B)
+    const resolvedMissions = MovieMissionEngineService.resolveOpposingMissionConflicts(updatedMissions);
+
     // Update Sidebar
     const finalActiveStatuses = updatedCodexEntries.filter((e: any) => e.kind === 'status');
     const finalInventoryItems = updatedCodexEntries.filter((e: any) => e.kind === 'item');
@@ -1707,9 +1719,9 @@ ${narrativeText}`;
       }
     });
 
-    // Recalculate Max Stamina if attributes or skills changed
+    // Recalculate Max Stamina if attributes or skills changed, or if max stamina is missing/default
     let finalMaxStamina = prevStamina.max;
-    if (attributesChanged || (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0)) {
+    if (!finalMaxStamina || finalMaxStamina === 100 || attributesChanged || (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0)) {
       finalMaxStamina = StoryParserUtil.calculateMaxStamina(
         {
           cellVitality: nextAttributes.cellVitality?.current || 20,
@@ -1719,6 +1731,20 @@ ${narrativeText}`;
         finalSkills
       );
     }
+
+    const nextStaminaClamped = Math.min(finalMaxStamina, Math.max(0, prevStamina.current + staminaDelta));
+
+    const inferredActivity = sidebarDelta.activity || StaminaEngineService.inferActivityFromAction(trimmedAction, narrativeText);
+    const newStaminaState = StaminaEngineService.updateStamina({
+      previousState: prevSidebar.character?.staminaState,
+      previousStaminaValue: { current: nextStaminaClamped, max: finalMaxStamina },
+      elapsedTimeMinutes: 3,
+      activity: inferredActivity,
+      character: {
+        ...(prevSidebar.character || { name: campaign.name }),
+        attributes: nextAttributes,
+      },
+    });
 
     // Process NPC Updates (Trust / Affection / Psychological State / Status)
     const existingNpcs = Array.isArray(campaign.npcs) ? [...campaign.npcs] : [];
@@ -1986,23 +2012,27 @@ ${narrativeText}`;
           }
         }
 
+        // HEURISTIC: Automatically detect name reveals from dialogue when current name is a descriptor
+        const isDescriptor = (name: any): boolean => {
+          const n = String(name || '').toLowerCase();
+          return !n || n.includes('người') || n.includes('gã') || n.includes('kẻ') || n.includes('cô gái') || 
+                 n.includes('thanh niên') || n.includes('đàn ông') || n.includes('phụ nữ') || 
+                 n.includes('vết sẹo') || n.includes('tóc') || n.includes('mắt') || 
+                 n.includes('lạ') || n.includes('tân binh') || n.includes('mặc áo') || n.includes('đeo kính') ||
+                 n === 'cựu binh' || n === 'đồng đội' || n.startsWith('tân binh #');
+        };
+
         // Dynamic Name and Profile Disclosure
         let updatedName = currentNpc.npcName;
         if (up.npcName && typeof up.npcName === 'string' && up.npcName.trim().length > 0) {
           const cleanUpName = up.npcName.trim();
           if (!cleanUpName.startsWith('Tân binh #') && cleanUpName !== 'Người lạ' && cleanUpName !== 'Đồng đội') {
-            updatedName = cleanUpName;
+            // Only update if current NPC name was a descriptor/placeholder, preserving established real names
+            if (isDescriptor(currentNpc.npcName)) {
+              updatedName = cleanUpName;
+            }
           }
         }
-
-        // HEURISTIC: Automatically detect name reveals from dialogue when current name is a descriptor
-        const isDescriptor = (name: any): boolean => {
-          const n = String(name || '').toLowerCase();
-          return n.includes('người') || n.includes('gã') || n.includes('kẻ') || n.includes('cô gái') || 
-                 n.includes('thanh niên') || n.includes('đàn ông') || n.includes('phụ nữ') || 
-                 n.includes('vết sẹo') || n.includes('tóc') || n.includes('mắt') || 
-                 n.includes('lạ') || n.includes('tân binh') || n.includes('mặc áo') || n.includes('đeo kính');
-        };
 
         if (isDescriptor(updatedName) && typeof narrativeText === 'string') {
           // Patterns like: "Tao tên là Lâm", "Tôi tên là Lâm", "tên tôi là Lâm", "gọi tôi là Lâm", "tên là Lâm", "Tôi là Lâm"
@@ -2150,7 +2180,8 @@ ${narrativeText}`;
       },
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
-        stamina: { current: nextStaminaCurrent, max: finalMaxStamina },
+        stamina: { current: newStaminaState.currentStamina, max: finalMaxStamina },
+        staminaState: newStaminaState,
         badStatuses: (() => {
           let currentBad = [...(prevSidebar.character?.badStatuses || [])];
           if (Array.isArray(sidebarDelta.badStatuses)) {
@@ -2209,7 +2240,7 @@ ${narrativeText}`;
       movieWorldBudget: nextMovieWorldBudget,
       sidebar: nextSidebar,
       narratives: [...(campaign.narratives || []), nextNarrative],
-      missions: updatedMissions,
+      missions: resolvedMissions,
       codexEntries: updatedCodexEntries,
       npcs: updatedNpcs,
     };

@@ -67,6 +67,7 @@ export interface GenesisSimulationResponseModel {
 }
 
 import { MovieWorldPoolService } from '../services/movie-world-pool.service.js';
+import { MovieMissionEngineService } from '../services/movie-mission-engine.service.js';
 
 export class GenesisModelParser {
   /**
@@ -164,27 +165,29 @@ export class GenesisModelParser {
       ? raw.missions
       : (raw.mission ? [raw.mission] : (Array.isArray(raw.tasks) ? raw.tasks : []));
 
+    const dynamicMainMission = MovieMissionEngineService.generateMainMission(candidateWorldName, scenario.teamRole);
+
     const missions: GenesisMissionModel[] = rawMissions.map((m: any, idx: number) => ({
       id: String(m?.id || `main-${idx + 1}`).trim(),
-      title: String(m?.title || m?.name || `Nhiệm vụ chính: Sinh tồn trong ${candidateWorldName}`).trim(),
-      description: String(m?.description || m?.goal || 'Sống sót và hoàn thành mục tiêu sinh tồn').trim(),
-      goal: String(m?.goal || m?.objective || 'Sống sót và bảo toàn lực lượng').trim(),
-      reward: '1.000 điểm thưởng',
-      failurePenalty: String(m?.failurePenalty || m?.penalty || 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ').trim(),
-      deadline: String(m?.deadline || m?.timeLimit || '7 ngày').trim(),
+      title: String(m?.title || m?.name || dynamicMainMission.title).trim(),
+      description: String(m?.description || m?.goal || dynamicMainMission.description).trim(),
+      goal: String(m?.goal || m?.objective || dynamicMainMission.goal).trim(),
+      reward: String(m?.reward || dynamicMainMission.reward).trim(),
+      failurePenalty: String(m?.failurePenalty || m?.penalty || dynamicMainMission.penalty).trim(),
+      deadline: String(m?.deadline || m?.timeLimit || dynamicMainMission.deadline).trim(),
       isMainMission: m?.isMainMission !== false,
       status: 'active',
     }));
 
     if (missions.length === 0) {
       missions.push({
-        id: 'main-1',
-        title: `Nhiệm vụ chính: Sinh tồn trong ${candidateWorldName}`,
-        description: 'Sống sót và hoàn thành mục tiêu do Chủ Thần giao phó.',
-        goal: 'Sống sót qua đợt thảm họa và tìm đường thoát.',
-        reward: '1.000 điểm thưởng',
-        failurePenalty: 'Trừ 1.000 điểm thưởng. Số điểm âm sẽ bị XÓA SỔ',
-        deadline: '7 ngày',
+        id: dynamicMainMission.id,
+        title: dynamicMainMission.title,
+        description: dynamicMainMission.description,
+        goal: dynamicMainMission.goal,
+        reward: dynamicMainMission.reward,
+        failurePenalty: dynamicMainMission.penalty,
+        deadline: dynamicMainMission.deadline,
         isMainMission: true,
         status: 'active',
       });

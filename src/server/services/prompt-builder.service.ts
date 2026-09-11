@@ -66,7 +66,10 @@ export class PromptBuilderService {
     discoveredCodex: [],
   };
 
-  public static buildGenesisSimulationPrompt(
+  /**
+   * Dedicated World Genesis Simulation Prompt (Khởi tạo Thế Giới Phim)
+   */
+  public static buildWorldGenesisSimulationPrompt(
     character: CharacterSetupFormValue,
     isHellMode: boolean,
     writingStyle: string,
@@ -80,7 +83,7 @@ export class PromptBuilderService {
     const movieDirective = MovieWorldPoolService.getMovieDiversityPromptDirective(rolledMovie);
 
     return `VAI TRÒ: Bạn là Game Master tối cao và là Tiểu thuyết gia mạng bậc thầy của Hệ thống Không Gian Chủ Thần (God System / Infinite Terror).
-    NHIỆM VỤ: Khởi tạo dữ liệu trạng thái JSON khởi đầu chuẩn xác, hoàn toàn dựa trên dữ liệu thực tế từ thông tin người chơi và tri thức Canon trong hệ thống /docs (runtime & legacy).
+    NHIỆM VỤ: Khởi tạo dữ liệu trạng thái JSON khởi đầu chuẩn xác cho THẾ GIỚI PHIM, hoàn toàn dựa trên dữ liệu thực tế từ thông tin người chơi và tri thức Canon trong hệ thống /docs (runtime & legacy).
 
 ${movieDirective}
 
@@ -224,11 +227,65 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
   }
 
   /**
-   * Builds the first prose turn after Genesis has been parsed and committed.
-   * This deliberately projects only player-visible data; private rookie data
-   * must never be sent to the narrative model at this point.
+   * Alias wrapper for backwards compatibility
    */
-  public static buildOpeningWriterPrompt(
+  public static buildGenesisSimulationPrompt(
+    character: CharacterSetupFormValue,
+    isHellMode: boolean,
+    writingStyle: string,
+    sessionSeed?: number,
+    ragSimulationPromptBlock?: string,
+  ): string {
+    return this.buildWorldGenesisSimulationPrompt(
+      character,
+      isHellMode,
+      writingStyle,
+      sessionSeed,
+      ragSimulationPromptBlock
+    );
+  }
+
+  /**
+   * Dedicated Simulation Prompt Builder for God Space Initialization (Khởi tạo God Space)
+   */
+  public static buildGodSpaceGenesisSimulationPrompt(
+    character: CharacterSetupFormValue,
+    rewardPoints: number,
+    sidePlots: unknown,
+    teammates: unknown[],
+    writingStyle?: string
+  ): string {
+    const normalizedStyle = this.normalizeWritingStyle(writingStyle || 'creative_free');
+    const formattedSideplots = Object.entries((sidePlots as Record<string, number>) || {})
+      .filter(([_, count]) => Number(count) > 0)
+      .map(([rank, count]) => `${count} Chi tiết phụ tuyến Cấp ${rank}`)
+      .join(', ') || 'Không có';
+
+    return `VAI TRÒ: Bạn là Game Master tối cao phụ trách Không Gian Chủ Thần (God System / Infinite Terror).
+NHIỆM VỤ: Khởi tạo dữ liệu JSON thiết lập trạng thái ban đầu cho người chơi khi đứng tại Quảng trường Không Gian Chủ Thần (God Space Plaza).
+
+QUY TẮC KHÔNG GIANG CHỦ THẦN:
+1. BỐI CẢNH AN TOÀN: Quảng trường đá trắng vô tận, ở trung tâm lơ lửng Quả Cầu Chủ Thần (God Sphere) rực rỡ.
+2. NHIỆM VỤ PHIM: KHÔNG CÓ NHIỆM VỤ PHIM NÀO ĐƯỢC GIAO (0 active missions).
+3. THỜI GIAN: 10 ngày nghỉ ngơi, trao đổi, phục hồi và nâng cấp.
+4. THUẬT NGỮ CHUẨN: "Điểm thưởng" và "Chi tiết phụ tuyến". TUYỆT ĐỐI KHÔNG DÙNG "PT" hay "Thẻ nâng cấp".
+
+THÔNG TIN NHÂN VẬT CHÍNH:
+Tên: ${character.name}
+Tuổi: ${character.age || 25}
+Nghề nghiệp: ${character.occupation}
+Bối cảnh: ${character.background || ''}
+Tài sản: ${rewardPoints} Điểm thưởng, ${formattedSideplots}
+Đồng đội có mặt: ${(teammates || []).length} người
+Phong cách: ${normalizedStyle}
+
+Trả về DUY NHẤT một JSON hợp lệ.`;
+  }
+
+  /**
+   * Dedicated World Genesis Opening Writer Prompt (Mở đầu Thế Giới Phim)
+   */
+  public static buildWorldGenesisOpeningWriterPrompt(
     character: CharacterSetupFormValue,
     scenarioInput: unknown,
     missionInput: unknown,
@@ -263,11 +320,15 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
 
     const teamRole = this.asText(scenario.teamRole || scenario.role || genesisData.teamRole, '');
 
+    const guidePrivateProfile = this.asRecord(scenario.guidePrivateProfile);
+    const guideName = this.asText(scenario.guideName ?? guidePrivateProfile['name'], '');
+
     const visibleEntities = [
       {
         entityId: 'squad_1',
         descriptor: guideDescriptor,
         visibleDescription: guideDescription,
+        npcName: guideName || undefined,
         relation: 'unknown_person',
       },
       ...visibleNewbies,
@@ -283,7 +344,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
       playerAction:
-        'Nhân vật người chơi vừa tỉnh lại. Chưa có hành động chủ động nào được tuyên bố.',
+        'Nhân vật người chơi vừa tỉnh lại bên trong Màng bảo hộ 1 phút. Chưa có hành động chủ động nào được tuyên bố.',
       styleMode: this.normalizeWritingStyle(writingStyle),
       contentMode,
       observableScene: {
@@ -292,12 +353,12 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         location: scenario.entryLocation ?? scenario.location ?? 'Chưa xác định',
         timeLabel: initialTimeLabel,
         visibleContext: scenario.visibleContext ?? scenario.context ?? '',
-        initialProtection: scenario.initialProtection ?? null,
+        initialProtection: scenario.initialProtection ?? 'Màng bảo hộ 1 phút',
       },
       knowledgeBoundary: {
         playerKnows: [
           'Thông tin cơ bản về bản thân và vật dụng đang mang theo.',
-          'Những gì đang trực tiếp quan sát được trong cảnh mở đầu.',
+          'Những gì đang trực tiếp quan sát được trong màng bảo hộ 1 phút.',
         ],
         playerDoesNotKnow: [
           'Tên thật, nghề nghiệp, bối cảnh, năng lực hoặc mục đích của những người lạ.',
@@ -322,6 +383,69 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     };
 
     return this.buildTurnWriterPrompt(packet);
+  }
+
+  /**
+   * Alias for backwards compatibility
+   */
+  public static buildOpeningWriterPrompt(
+    character: CharacterSetupFormValue,
+    scenarioInput: unknown,
+    missionInput: unknown,
+    initialTimeLabel: string,
+    genesisDataInput: unknown,
+    writingStyle: string,
+    contentMode = 'non_18_plus',
+    approvedStatePatch: JsonRecord = PromptBuilderService.EMPTY_APPROVED_STATE_PATCH,
+    ragOpeningFacts?: string[],
+  ): string {
+    return this.buildWorldGenesisOpeningWriterPrompt(
+      character,
+      scenarioInput,
+      missionInput,
+      initialTimeLabel,
+      genesisDataInput,
+      writingStyle,
+      contentMode,
+      approvedStatePatch,
+      ragOpeningFacts,
+    );
+  }
+
+  /**
+   * Dedicated Opening Writer Prompt for God Space Initialization (Mở đầu God Space)
+   */
+  public static buildGodSpaceOpeningWriterPrompt(
+    character: CharacterSetupFormValue,
+    rewardPoints: number,
+    formattedSideplots: string,
+    teammatesCount: number,
+    writingStyle?: string
+  ): string {
+    const normalizedStyle = this.normalizeWritingStyle(writingStyle || 'creative_free');
+
+    return `VAI TRÒ: Bạn là Người Dẫn Truyện (Game Master) tối cao của Không Gian Chủ Thần (God Space).
+NHIỆM VỤ: Hãy viết một đoạn văn tự sự (narrative) và lời thông báo từ Chủ Thần (lordGodAnnouncement / godSystemAnnouncement) cho nhân vật khi vừa được truyền tống trở về Không Gian Chủ Thần.
+
+THÔNG TIN TRUYỀN TỐNG KHÔNG GIANG CHỦ THẦN:
+- Nhân vật: ${character.name || 'Sinh tồn viên'} (${character.occupation || 'Tự do'})
+- Bối cảnh: ${character.background || 'Vừa sống sót qua thế giới phim'}
+- Tài sản hiện tại: ${rewardPoints} Điểm thưởng, ${formattedSideplots}
+- Số đồng đội trở về cùng: ${teammatesCount} người
+- Phong cách tự sự: ${normalizedStyle}
+
+QUY TẮC BẮT BUỘC KHÔNG GIANG CHỦ THẦN:
+1. KHÔNG CÓ NHIỆM VỤ PHIM NÀO ĐƯỢC GIAO: Tại Không Gian Chủ Thần, TUYỆT ĐỐI KHÔNG CÓ NHIỆM VỤ PHIM NÀO ĐƯỢC GIAO (0 active missions).
+2. KHÔNG CÓ MÀNG BẢO HỘ 1 PHÚT: Không Gian Chủ Thần vốn là khu vực an toàn tuyệt đối.
+3. MÔ TẢ TỰ SỰ (NARRATIVE): Miêu tả không gian quảng trường đá trắng tịch mịch vô tận, ánh sáng thần thánh rực rỡ nhưng dịu mát từ Quả Cầu Chủ Thần (God Sphere) lơ lửng ở trung tâm chiếu rọi toàn bộ cơ thể, phục hồi vết thương và cảm giác an toàn dễ chịu tạm thời.
+4. THUẬT NGỮ CHUẨN: CHỈ DÙNG "Điểm thưởng" và "Chi tiết phụ tuyến". NGHIÊM CẤM các từ: "PT", "Thẻ nâng cấp", "Thẻ mở rộng", "Thẻ biến số".
+5. THÔNG BÁO CHỦ THẦN: Lạnh lùng, uy nghiêm công bố hoàn tất kết toán, thời gian 10 ngày nghỉ ngơi và chuẩn bị tại Quả Cầu Chủ Thần.
+
+Trả về DUY NHẤT một JSON hợp lệ:
+{
+  "narrative": "Đoạn văn tự sự tiểu thuyết sống động miêu tả khoảnh khắc đứng ở Quảng trường Không Gian Chủ Thần...",
+  "godSystemAnnouncement": "[Thông báo Chủ Thần: Hoàn tất kết toán. Khai mở 10 ngày nghỉ ngơi, chữa trị và nâng cấp tại Quả Cầu Chủ Thần. Bộ phim tiếp theo sẽ bắt đầu sau khi hết thời hạn.]"
+}`;
   }
 
   /**
@@ -515,22 +639,28 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       const deadline = this.asText(mission.deadline, 'Không giới hạn');
       const role = teamRole || (mission.teamRole ? this.asText(mission.teamRole, '') : '') || (mission.role ? this.asText(mission.role, '') : '');
 
-      const parts = [`[${title}]`, `[ID: ${id}]`];
+      const lines: string[] = [
+        `[Thông báo Chủ Thần: ${title}]`,
+        `• ID nhiệm vụ: ${id}`,
+      ];
       if (worldName) {
-        parts.push(`[Thế giới phim: ${worldName}]`);
+        lines.push(`• Thế giới phim: ${worldName}`);
       }
       if (role) {
-        parts.push(`[Thân phận gán ghép: ${role}]`);
+        lines.push(`• Thân phận gán ghép: ${role}`);
       }
       if (totalTeamCount && totalTeamCount > 0) {
-        parts.push(`[Số lượng thành viên tiểu đội: ${totalTeamCount} người]`);
+        lines.push(`• Số lượng thành viên tiểu đội: ${totalTeamCount} người`);
       }
-      parts.push(`[Mục tiêu: ${goal}]`, `[Thời hạn: ${deadline}]`, `[Thưởng: ${reward}]`, `[Phạt thất bại: ${penalty}]`);
+      lines.push(`• Mục tiêu: ${goal}`);
+      lines.push(`• Thời hạn: ${deadline}`);
+      lines.push(`• Phần thưởng: ${reward}`);
+      lines.push(`• Phạt thất bại: ${penalty}`);
 
-      return parts.join(' ');
+      return lines.join('\n');
     });
 
-    return `[Thông báo Chủ Thần: ${sections.join(' ')}]`;
+    return sections.join('\n\n');
   }
 
   private static projectVisibleNewbies(value: unknown): JsonRecord[] {
@@ -546,8 +676,9 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
         'một người lạ đang đứng gần đó',
       );
 
-      if (isKnown && (newbie.name || privateProfile.name)) {
-        const knownName = this.asText(newbie.name ?? privateProfile.name, '');
+      const knownName = this.asText(newbie.name ?? privateProfile.name, '');
+
+      if (isKnown && knownName) {
         const occupation = this.asText(newbie.occupation ?? privateProfile.occupation, '');
         descriptor = occupation ? `${knownName} (${occupation})` : knownName;
       }
@@ -558,6 +689,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       return {
         entityId: squadEid,
         descriptor,
+        npcName: knownName || undefined,
         visibleStatus: this.asText(
           publicProfile.status ?? newbie.status,
           'active',
@@ -576,8 +708,10 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       .filter((entry) => Object.keys(entry).length > 0)
       .map((entry) => ({
         entityId: entry.entityId ?? entry.id ?? null,
+        npcName: entry.npcName ?? entry.name ?? null,
+        appearanceDescriptor: entry.appearanceDescriptor ?? entry.appearance ?? entry.playerVisibleLabel ?? null,
         membership: entry.membership ?? 'official',
-        playerVisibleLabel: entry.playerVisibleLabel ?? null,
+        playerVisibleLabel: entry.playerVisibleLabel ?? entry.appearanceDescriptor ?? null,
       }));
 
     if (roster.length > 0) {
@@ -586,6 +720,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
 
     return visibleNewbies.map((newbie) => ({
       entityId: newbie.entityId,
+      npcName: newbie.npcName ?? null,
+      appearanceDescriptor: newbie.descriptor,
       membership: 'official',
       playerVisibleLabel: newbie.descriptor,
     }));

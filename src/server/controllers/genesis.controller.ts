@@ -3,9 +3,16 @@ import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { NPCUtil } from '../../app/core/models/NPC.js';
 import { SkillEngineService } from '../../app/core/skill-engine/skill-engine.service.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
+import { StaminaEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
 import { CapabilityInferenceStrategy } from '../../app/core/skill-engine/strategies/inference-handler.strategy.js';
 import { PromptBuilderService } from '../services/prompt-builder.service.js';
-import { NARRATIVE_WRITER_SYSTEM_PROMPT } from '../prompts/prompt-templates.js';
+import {
+  WORLD_GENESIS_SIMULATION_SYSTEM_PROMPT,
+  WORLD_GENESIS_WRITER_SYSTEM_PROMPT,
+  GOD_SPACE_SIMULATION_SYSTEM_PROMPT,
+  GOD_SPACE_WRITER_SYSTEM_PROMPT,
+  NARRATIVE_WRITER_SYSTEM_PROMPT,
+} from '../prompts/prompt-templates.js';
 import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
 import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
 import { loadInitializedDocsData } from '../docs-loader.js';
@@ -45,7 +52,7 @@ export class GenesisController {
       }
     }
 
-    const simulationPrompt = PromptBuilderService.buildGenesisSimulationPrompt(
+    const simulationPrompt = PromptBuilderService.buildWorldGenesisSimulationPrompt(
       character,
       isHellMode,
       writingStyle,
@@ -60,7 +67,7 @@ export class GenesisController {
         providerId,
         modelId,
         apiKey,
-        systemInstruction: 'Bạn là Game Master tối cao của hệ thống Không Gian Chủ Thần (God System / Infinite Realm). Nhiệm vụ của bạn là tạo dữ liệu state JSON khởi đầu cho thế giới phim đầu tiên một cách hoàn toàn sống động, ngẫu nhiên và chuẩn xác theo Canon.',
+        systemInstruction: WORLD_GENESIS_SIMULATION_SYSTEM_PROMPT,
         prompt: simulationPrompt,
         isJsonMode: true,
         temperature: 0.7,
@@ -178,16 +185,17 @@ export class GenesisController {
     const guidePublicDesc = scenario.guideDisplayDescriptor || 'người cựu binh có vẻ ngoài trầm lặng và sắc bén';
     const guideVisibleContext = scenario.guideVisibleDescription || 'đang đứng quan sát xung quanh với ánh mắt cảnh giác';
     const guidePriv = scenario.guidePrivateProfile || {};
+    const guideResolvedName = String(guidePriv.name || scenario.guideName || 'Cựu binh').trim();
 
     const guideNpc = NPCUtil.normalizeNPC({
       npcId: 'squad_1',
-      npcName: guidePublicDesc,
+      npcName: guideResolvedName !== 'Cựu binh' ? guideResolvedName : guidePublicDesc,
       npcType: 'squad_teammate',
       trust: 50,
       affection: 50,
       respect: 60,
       relationship: { affection: 50, trust: 50, respect: 60, attraction: 10, familiarity: 30, resentment: 0 },
-      description: `${guidePublicDesc}, ${guideVisibleContext}. Đây là thành viên đã trải qua các thế giới trước.`,
+      description: `${guideResolvedName} (${guidePublicDesc}): ${guideVisibleContext}. Đây là cựu binh đã sống sót qua các thế giới trước.`,
       skills: Array.isArray(scenario.guideSkills) && scenario.guideSkills.length > 0 ? scenario.guideSkills : ['Kỹ năng sinh tồn cựu binh'],
       equipment: Array.isArray(scenario.guideEquipment) && scenario.guideEquipment.length > 0 ? scenario.guideEquipment : ['Trang bị dã chiến cá nhân'],
       archetype: 'Thành viên tiểu đội giàu kinh nghiệm',
@@ -197,7 +205,7 @@ export class GenesisController {
         status: 'active'
       },
       privateProfile: {
-        name: guidePriv.name || 'Cựu binh',
+        name: guideResolvedName,
         occupation: guidePriv.occupation || 'Người sống sót',
         background: guidePriv.background || 'Đã sống sót qua thế giới trước',
         talent: guidePriv.talent || 'Kinh nghiệm sinh tồn'
@@ -207,25 +215,28 @@ export class GenesisController {
     const rookieNpcs = rawNewbies.map((newbie: any, idx: number) => {
       const pub = newbie.publicProfile || {};
       const priv = newbie.privateProfile || {};
+      const rookieName = String(priv.name || newbie.name || newbie.npcName || `Tân binh #${idx + 1}`).trim();
+      const rookieApp = String(pub.appearance || newbie.description || `Thanh niên #${idx + 1}`).trim();
+
       return NPCUtil.normalizeNPC({
         npcId: newbie.entityId || `squad_${idx + 2}`,
-        npcName: pub.appearance || `Người mới ${idx + 1}`,
+        npcName: rookieName,
         npcType: 'squad_teammate',
         trust: 45,
         affection: 45,
         respect: 45,
         relationship: { affection: 45, trust: 45, respect: 45, attraction: 10, familiarity: 20, resentment: 0 },
-        description: pub.appearance || 'Người mới thức tỉnh.',
+        description: `${rookieName} (${rookieApp}): Tân binh đến từ thế giới thực.`,
         skills: priv.talent ? [priv.talent] : ['Kỹ năng đời thường'],
         equipment: ['Vật dụng cá nhân'],
         archetype: 'Tân binh đời thường',
         status: pub.status || 'active',
         publicProfile: {
-          appearance: pub.appearance || `Tân binh ${idx + 1}`,
+          appearance: rookieApp,
           status: pub.status || 'active'
         },
         privateProfile: {
-          name: priv.name || `Tân binh ${idx + 1}`,
+          name: rookieName,
           occupation: priv.occupation || 'Người thường',
           background: priv.background || 'Đến từ thế giới thực',
           talent: priv.talent || 'Kỹ năng đời thường'
@@ -295,13 +306,18 @@ export class GenesisController {
 
     let openingNarrative = '';
     try {
-      const writerPrompt = PromptBuilderService.buildOpeningWriterPrompt(
+      const rookieDirectives = rookieNpcs
+        .map((r: any) => `- Tân binh ${r.npcId} (diện mạo: "${r.publicProfile?.appearance || r.description}") có tên thật trong hồ sơ: "${r.privateProfile?.name || r.npcName}".`)
+        .join('\n');
+
+      const writerPrompt = PromptBuilderService.buildWorldGenesisOpeningWriterPrompt(
         character,
         {
           worldName,
           releaseYear,
           entryLocation,
           timelinePosition,
+          guideName: guideResolvedName,
           guideDisplayDescriptor: guidePublicDesc,
           guideVisibleDescription: guideVisibleContext,
           teamRole,
@@ -310,12 +326,22 @@ export class GenesisController {
         timelinePosition || 'Ngày 1 - 08:00',
         {
           newbies: rawNewbies,
+          officialRosterProjection: squadRoster.map(s => ({
+            entityId: s.npcId,
+            npcName: s.npcName,
+            appearanceDescriptor: s.publicProfile?.appearance || s.description,
+            membership: 'official',
+            playerVisibleLabel: s.publicProfile?.appearance || s.npcName,
+          })),
           openingFacts: [
             'Người chơi vừa ấn YES trên màn hình tại Việt Nam năm 2026 và chìm vào bóng tối ngay lập tức.',
             `Cả đội tỉnh dậy tại ${entryLocation}.`,
             'Màng bảo hộ bán trong suốt 1 phút của Chủ Thần đang bao bọc toàn bộ khu vực của tiểu đội.',
             `${guidePublicDesc} đang quan sát tình hình xung quanh và chuẩn bị nhắc nhở đám đông.`,
-          ],
+            `[QUY TẮC TÊN GỌI & NHẤT QUÁN DANH TÍNH CỰU BINH / TÂN BINH]:`,
+            `- Cựu binh dẫn đường (ID: squad_1, diện mạo: "${guidePublicDesc}") có tên thật là "${guideResolvedName}". Khi anh ta mở lời tự xưng tên/giới thiệu trong 1 phút màng bảo hộ, BẮT BUỘC xưng đúng tên "${guideResolvedName}". TUYỆT ĐỐI KHÔNG được bịa bất kỳ tên nào khác.`,
+            rookieDirectives ? `- Danh sách tên thật các tân binh trong hồ sơ:\n${rookieDirectives}\nNếu bất kỳ tân binh nào tự xưng tên, BẮT BUỘC dùng đúng tên thật trong hồ sơ của họ, TUYỆT ĐỐI KHÔNG được tự ý sáng tác tên khác.` : '',
+          ].filter(Boolean),
         },
         writingStyle,
         character.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
@@ -327,7 +353,7 @@ export class GenesisController {
         providerId,
         modelId,
         apiKey,
-        systemInstruction: NARRATIVE_WRITER_SYSTEM_PROMPT,
+        systemInstruction: WORLD_GENESIS_WRITER_SYSTEM_PROMPT,
         prompt: writerPrompt,
         temperature: 0.85,
         isJsonMode: true,
@@ -340,6 +366,25 @@ export class GenesisController {
         const aiAnnouncement = GodSystemNotificationService.normalize(parsedWriter);
         if (aiAnnouncement) {
           openingAnnouncement = aiAnnouncement;
+        }
+
+        // BIDIRECTIONAL NAME SYNC: Ensure whatever name was actually spoken in Turn 1 is 100% matched in guideNpc and campaign.npcs for Turn 2!
+        if (openingNarrative) {
+          const guideIntroMatch = openingNarrative.match(/(?:tôi|tao|anh|tớ|mình)\s+(?:tên\s+là|tự\s+xưng\s+là|là|cứ\s+gọi\s+tôi\s+là)\s+([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3})/);
+          if (guideIntroMatch && guideIntroMatch[1]) {
+            const detectedName = guideIntroMatch[1].trim();
+            if (detectedName && !['Người Lạ', 'Chủ Thần', 'Không Gian'].includes(detectedName)) {
+              guideNpc.npcName = detectedName;
+              if ((guideNpc as any).privateProfile) (guideNpc as any).privateProfile.name = detectedName;
+            }
+          }
+
+          rookieNpcs.forEach((rookie: any) => {
+            const rookiePrivName = rookie.privateProfile?.name;
+            if (rookiePrivName && openingNarrative.includes(rookiePrivName)) {
+              rookie.npcName = rookiePrivName;
+            }
+          });
         }
       } catch {
         openingNarrative = NarrativeSanitizerUtil.sanitizeProse(narrativeResponse || '');
@@ -362,6 +407,26 @@ export class GenesisController {
       immunity: 20,
       conditioning: 1.0,
     };
+
+    const cvCamp = Number(initialAttributes.cellVitality) || 20;
+    const msCamp = Number(initialAttributes.muscleStrength) || 20;
+    const mfCamp = Number(initialAttributes.mentalForce) || 20;
+    const initialMaxStaminaCamp = StoryParserUtil.calculateMaxStamina(
+      { cellVitality: cvCamp, muscleStrength: msCamp, mentalForce: mfCamp },
+      starterSkills || []
+    );
+    const initialStaminaStateCamp = StaminaEngineService.updateStamina({
+      elapsedTimeMinutes: 0,
+      activity: 'RESTING',
+      previousStaminaValue: { current: initialMaxStaminaCamp, max: initialMaxStaminaCamp },
+      character: {
+        attributes: {
+          cellVitality: cvCamp,
+          muscleStrength: msCamp,
+          mentalForce: mfCamp,
+        }
+      }
+    });
 
     return {
       id: campaignId,
@@ -392,8 +457,8 @@ export class GenesisController {
         character: {
           name: character.name || 'Người chơi',
           publicIdentity: character.occupation || 'Tân binh sinh tồn',
-          fatigue: { current: 100, max: 100 },
-          fatigueState: { level: 'rested', score: 0 },
+          stamina: { current: initialMaxStaminaCamp, max: initialMaxStaminaCamp },
+          staminaState: initialStaminaStateCamp,
           badStatuses: [],
         },
         attributes: {
@@ -440,7 +505,8 @@ export class GenesisController {
     teammates: any[],
     apiKey: string,
     modelId: string,
-    providerId: string
+    providerId: string,
+    writingStyle?: string
   ) {
     const campaignId = `camp_${Date.now()}`;
     const now = new Date().toISOString();
@@ -454,26 +520,20 @@ export class GenesisController {
     let openingAnnouncement = '';
 
     try {
-      const promptText = `Hãy viết một đoạn dẫn nhập (narrative) và một lời thông báo từ Chủ Thần (lordGodAnnouncement) cho nhân vật sau khi vừa sống sót qua một bộ phim kinh dị sinh tồn và được truyền tống trở về Không Gian Chủ Thần (God Space).
-
-Thông tin nhân vật:
-- Tên: ${character.name}
-- Nghề nghiệp: ${character.occupation}
-- Tài sản: ${rewardPoints} Điểm thưởng, ${formattedSideplots}
-- Đồng đội trở về: ${teammates.length} người.
-
-Yêu cầu QUAN TRỌNG:
-1. Quy tắc Thế giới: Ở Không Gian Chủ Thần, TUYỆT ĐỐI KHÔNG CÓ NHIỆM VỤ NÀO ĐƯỢC GIAO. Chỉ có thời gian 10 ngày nghỉ ngơi, trao đổi cường hóa, chữa trị thương tật và chuẩn bị trước khi bắt đầu truyền tống vào bộ phim tiếp theo.
-2. Thuật ngữ: TUYỆT ĐỐI CHỈ DÙNG từ "Điểm thưởng" và "Chi tiết phụ tuyến". NGHIÊM CẤM dùng các từ như "PT", "Thẻ mở rộng", "Thẻ nâng cấp", "Thẻ biến số", "Bia biến số".
-3. Narrative: Mô tả cảm giác khi được chữa lành bởi luồng sáng rực rỡ từ Quả Cầu Chủ Thần (God Sphere), sự tĩnh lặng trang nghiêm của quảng trường đá trắng vô tận. Nhắc nhở về thời hạn 10 ngày đếm ngược an toàn.
-4. LordGodAnnouncement: Một thông báo lạnh lùng, uy nghiêm của Chủ Thần về việc hoàn tất kết toán thế giới phim, thông báo tài sản hiện có và thời hạn 10 ngày chuẩn bị. Ví dụ: "[Thông báo Chủ Thần: Hoàn tất kết toán phim. Thời gian chuẩn bị: 10 ngày. Hãy trao đổi và chữa trị tại Quả Cầu Chủ Thần.]"
-Trả về JSON: { "narrative": "...", "lordGodAnnouncement": "..." }`;
+      const selectedStyle = character?.writingStyle || writingStyle || 'creative_free';
+      const promptText = PromptBuilderService.buildGodSpaceOpeningWriterPrompt(
+        character,
+        Number(rewardPoints) || 0,
+        formattedSideplots,
+        (teammates || []).length,
+        selectedStyle
+      );
 
       const response = await callAIProvider({
         providerId,
         modelId,
         apiKey,
-        systemInstruction: 'Bạn là người dẫn truyện (Game Master) của hệ thống Không Gian Chủ Thần. Hãy viết theo phong cách lạnh lùng, kịch tính, mang đậm chất sinh tồn.',
+        systemInstruction: GOD_SPACE_WRITER_SYSTEM_PROMPT,
         prompt: promptText,
         isJsonMode: true,
       });
@@ -570,6 +630,17 @@ Trả về JSON: { "narrative": "...", "lordGodAnnouncement": "..." }`;
       ...starterSkills
     ];
 
+    const initialMaxStaminaGod = StoryParserUtil.calculateMaxStamina(
+      { cellVitality: 20, muscleStrength: 20, mentalForce: 20 },
+      starterSkills || []
+    );
+    const initialStaminaStateGod = StaminaEngineService.updateStamina({
+      elapsedTimeMinutes: 0,
+      activity: 'RESTING',
+      previousStaminaValue: { current: initialMaxStaminaGod, max: initialMaxStaminaGod },
+      character: { attributes: { cellVitality: 20, muscleStrength: 20, mentalForce: 20 } }
+    });
+
     return {
       id: campaignId,
       name: `[God Space] ${character.name || 'Người chơi'}`,
@@ -578,7 +649,13 @@ Trả về JSON: { "narrative": "...", "lordGodAnnouncement": "..." }`;
       sidebar: {
         eventSeq: 1,
         sceneContext: { timeLabel: 'Nghỉ ngơi - Ngày 1', locationLabel: 'Không gian Chủ Thần', locationDetail: 'Quảng trường đá trắng / Quả Cầu Chủ Thần', updatedEventSeq: 1 },
-        character: { name: character.name || 'Người chơi', publicIdentity: character.occupation || 'Sinh tồn viên', fatigue: { current: 100, max: 100 }, fatigueState: { level: 'rested', score: 0 }, badStatuses: [] },
+        character: {
+          name: character.name || 'Người chơi',
+          publicIdentity: character.occupation || 'Sinh tồn viên',
+          stamina: { current: initialMaxStaminaGod, max: initialMaxStaminaGod },
+          staminaState: initialStaminaStateGod,
+          badStatuses: []
+        },
         attributes: {
           intelligence: { base: 20, current: 20 },
           mentalForce: { base: 20, current: 20 },

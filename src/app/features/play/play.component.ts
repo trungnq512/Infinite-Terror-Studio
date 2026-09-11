@@ -81,13 +81,21 @@ export class PlayComponent implements OnInit {
   readonly staminaState = computed<StaminaState>(() => {
     const camp = this.campaign();
     const storedState = camp?.sidebar?.character?.staminaState;
-    if (storedState && storedState.components) return storedState as StaminaState;
+    const currentVal = camp?.sidebar?.character?.stamina?.current ?? (camp?.sidebar?.character as any)?.fatigue?.current ?? 100;
+    const maxVal = camp?.sidebar?.character?.stamina?.max ?? (camp?.sidebar?.character as any)?.fatigue?.max ?? 100;
 
-    const currentVal = camp?.sidebar?.character?.stamina?.current ?? 0;
+    if (storedState && storedState.components) {
+      return {
+        ...storedState,
+        currentStamina: currentVal,
+        maxCapacity: maxVal || storedState.maxCapacity || 100,
+      } as StaminaState;
+    }
+
     return StaminaEngineService.updateStamina({
       elapsedTimeMinutes: 0,
       activity: 'PASSIVE',
-      previousStaminaValue: { current: currentVal, max: 100 },
+      previousStaminaValue: { current: currentVal, max: maxVal },
       character: {
         attributes: camp?.sidebar?.attributes,
         badStatuses: camp?.sidebar?.character?.badStatuses || [],
@@ -124,8 +132,8 @@ export class PlayComponent implements OnInit {
     }
 
     // Stamina impact: higher accumulated mệt mỏi = higher fear/threat
-    const staminaCurrent = camp.sidebar?.character?.stamina?.current ?? 0;
-    const staminaMax = camp.sidebar?.character?.stamina?.max ?? 100;
+    const staminaCurrent = camp.sidebar?.character?.stamina?.current ?? (camp.sidebar?.character as any)?.fatigue?.current ?? 100;
+    const staminaMax = camp.sidebar?.character?.stamina?.max ?? (camp.sidebar?.character as any)?.fatigue?.max ?? 100;
     const staminaPercent = staminaMax > 0 ? (staminaCurrent / staminaMax) * 100 : 0;
     if (staminaPercent < 30) {
       score += 25;

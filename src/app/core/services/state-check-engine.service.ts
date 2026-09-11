@@ -3,6 +3,7 @@ import { EntityRegistryService } from './entity-registry.service';
 import { ActiveStatusInstance, StatusRegistryEntity } from '../domain/entity-registry.models';
 import { SidebarSnapshot } from '../../../types';
 import { StaminaEngineService } from '../fatigue-engine/fatigue-engine.service';
+import { StoryParserUtil } from '../utils/story-parser.util';
 
 export interface AttributeStats {
   intelligence: number;
@@ -33,16 +34,27 @@ export class StateCheckEngineService {
   public initializeCharacterStamina(sidebar: SidebarSnapshot): SidebarSnapshot {
     const updatedSidebar = { ...sidebar };
 
+    const attrs = (sidebar.attributes || {}) as any;
+    const cv = attrs.cellVitality?.current || attrs.cellVitality?.base || 20;
+    const ms = attrs.muscleStrength?.current || attrs.muscleStrength?.base || 20;
+    const mf = attrs.mentalForce?.current || attrs.mentalForce?.base || 20;
+
+    const computedMax = StoryParserUtil.calculateMaxStamina(
+      { cellVitality: cv, muscleStrength: ms, mentalForce: mf },
+      []
+    );
+
     const freshStaminaState = StaminaEngineService.updateStamina({
       elapsedTimeMinutes: 0,
       activity: 'RESTING',
       previousState: undefined,
+      previousStaminaValue: { current: computedMax, max: computedMax },
       character: { attributes: sidebar.attributes }
     });
 
     updatedSidebar.character = {
       ...sidebar.character,
-      stamina: { current: freshStaminaState.currentStamina, max: 100 },
+      stamina: { current: freshStaminaState.currentStamina, max: computedMax },
       staminaState: freshStaminaState as any
     };
 

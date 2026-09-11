@@ -16,6 +16,8 @@ export interface MissionModel {
   status: 'active' | 'completed' | 'failed' | 'hidden';
   progressPercentage?: number;
   rewardClaimed?: boolean;
+  opposingMissionId?: string;
+  opposingTitle?: string;
 }
 
 export class MissionUtil {
@@ -50,19 +52,12 @@ export class MissionUtil {
 
   /**
    * Parses rewardInput (string or object) to extract rewardPoints and sidePlotDetails.
-   * Enforces rule: Main mission ALWAYS has 1000 rewardPoints and NO side-plot details!
+   * Supports dynamic rewards for both Main and Side missions.
    */
   public static parseRewardDetails(
     rewardInput: any,
     isMain: boolean
   ): { rewardPoints: number; sidePlotDetails: Record<string, number> } {
-    if (isMain) {
-      return {
-        rewardPoints: 1000,
-        sidePlotDetails: {}
-      };
-    }
-
     let rewardPoints = 0;
     const sidePlotDetails: Record<string, number> = {};
 
@@ -85,10 +80,8 @@ export class MissionUtil {
       }
     }
 
-    // Default fallback for side missions if no reward specified: random rank F to S or 500 pts
-    if (rewardPoints === 0 && Object.keys(sidePlotDetails).length === 0) {
-      rewardPoints = 500;
-      sidePlotDetails['F'] = 1;
+    if (isMain && rewardPoints === 0 && Object.keys(sidePlotDetails).length === 0) {
+      rewardPoints = 1000;
     }
 
     return { rewardPoints, sidePlotDetails };
@@ -235,7 +228,8 @@ export class MissionUtil {
     if (!lowerAnn.includes('chủ thần')) return null;
 
     let id = '';
-    const idMatch = announcement.match(/\[ID:\s*([^\]]+)\]/i);
+    const idMatch = announcement.match(/\[ID:\s*([^\]\n]+)\]/i) ||
+                    announcement.match(/(?:•|\*|-)?\s*ID(?:\s+nhiệm\s+vụ)?:\s*([^\n\r]+)/i);
     if (idMatch) {
       id = idMatch[1].trim();
     }
@@ -243,8 +237,12 @@ export class MissionUtil {
     let title = '';
     let isMain = false; // Default to false unless explicitly 'Nhiệm vụ chính'
 
-    const mainMatch = announcement.match(/\[Nhiệm vụ chính:\s*([^\]]+)\]/i);
-    const subMatch = announcement.match(/\[Nhiệm vụ phụ:\s*([^\]]+)\]/i);
+    const mainMatch = announcement.match(/\[Nhiệm vụ chính:\s*([^\]\n]+)\]/i) ||
+                      announcement.match(/\[Thông báo Chủ Thần:\s*Nhiệm vụ chính\s*[:-]\s*([^\]\n]+)\]/i) ||
+                      announcement.match(/(?:•|\*|-)?\s*Nhiệm vụ chính\s*[:-]\s*([^\n\r]+)/i);
+    const subMatch = announcement.match(/\[Nhiệm vụ phụ:\s*([^\]\n]+)\]/i) ||
+                     announcement.match(/\[Thông báo Chủ Thần:\s*Nhiệm vụ phụ\s*[:-]\s*([^\]\n]+)\]/i) ||
+                     announcement.match(/(?:•|\*|-)?\s*Nhiệm vụ phụ\s*[:-]\s*([^\n\r]+)/i);
 
     if (mainMatch) {
       title = `Nhiệm vụ chính: ${mainMatch[1].trim()}`;
@@ -255,14 +253,15 @@ export class MissionUtil {
     } else {
       // It's not explicitly labeled as a mission. 
       // Only treat it as a mission if it has a goal (Mục tiêu).
-      const godMatch = announcement.match(/\[Thông báo Chủ Thần:\s*([^\]\[]+)\]/i);
+      const godMatch = announcement.match(/\[Thông báo Chủ Thần:\s*([^\]\[\n]+)\]/i);
       if (godMatch) {
         title = godMatch[1].trim();
       }
     }
 
     let goal = '';
-    const goalMatch = announcement.match(/\[Mục tiêu:\s*([^\]]+)\]/i);
+    const goalMatch = announcement.match(/\[Mục tiêu:\s*([^\]\n]+)\]/i) ||
+                      announcement.match(/(?:•|\*|-)?\s*Mục tiêu:\s*([^\n\r]+)/i);
     if (goalMatch) goal = goalMatch[1].trim();
 
     if (!mainMatch && !subMatch && !goal) {
@@ -270,24 +269,28 @@ export class MissionUtil {
     }
 
     let description = '';
-    const descMatch = announcement.match(/\[Bối cảnh:\s*([^\]]+)\]/i) || 
-                      announcement.match(/\[Mô tả:\s*([^\]]+)\]/i);
+    const descMatch = announcement.match(/\[Bối cảnh:\s*([^\]\n]+)\]/i) || 
+                      announcement.match(/\[Mô tả:\s*([^\]\n]+)\]/i) ||
+                      announcement.match(/(?:•|\*|-)?\s*(?:Bối cảnh|Mô tả):\s*([^\n\r]+)/i);
     if (descMatch) description = descMatch[1].trim();
 
     let deadline = '';
-    const deadlineMatch = announcement.match(/\[Thời hạn:\s*([^\]]+)\]/i) || 
-                         announcement.match(/\[Thời gian:\s*([^\]]+)\]/i);
+    const deadlineMatch = announcement.match(/\[Thời hạn:\s*([^\]\n]+)\]/i) || 
+                          announcement.match(/\[Thời gian:\s*([^\]\n]+)\]/i) ||
+                          announcement.match(/(?:•|\*|-)?\s*(?:Thời hạn|Thời gian):\s*([^\n\r]+)/i);
     if (deadlineMatch) deadline = deadlineMatch[1].trim();
 
     let rewardRaw = '';
-    const rewardMatch = announcement.match(/\[Thưởng:\s*([^\]]+)\]/i) ||
-                         announcement.match(/\[Phần thưởng:\s*([^\]]+)\]/i);
+    const rewardMatch = announcement.match(/\[Thưởng:\s*([^\]\n]+)\]/i) ||
+                         announcement.match(/\[Phần thưởng:\s*([^\]\n]+)\]/i) ||
+                         announcement.match(/(?:•|\*|-)?\s*(?:Thưởng|Phần thưởng):\s*([^\n\r]+)/i);
     if (rewardMatch) rewardRaw = rewardMatch[1].trim();
 
     let penalty = '';
-    const penaltyMatch = announcement.match(/\[Phạt thất bại:\s*([^\]]+)\]/i) ||
-                          announcement.match(/\[Phạt:\s*([^\]]+)\]/i) ||
-                          announcement.match(/\[Hình phạt:\s*([^\]]+)\]/i);
+    const penaltyMatch = announcement.match(/\[Phạt thất bại:\s*([^\]\n]+)\]/i) ||
+                          announcement.match(/\[Phạt:\s*([^\]\n]+)\]/i) ||
+                          announcement.match(/\[Hình phạt:\s*([^\]\n]+)\]/i) ||
+                          announcement.match(/(?:•|\*|-)?\s*(?:Phạt thất bại|Phạt|Hình phạt|Trừng phạt):\s*([^\n\r]+)/i);
     if (penaltyMatch) penalty = penaltyMatch[1].trim();
 
     title = title.replace(/[\[\]]/g, '').trim();

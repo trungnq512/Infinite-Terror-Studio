@@ -82,9 +82,13 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
   },
   "lordGodAnnouncement": null // chuỗi thông báo máy móc nếu có thưởng/phạt hoặc null
 },
-12. QUY TẮC NHIỆM VỤ VÀ PHẦN THƯỞNG (MISSION RULES):
-    - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính (isMainMission: true), phần thưởng CỐ ĐỊNH LÀ "1.000 điểm thưởng" và TUYỆT ĐỐI KHÔNG có Chi tiết phụ tuyến.
-    - Tùy thuộc tình hình kịch bản có thể có hoặc không có Nhiệm vụ phụ (isMainMission: false). Phần thưởng của Nhiệm vụ phụ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F đến Rank S (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM đưa vũ khí, vật phẩm, trang bị, kỹ năng vào trường phần thưởng (reward).
+12. QUY TẮC NHIỆM VỤ VÀ THUẬT NGỮ PHẦN THƯỞNG (MOVIE MISSION ENGINE & TERMINOLOGY LOCK):
+    - BẮT BUỘC dùng duy nhất 2 thuật ngữ: "Điểm thưởng" (Reward Points) và "Chi tiết phụ tuyến" (Side Plot Details) (hoặc "Chi tiết phụ tuyến cấp [Rank]" với Rank F->SSS).
+    - TUYỆT ĐỐI NGHIÊM CẤM AI tự ý đổi từ, viết tắt, việt hóa sai hoặc dùng các từ thay thế/tương đương như: "PT", "Reward points", "Points", "EXP", "Side plot", "Thẻ nâng cấp", "Thẻ mở rộng", "Thẻ biến số", "Bia biến số", "Thẻ kịch bản", "Mảnh vỡ", "Mảnh vỡ ký ức", "Mảnh ghép gen", "Mảnh ghép", "Huy hiệu".
+    - Mỗi 1 thế giới phim CHỈ CÓ DUY NHẤT 1 Nhiệm vụ chính tổng thể (isMainMission: true) gắn liền trực tiếp với cốt truyện canon của phim. Phần thưởng biến thiên linh hoạt theo độ khó/quy mô bộ phim (từ 1.000 đến 10.000+ Điểm thưởng, kèm Chi tiết phụ tuyến Cấp D->S nếu là phim thảm họa/đấu đội). Phạt thất bại: "Tử vong / Khấu trừ [X] điểm thưởng".
+    - Vai trò tiểu đội (Team Role) do Chủ Thần gán giúp NPC bản địa nhận diện, giao tiếp tự nhiên và cung cấp nguồn lực hỗ trợ đội thực hiện Nhiệm vụ chính.
+    - Tùy thuộc tình hình kịch bản có thể có các Nhiệm vụ phụ (isMainMission: false). Tất cả nhiệm vụ phụ sinh ra BẮT BUỘC nằm trong phạm vi hỗ trợ/dọn đường cho Nhiệm vụ chính hoặc là cặp nhiệm vụ phụ đối ngược nhau. Khi một nhiệm vụ đối ngược hoàn thành -> nhiệm vụ còn lại tự động thất bại (status: 'failed').
+    - TUYỆT ĐỐI KHÔNG THÔNG BÁO TỪNG GIAI ĐOẠN (NO STAGE SPAM): NGHIÊM CẤM báo cáo % tiến độ hay báo cáo từng mốc giai đoạn nhỏ của nhiệm vụ. CHỈ phát thông báo Chủ Thần khi một nhiệm vụ chính thức được GIAO MỚI, HOÀN THÀNH hoặc THẤT BẠI. Phần thưởng của Nhiệm vụ phụ BẮT BUỘC gồm Điểm thưởng và Chi tiết phụ tuyến (ví dụ: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). Phạt thất bại BẮT BUỘC ghi rõ (ví dụ: "Khấu trừ 500 điểm thưởng").
 13. QUY TẮC PHÂN BIỆT TRA CỨU / HỎI GIÁ VỚI NÂNG CẤP THỰC TẾ (INQUIRY VS ACTUAL UPGRADE):
     - Khi người chơi TRA CỨU, HỎI GIÁ, XEM CATALOG, THAM KHẢO HOẶC CHỈ MỚI NHẮC TỚI một mặt hàng/huyết thống/kỹ năng/thuộc tính/dịch vụ trong Shop (chưa đưa ra lệnh mua chính thức / chưa trừ điểm thưởng rewardPointsChange < 0 thực tế):
     - TUYỆT ĐỐI KHÔNG thêm mặt hàng tra cứu vào skills, newStatuses, attributeChanges, hoặc discoveredCodex với kind: 'skill' hay kind: 'item'.
@@ -160,7 +164,7 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
       player: {
         name: sidebar.character?.name || campaign.name,
         publicIdentity: sidebar.character?.publicIdentity,
-        fatigue: sidebar.character?.fatigue || { current: 100, max: 100 },
+        fatigue: sidebar.character?.stamina || sidebar.character?.fatigue || { current: 100, max: 100 },
       },
       scene: {
         worldId: activeWorldId,

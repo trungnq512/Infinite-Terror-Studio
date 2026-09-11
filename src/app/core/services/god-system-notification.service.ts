@@ -68,6 +68,65 @@ export class GodSystemNotificationService {
   }
 
   /**
+   * Formats an announcement string into clean line breaks with bullet points.
+   */
+  public static formatAsBulletedAnnouncement(text: string): string {
+    if (!text || typeof text !== 'string') return '';
+    const trimmed = text.trim();
+    if (!trimmed) return '';
+
+    // If the text already has multiple lines with bullet points, normalize spaces and return
+    const existingLines = trimmed.split('\n').map(l => l.trim()).filter(Boolean);
+    if (existingLines.length > 1 && existingLines.some(l => /^(\s*•|\s*\-|\s*\*)/.test(l))) {
+      return existingLines.map(l => {
+        if (/^(\s*•|\s*\-|\s*\*)/.test(l)) {
+          return l.replace(/^(\s*•|\s*\-|\s*\*)\s*/, '• ');
+        }
+        return l;
+      }).join('\n');
+    }
+
+    // Check if text is a single-line run-on with multiple [bracketed items]
+    // Example: [Thông báo Chủ Thần: Nhiệm vụ chính] [ID: m_main] [Mục tiêu: ...] [Thưởng: ...]
+    const bracketMatches = trimmed.match(/\[([^\]]+)\]/g);
+    if (bracketMatches && bracketMatches.length >= 3) {
+      const headerBlock = bracketMatches[0];
+      const detailBlocks = bracketMatches.slice(1);
+
+      // Check if details look like key-value pairs or sub-items
+      const lines: string[] = [headerBlock];
+      detailBlocks.forEach(block => {
+        const inner = block.slice(1, -1).trim();
+        lines.push(`• ${inner}`);
+      });
+      return lines.join('\n');
+    }
+
+    // Check if text has semicolons separating distinct reward/punishment actions
+    // Example: [Thông báo Chủ Thần: Tiêu diệt Licker, nhận 500 điểm thưởng; Hoàn tất kịch bản, nhận 500 điểm]
+    if (trimmed.includes(';') && (trimmed.toLowerCase().includes('thông báo') || trimmed.toLowerCase().includes('chủ thần'))) {
+      const parts = trimmed.split(';').map(p => p.trim()).filter(Boolean);
+      if (parts.length > 1) {
+        const header = parts[0];
+        const lines: string[] = [];
+        if (header.startsWith('[') && !header.endsWith(']')) {
+          lines.push(header + ']');
+        } else {
+          lines.push(header);
+        }
+        for (let i = 1; i < parts.length; i++) {
+          let item = parts[i];
+          if (item.endsWith(']')) item = item.slice(0, -1).trim();
+          lines.push(`• ${item}`);
+        }
+        return lines.join('\n');
+      }
+    }
+
+    return trimmed;
+  }
+
+  /**
    * Formats a mission card or list of mission objects into a standardized God System notification string.
    */
   public static formatMissionNotice(mission: any): string {
@@ -82,15 +141,20 @@ export class GodSystemNotificationService {
     const title = mission.title || 'Không tên';
     const goal = mission.goal || mission.description || 'Sinh tồn';
 
-    let msg = `**[${missionType}: ${title}]**\n`;
-    if (mission.description) msg += `* **Mô tả**: ${mission.description}\n`;
-    msg += `* **Mục tiêu**: ${goal}\n`;
-    if (mission.deadline) msg += `* **Thời hạn**: ${mission.deadline}\n`;
-    if (mission.reward) msg += `* **Thưởng**: ${mission.reward}\n`;
-    if (mission.failurePenalty || mission.penalty) {
-      msg += `* **Phạt thất bại**: ${mission.failurePenalty || mission.penalty}`;
+    const lines: string[] = [
+      `[Thông báo Chủ Thần: ${missionType} - ${title}]`,
+    ];
+    if (mission.id) lines.push(`• ID: ${mission.id}`);
+    if (mission.description && mission.description !== goal) {
+      lines.push(`• Mô tả: ${mission.description}`);
     }
-    return msg.trim();
+    lines.push(`• Mục tiêu: ${goal}`);
+    if (mission.deadline) lines.push(`• Thời hạn: ${mission.deadline}`);
+    if (mission.reward) lines.push(`• Phần thưởng: ${mission.reward}`);
+    if (mission.failurePenalty || mission.penalty) {
+      lines.push(`• Phạt thất bại: ${mission.failurePenalty || mission.penalty}`);
+    }
+    return lines.join('\n');
   }
 
   /**
@@ -102,7 +166,14 @@ export class GodSystemNotificationService {
     totalSquadCount: number = 1,
     mainGoal: string = 'Sinh tồn'
   ): string {
-    return `[00:00:00] ▶ CHỦ THẦN / GOD SYSTEM: [Số lượng thành viên tiểu đội: ${totalSquadCount} người] [Vai trò: ${teamRole}] [Nhiệm vụ chính: Sinh tồn tại ${worldName}. Mục tiêu: ${mainGoal}. Phần thưởng: 1.000 điểm thưởng. Trừng phạt: Tử vong / Khấu trừ 1.000 điểm thưởng nếu thất bại.]`;
+    return [
+      `[00:00:00] ▶ CHỦ THẦN / GOD SYSTEM: [Nhiệm vụ chính: Sinh tồn tại ${worldName}]`,
+      `• Số lượng thành viên tiểu đội: ${totalSquadCount} người`,
+      `• Thân phận gán ghép / Vai trò: ${teamRole}`,
+      `• Mục tiêu: ${mainGoal}`,
+      `• Phần thưởng: 1.000 điểm thưởng`,
+      `• Phạt thất bại: Tử vong / Khấu trừ 1.000 điểm thưởng nếu thất bại.`
+    ].join('\n');
   }
 
   /**
@@ -125,17 +196,17 @@ export class GodSystemNotificationService {
   }
 
   /**
-   * Strips outer system brackets or tags from announcement text.
+   * Strips outer system brackets or tags from announcement text and ensures bullet formatting.
    */
   public static cleanNoticeText(text: string): string {
     if (!text || typeof text !== 'string') return '';
     let cleaned = text.trim();
     if (cleaned.startsWith('[CHỦ THẦN:') && cleaned.endsWith(']')) {
       cleaned = cleaned.substring(10, cleaned.length - 1).trim();
-    } else if (cleaned.startsWith('[') && cleaned.endsWith(']') && !cleaned.includes('\n')) {
+    } else if (cleaned.startsWith('[') && cleaned.endsWith(']') && !cleaned.includes('\n') && !cleaned.includes('] [')) {
       cleaned = cleaned.slice(1, -1).trim();
     }
-    return cleaned;
+    return this.formatAsBulletedAnnouncement(cleaned);
   }
 
   /**
