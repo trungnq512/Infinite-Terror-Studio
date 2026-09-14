@@ -204,4 +204,47 @@ export class AuditorLightService {
       sanitizedProse: sanitized !== text ? sanitized : undefined,
     };
   }
+
+  /**
+   * Audits proposed relationship deltas against narrative context to prevent arbitrary changes.
+   */
+  public static auditRelationshipDelta(
+    npcName: string,
+    proposedDelta: { trust?: number; respect?: number; familiarity?: number; attraction?: number },
+    narrativeContext: string
+  ): { valid: boolean; reason?: string } {
+    const text = (narrativeContext || '').toLowerCase();
+    
+    // Check Trust increment
+    if ((proposedDelta.trust || 0) > 3) {
+      const hasLifeSavingOrResource = ['cứu', 'chia sẻ', 'bọc lót', 'đạn', 'thuốc', 'sinh tử', 'hỗ trợ'].some(w => text.includes(w));
+      if (!hasLifeSavingOrResource) {
+        return {
+          valid: false,
+          reason: `Tin cậy (+${proposedDelta.trust}) đối với "${npcName}" bị từ chối: Thiếu hành vi cứu nguy hoặc chia sẻ tài nguyên sinh tồn thực chứng.`,
+        };
+      }
+    }
+
+    // Check Respect increment
+    if ((proposedDelta.respect || 0) > 3) {
+      const hasActionOrSkill = ['chiến đấu', 'lãnh đạo', 'tiêu diệt', 'chỉ huy', 'quyết đoán', 'vượt bẫy', 'dũng cảm'].some(w => text.includes(w));
+      if (!hasActionOrSkill) {
+        return {
+          valid: false,
+          reason: `Kính trọng (+${proposedDelta.respect}) đối với "${npcName}" bị từ chối: Cần hành động thực tế thể hiện năng lực chiến đấu hoặc lãnh đạo.`,
+        };
+      }
+    }
+
+    // Check Familiarity increment
+    if ((proposedDelta.familiarity || 0) > 2.5) {
+      return {
+        valid: false,
+        reason: `Thân thuộc (+${proposedDelta.familiarity}) đối với "${npcName}" vượt trần tăng trưởng lượt (tối đa +2.5).`,
+      };
+    }
+
+    return { valid: true };
+  }
 }

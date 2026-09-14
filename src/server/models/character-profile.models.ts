@@ -1,4 +1,4 @@
-import { NPCModel, NpcType, NpcStatus, NPCUtil, CharacterPersonality } from '../../app/core/models/NPC.js';
+import { NPCModel, NpcType, NpcStatus, NPCUtil, CharacterPersonality, normalizeNpcStatus } from '../../app/core/models/NPC.js';
 
 export interface NewbiePublicProfileModel {
   appearance: string;
@@ -122,10 +122,7 @@ export class CharacterProfileUtil {
     const resolvedAppearance = rawAppearance.length > 0 ? rawAppearance : (rawName.length > 0 ? `Người đàn ông/phụ nữ mang dáng dấp ${rawOccupation}` : 'Một người lạ ngơ ngác');
 
     // Parse status
-    const rawStatus = String(publicProfile.status || raw.status || 'active').toLowerCase();
-    const status: NpcStatus = (['active', 'injured', 'separated', 'deceased'].includes(rawStatus)
-      ? rawStatus
-      : 'active') as NpcStatus;
+    const status: NpcStatus = normalizeNpcStatus(publicProfile.status || raw.status);
 
     // Determine if name is already known to player
     const isNameExplicitlyKnown = raw.isNameKnown === true;

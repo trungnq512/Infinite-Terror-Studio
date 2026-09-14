@@ -200,10 +200,11 @@ export class CommonJsonParser {
   }
 
   /**
-   * Scans text for all structurally balanced JSON object `{ ... }` or array `[ ... ]` blocks.
+   * Scans text for structurally balanced JSON object `{ ... }` or array `[ ... ]` blocks.
    * Properly accounts for string literals, escaped characters, and nested braces.
+   * If topLevelOnly is true, skips jumping into nested sub-blocks to prevent extracting inner fragments.
    */
-  private static extractBalancedBlocks(text: string): string[] {
+  private static extractBalancedBlocks(text: string, topLevelOnly = false): string[] {
     const blocks: string[] = [];
 
     for (let i = 0; i < text.length; i++) {
@@ -239,6 +240,9 @@ export class CommonJsonParser {
               depth--;
               if (depth === 0) {
                 blocks.push(text.substring(i, j + 1));
+                if (topLevelOnly) {
+                  i = j; // skip inner nested blocks
+                }
                 break;
               }
             }
@@ -355,18 +359,7 @@ export class CommonJsonParser {
       }
     }
 
-    // 4. Extract structurally balanced { ... } or [ ... ] blocks
-    const balancedBlocks = this.extractBalancedBlocks(raw);
-    // Reverse candidate order so that actual generated JSON (at the end) takes priority over echoed prompt text (at the start)
-    for (const block of balancedBlocks.reverse()) {
-      const parsedBlock = this.repairAndParse(block);
-      if (parsedBlock !== null && typeof parsedBlock === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from balanced candidate block:`, Object.keys(parsedBlock));
-        return parsedBlock as T;
-      }
-    }
-
-    // 5. Extract from FIRST '{' to LAST '}' (complete top-level object within text)
+    // 4. Complete top-level object: Extract from FIRST '{' to LAST '}'
     const firstBrace = raw.indexOf('{');
     const lastBrace = raw.lastIndexOf('}');
     if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -378,7 +371,7 @@ export class CommonJsonParser {
       }
     }
 
-    // 6. Extract from FIRST '[' to LAST ']' (complete top-level array within text)
+    // 5. Complete top-level array: Extract from FIRST '[' to LAST ']'
     const firstBracket = raw.indexOf('[');
     const lastBracket = raw.lastIndexOf(']');
     if (firstBracket !== -1 && lastBracket > firstBracket) {
@@ -387,6 +380,28 @@ export class CommonJsonParser {
       if (parsedBracketSub !== null && Array.isArray(parsedBracketSub)) {
         console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON array from first '[' to last ']'.`);
         return parsedBracketSub as T;
+      }
+    }
+
+    // 6. Extract structurally balanced TOP-LEVEL { ... } or [ ... ] blocks
+    const topLevelBalancedBlocks = this.extractBalancedBlocks(raw, true);
+    // Reverse candidate order so that actual generated JSON (at the end) takes priority over echoed prompt text (at the start)
+    for (const block of topLevelBalancedBlocks.reverse()) {
+      const parsedBlock = this.repairAndParse(block);
+      if (parsedBlock !== null && typeof parsedBlock === 'object') {
+        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from top-level balanced candidate block:`, Object.keys(parsedBlock));
+        return parsedBlock as T;
+      }
+    }
+
+    // 7. Fallback: all balanced blocks sorted by length descending (outer/larger containers take precedence over tiny inner fragments)
+    const allBalancedBlocks = this.extractBalancedBlocks(raw, false);
+    allBalancedBlocks.sort((a, b) => b.length - a.length);
+    for (const block of allBalancedBlocks) {
+      const parsedBlock = this.repairAndParse(block);
+      if (parsedBlock !== null && typeof parsedBlock === 'object') {
+        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from fallback balanced block:`, Object.keys(parsedBlock));
+        return parsedBlock as T;
       }
     }
 

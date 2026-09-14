@@ -71,6 +71,9 @@ export class RelationshipEngineService {
     const memoryImportance = Math.max(0.0, Math.min(1.0, interp.memoryImportance ?? 0.1));
     const perceivedIntent = interp.perceivedIntent || 'Tương tác trực tiếp';
 
+    // Analyze action substance and domain categories
+    const substance = this.analyzeActionSubstance(action, context, interp);
+
     // 1. Personality Modifiers (0.5 to 1.5 scale)
     const kindnessMod = (targetPersonality.kindness ?? 50) / 50.0;
     const suspicionMod = (targetPersonality.suspicion ?? 50) / 50.0;
@@ -78,12 +81,14 @@ export class RelationshipEngineService {
     const prideMod = (targetPersonality.pride ?? 50) / 50.0;
     const forgivenessMod = (targetPersonality.forgiveness ?? 50) / 50.0;
     const trustfulnessMod = (targetPersonality.trustfulness ?? 50) / 50.0;
+    const romanticMod = (targetPersonality.romanticism ?? 40) / 50.0;
 
     // 2. Anti-Exploit / Diminishing Returns check on repeated similar actions
     const repetitionMultiplier = this.calculateRepetitionMultiplier(action, recentHistory);
 
-    // 3. Current Emotional State Modifier
+    // 3. Current Emotional State Modifier & Survival Crisis Detection
     const emotionalStateMod = this.getEmotionalStateModifier(currentEmotionalState, positiveImpact, negativeImpact);
+    const inSurvivalCrisis = this.detectSurvivalCrisis(currentEmotionalState, context, action);
 
     // 4. Relationship Inertia: Stronger established bonds resist minor fluctuations
     const establishedBondStrength = (currentRelationship.affection + currentRelationship.trust) / 200.0; // 0 to 1
@@ -96,76 +101,172 @@ export class RelationshipEngineService {
     // Affection Delta
     let rawAffectionDelta = 0;
     if (netPulse >= 0) {
-      rawAffectionDelta = netPulse * 6.0 * kindnessMod * emotionalStateMod * repetitionMultiplier * significance * inertiaResistance;
+      rawAffectionDelta = netPulse * 5.5 * kindnessMod * emotionalStateMod * repetitionMultiplier * significance * inertiaResistance;
     } else {
       // Negative reactions amplified if pride or suspicion is high
       const severityAmplifier = 1.0 + (prideMod - 1.0) * 0.3;
       rawAffectionDelta = netPulse * 9.0 * severityAmplifier * emotionalStateMod * significance;
     }
 
-    // Trust Delta
+    // PILLAR 1: TRUST IS NOT EASY TO EARN (Độ Tin Cậy Khó Đạt Được)
+    // Words alone cannot buy trust in a survival death game. Requires deeds (life-saving, sharing supplies, covering flank).
+    // Suspicious survivors resist early trust. Betrayal or abandonment crashes trust violently.
     let rawTrustDelta = 0;
-    if (netPulse >= 0) {
-      // Trust grows slower than affection
-      rawTrustDelta = netPulse * 4.5 * trustfulnessMod * repetitionMultiplier * significance * (1.0 / (suspicionMod > 0 ? suspicionMod : 1.0));
-    } else {
-      // Trust collapses faster than affection on negative events / betrayal
+    if (substance.isBetrayalOrHarm) {
+      // Harsh punishment for betrayal
+      rawTrustDelta = -Math.max(14.0, (negativeImpact + 0.5) * 16.0 * suspicionMod * significance);
+    } else if (substance.isCowardiceOrPanic) {
+      rawTrustDelta = -Math.max(3.5, 6.0 * suspicionMod * significance);
+    } else if (netPulse < 0) {
+      // Trust collapses faster than affection on negative events
       rawTrustDelta = netPulse * 12.0 * suspicionMod * significance;
+    } else {
+      // Positive trust gain: gated by action substance and suspicion resistance
+      if (substance.isPureDialogue) {
+        // Words alone yield negligible trust (+0.1 to +0.25 max)
+        rawTrustDelta = Math.min(0.25, netPulse * 0.4 * trustfulnessMod * (1.0 / (1.0 + suspicionMod)) * significance);
+      } else if (substance.isLifeSaving || substance.isResourceSharing || substance.hasTangibleAction) {
+        // Tangible deeds earn trust against suspicion barrier
+        const suspicionResistance = 1.0 / (1.0 + (suspicionMod - 1.0) * 0.8);
+        const tierFactor = currentRelationship.trust >= 75 ? 0.4 : (currentRelationship.trust >= 50 ? 0.7 : 1.0);
+        const deedWeight = substance.isLifeSaving ? 4.2 : (substance.isResourceSharing ? 2.5 : 1.6);
+        rawTrustDelta = netPulse * deedWeight * trustfulnessMod * suspicionResistance * tierFactor * repetitionMultiplier * significance;
+        // Cap single-turn trust gain: max +4.0 for heroic rescue, +2.2 for sharing, +1.2 for combat support
+        const maxPositiveTrust = substance.isLifeSaving ? 4.0 : (substance.isResourceSharing ? 2.2 : 1.2);
+        rawTrustDelta = Math.min(rawTrustDelta, maxPositiveTrust);
+      } else {
+        // Minor collaboration
+        rawTrustDelta = Math.min(0.6, netPulse * 0.8 * trustfulnessMod * (1.0 / suspicionMod) * repetitionMultiplier * significance);
+      }
     }
 
-    // Respect Delta
-    const competenceOrBraveryBonus = (positiveImpact > 0.6 || significance > 0.6) ? 1.2 : 0.8;
-    const rawRespectDelta = netPulse * 5.0 * competenceOrBraveryBonus * repetitionMultiplier * significance;
+    // PILLAR 2: RESPECT SHOULD HAVE ACTION TO TAKE (Kính Trọng Phải Có Hành Động Cụ Thể)
+    // Respect is NEVER earned through idle talk, compliments, or passive waiting.
+    // Must demonstrate combat prowess, decisive leadership, puzzle solving, or unwavering courage.
+    // Incompetence, panic, or cowardice actively loses respect.
+    let rawRespectDelta = 0;
+    if (substance.isCowardiceOrPanic) {
+      // Cowardice severely damages respect
+      rawRespectDelta = -Math.max(3.5, (negativeImpact + 0.4) * 7.0 * prideMod * significance);
+    } else if (!substance.hasTangibleAction) {
+      // NO concrete action taken! Pure talk, questions, waiting, or flirting: 0 respect gain
+      rawRespectDelta = 0.0;
+    } else if (netPulse > 0) {
+      // Concrete competence demonstrated in action
+      const actionCompetenceMod = substance.isCombatCompetence ? 1.4 : (substance.isLifeSaving ? 1.5 : (substance.isTacticalDecisive ? 1.3 : 1.1));
+      rawRespectDelta = netPulse * 4.5 * actionCompetenceMod * prideMod * repetitionMultiplier * significance;
+      // Cap single turn respect gain to +4.5 max
+      rawRespectDelta = Math.min(4.5, rawRespectDelta);
+    } else {
+      rawRespectDelta = netPulse * 4.0 * prideMod * significance;
+    }
 
-    // Attraction Delta (Subtle personal resonance)
-    const romanticMod = (targetPersonality.romanticism ?? 40) / 50.0;
-    const rawAttractionDelta = netPulse > 0 
-      ? netPulse * 3.0 * romanticMod * repetitionMultiplier * significance 
-      : netPulse * 4.0 * significance;
+    // PILLAR 3: FAMILIARITY SHOULD TAKE TIME (Thân Thuộc Cần Thời Gian Tích Lũy Dần)
+    // Familiarity grows slowly turn-by-turn. Base exposure + active interaction, with diminishing returns.
+    // Hard single-turn growth cap: maximum +2.0 points.
+    const baseTemporalExposure = 0.35; // Incremental co-survival presence
+    const activeInteractionBonus = (substance.isPureDialogue || substance.hasTangibleAction)
+      ? Math.min(0.85, significance * 0.9 * repetitionMultiplier)
+      : 0.15;
+    let rawFamiliarityDelta = baseTemporalExposure + activeInteractionBonus;
+    // Diminishing returns for deep familiarity
+    if (currentRelationship.familiarity > 75) {
+      rawFamiliarityDelta *= 0.4;
+    } else if (currentRelationship.familiarity > 50) {
+      rawFamiliarityDelta *= 0.7;
+    }
+    // Strict clamp: single turn familiarity is capped at +2.0 max
+    rawFamiliarityDelta = Math.max(0.1, Math.min(2.0, rawFamiliarityDelta));
 
-    // Familiarity Delta (Increases steadily with any significant interaction)
-    const rawFamiliarityDelta = Math.max(0.1, significance * 2.5 * repetitionMultiplier);
+    // PILLAR 4: ATTRACTION SHOULD COME TO BOTH SIDES (Thu Hút Phải Đến Từ Cả Hai Phía)
+    // Requires prerequisites (Trust >= 30, Familiarity >= 20, Resentment <= 25, not in active survival terror).
+    // Requires mutual chemistry and reciprocity from NPC. Unreciprocated or tone-deaf advances backfire.
+    const hasTrustPrerequisite = currentRelationship.trust >= 30;
+    const hasFamiliarityPrerequisite = currentRelationship.familiarity >= 20;
+    const hasNoSevereResentment = currentRelationship.resentment <= 25;
 
-    // Resentment Delta (Increases on negative events, decreases with positive/forgiving behavior)
-    let rawResentmentDelta = 0;
+    const mutualSignals = interp.mutualAttractionSignals;
+    const isReciprocal = Boolean(
+      mutualSignals?.npcReciprocated ?? (interp.personalityCompatibility && interp.personalityCompatibility >= 0.55)
+    );
+    const chemistryScore = Math.max(0, Math.min(1.0, mutualSignals?.mutualChemistryScore ?? (interp.personalityCompatibility ?? 0.5)));
+
+    let rawAttractionDelta = 0;
+    let extraResentmentFromBackfire = 0;
+
+    if (substance.isFlirting) {
+      if (inSurvivalCrisis) {
+        // Flirting during mortal combat or terror is repulsive and dangerous
+        rawAttractionDelta = -2.0;
+        rawRespectDelta = Math.min(rawRespectDelta, -3.0); // Deemed reckless/frivolous
+        extraResentmentFromBackfire = 3.5;
+      } else if (!hasTrustPrerequisite || !hasFamiliarityPrerequisite || !isReciprocal) {
+        // One-sided or premature advance without mutual resonance
+        rawAttractionDelta = -0.5;
+        extraResentmentFromBackfire = 2.0; // Discomfort
+      } else if (hasNoSevereResentment) {
+        // Genuine mutual attraction! Both sides show chemistry
+        rawAttractionDelta = netPulse * 3.0 * romanticMod * empathyMod * chemistryScore * repetitionMultiplier * significance;
+        rawAttractionDelta = Math.min(2.5, rawAttractionDelta);
+      }
+    } else if (netPulse > 0 && hasTrustPrerequisite && hasFamiliarityPrerequisite && isReciprocal && chemistryScore >= 0.6 && !inSurvivalCrisis && hasNoSevereResentment) {
+      // Subtle natural mutual resonance during positive shared trials
+      rawAttractionDelta = Math.min(1.0, netPulse * 1.0 * romanticMod * chemistryScore * significance);
+    } else if (netPulse < 0) {
+      rawAttractionDelta = netPulse * 2.0 * significance;
+    }
+
+    // Resentment Delta (Increases on negative events/slights, decreases with positive/forgiving behavior)
+    let rawResentmentDelta = extraResentmentFromBackfire;
     if (negativeImpact > 0.2) {
-      rawResentmentDelta = negativeImpact * 10.0 * prideMod * (1.5 - forgivenessMod * 0.5) * significance;
+      rawResentmentDelta += negativeImpact * 10.0 * prideMod * (1.5 - forgivenessMod * 0.5) * significance;
     } else if (positiveImpact > 0.3 && currentRelationship.resentment > 0) {
       // Forgiveness relieves resentment gradually
-      rawResentmentDelta = -positiveImpact * 5.0 * forgivenessMod * repetitionMultiplier * significance;
+      rawResentmentDelta -= positiveImpact * 5.0 * forgivenessMod * repetitionMultiplier * significance;
     }
 
-    // Suggested Deltas override/blend if provided by LLM interpretation
-    const blendWithSuggested = (computed: number, suggested?: number): number => {
+    // Suggested Deltas override/blend if provided by LLM interpretation with authoritative boundary guards
+    const blendWithSuggested = (computed: number, suggested?: number, maxAllowedSuggested?: number): number => {
       if (typeof suggested !== 'number' || isNaN(suggested)) return computed;
+      let effectiveSuggested = suggested;
+      if (typeof maxAllowedSuggested === 'number') {
+        effectiveSuggested = Math.min(effectiveSuggested, maxAllowedSuggested);
+      }
       // 70% engine math, 30% model nuance
-      return computed * 0.7 + suggested * 0.3;
+      return computed * 0.7 + effectiveSuggested * 0.3;
     };
+
+    // Apply strict semantic limits on suggested deltas:
+    // Trust cannot be boosted by talk; Respect cannot be boosted without action; Familiarity capped at 2.0; Attraction requires reciprocity.
+    const maxSuggestedTrust = substance.isPureDialogue ? 0.3 : (substance.hasTangibleAction ? 4.0 : 1.0);
+    const maxSuggestedRespect = substance.hasTangibleAction ? 4.5 : 0.0;
+    const maxSuggestedFamiliarity = 2.0;
+    const maxSuggestedAttraction = (isReciprocal && hasTrustPrerequisite && hasFamiliarityPrerequisite && !inSurvivalCrisis) ? 2.5 : 0.0;
 
     const finalAffectionDelta = RelationshipUtil.clamp(
       blendWithSuggested(rawAffectionDelta, interp.suggestedDeltas?.affection),
       -40,
-      25
+      20
     );
     const finalTrustDelta = RelationshipUtil.clamp(
-      blendWithSuggested(rawTrustDelta, interp.suggestedDeltas?.trust),
+      blendWithSuggested(rawTrustDelta, interp.suggestedDeltas?.trust, maxSuggestedTrust),
       -45,
-      20
+      12
     );
     const finalRespectDelta = RelationshipUtil.clamp(
-      blendWithSuggested(rawRespectDelta, interp.suggestedDeltas?.respect),
+      blendWithSuggested(rawRespectDelta, interp.suggestedDeltas?.respect, maxSuggestedRespect),
       -35,
-      25
+      15
     );
     const finalAttractionDelta = RelationshipUtil.clamp(
-      blendWithSuggested(rawAttractionDelta, interp.suggestedDeltas?.attraction),
+      blendWithSuggested(rawAttractionDelta, interp.suggestedDeltas?.attraction, maxSuggestedAttraction),
       -25,
-      20
+      10
     );
     const finalFamiliarityDelta = RelationshipUtil.clamp(
-      blendWithSuggested(rawFamiliarityDelta, interp.suggestedDeltas?.familiarity),
+      blendWithSuggested(rawFamiliarityDelta, interp.suggestedDeltas?.familiarity, maxSuggestedFamiliarity),
       0,
-      15
+      2.5
     );
     const finalResentmentDelta = RelationshipUtil.clamp(
       blendWithSuggested(rawResentmentDelta, interp.suggestedDeltas?.resentment),
@@ -313,5 +414,82 @@ export class RelationshipEngineService {
       return `Kỷ niệm sâu sắc: Đối phương ghi nhận hành động "${event.action}" với ý định "${event.perceivedIntent || 'chân thành'}". Quan hệ tiến triển tới [${stage.label}].`;
     }
     return `Biến cố tiêu cực: Đối phương chịu ấn tượng nặng nề từ hành vi "${event.action}". Mối quan hệ rạn nứt thành [${stage.label}].`;
+  }
+
+  /**
+   * Deeply categorizes action substance to verify prerequisites for Trust, Respect, Familiarity, and Attraction.
+   */
+  private static analyzeActionSubstance(
+    action: string,
+    context: string,
+    interp: ActionRelationshipInterpretation
+  ): {
+    isLifeSaving: boolean;
+    isResourceSharing: boolean;
+    isCombatCompetence: boolean;
+    isTacticalDecisive: boolean;
+    isPureDialogue: boolean;
+    isFlirting: boolean;
+    isCowardiceOrPanic: boolean;
+    isBetrayalOrHarm: boolean;
+    hasTangibleAction: boolean;
+  } {
+    const act = String(action || '').toLowerCase();
+    const ctx = String(context || '').toLowerCase();
+    const cat = interp.actionCategory;
+
+    const isLifeSaving = cat === 'life_saving' ||
+      /cứu|cứu mạng|kéo lên|đỡ đạn|che chắn|bảo vệ khỏi|giải cứu|sơ cứu|băng bó|ngăn cản cái chết|life-saving|rescued/.test(act);
+
+    const isResourceSharing = cat === 'resource_sharing' ||
+      /nhường|chia sẻ|chia cho|đưa cho|tặng|cho mượn|hộp cứu thương|bình xịt|viên đạn|băng đạn|khẩu súng|thuốc giải|antidote|medkit/.test(act);
+
+    const isCombatCompetence = cat === 'combat_action' ||
+      /tiêu diệt|bắn hạ|hạ gục|chém đứt|bắn xuyên|headshot|áp chế|đánh lui|chặn đầu|giết chết|chém chết|tấn công chính xác/.test(act);
+
+    const isTacticalDecisive = cat === 'tactical_decision' ||
+      /chỉ huy|mở đường máu|phá cửa|hack|vô hiệu hóa|gỡ bẫy|lập kế hoạch|tính toán đường thoát|quyết đoán|bọc lót/.test(act);
+
+    const isCowardiceOrPanic = cat === 'cowardice' ||
+      /bỏ chạy|hoảng loạn|khóc lóc|run rẩy|van xin|bỏ rơi đồng đội|trốn sau|đùn đẩy|co ro|sợ hãi lùi|gào thét/.test(act);
+
+    const isBetrayalOrHarm =
+      /phản bội|lừa dối|giấu diếm nguy hiểm|đẩy ngã|cướp|bắn lén|bỏ rơi|phản trắc/.test(act);
+
+    const isFlirting = cat === 'flirting' ||
+      /tán tỉnh|nắm tay|nhìn say đắm|khen ngợi|áp sát|thì thầm|trêu chọc|flirt|quyến rũ/.test(act);
+
+    const hasTangibleAction = Boolean(
+      interp.respectActionDemonstrated ||
+      isCombatCompetence ||
+      isTacticalDecisive ||
+      isLifeSaving ||
+      isResourceSharing
+    );
+
+    const isPureDialogue = !hasTangibleAction && !isCowardiceOrPanic && (
+      cat === 'conversation' ||
+      /hỏi|nói|chào|bắt chuyện|hỏi thăm|trò chuyện|thảo luận|xưng tên|nghe|nhìn|quan sát|kiểm tra đồ|tra cứu/.test(act)
+    );
+
+    return {
+      isLifeSaving,
+      isResourceSharing,
+      isCombatCompetence,
+      isTacticalDecisive,
+      isPureDialogue,
+      isFlirting,
+      isCowardiceOrPanic,
+      isBetrayalOrHarm,
+      hasTangibleAction,
+    };
+  }
+
+  /**
+   * Detects whether characters are in active survival distress or life-and-death crisis.
+   */
+  private static detectSurvivalCrisis(emotionalState: string, context: string, action: string): boolean {
+    const s = `${emotionalState} ${context} ${action}`.toLowerCase();
+    return /hoảng loạn|căng thẳng tột độ|nguy kịch|hấp hối|chết chóc|máu me|licker|zombie|quái vật|tấn công|tiếng súng|sụp đổ|đếm ngược/.test(s);
   }
 }

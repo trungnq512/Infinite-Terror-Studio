@@ -359,35 +359,74 @@ export class GenesisController {
         isJsonMode: true,
       });
 
+      let extractedProse = '';
       try {
         const parsedWriter = CommonJsonParser.parse<any>(narrativeResponse, { contextName: 'Genesis Opening Writer' });
-        const extractedProse = parsedWriter?.narrative || parsedWriter?.story || parsedWriter?.prose || '';
-        openingNarrative = NarrativeSanitizerUtil.sanitizeProse(extractedProse || (typeof parsedWriter === 'string' ? parsedWriter : ''));
-        const aiAnnouncement = GodSystemNotificationService.normalize(parsedWriter);
-        if (aiAnnouncement) {
-          openingAnnouncement = aiAnnouncement;
-        }
+        if (typeof parsedWriter === 'string') {
+          extractedProse = parsedWriter;
+        } else if (parsedWriter && typeof parsedWriter === 'object') {
+          extractedProse = parsedWriter.narrative || parsedWriter.story || parsedWriter.prose || parsedWriter.content || parsedWriter.openingNarrative || parsedWriter.opening || parsedWriter.text || parsedWriter.narrativeText || '';
 
-        // BIDIRECTIONAL NAME SYNC: Ensure whatever name was actually spoken in Turn 1 is 100% matched in guideNpc and campaign.npcs for Turn 2!
-        if (openingNarrative) {
-          const guideIntroMatch = openingNarrative.match(/(?:tôi|tao|anh|tớ|mình)\s+(?:tên\s+là|tự\s+xưng\s+là|là|cứ\s+gọi\s+tôi\s+là)\s+([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3})/);
-          if (guideIntroMatch && guideIntroMatch[1]) {
-            const detectedName = guideIntroMatch[1].trim();
-            if (detectedName && !['Người Lạ', 'Chủ Thần', 'Không Gian'].includes(detectedName)) {
-              guideNpc.npcName = detectedName;
-              if ((guideNpc as any).privateProfile) (guideNpc as any).privateProfile.name = detectedName;
+          if (!extractedProse) {
+            for (const key of Object.keys(parsedWriter)) {
+              const val = parsedWriter[key];
+              if (typeof val === 'string' && val.length > 50 && key !== 'godSystemAnnouncement' && key !== 'lordGodAnnouncement') {
+                extractedProse = val;
+                break;
+              } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+                const nestedVal = val.narrative || val.story || val.prose || val.content || val.text;
+                if (typeof nestedVal === 'string' && nestedVal.length > 50) {
+                  extractedProse = nestedVal;
+                  break;
+                }
+              }
             }
           }
 
-          rookieNpcs.forEach((rookie: any) => {
-            const rookiePrivName = rookie.privateProfile?.name;
-            if (rookiePrivName && openingNarrative.includes(rookiePrivName)) {
-              rookie.npcName = rookiePrivName;
-            }
-          });
+          const aiAnnouncement = GodSystemNotificationService.normalize(parsedWriter);
+          if (aiAnnouncement) {
+            openingAnnouncement = aiAnnouncement;
+          }
         }
-      } catch {
-        openingNarrative = NarrativeSanitizerUtil.sanitizeProse(narrativeResponse || '');
+      } catch (parseErr) {
+        console.warn('[GenesisController] AI Opening narrative JSON parse fallback:', parseErr);
+      }
+
+      if (!extractedProse) {
+        // Fallback: extract string from narrativeResponse matching narrative/prose/story
+        const match = narrativeResponse.match(/"(?:narrative|story|prose|content|openingNarrative|text)"\s*:\s*"((?:[^"\\]|\\.)*)"/s);
+        if (match && match[1]) {
+          try {
+            extractedProse = JSON.parse(`"${match[1]}"`);
+          } catch {
+            extractedProse = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+          }
+        }
+      }
+
+      if (!extractedProse) {
+        extractedProse = narrativeResponse;
+      }
+
+      openingNarrative = NarrativeSanitizerUtil.sanitizeProse(extractedProse);
+
+      // BIDIRECTIONAL NAME SYNC: Ensure whatever name was actually spoken in Turn 1 is 100% matched in guideNpc and campaign.npcs for Turn 2!
+      if (openingNarrative) {
+        const guideIntroMatch = openingNarrative.match(/(?:tôi|tao|anh|tớ|mình)\s+(?:tên\s+là|tự\s+xưng\s+là|là|cứ\s+gọi\s+tôi\s+là)\s+([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3})/);
+        if (guideIntroMatch && guideIntroMatch[1]) {
+          const detectedName = guideIntroMatch[1].trim();
+          if (detectedName && !['Người Lạ', 'Chủ Thần', 'Không Gian'].includes(detectedName)) {
+            guideNpc.npcName = detectedName;
+            if ((guideNpc as any).privateProfile) (guideNpc as any).privateProfile.name = detectedName;
+          }
+        }
+
+        rookieNpcs.forEach((rookie: any) => {
+          const rookiePrivName = rookie.privateProfile?.name;
+          if (rookiePrivName && openingNarrative.includes(rookiePrivName)) {
+            rookie.npcName = rookiePrivName;
+          }
+        });
       }
     } catch (narrativeErr) {
       console.error('[GenesisController] AI Opening narrative generation failed:', narrativeErr);
@@ -538,10 +577,35 @@ export class GenesisController {
         isJsonMode: true,
       });
 
-      const parsed = CommonJsonParser.parse<any>(response, { contextName: 'Genesis Opening AI' });
-      const extractedProse = parsed?.narrative || parsed?.story || parsed?.prose || '';
-      openingNarrative = NarrativeSanitizerUtil.sanitizeProse(extractedProse || (typeof parsed === 'string' ? parsed : ''));
-      openingAnnouncement = GodSystemNotificationService.normalize(parsed) || '';
+      let extractedProse = '';
+      try {
+        const parsed = CommonJsonParser.parse<any>(response, { contextName: 'Genesis Opening AI' });
+        if (typeof parsed === 'string') {
+          extractedProse = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          extractedProse = parsed.narrative || parsed.story || parsed.prose || parsed.content || parsed.openingNarrative || parsed.opening || parsed.text || '';
+          openingAnnouncement = GodSystemNotificationService.normalize(parsed) || '';
+        }
+      } catch (parseErr) {
+        console.warn('[GenesisController] God Space JSON parse fallback:', parseErr);
+      }
+
+      if (!extractedProse) {
+        const match = response.match(/"(?:narrative|story|prose|content|openingNarrative|text)"\s*:\s*"((?:[^"\\]|\\.)*)"/s);
+        if (match && match[1]) {
+          try {
+            extractedProse = JSON.parse(`"${match[1]}"`);
+          } catch {
+            extractedProse = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+          }
+        }
+      }
+
+      if (!extractedProse) {
+        extractedProse = response;
+      }
+
+      openingNarrative = NarrativeSanitizerUtil.sanitizeProse(extractedProse);
     } catch (err) {
       console.error('[GenesisController] AI God Space opening generation failed:', err);
       throw new Error('Không thể khởi tạo cảnh Không Gian Chủ Thần từ AI. Vui lòng kiểm tra API Key hoặc thử lại.');

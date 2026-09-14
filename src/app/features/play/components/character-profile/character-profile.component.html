@@ -144,15 +144,19 @@
     <div class="space-y-3">
       <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">📊 Chi Chiều Quan Hệ (Relations)</span>
       <div class="space-y-2">
-        <div *ngFor="let dim of relationshipDimensions()" class="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl space-y-1">
+        <div *ngFor="let dim of relationshipDimensions()" class="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-xl space-y-1.5">
           <div class="flex justify-between text-[11px] font-mono items-center">
-            <span class="text-[var(--foreground)] flex items-center gap-1">
+            <span class="text-[var(--foreground)] flex items-center gap-1 font-semibold">
               <span>{{ dim.icon }}</span> {{ dim.name }}
             </span>
             <span class="font-bold" [ngClass]="dim.color">{{ dim.val }}%</span>
           </div>
-          <div class="h-1 w-full bg-black/40 rounded-full overflow-hidden">
+          <div class="h-1.5 w-full bg-black/40 rounded-full overflow-hidden">
             <div class="h-full transition-all duration-500 rounded-full" [class]="dim.barColor" [style.width.%]="dim.val"></div>
+          </div>
+          <div class="flex justify-between items-center text-[10px] font-mono">
+            <span class="font-bold tracking-tight" [ngClass]="dim.color">▶ {{ dim.stageLabel }}</span>
+            <span class="text-[var(--muted)] text-[9px] truncate max-w-[55%] text-right">{{ dim.stageDesc }}</span>
           </div>
         </div>
       </div>
@@ -196,12 +200,21 @@
           <span class="font-bold text-[var(--foreground)] flex items-center gap-1 leading-tight max-w-[70%]">
             <span>▶</span> Hành động: {{ ev.action || 'Tương tác' }}
           </span>
-          <span class="flex gap-1.5 shrink-0">
+          <span class="flex flex-wrap gap-1.5 shrink-0 justify-end">
             <span *ngIf="ev.trustDelta !== 0" [ngClass]="ev.trustDelta > 0 ? 'text-emerald-400' : 'text-rose-400'" class="font-semibold">
               {{ ev.trustDelta > 0 ? '+' : '' }}{{ ev.trustDelta }} Trust
             </span>
             <span *ngIf="ev.affectionDelta !== 0" [ngClass]="ev.affectionDelta > 0 ? 'text-pink-400' : 'text-rose-400'" class="font-semibold">
               {{ ev.affectionDelta > 0 ? '+' : '' }}{{ ev.affectionDelta }} Affection
+            </span>
+            <span *ngIf="ev.respectDelta" [ngClass]="ev.respectDelta > 0 ? 'text-amber-400' : 'text-rose-400'" class="font-semibold">
+              {{ ev.respectDelta > 0 ? '+' : '' }}{{ ev.respectDelta }} Respect
+            </span>
+            <span *ngIf="ev.attractionDelta" [ngClass]="ev.attractionDelta > 0 ? 'text-pink-400' : 'text-rose-400'" class="font-semibold">
+              {{ ev.attractionDelta > 0 ? '+' : '' }}{{ ev.attractionDelta }} Attraction
+            </span>
+            <span *ngIf="ev.familiarityDelta" [ngClass]="ev.familiarityDelta > 0 ? 'text-blue-400' : 'text-rose-400'" class="font-semibold">
+              {{ ev.familiarityDelta > 0 ? '+' : '' }}{{ ev.familiarityDelta }} Familiarity
             </span>
           </span>
         </div>

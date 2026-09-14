@@ -1,6 +1,7 @@
 import { CharacterSetupFormValue } from '../../types.js';
 import { NARRATIVE_WRITER_SYSTEM_PROMPT } from '../prompts/prompt-templates.js';
 import { MovieWorldPoolService } from './movie-world-pool.service.js';
+import { CharacterConstantPoolService, CharacterConstantPoolEntry } from './character-constant-pool.service.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -27,6 +28,8 @@ export interface ResolvedTurnPacket extends JsonRecord {
   hardDeathTriggered?: boolean;
   hardDeathReason?: string;
   actionClassification?: JsonRecord;
+  deceasedEntities?: unknown[];
+  characterConstantPool?: CharacterConstantPoolEntry[];
 }
 
 /**
@@ -341,6 +344,33 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
 
     const totalTeamCount = Math.max(visibleEntities.length + 1, officialRoster.length);
 
+    const initialConstantPool = CharacterConstantPoolService.buildPool({ npcs: [] }, [
+      {
+        npcId: 'squad_1',
+        npcName: guideName || 'Cựu binh',
+        category: 'SamsaraTeamNPC',
+        npcType: 'squad_teammate',
+        description: guideDescription,
+        archetype: 'Người dẫn nhập / Cựu binh',
+      },
+      ...this.asArray(genesisData.newbies).map((nb: any, idx: number) => ({
+        npcId: nb.id || nb.npcId || `squad_${idx + 2}`,
+        npcName: nb.name || nb.npcName || `Tân binh #${idx + 1}`,
+        category: 'SamsaraTeamNPC',
+        npcType: 'squad_teammate',
+        description: nb.appearance || nb.description || 'Tân binh luân hồi',
+        archetype: nb.archetype || nb.occupation || 'Tân binh',
+      })),
+      ...this.asArray(genesisData.scenarioNpcs || genesisData.nativeNpcs || []).map((sc: any, idx: number) => ({
+        npcId: sc.id || sc.npcId || `scenario_${idx + 1}`,
+        npcName: sc.name || sc.npcName || `Nhân vật kịch bản #${idx + 1}`,
+        category: 'ScenarioNPC',
+        npcType: 'native_npc',
+        description: sc.appearance || sc.description || 'Nhân vật kịch bản',
+        archetype: sc.archetype || sc.role || 'Bản địa',
+      })),
+    ]);
+
     const packet: ResolvedTurnPacket = {
       turnKind: 'opening',
       playerAction:
@@ -380,6 +410,7 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
         teamRole || undefined,
         totalTeamCount,
       ),
+      characterConstantPool: initialConstantPool,
     };
 
     return this.buildTurnWriterPrompt(packet);
@@ -570,6 +601,23 @@ Trả về DUY NHẤT một JSON hợp lệ:
 
     if (resolvedTurnPacket.hardDeathTriggered) {
       promptSections.push(`[CHỈ THỊ TỬ VONG TẤT YẾU (HARD DEATH DO HẾT THỜI GIAN/LƯỢT TRONG BỘ PHIM)]:\n- Nhân vật đã hết thời hạn ngân sách lượt của bộ phim mà chưa giải quyết được bối cảnh/nhiệm vụ thoát thân.\n- Nguyên nhân sụp đổ: ${resolvedTurnPacket.hardDeathReason || 'Ngoại cảnh thảm họa xóa sổ hoàn toàn nhân vật'}.\n- YÊU CẦU: TUYỆT ĐỐI KHÔNG CÓ PLOT ARMOR, KHÔNG ĐỂ BOSS TỰ CHẾT, KHÔNG TỰ VẼ ĐƯỜNG SỐNG. Hãy viết phân cảnh cái chết tất yếu, bi tráng của nhân vật trước quy tắc tàn nhẫn của Chủ Thần.`);
+    }
+
+    if (resolvedTurnPacket.deceasedEntities && Array.isArray(resolvedTurnPacket.deceasedEntities) && resolvedTurnPacket.deceasedEntities.length > 0) {
+      const deadNames = (resolvedTurnPacket.deceasedEntities as any[])
+        .map(d => d.npcName || d.name || d.label)
+        .filter(Boolean)
+        .join(', ');
+      if (deadNames) {
+        promptSections.push(`[CẢNH BÁO TÍNH NHẤT QUÁN CỐT TRUYỆN - NHÂN VẬT ĐÃ TỬ VONG / HY SINH]:\nCác nhân vật sau ĐÃ CHẾT ở các lượt trước: ${deadNames}.\nTUYỆT ĐỐI CẤM miêu tả họ cử động, đối thoại, tham gia nhóm người sống hay đột nhiên sống lại. Chỉ có thể nhắc đến họ như thi thể, ký ức hoặc bài học đau thương trong quá khứ.`);
+      }
+    }
+
+    if (resolvedTurnPacket.characterConstantPool && Array.isArray(resolvedTurnPacket.characterConstantPool) && resolvedTurnPacket.characterConstantPool.length > 0) {
+      const poolDirective = CharacterConstantPoolService.formatPromptDirective(resolvedTurnPacket.characterConstantPool);
+      if (poolDirective) {
+        promptSections.push(poolDirective);
+      }
     }
 
     promptSections.push(

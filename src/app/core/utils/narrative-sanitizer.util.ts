@@ -276,19 +276,32 @@ export class NarrativeSanitizerUtil {
     if (!narrative) return '';
     let cleaned = typeof narrative === 'string' ? narrative.trim() : String(narrative);
 
-    // 0. Unwrap JSON string if the narrative itself is a JSON object string (e.g. {"narrative": "..."})
-    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    if (cleaned.startsWith('{')) {
+    // 0. Unwrap JSON string if the narrative itself is or contains a JSON object string (e.g. {"narrative": "..."})
+    const codeBlockMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    const candidateJson = codeBlockMatch ? codeBlockMatch[1].trim() : cleaned;
+
+    const firstBrace = candidateJson.indexOf('{');
+    const lastBrace = candidateJson.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      const jsonCandidate = candidateJson.substring(firstBrace, lastBrace + 1);
       try {
-        const parsed = JSON.parse(cleaned);
+        const parsed = JSON.parse(jsonCandidate);
         if (parsed && typeof parsed === 'object') {
-          const inner = parsed.narrative || parsed.story || parsed.prose || parsed.content;
+          let inner = parsed.narrative || parsed.story || parsed.prose || parsed.content || parsed.openingNarrative || parsed.opening || parsed.text || parsed.narrativeText;
+          if (!inner) {
+            for (const k of Object.keys(parsed)) {
+              if (typeof parsed[k] === 'string' && parsed[k].length > 50 && k !== 'godSystemAnnouncement' && k !== 'lordGodAnnouncement') {
+                inner = parsed[k];
+                break;
+              }
+            }
+          }
           if (inner && typeof inner === 'string') {
             cleaned = inner.trim();
           }
         }
       } catch {
-        const match = cleaned.match(/"(?:narrative|story|prose)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+        const match = jsonCandidate.match(/"(?:narrative|story|prose|content|openingNarrative|text)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
         if (match && match[1]) {
           try {
             cleaned = JSON.parse(`"${match[1]}"`);

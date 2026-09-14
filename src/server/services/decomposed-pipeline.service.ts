@@ -4,6 +4,8 @@ import { ScenarioJsonProcessorService, ProcessedScenarioTurnResult } from './sce
 import { CharacterInformationBoundaryService, CharacterMatrix } from './character-information-boundary.service.js';
 import { AuditorLightService, AuditReportV1 } from './auditor-light.service.js';
 import { RelationshipEngineService } from './relationship-engine.service.js';
+import { NpcRegistryService } from './npc-registry.service.js';
+import { CharacterConstantPoolService, CharacterConstantPoolEntry } from './character-constant-pool.service.js';
 
 export interface DecomposedPipelineContext {
   campaign: CampaignSnapshot;
@@ -40,6 +42,7 @@ export interface DecomposedSimulationResult {
     interpretations?: any[];
   };
   normalizedScenario: ProcessedScenarioTurnResult;
+  constantPool: CharacterConstantPoolEntry[];
 }
 
 export interface DecomposedNarrativeResult {
@@ -105,6 +108,25 @@ export class DecomposedPipelineService {
       sidebarDelta: normalizedScenario.stateDelta.sidebarDelta,
     };
 
+    // Strict reward exclusivity: SamsaraTeamNPC interactions cannot generate rewards
+    const rewardPoints = Number(architectDelta.sidebarDelta?.rewardPointsChange || 0);
+    const sidePlotChange = architectDelta.sidebarDelta?.sidePlotChange || {};
+    if (rewardPoints > 0 || Object.values(sidePlotChange).some((v: any) => Number(v) > 0)) {
+      const announcement = String(rawSimulationResult?.lordGodAnnouncement || '');
+      const eventSumm = String(rawSimulationResult?.eventSummary || '');
+      const validation = NpcRegistryService.validateRewardAttribution(
+        announcement + ' ' + eventSumm,
+        campaign.npcs || [],
+        rewardPoints,
+        sidePlotChange
+      );
+      if (!validation.allowed) {
+        console.warn(`[DecomposedPipeline][Architect] Blocked reward: ${validation.reason}`);
+        architectDelta.sidebarDelta.rewardPointsChange = 0;
+        architectDelta.sidebarDelta.sidePlotChange = {};
+      }
+    }
+
     // 6. OBSERVER AGENT: Co-presence & Character Information Boundary
     const observerMatrix = CharacterInformationBoundaryService.computeBoundaries(
       campaign,
@@ -120,6 +142,9 @@ export class DecomposedPipelineService {
       interpretations,
     };
 
+    // Shared Constant Pool for NPC naming and entity integrity
+    const constantPool = CharacterConstantPoolService.buildPool(campaign);
+
     return {
       radarScan,
       plannerState,
@@ -128,6 +153,7 @@ export class DecomposedPipelineService {
       observerMatrix,
       reflectorRelationships,
       normalizedScenario,
+      constantPool,
     };
   }
 
