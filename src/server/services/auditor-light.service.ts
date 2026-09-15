@@ -79,77 +79,12 @@ export class AuditorLightService {
       /gãy|xuất huyết|trọng thương|bỏng nặng|nhiễm độc|kiệt sức/i.test(s)
     );
 
-    if (severeWounds.length > 0) {
-      const effortlessKeywords = [
-        'thoăn thoắt',
-        'chạy như bay',
-        'nhảy vọt',
-        'dễ dàng né tránh',
-        'nhẹ nhàng tiếp đất',
-        'hoàn toàn không đau',
-        'không hề hấn gì',
-      ];
-      for (const kw of effortlessKeywords) {
-        if (lower.includes(kw)) {
-          issues.push({
-            code: 'AUDIT-PHYSICAL-CONTRADICTION',
-            category: 'physical_consistency',
-            severity: 'warning',
-            message: `Nhân vật đang có chấn thương nghiêm trọng (${severeWounds.join(', ')}) nhưng văn phong miêu tả động tác nhẹ nhàng ("${kw}").`,
-            suggestedCorrection: 'Miêu tả sự đau đớn, cắn răng chịu đựng, hạn chế tốc độ do vết thương gây ra.',
-          });
-          break;
-        }
-      }
-    }
-
-    if (staminaAfter <= 15) {
-      const highEnergyKeywords = ['hăng hái', 'tràn trề sinh lực', 'bền bỉ không mệt', 'tốc độ không đổi'];
-      for (const kw of highEnergyKeywords) {
-        if (lower.includes(kw)) {
-          issues.push({
-            code: 'AUDIT-STAMINA-MISMATCH',
-            category: 'physical_consistency',
-            severity: 'warning',
-            message: `Thể lực cạn kiệt (<=15%) nhưng văn phong mô tả sung mãn ("${kw}").`,
-            suggestedCorrection: 'Mô tả tiếng thở dốc, lồng ngực đau thắt và cơ bắp run rẩy.',
-          });
-        }
-      }
-    }
-
     // 5. Inventory & Weapon Hallucination Check
     const discoveredCodex: any[] = Array.isArray(patch.discoveredCodex) ? patch.discoveredCodex : [];
     const approvedDiscoveredItems = discoveredCodex.map((c: any) => String(c.name || '').toLowerCase());
     const ownedItems = (packet.relevantCodexEntries || [])
       .filter((c: any) => (c as any).kind === 'item')
       .map((c: any) => String((c as any).name || '').toLowerCase());
-
-    const hallucinationKeywords = [
-      'bazooka',
-      'súng phóng tên lửa',
-      'súng phóng lựu',
-      'súng laser',
-      'bình xịt hồi máu sơ cứu',
-      'xe mô tô',
-      'áo giáp titan',
-    ];
-
-    for (const itemKw of hallucinationKeywords) {
-      if (lower.includes(itemKw)) {
-        const isOwned = ownedItems.some((name) => name.includes(itemKw));
-        const isDiscovered = approvedDiscoveredItems.some((name) => name.includes(itemKw));
-        if (!isOwned && !isDiscovered) {
-          issues.push({
-            code: 'AUDIT-INVENTORY-HALLUCINATION',
-            category: 'inventory_integrity',
-            severity: 'warning',
-            message: `Xuất hiện trang bị "${itemKw}" chưa có trong Túi đồ hay Delta được duyệt.`,
-            suggestedCorrection: 'Chỉ cho phép sử dụng trang bị hiện có hoặc vật dụng thô sơ nhặt được tại chỗ.',
-          });
-        }
-      }
-    }
 
     // 6. Character Information Boundary Check
     if (matrix) {

@@ -1,8 +1,66 @@
-<div *ngIf="!campaign()" class="p-12 text-center">
-  <p class="text-[var(--muted)] text-base mb-4">Đang tải chiến dịch...</p>
-  <button (click)="goHome()" class="px-4 py-2 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl text-sm">
-    Về trang chủ
-  </button>
+<!-- Floating Popup Notification (Global Root Level) -->
+<app-popup-notification-modal
+  [popupMessage]="popupMessage()"
+  (closePopup)="closePopup()"
+></app-popup-notification-modal>
+
+<div *ngIf="!campaign()" class="min-h-[70vh] flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+  <div class="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
+    <div class="w-16 h-16 mx-auto bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-3xl shadow-inner">
+      {{ campaignNotFound() ? '🔍' : '⏳' }}
+    </div>
+
+    <div>
+      <h2 class="text-lg font-bold text-[var(--foreground)] mb-2 font-serif">
+        {{ campaignNotFound() ? 'Không tìm thấy chiến dịch' : 'Đang tải chiến dịch...' }}
+      </h2>
+      <p class="text-[var(--muted)] text-xs sm:text-sm leading-relaxed" *ngIf="campaignNotFound()">
+        Không tìm thấy dữ liệu của chiến dịch <code class="text-amber-400 bg-black/40 px-1.5 py-0.5 rounded text-xs">#{{ requestedCampaignId() }}</code> trong bộ nhớ trình duyệt này. Chiến dịch có thể đã bị xóa khỏi localStorage hoặc được tạo trên thiết bị khác.
+      </p>
+      <p class="text-[var(--muted)] text-sm" *ngIf="!campaignNotFound()">
+        Đang nạp dữ liệu thế giới và nhật ký tự sự...
+      </p>
+    </div>
+
+    <!-- Quick action buttons -->
+    <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+      <button 
+        (click)="createNewCampaign()" 
+        type="button"
+        class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-sm font-medium transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <span>⚔️</span> Tạo chiến dịch mới
+      </button>
+      <button 
+        (click)="goHome()" 
+        type="button"
+        class="px-4 py-2.5 bg-[var(--surface-hover)] hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <span>🏠</span> Về trang chủ
+      </button>
+    </div>
+
+    <!-- Available other campaigns list if any exist -->
+    <div *ngIf="availableCampaigns().length > 0" class="pt-4 border-t border-[var(--border)] text-left">
+      <p class="text-[11px] text-[var(--muted)] font-medium mb-3 uppercase tracking-wider">
+        Các chiến dịch có sẵn trên máy này:
+      </p>
+      <div class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+        <button 
+          *ngFor="let c of availableCampaigns()"
+          (click)="loadCampaignById(c.id)"
+          type="button"
+          class="w-full text-left p-2.5 bg-[var(--surface-hover)]/60 hover:bg-[var(--surface-hover)] border border-[var(--border)]/70 hover:border-emerald-500/40 rounded-xl text-xs transition-all flex items-center justify-between group cursor-pointer"
+        >
+          <div class="truncate mr-2">
+            <span class="font-semibold text-[var(--foreground)] block truncate">{{ c.name || c.movieWorldPacingBudget?.worldName || 'Chiến dịch' }}</span>
+            <span class="text-[var(--muted)] text-[11px]">Lượt #{{ c.eventSeq || 1 }} &bull; {{ c.sidebar?.character?.name || 'Nhân vật' }}</span>
+          </div>
+          <span class="text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity font-bold">Vào &rarr;</span>
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
@@ -11,7 +69,8 @@
     <div class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
       <!-- Top bar -->
     <app-play-top-bar
-      [campaignName]="campaign()?.name || ''"
+      [campaignName]="campaign()?.name || campaign()?.movieWorldPacingBudget?.worldName || ''"
+      [characterName]="campaign()?.sidebar?.character?.name || ''"
       [eventSeq]="campaign()?.eventSeq || 1"
       [isHellMode]="campaign()?.isHellMode || false"
       [isDevMode]="isDevMode()"
@@ -19,12 +78,6 @@
       (triggerStateAudit)="triggerStateAudit()"
       (openRewindModal)="openRewindModal()"
     ></app-play-top-bar>
-
-    <!-- Floating Popup Notification -->
-    <app-popup-notification-modal
-      [popupMessage]="popupMessage()"
-      (closePopup)="closePopup()"
-    ></app-popup-notification-modal>
 
     <!-- Dev Mode Rewind & Reset State Modal -->
     <app-rewind-modal

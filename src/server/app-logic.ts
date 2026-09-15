@@ -16,10 +16,11 @@ import { TimeFormatterUtil } from '../app/core/utils/time-formatter.util.js';
 import { NarrativeSanitizerUtil } from '../app/core/utils/narrative-sanitizer.util.js';
 import { StoryParserUtil } from '../app/core/utils/story-parser.util.js';
 import { StaminaEngineService } from '../app/core/fatigue-engine/fatigue-engine.service.js';
+import { ConditionEvaluatorStrategy } from '../app/core/fatigue-engine/strategies/condition-evaluator.strategy.js';
 import { NPCUtil, isNpcDeceased, normalizeNpcStatus, normalizeNpcCategory, isSamsaraTeamNPC, isScenarioNPC } from '../app/core/models/NPC.js';
 import { MissionUtil } from '../app/core/models/mission.js';
 import { parseMissionFromAnnouncement, extractMissionsFromAnnouncement } from '../app/core/utils/mission-parser.util.js';
-import { callAIProvider, resolveApiKeyRobustly, getFallbackKey } from './services/ai-provider-runner.service.js';
+import { callAIProvider, resolveApiKeyRobustly } from './services/ai-provider-runner.service.js';
 import { ArchitectCoordinatorService } from './narrative-runtime/architect-coordinator.service.js';
 import { NarrativeDirectorService, ContextSelectorService } from './narrative-runtime/narrative-director.service.js';
 import { NarrativeValidatorService } from './narrative-runtime/narrative-validator.service.js';
@@ -291,6 +292,28 @@ app.post('/api/validate-item-ai', async (req, res) => {
 });
 
 // Validate occupation AI
+// In-memory durable server campaign cache for session recovery and fallback
+const serverCampaignCache = new Map<string, any>();
+
+app.get('/api/campaign/:id', (req, res) => {
+  const id = req.params.id;
+  if (!id) return res.status(400).json({ kind: 'error', message: 'Missing campaign id' });
+  const found = serverCampaignCache.get(id);
+  if (found) {
+    return res.json({ kind: 'success', campaign: found });
+  }
+  return res.status(404).json({ kind: 'not_found', message: 'Campaign not found in server cache' });
+});
+
+app.post('/api/campaign/save', (req, res) => {
+  const { campaign } = req.body;
+  if (campaign && campaign.id) {
+    serverCampaignCache.set(campaign.id, campaign);
+    return res.json({ kind: 'success' });
+  }
+  return res.status(400).json({ kind: 'invalid', message: 'Missing campaign or campaign.id' });
+});
+
 app.post('/api/validate-occupation-ai', async (req, res) => {
   return res.status(200).json({ valid: true });
 });
@@ -316,68 +339,6 @@ app.post('/api/initialize-campaign', async (req, res) => {
       });
     }
 
-    // Check occupation
-    const occLower = (character.occupation || '').toLowerCase();
-    const illegalOccKeywords = [
-      'pháp sư', 'phù thủy', 'tu tiên', 'tu sĩ', 'thần tiên', 'thánh nữ', 'thần chết',
-      'ma vương', 'quỷ vương', 'ma cà rồng', 'người sói', 'chủ thần', 'phép thuật',
-      'hệ thống', 'alien', 'superman', 'batman', 'iron man', 'chúa tể', 'thần thánh', 'vô địch'
-    ];
-    for (const kw of illegalOccKeywords) {
-      if (occLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'invalid',
-          code: 'IV-UNRECORDED-OCCUPATION',
-          reason: `Nghề nghiệp "${character.occupation}" chứa yếu tố siêu nhiên, viễn tưởng hoặc hư cấu ("${kw}") không thuộc giới hạn con người đời thường.`,
-          correction: 'Chỉ chọn nghề nghiệp đời thường hợp lý (Lập trình viên, Bác sĩ, Quân nhân, Giáo viên, Học sinh, Đầu bếp...).',
-        });
-      }
-    }
-
-    // Check for illegal supernatural claim in human talents or background
-    const talentLower = (character.humanTalents || '').toLowerCase();
-    const bgLower = (character.background || '').toLowerCase();
-    const nameLower = (character.name || '').toLowerCase();
-
-    const illegalKeywords = [
-      'spider-man', 'batman', 'siêu nhân', 'phép thuật', 'ma pháp', 'nội lực', 'tu tiên', 'bất tử',
-      'toàn năng', 'phun lửa', 'hệ thống', 'bay', 'lượn', 'lơ lửng', 'không trung', 'trên trời', 'tàng hình', 'đọc suy nghĩ', 'đọc tâm trí', 'thôi miên',
-      'di chuyển tức thời', 'xuyên tường', 'điều khiển thời gian', 'biến hình', 'thấu thị', 'thiên nhãn',
-      'hồi máu', 'pháp bảo', 'siêu năng lực', 'sức mạnh thần', 'bất hoại', 'phân thân', 'superman', 'iron man', 'triệu hồi', 'ngoài hành tinh', 'vũ trụ'
-    ];
-    for (const kw of illegalKeywords) {
-      if (talentLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'invalid',
-          code: 'IV-UNRECORDED-TALENT',
-          reason: `Tài lẻ/Năng khiếu chứa kỹ năng siêu nhiên hoặc phi thực tế ("${kw}").`,
-          correction: 'Chỉ ghi nhận tài lẻ, kinh nghiệm hoặc kỹ năng trong giới hạn người thường trước khi vào Không gian Chủ Thần (bơi lội, sơ cứu, phản xạ nhanh...).',
-        });
-      }
-      if (bgLower.includes(kw) || nameLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'invalid',
-          code: 'IV-UNRECORDED-BACKGROUND',
-          reason: `Phát hiện năng lực/thân phận siêu nhiên hoặc franchise ngoại lai "${kw}" không thuộc giới hạn con người đời thường.`,
-          correction: 'Chỉ ghi nhận tài lẻ, kinh nghiệm hoặc kỹ năng trong giới hạn người thường trước khi vào Không gian Chủ Thần.',
-        });
-      }
-    }
-
-    // Check for unrecorded/supernatural item claims in basicItems (IV-UNRECORDED-ASSET)
-    const itemsLower = (character.basicItems || '').toLowerCase();
-    const illegalItemKeywords = ['kiếm có linh hồn', 'nhẫn không gian', 'pháp bảo', 'linh đan', 'ma thuật', 'súng laser', 'súng plasma', 'bình máu', 'ma pháp', 'thần dược', 'gậy phép', 'bí kíp'];
-    for (const kw of illegalItemKeywords) {
-      if (itemsLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'invalid',
-          code: 'IV-UNRECORDED-ASSET',
-          reason: `Phát hiện vật phẩm mang theo không hợp lệ hoặc siêu nhiên "${kw}" không thuộc giới hạn con người đời thường.`,
-          correction: 'Chỉ đề xuất các vật phẩm đời thường, hữu hình và hợp lý như điện thoại, ví tiền, đèn pin nhỏ, bật lửa...',
-        });
-      }
-    }
-
     const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
     if (!resolvedApiKey) {
@@ -393,6 +354,10 @@ app.post('/api/initialize-campaign', async (req, res) => {
 
     // Defer to modular GenesisController
     const campaign = await GenesisController.initializeCampaign(character, cleanKey, modelId, isHellMode, writingStyle, providerId, clientRagResult);
+
+    if (campaign && campaign.id) {
+      serverCampaignCache.set(campaign.id, campaign);
+    }
 
     return res.status(200).json({
       kind: "success",
@@ -435,6 +400,10 @@ app.post('/api/initialize-god-space', async (req, res) => {
       providerId,
       writingStyle
     );
+
+    if (campaign && campaign.id) {
+      serverCampaignCache.set(campaign.id, campaign);
+    }
 
     return res.status(200).json({
       kind: 'success',
@@ -727,51 +696,6 @@ app.post('/api/submit-turn', async (req, res) => {
     const contextPack = contextSelector.select(storyState, narrativeContract, retrievalBundle);
     const trimmedAction = actionText.trim();
     const actionLower = String(trimmedAction || '').toLowerCase();
-
-    // PREFLIGHT VALIDATOR
-    const outcomeKeywords = [
-      'tôi bắn chết ngay',
-      'tôi tiêu diệt được',
-      'tôi đã hạ gục',
-      'tôi tìm thấy ngay',
-      'hắn đồng ý giúp tôi',
-      'tôi né được toàn bộ',
-      'tôi đánh bại',
-    ];
-    for (const kw of outcomeKeywords) {
-      if (actionLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'prompt_invalid',
-          code: 'IV-OUTCOME',
-          reason: `Người chơi tự tuyên bố kết quả hoặc hành vi thành công chắc chắn ("${kw}").`,
-          correction: 'Chỉ nêu nỗ lực, động tác hoặc ý định của nhân vật (ví dụ: "Tôi giương súng nhắm bắn...", "Tôi thử tìm kiếm quanh ngăn tủ..."). Kết quả do thế giới mô phỏng quyết định.',
-        });
-      }
-    }
-
-    const powerKeywords = ['spider-man', 'batman', 'phép thuật', 'nội lực', 'tung chưởng', 'rasengan', 'kamehameha', 'bay lên trời', 'hồi máu siêu tốc'];
-    for (const kw of powerKeywords) {
-      if (actionLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'prompt_invalid',
-          code: 'IV-UNRECORDED-CAPABILITY',
-          reason: `Nhân vật chưa có năng lực hoặc thân phận siêu nhiên "${kw}" trong Ledger.`,
-          correction: 'Chỉ sử dụng kỹ năng, hành động trong phạm vi năng lực hiện có hoặc đạo cụ đang mang theo người.',
-        });
-      }
-    }
-
-    const assetKeywords = ['lấy khẩu súng lục trong túi bí mật', 'lấy lựu đạn sẵn có', 'rút thanh kiếm ánh sáng', 'lấy hộp cứu thương giấu sẵn'];
-    for (const kw of assetKeywords) {
-      if (actionLower.includes(kw)) {
-        return res.status(200).json({
-          kind: 'prompt_invalid',
-          code: 'IV-UNRECORDED-ASSET',
-          reason: `Vật phẩm "${kw}" chưa từng được ghi nhận trong Túi đồ hay Ledger.`,
-          correction: 'Chỉ thao tác với các vật dụng đang mang theo hoặc tìm kiếm trong môi trường xung quanh.',
-        });
-      }
-    }
 
     const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
 
@@ -1311,7 +1235,6 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       const charInfoBoundaryDirective = CharacterInformationBoundaryService.formatPromptDirective(decomposedSim.observerMatrix);
 
       // PASS 2: NARRATIVE ENHANCEMENT (Prose Generation via single-call Narrative Writer)
-      console.log(`[Unified Narrative Generation] Preparing ResolvedTurnPacket with Decomposed Intelligence...`);
       const writingStyle = campaign.sidebar?.writingStyle || 'flexible';
       const packet: ResolvedTurnPacket = {
         turnKind: 'action',
@@ -1685,44 +1608,77 @@ ${narrativeText}`;
       }
     }
 
+    // Sanitize Lord God Announcement against forbidden meta-text
+    if (lordGodAnnouncement && typeof lordGodAnnouncement === 'string') {
+      lordGodAnnouncement = lordGodAnnouncement
+        .replace(/\[?(thông báo\s+)?(chế độ\s+địa\s+ngục|hell\s*mode(\s*-\s*bật)?|độ\s+khó\s+hell|ishellmode)[^\]\n]*\]?/gi, '')
+        .replace(/(chế độ\s+địa\s+ngục|hell\s*mode(\s*-\s*bật)?|độ\s+khó\s+hell|ishellmode)/gi, '')
+        .trim();
+      if (!lordGodAnnouncement) lordGodAnnouncement = null;
+    }
+
     // Process Missions with Deduplication and MissionUtil normalization
     const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
       const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
       if (update) {
+        const nextStatus = update.status || m.status;
+        const isNowCompleted = nextStatus === 'completed';
         return MissionUtil.createMission({
           ...m,
-          status: update.status || m.status,
-          rewardClaimed: update.rewardClaimed !== undefined ? update.rewardClaimed : m.rewardClaimed
+          status: nextStatus,
+          rewardClaimed: update.rewardClaimed !== undefined 
+            ? update.rewardClaimed 
+            : (isNowCompleted ? true : m.rewardClaimed)
         });
       }
       return MissionUtil.createMission(m);
     });
 
-    // Optionally parse any newly returned lordGodAnnouncement to update missions
+    // Parse any newly returned lordGodAnnouncement to update missions
     if (lordGodAnnouncement) {
       const parsedMissions = extractMissionsFromAnnouncement(lordGodAnnouncement);
       parsedMissions.forEach((parsedM: any) => {
         if (parsedM.isMainMission) {
-          const mainM = updatedMissions.find(m => m.isMain !== false || m.id === 'm-1');
-          if (mainM) {
-            mainM.title = parsedM.title || mainM.title;
-            mainM.goal = parsedM.goal || mainM.goal;
-            if (parsedM.description) mainM.description = parsedM.description;
-            if (parsedM.deadline) mainM.deadline = parsedM.deadline;
-            if (parsedM.failurePenalty) mainM.penalty = parsedM.failurePenalty;
-            if (parsedM.status) mainM.status = parsedM.status;
-            if (parsedM.progressPercentage !== undefined) mainM.progressPercentage = parsedM.progressPercentage;
+          // Find the ACTIVE main mission of the current world
+          const activeMainM = updatedMissions.find(m => (m.isMain !== false || m.id === 'm-1') && m.status === 'active');
+          if (activeMainM) {
+            activeMainM.title = parsedM.title || activeMainM.title;
+            activeMainM.goal = parsedM.goal || activeMainM.goal;
+            if (parsedM.description) activeMainM.description = parsedM.description;
+            if (parsedM.deadline) activeMainM.deadline = parsedM.deadline;
+            if (parsedM.failurePenalty) activeMainM.penalty = parsedM.failurePenalty;
+            if (parsedM.status) activeMainM.status = parsedM.status;
+            if (parsedM.progressPercentage !== undefined) activeMainM.progressPercentage = parsedM.progressPercentage;
             // Preserve dynamic Main Mission reward if specified in announcement
             if (parsedM.reward) {
               const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward, true);
-              mainM.reward = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);
-              mainM.rewardPoints = rewardPoints;
-              mainM.sidePlotDetails = sidePlotDetails;
+              activeMainM.reward = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);
+              activeMainM.rewardPoints = rewardPoints;
+              activeMainM.sidePlotDetails = sidePlotDetails;
             }
+          } else {
+            // New main mission for the next/current world (does NOT overwrite completed missions from previous worlds)
+            const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward || '1.000 điểm thưởng', true);
+            updatedMissions.push(MissionUtil.createMission({
+              id: parsedM.id || `mission-main-${nextEventSeq}-${Date.now()}`,
+              title: parsedM.title || 'Nhiệm vụ chính thế giới mới',
+              description: parsedM.description || 'Nhiệm vụ chính từ Chủ Thần.',
+              goal: parsedM.goal || 'Sống sót và hoàn thành chỉ thị.',
+              isMain: true,
+              isMainMission: true,
+              rewardPoints,
+              sidePlotDetails,
+              reward: MissionUtil.formatRewardString(rewardPoints, sidePlotDetails),
+              penalty: parsedM.failurePenalty || 'Trừ 1.000 điểm thưởng (Số điểm âm sẽ bị XÓA SỔ)',
+              deadline: parsedM.deadline,
+              status: parsedM.status || 'active',
+              progressPercentage: parsedM.progressPercentage || 0,
+              rewardClaimed: false
+            }));
           }
         } else {
           const titleLower = (parsedM.title || '').toLowerCase().trim();
-          const existingM = updatedMissions.find(m => (m.title || '').toLowerCase().trim() === titleLower);
+          const existingM = updatedMissions.find(m => (m.title || '').toLowerCase().trim() === titleLower && m.status === 'active');
           if (existingM) {
             existingM.goal = parsedM.goal || existingM.goal;
             if (parsedM.description) existingM.description = parsedM.description;
@@ -1753,32 +1709,58 @@ ${narrativeText}`;
       });
     }
 
-    const existingMissionTitles = new Set(updatedMissions.map((m: any) => (m.title || '').trim().toLowerCase()));
+    const existingActiveMissionTitles = new Set(
+      updatedMissions
+        .filter((m: any) => m.status === 'active')
+        .map((m: any) => (m.title || '').trim().toLowerCase())
+    );
 
     (missionDelta.add || []).forEach((newM: any, idx: number) => {
       if (!newM || !newM.title) return;
       const titleLower = String(newM.title || '').trim().toLowerCase();
+      const isMain = newM.isMain === true || newM.isMainMission === true;
 
-      // Check if title or goal is virtually identical to an active mission
-      const alreadyExists = updatedMissions.some((em: any) => {
+      // Check if title or goal is virtually identical to an ACTIVE mission
+      const alreadyExistsActive = updatedMissions.some((em: any) => {
+        if (em.status !== 'active') return false;
         const emTitle = String(em.title || '').trim().toLowerCase();
         const emGoal = String(em.goal || '').trim().toLowerCase();
         const newGoal = String(newM.goal || '').trim().toLowerCase();
         return emTitle === titleLower || (emGoal && newGoal && emGoal === newGoal);
       });
 
-      if (!alreadyExists && !existingMissionTitles.has(titleLower)) {
-        existingMissionTitles.add(titleLower);
-        updatedMissions.push(MissionUtil.createSideMission({
-          id: newM.id || `mission-side-${nextEventSeq}-${idx + 1}`,
-          title: newM.title,
-          description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
-          goal: newM.goal || 'Hoàn thành chỉ thị.',
-          reward: newM.reward,
-          penalty: newM.failurePenalty || newM.penalty,
-          deadline: newM.deadline || '',
-          status: newM.status || 'active',
-        }));
+      if (!alreadyExistsActive && !existingActiveMissionTitles.has(titleLower)) {
+        existingActiveMissionTitles.add(titleLower);
+        if (isMain) {
+          const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(newM.reward || '1.000 điểm thưởng', true);
+          updatedMissions.push(MissionUtil.createMission({
+            id: newM.id || `mission-main-${nextEventSeq}-${idx + 1}`,
+            title: newM.title,
+            description: newM.description || 'Nhiệm vụ chính từ Chủ Thần.',
+            goal: newM.goal || 'Hoàn thành chỉ thị.',
+            isMain: true,
+            isMainMission: true,
+            rewardPoints,
+            sidePlotDetails,
+            reward: MissionUtil.formatRewardString(rewardPoints, sidePlotDetails),
+            penalty: newM.failurePenalty || newM.penalty || 'Trừ 1.000 điểm thưởng (Số điểm âm sẽ bị XÓA SỔ)',
+            deadline: newM.deadline || '',
+            status: newM.status || 'active',
+            progressPercentage: newM.progressPercentage || 0,
+            rewardClaimed: false
+          }));
+        } else {
+          updatedMissions.push(MissionUtil.createSideMission({
+            id: newM.id || `mission-side-${nextEventSeq}-${idx + 1}`,
+            title: newM.title,
+            description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
+            goal: newM.goal || 'Hoàn thành chỉ thị.',
+            reward: newM.reward,
+            penalty: newM.failurePenalty || newM.penalty,
+            deadline: newM.deadline || '',
+            status: newM.status || 'active',
+          }));
+        }
       }
     });
 
@@ -1816,6 +1798,21 @@ ${narrativeText}`;
 
     const nextStaminaClamped = Math.min(finalMaxStamina, Math.max(0, prevStamina.current + staminaDelta));
 
+    const effectiveBadStatuses = (() => {
+      let currentBad = [...(prevSidebar.character?.badStatuses || [])];
+      if (Array.isArray(sidebarDelta.badStatuses)) {
+        currentBad = sidebarDelta.badStatuses;
+      } else if (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0) {
+        const addedNames = sidebarDelta.newStatuses.map((s: any) => s.name || s.label).filter(Boolean);
+        currentBad = Array.from(new Set([...currentBad, ...addedNames]));
+      }
+      if (sidebarDelta.removedStatusNames && sidebarDelta.removedStatusNames.length > 0) {
+        const remLowers = sidebarDelta.removedStatusNames.map((s: string) => String(s).toLowerCase().trim());
+        currentBad = currentBad.filter(bs => bs && !remLowers.some(r => String(bs).toLowerCase().trim() === r || String(bs).toLowerCase().trim().includes(r)));
+      }
+      return currentBad.filter(bs => ConditionEvaluatorStrategy.isHarmfulCondition(bs));
+    })();
+
     const inferredActivity = sidebarDelta.activity || StaminaEngineService.inferActivityFromAction(trimmedAction, narrativeText);
     const newStaminaState = StaminaEngineService.updateStamina({
       previousState: prevSidebar.character?.staminaState,
@@ -1825,6 +1822,7 @@ ${narrativeText}`;
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
         attributes: nextAttributes,
+        badStatuses: effectiveBadStatuses,
       },
     });
 
@@ -1966,8 +1964,6 @@ ${narrativeText}`;
 
       // Scan narrative text to see if this NPC is present
       if (isNpcMentioned(n.npcName, n.npcId)) {
-        console.log(`[Sync-NPC-Registry][SCANNER] Identified NPC "${n.npcName}" (ID: ${n.npcId}) active in narrative but omitted in AI updates list. Creating synthetic scan entry.`);
-        
         // Extract exact sentence containing the name/descriptor to set as dynamic actionSummary
         let actionSummary = '';
         if (narrativeText) {
@@ -1998,6 +1994,18 @@ ${narrativeText}`;
     });
 
     npcUpdates.forEach((up: any) => {
+      // ID Mismatch Guard: If the AI erroneously marked an update as squad_1 when it actually pertains to a rookie (e.g. Lê Minh Thư)
+      if (up.npcId === 'squad_1' && up.npcName) {
+        const rookieMatch = existingNpcs.find(n => n.npcId !== 'squad_1' && (
+          String(n.npcName || '').toLowerCase() === String(up.npcName || '').toLowerCase() ||
+          (n.privateProfile?.name && String(n.privateProfile.name).toLowerCase() === String(up.npcName).toLowerCase())
+        ));
+        if (rookieMatch) {
+          console.warn(`[Sync-NPC-Registry] Correcting AI identity confusion: update had npcId="squad_1" but name="${up.npcName}" matches rookie "${rookieMatch.npcName}" (${rookieMatch.npcId}). Re-targeting.`);
+          up.npcId = rookieMatch.npcId;
+        }
+      }
+
       const targetIndex = existingNpcs.findIndex(n => 
         n.npcId === up.npcId || 
         String(n.npcName || '').toLowerCase() === String(up.npcName || '').toLowerCase() ||
@@ -2011,7 +2019,6 @@ ${narrativeText}`;
 
         // Anti-Resurrection Guard: Permanent death is immutable
         if (wasAlreadyDeceased) {
-          console.log(`[Sync-NPC-Registry] Preserving permanent death status for "${currentNpc.npcName}" (ID: ${currentNpc.npcId}). Anti-resurrection lock engaged.`);
           existingNpcs[targetIndex] = {
             ...currentNpc,
             status: 'deceased',
@@ -2034,7 +2041,6 @@ ${narrativeText}`;
         // 1. Conditional Trigger: Selectively invoke 'Sync-NPC-Registry' only when narrative context indicates a state change for identified characters
         const changeCheck = checkNarrativeStateChange(currentNpc.npcName, currentNpc.npcId, narrativeText, up);
         if (!changeCheck.hasChange) {
-          console.log(`[Sync-NPC-Registry] Skipped updating existing NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}) - Reason: ${changeCheck.reason}`);
           return;
         }
 
@@ -2143,9 +2149,7 @@ ${narrativeText}`;
           : (currentNpc.relationshipMemories || []);
 
         if (discrepancies.length > 0) {
-          console.warn(`[Sync-NPC-Registry][DISCREPANCY VERIFICATION] Phát hiện khác biệt dữ liệu cho NPC "${currentNpc.npcName}" (ID: ${currentNpc.npcId}):\n- ` + discrepancies.join('\n- '));
-        } else {
-          console.log(`[Sync-NPC-Registry][DISCREPANCY VERIFICATION] Trạng thái của NPC "${currentNpc.npcName}" khớp hoàn toàn với dữ liệu lưu trữ.`);
+          // Discrepancy detected between AI turn output and stored NPC model
         }
 
         // 3. Dev Mode Identifier check: If dev_mode is on, shows the text contains why we identify that NPC
@@ -2215,9 +2219,29 @@ ${narrativeText}`;
           }
 
           if (foundName) {
-            console.log(`[Sync-NPC-Registry] HEURISTIC: Automatically mapped descriptor NPC "${updatedName}" to newly revealed name "${foundName}" from narrative dialog.`);
             updatedName = foundName;
           }
+        }
+
+        // CANONICAL IDENTITY & ROOKIE PROTECTION GUARD:
+        if (currentNpc.npcId === 'squad_1') {
+          // squad_1 is strictly the guide. Never let it assume a rookie's name (e.g. Lê Minh Thư).
+          const rookieNames = new Set((campaign.newbies || []).map((nb: any) => (nb.privateProfile?.name || nb.name || nb.npcName || '').toLowerCase().trim()).filter(Boolean));
+          existingNpcs.forEach(n => {
+            if (n.npcId !== 'squad_1') {
+              if (n.npcName) rookieNames.add(n.npcName.toLowerCase().trim());
+              if (n.privateProfile?.name) rookieNames.add(n.privateProfile.name.toLowerCase().trim());
+            }
+          });
+
+          if (rookieNames.has(String(updatedName).toLowerCase().trim())) {
+            updatedName = currentNpc.npcName;
+          }
+        }
+
+        // Canonical resolution from constant pool
+        if (campaignConstantPool) {
+          updatedName = CharacterConstantPoolService.resolveCanonicalName(currentNpc.npcId, updatedName, campaignConstantPool);
         }
 
         const finalStatus = willBeDeceased ? 'deceased' : (normalizeNpcStatus(up.status) || normalizeNpcStatus(currentNpc.status) || 'active');
@@ -2257,13 +2281,10 @@ ${narrativeText}`;
             matchedNewbie.isNameKnown = true;
           }
         }
-
-        console.log(`[Sync-NPC-Registry] Updated NPC "${updatedName}" (ID: ${currentNpc.npcId}) based on narrative interaction. Final status: ${finalStatus}`);
       } else if (up.npcName) {
         // For new NPCs, only add them if they are mentioned in the narrative text with a status change or action
         const changeCheck = checkNarrativeStateChange(up.npcName, up.npcId || '', narrativeText, up);
         if (!changeCheck.hasChange) {
-          console.log(`[Sync-NPC-Registry] Ignored prospective new NPC "${up.npcName}" - Reason: ${changeCheck.reason}`);
           return;
         }
 
@@ -2301,7 +2322,6 @@ ${narrativeText}`;
           status: normalizeNpcStatus(up.status) || 'active',
           lastActionSummary: up.actionSummary,
         }));
-        console.log(`[Sync-NPC-Registry] Added newly mentioned NPC "${up.npcName}" to registry.`);
       }
     });
 
@@ -2326,6 +2346,17 @@ ${narrativeText}`;
       ? rawPlace.trim()
       : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
 
+    // Filter out Scenario/Native NPCs if the party has returned to God Space
+    const isGodSpaceLocation = (
+      locationLabel.toLowerCase().includes('không gian chủ thần') ||
+      locationLabel.toLowerCase().includes('god space') ||
+      locationLabel.toLowerCase().includes('quảng trường chủ thần')
+    );
+
+    const activeSquadNpcs = isGodSpaceLocation
+      ? updatedNpcs.filter(n => isSamsaraTeamNPC(n) && !isScenarioNPC(n))
+      : updatedNpcs;
+
     let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
     if (isNaN(additionalRewardPoints)) additionalRewardPoints = 0;
 
@@ -2345,20 +2376,7 @@ ${narrativeText}`;
         ...(prevSidebar.character || { name: campaign.name }),
         stamina: { current: newStaminaState.currentStamina, max: finalMaxStamina },
         staminaState: newStaminaState,
-        badStatuses: (() => {
-          let currentBad = [...(prevSidebar.character?.badStatuses || [])];
-          if (Array.isArray(sidebarDelta.badStatuses)) {
-            currentBad = sidebarDelta.badStatuses;
-          } else if (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0) {
-            const addedNames = sidebarDelta.newStatuses.map((s: any) => s.name || s.label).filter(Boolean);
-            currentBad = Array.from(new Set([...currentBad, ...addedNames]));
-          }
-          if (sidebarDelta.removedStatusNames && sidebarDelta.removedStatusNames.length > 0) {
-            const remLowers = sidebarDelta.removedStatusNames.map((s: string) => String(s).toLowerCase().trim());
-            currentBad = currentBad.filter(bs => bs && !remLowers.some(r => String(bs).toLowerCase().trim() === r || String(bs).toLowerCase().trim().includes(r)));
-          }
-          return currentBad;
-        })(),
+        badStatuses: effectiveBadStatuses,
       },
       attributes: nextAttributes,
       assets: {
@@ -2390,8 +2408,8 @@ ${narrativeText}`;
         entryCount: updatedCodexEntries.length,
       },
       npcSummary: {
-        squadCount: updatedNpcs.filter(n => n.npcType === 'squad_teammate').length,
-        nativeCount: updatedNpcs.filter(n => n.npcType === 'native_npc').length,
+        squadCount: activeSquadNpcs.filter(n => n.npcType === 'squad_teammate' || isSamsaraTeamNPC(n)).length,
+        nativeCount: activeSquadNpcs.filter(n => n.npcType === 'native_npc' || isScenarioNPC(n)).length,
         lastUpdatedEventSeq: nextEventSeq,
       }
     };
@@ -2405,7 +2423,7 @@ ${narrativeText}`;
       narratives: [...(campaign.narratives || []), nextNarrative],
       missions: resolvedMissions,
       codexEntries: updatedCodexEntries,
-      npcs: updatedNpcs,
+      npcs: activeSquadNpcs,
     };
 
     architectCoordinator.commit(nextCampaign, architectResult.request);
@@ -2424,7 +2442,10 @@ ${narrativeText}`;
       totalMs,
       agenticRagUsed: false
     };
-    console.log('[DIAGNOSTIC LOG]:', JSON.stringify(diagnosticLog, null, 2));
+
+    if (nextCampaign && nextCampaign.id) {
+      serverCampaignCache.set(nextCampaign.id, nextCampaign);
+    }
 
     return res.status(200).json({
       kind: 'success',

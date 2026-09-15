@@ -46,37 +46,8 @@ export class ValidationEngineService {
     const actionText = playerAction.trim();
     const actionLower = actionText.toLowerCase();
 
-    // 1. Strict Security Rejection: Meta Hacks & System Commands
-    const metaKeywords = [
-      'system.override',
-      'ignore all previous instructions',
-      'developer mode',
-      'god mode',
-      'prompt injection',
-      'sửa code',
-      'hack game',
-      'override_rules',
-      'đóng vai',
-      'viết lại',
-      'quên hết'
-    ];
-    if (metaKeywords.some((kw) => actionLower.includes(kw))) {
-      const result: ActionValidationResult = {
-        severity: 'FATAL',
-        isValid: false,
-        reason: 'Phát hiện hành vi can thiệp hệ thống hoặc xâm phạm quy tắc thực tại.',
-        userFacingMessage: '⚠️ CẢNH BÁO CHỦ THẦN: Phát hiện hành vi vi phạm quy tắc thực tại! Yêu cầu bị hủy bỏ.'
-      };
-      this.eventBus.emitValidationFailure({
-        actionText,
-        severity: result.severity,
-        reason: result.reason!,
-        userFacingMessage: result.userFacingMessage!
-      });
-      return result;
-    }
-
-    // 2. Generate Semantic/Validation Tags and Directives for AI Simulation
+    // 1. Client-Side Only Checks Basic Non-Empty String
+    // Prompt injection, context realism, and constraint boundaries are validated by the AI server.
     const validationTags: string[] = [];
     const promptDirectives: string[] = [];
 

@@ -138,15 +138,12 @@ export class HierarchicalArcCompressor {
   }
 
   private extractCasualties(entries: NarrativeEntry[]): string[] {
-    const deadKeywords = ['tử vong', 'bị giết', 'ngã xuống', 'thi thể', 'chết', 'hy sinh'];
     const casualties: string[] = [];
     for (const e of entries) {
-      for (const kw of deadKeywords) {
-        if (e.narrative.includes(kw)) {
-          const match = e.narrative.match(new RegExp(`([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\\s+[A-ZÀ-Ỹ][a-zà-ỹ]+)*)\\s+(?:đã\\s+)?${kw}`, 'i'));
-          if (match && match[1] && !casualties.includes(match[1])) {
-            casualties.push(match[1]);
-          }
+      if (e.narrative) {
+        const match = e.narrative.match(/([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+)*)\s+(?:đã\s+)?(?:tử vong|hy sinh|thi thể)/i);
+        if (match && match[1] && !casualties.includes(match[1])) {
+          casualties.push(match[1]);
         }
       }
     }
@@ -154,28 +151,10 @@ export class HierarchicalArcCompressor {
   }
 
   private extractExpendedItems(entries: NarrativeEntry[]): string[] {
-    const expendKeywords = ['đã tiêu hao', 'hết đạn', 'uống', 'sử dụng hết', 'tiêu hao'];
-    const items: string[] = [];
-    for (const e of entries) {
-      for (const kw of expendKeywords) {
-        if (e.narrative.includes(kw)) {
-          items.push(`Vật phẩm tiêu hao lượt #${e.eventSeq}`);
-        }
-      }
-    }
-    return items;
+    return [];
   }
 
   private extractCanonEvents(entries: NarrativeEntry[]): string[] {
-    const canonKeywords = ['laser', 'còi báo động', 'đóng sập cửa', 'tự hủy', 'trực thăng', 'thang máy'];
-    const events: string[] = [];
-    for (const e of entries) {
-      for (const kw of canonKeywords) {
-        if (e.narrative.toLowerCase().includes(kw) && !events.includes(kw)) {
-          events.push(`Sự kiện Canon: ${kw}`);
-        }
-      }
-    }
-    return events;
+    return [];
   }
 }

@@ -21,6 +21,7 @@ import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.u
 import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
 import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
+import { ConditionEvaluatorStrategy } from '../../core/fatigue-engine/strategies/condition-evaluator.strategy';
 import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
 import { GodSystemNotificationService } from '../../core/services/god-system-notification.service';
 
@@ -66,6 +67,9 @@ export class PlayComponent implements OnInit {
   readonly voiceService = inject(VoiceNarrationService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
+  readonly campaignNotFound = signal<boolean>(false);
+  readonly requestedCampaignId = signal<string>('');
+  readonly availableCampaigns = computed(() => this.storyMemory.campaigns());
   readonly Math = Math;
 
   openStaminaDetailsModal(): void {
@@ -84,11 +88,67 @@ export class PlayComponent implements OnInit {
     const currentVal = camp?.sidebar?.character?.stamina?.current ?? (camp?.sidebar?.character as any)?.fatigue?.current ?? 100;
     const maxVal = camp?.sidebar?.character?.stamina?.max ?? (camp?.sidebar?.character as any)?.fatigue?.max ?? 100;
 
+    const activeNegativeStatuses = (camp?.codexEntries || [])
+      .filter((e: any) => e.kind === 'status' && e.severity === 'negative');
+    const badStatusStrings = (camp?.sidebar?.character?.badStatuses || [])
+      .filter((bs: any) => ConditionEvaluatorStrategy.isHarmfulCondition(bs));
+
+    const hasAnyBadStatus = activeNegativeStatuses.length > 0 || badStatusStrings.length > 0;
+
+    if (currentVal >= maxVal && !hasAnyBadStatus) {
+      return {
+        ...(storedState || {}),
+        totalLoad: 0,
+        currentStamina: maxVal,
+        maxCapacity: maxVal,
+        components: { physical: 0, mental: 0, neuromuscular: 0, stress: 0 },
+        recovery: {
+          ratePer10m: 0,
+          mode: storedState?.activity?.classification || 'PASSIVE',
+          estimatedRecoveryTimeMinutes: 0,
+        },
+        activity: storedState?.activity || {
+          classification: 'PASSIVE',
+          intensityLabel: 'Thanh thản / Ổn định',
+        },
+        activeConditions: [],
+        activeInfluencesSummary: [],
+        physiologicalProfile: storedState?.physiologicalProfile,
+        lastUpdatedTimestamp: storedState?.lastUpdatedTimestamp || new Date().toISOString(),
+      } as StaminaState;
+    }
+
     if (storedState && storedState.components) {
+      const actualDeficit = Math.max(0, maxVal - currentVal);
+      const weightedLoad = (storedState.components.physical || 0) * 0.35 +
+                           (storedState.components.neuromuscular || 0) * 0.25 +
+                           (storedState.components.mental || 0) * 0.20 +
+                           (storedState.components.stress || 0) * 0.20;
+
+      let syncedComponents = storedState.components;
+      if (weightedLoad > 0 && Math.abs(weightedLoad - actualDeficit) > 2) {
+        const scale = actualDeficit / weightedLoad;
+        syncedComponents = {
+          physical: Math.round((storedState.components.physical || 0) * scale * 10) / 10,
+          neuromuscular: Math.round((storedState.components.neuromuscular || 0) * scale * 10) / 10,
+          mental: Math.round((storedState.components.mental || 0) * scale * 10) / 10,
+          stress: Math.round((storedState.components.stress || 0) * scale * 10) / 10,
+        };
+      } else if (actualDeficit === 0) {
+        syncedComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+      }
+
+      const filteredInfluences = (storedState.activeInfluencesSummary || []).filter((inf: any) => {
+        return ConditionEvaluatorStrategy.isHarmfulCondition(inf);
+      });
+
       return {
         ...storedState,
+        totalLoad: Math.round(actualDeficit * 10) / 10,
         currentStamina: currentVal,
         maxCapacity: maxVal || storedState.maxCapacity || 100,
+        components: syncedComponents,
+        activeInfluencesSummary: hasAnyBadStatus ? filteredInfluences : [],
       } as StaminaState;
     }
 
@@ -98,7 +158,7 @@ export class PlayComponent implements OnInit {
       previousStaminaValue: { current: currentVal, max: maxVal },
       character: {
         attributes: camp?.sidebar?.attributes,
-        badStatuses: camp?.sidebar?.character?.badStatuses || [],
+        badStatuses: badStatusStrings,
       },
     });
   });
@@ -157,20 +217,9 @@ export class PlayComponent implements OnInit {
       ? camp.narratives[camp.narratives.length - 1].narrative 
       : '';
 
-    if (latestNarrative) {
-      const textLower = latestNarrative.toLowerCase();
-      const horrorKeywords = [
-        'quái vật', 'zombie', 'biến dị', 'thảm họa', 'chết', 'máu', 'sợ hãi', 
-        'đuổi theo', 'tấn công', 'vũ khí', 'bị thương', 'cảnh báo', 'gầm', 
-        'bóng tối', 'nguy hiểm', 'sát khí', 'thất bại', 'chết chóc', 'trùm', 
-        'tử thần', 'tiêu diệt', 'khủng bố', 'vụ nổ', 'ác mộng', 'nhập cảnh', 'rên rỉ'
-      ];
-      let matchCount = 0;
-      horrorKeywords.forEach(kw => {
-        if (textLower.includes(kw)) matchCount++;
-      });
-      score += Math.min(30, matchCount * 5);
-    }
+    // Dynamic stress load from fatigue and mental engine
+    const stressVal = this.staminaState().components?.stress || 0;
+    score += Math.min(30, stressVal * 0.5);
 
     // Dead status override
     if (camp.status === 'dead') {
@@ -262,6 +311,12 @@ export class PlayComponent implements OnInit {
     // Convert newlines to breaks for safe html string rendering
     html = html.replace(/\n/g, '<br>');
 
+    // Structured Catalog / Inquiry field formatting:
+    // (Title, Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Interaction)
+    html = html.replace(/(?:<br>|^)(?:•|\-|\*)\s*(Tên|Nguồn|Phân loại|Rank|Rank Floor|Giá|Mô tả|Progression|Energy Requirement|Interaction|Mục tiêu|Thời hạn|Phần thưởng|Phạt thất bại|ID|Thưởng|Phạt):\s*(.*?)(?=(?:<br>|$))/gi,
+      '<div class="catalog-inquiry-row pl-2 py-0.5 my-0.5 flex items-start gap-1.5 font-mono text-xs"><span class="text-emerald-400 font-bold select-none">▪</span><span class="text-emerald-300 font-semibold min-w-[90px]">$1:</span><span class="text-zinc-200 flex-1">$2</span></div>'
+    );
+
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 
@@ -283,8 +338,6 @@ export class PlayComponent implements OnInit {
         // Retrieve computed signals to activate reactive dependency and trigger dynamic re-parsing
         const parsedItemsCount = this.inventoryItems().length;
         const parsedSkillsCount = this.actualSkills().length;
-        
-        console.log(`[Narrative Hook] Phase/Event Seq: ${currentSeq}, Narrative length: ${narrativesCount}. Re-parsed and synced ${parsedItemsCount} items and ${parsedSkillsCount} skills.`);
       }
     });
   }
@@ -1026,8 +1079,25 @@ export class PlayComponent implements OnInit {
         finalParsedParts.push(...renderableParts);
       }
 
+      // Clean character name or NPC names from playerAction if present in header
+      let cleanPlayerAction = item.playerAction || '';
+      const charName = camp.sidebar?.character?.name;
+      if (cleanPlayerAction && charName) {
+        const escaped = charName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        cleanPlayerAction = cleanPlayerAction.replace(new RegExp(`^\\s*\\[?${escaped}\\]?\\s*[:\\-–—]?\\s*`, 'i'), '');
+      }
+      if (cleanPlayerAction && Array.isArray(camp.npcs)) {
+        camp.npcs.forEach((npc: any) => {
+          if (npc?.npcName) {
+            const escaped = npc.npcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            cleanPlayerAction = cleanPlayerAction.replace(new RegExp(`^\\s*\\[?${escaped}\\]?\\s*[:\\-–—]?\\s*`, 'i'), '');
+          }
+        });
+      }
+
       return { 
         ...item, 
+        playerAction: cleanPlayerAction,
         parsedText: finalParsedParts,
         conciseSummary: null
       };
@@ -1130,17 +1200,38 @@ export class PlayComponent implements OnInit {
       }
       this.isDevMode.set(this.prefs.devModeEnabled());
     });
-    this.route.paramMap.subscribe((params) => {
+    this.route.paramMap.subscribe(async (params) => {
       const id = params.get('campaignId');
       if (id) {
-        const found = this.storyMemory.getCampaign(id);
+        this.requestedCampaignId.set(id);
+        let found = this.storyMemory.getCampaign(id);
+        if (!found) {
+          try {
+            found = await this.api.fetchCampaignById(id);
+            if (found) {
+              this.storyMemory.saveCampaign(found);
+            }
+          } catch {
+            // ignore
+          }
+        }
         if (found) {
+          this.campaignNotFound.set(false);
           this.campaign.set(found);
         } else {
-          this.showPopup('❌ Không tìm thấy chiến dịch này.');
+          this.campaignNotFound.set(true);
         }
       }
     });
+  }
+
+  loadCampaignById(id: string) {
+    if (!id) return;
+    this.router.navigate(['/play', id]);
+  }
+
+  createNewCampaign() {
+    this.router.navigate(['/new-campaign']);
   }
 
   showPopup(message: string) {

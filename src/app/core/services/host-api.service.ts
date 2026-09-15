@@ -58,7 +58,7 @@ export class HostApiService {
   async generateCharacter(profile: ProviderProfile | null): Promise<Partial<CharacterSetupFormValue>> {
     const res: any = await firstValueFrom(
       this.http.post('/api/generate-character', {
-        providerId: profile?.providerId || 'google',
+        providerId: profile?.providerId,
         modelId: profile?.modelId,
         apiKey: profile?.apiKey,
       })
@@ -72,7 +72,7 @@ export class HostApiService {
   async generateGodSpaceSetup(profile: ProviderProfile | null): Promise<any> {
     const res: any = await firstValueFrom(
       this.http.post('/api/generate-god-space-setup', {
-        providerId: profile?.providerId || 'google',
+        providerId: profile?.providerId,
         modelId: profile?.modelId,
         apiKey: profile?.apiKey,
       })
@@ -84,20 +84,86 @@ export class HostApiService {
   }
 
   async initializeCampaign(form: CharacterSetupFormValue, profile: ProviderProfile | null, clientRagResult?: any): Promise<any> {
-    const res: any = await firstValueFrom(
-      this.http.post('/api/initialize-campaign', {
-        character: form,
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-        contentMode: form.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
-        writingStyle: form.writingStyle,
-        isHellMode: form.isHellMode,
-        ragStrategy: form.ragStrategy || 'hybrid',
-        clientRagResult,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/initialize-campaign',
+        {
+          character: form,
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+          contentMode: form.adultConfirmed ? 'mature_subject_to_policy' : 'safe',
+          writingStyle: form.writingStyle,
+          isHellMode: form.isHellMode,
+          ragStrategy: form.ragStrategy,
+          clientRagResult,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    return res;
+
+    if (!rawText || !rawText.trim()) {
+      throw new Error('Máy chủ phản hồi rỗng. Vui lòng kiểm tra kết nối mạng và thử lại.');
+    }
+
+    const trimmed = rawText.trim();
+    if (trimmed.startsWith('<') || trimmed.includes('<!DOCTYPE') || trimmed.includes('<html')) {
+      throw new Error('Phiên kết nối hoặc xác thực Google AI Studio bị làm mới (nhận phản hồi HTML). Vui lòng tải lại trang.');
+    }
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed?.kind === 'technical_failure') {
+        throw new Error(parsed.publicMessage || 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
+      }
+      return parsed;
+    } catch (parseErr: any) {
+      if (parseErr?.message?.includes('Lỗi kỹ thuật khi khởi tạo') || parseErr?.message?.includes('Phiên kết nối')) {
+        throw parseErr;
+      }
+      const repaired = this.tryRepairJson(trimmed);
+      if (repaired) {
+        if (repaired?.kind === 'technical_failure') {
+          throw new Error(repaired.publicMessage || 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
+        }
+        return repaired;
+      }
+      throw new Error(`Dữ liệu máy chủ trả về không thể phân tích cú pháp: ${parseErr?.message || 'Lỗi định dạng JSON'}`);
+    }
+  }
+
+  private tryRepairJson(str: string): any {
+    try {
+      let clean = str.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      clean = clean.replace(/,\s*([\}\]])/g, '$1');
+      return JSON.parse(clean);
+    } catch {
+      return null;
+    }
+  }
+
+  async fetchCampaignById(id: string): Promise<any | null> {
+    try {
+      const res: any = await firstValueFrom(this.http.get(`/api/campaign/${encodeURIComponent(id)}`));
+      if (res && res.kind === 'success' && res.campaign) {
+        return res.campaign;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async saveCampaignToServer(campaign: any): Promise<boolean> {
+    try {
+      const res: any = await firstValueFrom(this.http.post('/api/campaign/save', { campaign }));
+      return res && res.kind === 'success';
+    } catch {
+      return false;
+    }
   }
 
   async initializeGodSpace(

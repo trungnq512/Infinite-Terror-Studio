@@ -370,16 +370,20 @@ export class NewCampaignComponent implements OnInit {
       this.statusMessage.set(null);
       
       let errorMsg = 'Lỗi không xác định.';
-      if (err.error) {
+      if (err.error && typeof err.error === 'object') {
         if (err.error.kind === 'invalid') {
           errorMsg = `${err.error.reason || ''}\n${err.error.correction ? 'Cách sửa: ' + err.error.correction : ''}`.trim();
         } else if (err.error.publicMessage) {
           errorMsg = err.error.publicMessage;
-        } else if (err.error.error) {
+        } else if (typeof err.error.error === 'string') {
           errorMsg = err.error.error;
+        } else if (err.error.message) {
+          errorMsg = err.error.message;
         }
+      } else if (typeof err.error === 'string' && err.error.trim()) {
+        errorMsg = err.error;
       } else if (err.message) {
-        errorMsg = 'Lỗi kết nối máy chủ hoặc API, vui lòng xem log trong DevTools Console.';
+        errorMsg = err.message;
       }
       
       this.showPopup(`❌ Lỗi khởi tạo:\n\n${errorMsg}`);

@@ -105,7 +105,41 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
   }
 
   /**
-   * Synchronizes string badStatuses from character state into structured PersistentConditions.
+   * Evaluates if a status or condition imposes harmful / adverse fatigue load.
+   * Relies strictly on structured AI data (severity, load values, multipliers) without hardcoded keyword arrays.
+   */
+  public static isHarmfulCondition(condOrStatus: PersistentCondition | any): boolean {
+    if (!condOrStatus) return false;
+    if (typeof condOrStatus === 'string') {
+      const s = condOrStatus.trim();
+      return s.length > 0 && !s.startsWith('{');
+    }
+    const hasImmediate = condOrStatus.immediateImpact && (
+      (condOrStatus.immediateImpact.physical || 0) > 0 ||
+      (condOrStatus.immediateImpact.mental || 0) > 0 ||
+      (condOrStatus.immediateImpact.neuromuscular || 0) > 0 ||
+      (condOrStatus.immediateImpact.stress || 0) > 0
+    );
+    const hasOngoing = condOrStatus.ongoingLoadPerMin && (
+      (condOrStatus.ongoingLoadPerMin.physical || 0) > 0 ||
+      (condOrStatus.ongoingLoadPerMin.mental || 0) > 0 ||
+      (condOrStatus.ongoingLoadPerMin.neuromuscular || 0) > 0 ||
+      (condOrStatus.ongoingLoadPerMin.stress || 0) > 0
+    );
+    const hasMultiplierDebuff = (condOrStatus.activityAccumulationMultiplier || 1.0) > 1.001;
+    const hasRecoveryDebuff = condOrStatus.recoveryMultiplier && (
+      (condOrStatus.recoveryMultiplier.physical !== undefined && condOrStatus.recoveryMultiplier.physical < 0.999) ||
+      (condOrStatus.recoveryMultiplier.mental !== undefined && condOrStatus.recoveryMultiplier.mental < 0.999) ||
+      (condOrStatus.recoveryMultiplier.neuromuscular !== undefined && condOrStatus.recoveryMultiplier.neuromuscular < 0.999) ||
+      (condOrStatus.recoveryMultiplier.stress !== undefined && condOrStatus.recoveryMultiplier.stress < 0.999)
+    );
+    const isExplicitNegative = condOrStatus.severity === 'negative' || condOrStatus.severity === 'severe' || condOrStatus.severity === 'critical';
+
+    return Boolean(hasImmediate || hasOngoing || hasMultiplierDebuff || hasRecoveryDebuff || isExplicitNegative);
+  }
+
+  /**
+   * Synchronizes string or structured badStatuses from character state into structured PersistentConditions.
    */
   public static syncBadStatusesToConditions(
     badStatuses: Array<string | any> = [],
@@ -113,7 +147,9 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
   ): PersistentCondition[] {
     const activeMap = new Map<string, PersistentCondition>();
     for (const cond of existingConditions) {
-      if (cond.active) activeMap.set(cond.name.toLowerCase(), cond);
+      if (cond.active && cond.category === 'ENVIRONMENTAL') {
+        activeMap.set(cond.name.toLowerCase(), cond);
+      }
     }
 
     const synced: PersistentCondition[] = [];
@@ -121,8 +157,11 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
     for (let statusItem of badStatuses) {
       if (!statusItem) continue;
 
-      // Case 1: Already a structured condition or object from AI
+      // Case 1: Structured condition or object from AI
       if (typeof statusItem === 'object' && statusItem !== null) {
+        if (statusItem.severity === 'positive' || statusItem.severity === 'neutral') {
+          continue;
+        }
         const condName = String(statusItem.name || statusItem.title || '').trim();
         if (condName) {
           const lower = condName.toLowerCase();
@@ -145,10 +184,12 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
         synced.push(activeMap.get(key)!);
         activeMap.delete(key);
       } else {
-        // If string contains JSON representation from AI
         if (statusStr.trim().startsWith('{')) {
           try {
-            synced.push(parseConditionFromJson(statusStr, statusStr));
+            const parsed = parseConditionFromJson(statusStr, statusStr);
+            if (ConditionEvaluatorStrategy.isHarmfulCondition(parsed)) {
+              synced.push(parsed);
+            }
             continue;
           } catch {
             // not valid json
@@ -160,7 +201,6 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
       }
     }
 
-    // Retain any explicitly provided active external conditions not in badStatuses
     for (const remaining of activeMap.values()) {
       synced.push(remaining);
     }
@@ -279,7 +319,7 @@ Chỉ trả về chuỗi JSON Object hợp lệ.`;
         }
       }
 
-      if (cond.active) {
+      if (cond.active && ConditionEvaluatorStrategy.isHarmfulCondition(cond)) {
         updatedConditions.push(cond);
         influencesSummary.push(
           `• ${cond.name} (${ConditionEvaluatorStrategy.getCategoryLabel(cond.category)}): ${cond.description || 'Gây ảnh hưởng sinh lý'}`

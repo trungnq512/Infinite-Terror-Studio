@@ -163,27 +163,31 @@ export class StaminaEngineService {
       conditionEval.recoveryMultipliers
     );
 
+    const isFullAndHealthy = currentStamina >= maxCap && (!conditionEval.updatedConditions || conditionEval.updatedConditions.length === 0);
+    const finalComponents = isFullAndHealthy ? { physical: 0, mental: 0, neuromuscular: 0, stress: 0 } : {
+      physical: Math.round(currentComponents.physical * 10) / 10,
+      mental: Math.round(currentComponents.mental * 10) / 10,
+      neuromuscular: Math.round(currentComponents.neuromuscular * 10) / 10,
+      stress: Math.round(currentComponents.stress * 10) / 10,
+    };
+    const finalTotalLoad = isFullAndHealthy ? 0 : Math.round(compositeTotalLoad * 10) / 10;
+
     return {
-      totalLoad: Math.round(compositeTotalLoad * 10) / 10,
+      totalLoad: finalTotalLoad,
       currentStamina: Math.round(currentStamina * 10) / 10,
       maxCapacity: maxCap,
-      components: {
-        physical: Math.round(currentComponents.physical * 10) / 10,
-        mental: Math.round(currentComponents.mental * 10) / 10,
-        neuromuscular: Math.round(currentComponents.neuromuscular * 10) / 10,
-        stress: Math.round(currentComponents.stress * 10) / 10,
-      },
+      components: finalComponents,
       recovery: {
-        ratePer10m: Math.round(projected10m * 10) / 10,
+        ratePer10m: isFullAndHealthy ? 0 : Math.round(projected10m * 10) / 10,
         mode: lastActivity,
-        estimatedRecoveryTimeMinutes: estRecoveryMinutes,
+        estimatedRecoveryTimeMinutes: isFullAndHealthy ? 0 : estRecoveryMinutes,
       },
       activity: {
         classification: lastActivity,
         intensityLabel: StaminaEngineService.getActivityLabel(lastActivity),
       },
-      activeConditions: conditionEval.updatedConditions,
-      activeInfluencesSummary: conditionEval.influencesSummary,
+      activeConditions: isFullAndHealthy ? [] : conditionEval.updatedConditions,
+      activeInfluencesSummary: isFullAndHealthy ? [] : conditionEval.influencesSummary,
       physiologicalProfile: profile,
       lastUpdatedTimestamp: new Date().toISOString(),
     };
@@ -242,7 +246,32 @@ export class StaminaEngineService {
     prevState?: StaminaState,
     legacyStamina?: { current: number; max: number }
   ): StaminaComponents {
+    const max = legacyStamina?.max || prevState?.maxCapacity || 100;
+    const current = typeof legacyStamina?.current === 'number'
+      ? legacyStamina.current
+      : (typeof prevState?.currentStamina === 'number' ? prevState.currentStamina : max);
+
+    const actualLoad = Math.max(0, max - current);
+    if (actualLoad <= 0) {
+      return { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+    }
+
     if (prevState && prevState.components) {
+      const sum = (prevState.components.physical || 0) * 0.35 +
+                  (prevState.components.neuromuscular || 0) * 0.25 +
+                  (prevState.components.mental || 0) * 0.20 +
+                  (prevState.components.stress || 0) * 0.20;
+
+      if (sum > 0 && Math.abs(sum - actualLoad) > 2) {
+        const scale = actualLoad / sum;
+        return {
+          physical: Math.max(0, (prevState.components.physical || 0) * scale),
+          neuromuscular: Math.max(0, (prevState.components.neuromuscular || 0) * scale),
+          mental: Math.max(0, (prevState.components.mental || 0) * scale),
+          stress: Math.max(0, (prevState.components.stress || 0) * scale),
+        };
+      }
+
       return {
         physical: prevState.components.physical || 0,
         mental: prevState.components.mental || 0,
@@ -251,18 +280,12 @@ export class StaminaEngineService {
       };
     }
 
-    if (legacyStamina && typeof legacyStamina.current === 'number') {
-      const max = legacyStamina.max || 100;
-      const legacyLoad = Math.max(0, max - legacyStamina.current);
-      return {
-        physical: legacyLoad * 0.35,
-        neuromuscular: legacyLoad * 0.25,
-        mental: legacyLoad * 0.20,
-        stress: legacyLoad * 0.20,
-      };
-    }
-
-    return { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+    return {
+      physical: actualLoad * 0.35,
+      neuromuscular: actualLoad * 0.25,
+      mental: actualLoad * 0.20,
+      stress: actualLoad * 0.20,
+    };
   }
 
   private static resolveActivitySegments(

@@ -18,6 +18,7 @@ export class StoryMemoryService {
   private readonly TURN_HISTORY_PREFIX = 'it.turn-history.v1.campaign.';
 
   private tokenBudgetService = inject(TokenBudgetService);
+  private readonly inMemoryCampaigns = new Map<string, CampaignSnapshot>();
 
   readonly campaigns = signal<CampaignSnapshot[]>([]);
 
@@ -33,6 +34,36 @@ export class StoryMemoryService {
       return JSON.parse(trimmed) as T;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Prunes old historical snapshots across campaigns to free up localStorage when close to quota.
+   */
+  private pruneOldStorageData(): void {
+    try {
+      // 1. Trim all turn history keys down to 5 snapshots max
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(this.TURN_HISTORY_PREFIX)) {
+          const raw = localStorage.getItem(key);
+          const history = this.safeParseJson<CampaignSnapshot[]>(raw);
+          if (Array.isArray(history) && history.length > 5) {
+            const pruned = history.slice(-5);
+            localStorage.setItem(key, JSON.stringify(pruned));
+          }
+        }
+      }
+
+      // 2. Remove legacy debug logs and temporary audit blobs if needed
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith('it.entity-audit.') || key.startsWith('it.debug-') || key.startsWith('it.temp-'))) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (e) {
+      console.warn('[StoryMemoryService] Error during localStorage auto-pruning:', e);
     }
   }
 
@@ -62,6 +93,7 @@ export class StoryMemoryService {
             parsed.id = id;
             list.push(parsed);
             foundIds.add(id);
+            this.inMemoryCampaigns.set(id, parsed);
           }
         } catch (e) {
           console.warn(`Failed to parse campaign ${id}:`, e);
@@ -81,6 +113,7 @@ export class StoryMemoryService {
                 parsed.id = id; // Ensure ID consistency
                 list.push(parsed);
                 foundIds.add(id);
+                this.inMemoryCampaigns.set(id, parsed);
               }
             } catch (e) {
               console.warn(`Failed to parse orphan campaign ${id}:`, e);
@@ -89,10 +122,23 @@ export class StoryMemoryService {
         }
       }
 
+      // Also include active in-memory campaigns not yet in localStorage or index
+      for (const [memId, memCamp] of this.inMemoryCampaigns.entries()) {
+        if (!foundIds.has(memId) && memCamp) {
+          list.push(memCamp);
+          foundIds.add(memId);
+        }
+      }
+
       // Sync the index if we found orphan records or had duplicates/bad entries
       const finalIds = Array.from(foundIds);
       if (JSON.stringify(finalIds.sort()) !== JSON.stringify(ids.sort())) {
-        localStorage.setItem(this.INDEX_KEY, JSON.stringify(finalIds));
+        try {
+          localStorage.setItem(this.INDEX_KEY, JSON.stringify(finalIds));
+        } catch {
+          this.pruneOldStorageData();
+          try { localStorage.setItem(this.INDEX_KEY, JSON.stringify(finalIds)); } catch {}
+        }
       }
 
     } catch (err) {
@@ -106,35 +152,112 @@ export class StoryMemoryService {
 
   getCampaign(id: string): CampaignSnapshot | null {
     if (!id || id === 'undefined' || id === 'null') return null;
-    const raw = localStorage.getItem(this.STORAGE_PREFIX + id);
-    const parsed = this.safeParseJson<CampaignSnapshot>(raw);
-    return parsed && parsed.id ? parsed : null;
+    const cleanId = decodeURIComponent(String(id || '')).trim();
+    if (!cleanId) return null;
+
+    // 1. In-memory hot cache lookup
+    if (this.inMemoryCampaigns.has(cleanId)) {
+      const mem = this.inMemoryCampaigns.get(cleanId)!;
+      if (mem) return mem;
+    }
+
+    // 2. Direct prefix lookup
+    let raw = localStorage.getItem(this.STORAGE_PREFIX + cleanId);
+    
+    // 3. Direct key lookup without prefix (in case ID was stored directly as key)
+    if (!raw) {
+      raw = localStorage.getItem(cleanId);
+    }
+
+    // 4. If raw exists, parse it
+    if (raw) {
+      const parsed = this.safeParseJson<CampaignSnapshot>(raw);
+      if (parsed && typeof parsed === 'object') {
+        parsed.id = parsed.id || cleanId;
+        parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
+        parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
+        parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
+        this.inMemoryCampaigns.set(cleanId, parsed);
+        return parsed;
+      }
+    }
+
+    // 5. Scan in-memory list or refresh list
+    const currentList = this.campaigns().length > 0 ? this.campaigns() : this.refreshList();
+    const foundInList = currentList.find(c => 
+      c.id === cleanId || 
+      c.id === id || 
+      (c.id && c.id.toLowerCase() === cleanId.toLowerCase())
+    );
+    if (foundInList) {
+      this.inMemoryCampaigns.set(cleanId, foundInList);
+      return foundInList;
+    }
+
+    // 6. Scan all localStorage keys for partial match
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith(this.STORAGE_PREFIX) || key.includes('campaign'))) {
+        if (key.includes(cleanId) || cleanId.includes(key.replace(this.STORAGE_PREFIX, ''))) {
+          const itemRaw = localStorage.getItem(key);
+          const parsed = this.safeParseJson<CampaignSnapshot>(itemRaw);
+          if (parsed && typeof parsed === 'object') {
+            parsed.id = parsed.id || cleanId;
+            parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
+            parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
+            parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
+            this.inMemoryCampaigns.set(cleanId, parsed);
+            return parsed;
+          }
+        }
+      }
+    }
+
+    return null;
   }
 
   saveCampaign(campaign: CampaignSnapshot) {
     if (!campaign || !campaign.id || campaign.id === 'undefined') return;
+    const cleanId = String(campaign.id).trim();
+    campaign.id = cleanId;
+
+    // 1. Hot in-memory cache update
+    this.inMemoryCampaigns.set(cleanId, campaign);
+
+    // 2. Safe localStorage persistence with Quota protection
     try {
-      localStorage.setItem(this.STORAGE_PREFIX + campaign.id, JSON.stringify(campaign));
+      localStorage.setItem(this.STORAGE_PREFIX + cleanId, JSON.stringify(campaign));
 
       const rawIndex = localStorage.getItem(this.INDEX_KEY);
       const parsedIds = this.safeParseJson<string[]>(rawIndex);
       const ids: string[] = Array.isArray(parsedIds) ? parsedIds : [];
 
-      if (!ids.includes(campaign.id)) {
-        ids.push(campaign.id);
+      if (!ids.includes(cleanId)) {
+        ids.push(cleanId);
         localStorage.setItem(this.INDEX_KEY, JSON.stringify(ids));
       }
 
       this.saveTurnSnapshot(campaign);
       this.refreshList();
-    } catch {
-      // ignore
+    } catch (err: any) {
+      console.warn('[StoryMemoryService] localStorage quota exceeded or error, pruning and retrying...', err);
+      this.pruneOldStorageData();
+      try {
+        localStorage.setItem(this.STORAGE_PREFIX + cleanId, JSON.stringify(campaign));
+        this.saveTurnSnapshot(campaign);
+        this.refreshList();
+      } catch (retryErr) {
+        console.error('[StoryMemoryService] Failed to persist campaign to localStorage even after pruning:', retryErr);
+        // In-memory cache is still preserved!
+        this.refreshList();
+      }
     }
   }
 
   deleteCampaign(id: string) {
     if (!id || String(id) === 'undefined' || String(id) === 'null') return;
     const normalizedId = String(id).trim();
+    this.inMemoryCampaigns.delete(normalizedId);
     
     try {
       localStorage.removeItem(this.STORAGE_PREFIX + normalizedId);
@@ -177,7 +300,7 @@ export class StoryMemoryService {
         history.push(cloned);
       }
       history.sort((a, b) => a.eventSeq - b.eventSeq);
-      const trimmed = history.slice(-50);
+      const trimmed = history.slice(-10);
       localStorage.setItem(this.TURN_HISTORY_PREFIX + campaign.id, JSON.stringify(trimmed));
     } catch {
       // ignore

@@ -198,15 +198,23 @@ export class GodSystemNotificationService {
   /**
    * Strips outer system brackets or tags from announcement text and ensures bullet formatting.
    */
+  /**
+   * Cleans raw notice text, strips forbidden meta-references like "Hell Mode / Chế độ địa ngục", and normalizes bullet points.
+   */
   public static cleanNoticeText(text: string): string {
     if (!text || typeof text !== 'string') return '';
     let cleaned = text.trim();
+
+    // Strip forbidden meta text from announcements
+    cleaned = cleaned.replace(/\[?(thông báo\s+)?(chế độ\s+địa\s+ngục|hell\s*mode(\s*-\s*bật)?|độ\s+khó\s+hell|ishellmode)[^\]\n]*\]?/gi, '');
+    cleaned = cleaned.replace(/(chế độ\s+địa\s+ngục|hell\s*mode(\s*-\s*bật)?|độ\s+khó\s+hell|ishellmode)/gi, '');
+
     if (cleaned.startsWith('[CHỦ THẦN:') && cleaned.endsWith(']')) {
       cleaned = cleaned.substring(10, cleaned.length - 1).trim();
     } else if (cleaned.startsWith('[') && cleaned.endsWith(']') && !cleaned.includes('\n') && !cleaned.includes('] [')) {
       cleaned = cleaned.slice(1, -1).trim();
     }
-    return this.formatAsBulletedAnnouncement(cleaned);
+    return this.formatAsBulletedAnnouncement(cleaned.trim());
   }
 
   /**
@@ -222,6 +230,18 @@ export class GodSystemNotificationService {
   }
 
   /**
+   * Helper to normalize text for deduplication comparison (ignoring brackets, bullet symbols, and whitespace)
+   */
+  private static normalizeForComparison(text: string): string {
+    return (text || '')
+      .toLowerCase()
+      .replace(/^[\[\s•\-\*▶▪]+/gm, '')
+      .replace(/[\]\[]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /**
    * Parses raw announcement data into structured rendering items for UI consumption.
    */
   public static extractRenderableParts(
@@ -231,9 +251,20 @@ export class GodSystemNotificationService {
     const results: Array<{ type: 'lord-god-announcement'; content: string }> = [];
     if (!announcementData) return results;
 
+    const existingNormalized = existingParts.map(p => this.normalizeForComparison(p.content));
+    const resultsNormalized = new Set<string>();
+
     const addPart = (content: string) => {
       const clean = this.cleanNoticeText(content);
-      if (clean && !existingParts.some(p => p.content === clean) && !results.some(r => r.content === clean)) {
+      if (!clean) return;
+      const norm = this.normalizeForComparison(clean);
+      if (!norm) return;
+
+      const alreadyInExisting = existingNormalized.some(e => e === norm || (norm.length > 20 && e.includes(norm)) || (e.length > 20 && norm.includes(e)));
+      const alreadyInResults = resultsNormalized.has(norm);
+
+      if (!alreadyInExisting && !alreadyInResults) {
+        resultsNormalized.add(norm);
         results.push({ type: 'lord-god-announcement', content: clean });
       }
     };

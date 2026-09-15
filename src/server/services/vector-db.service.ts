@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 import { loadLegacyKnowledgeBase } from './legacy-rag-knowledge.service.js';
-import { getFallbackKey } from './ai-provider-runner.service.js';
 import { RagChunk } from '../../app/core/models/rag.models.js';
 
 export class QuotaExceededError extends Error {
@@ -53,14 +52,7 @@ export class VectorDbService {
       .map((k) => k.replace(/[\r\n\t]/g, '').trim())
       .filter((k) => k.length > 0);
 
-    const fallbackRaw = (getFallbackKey('google') || '').trim();
-    const fallbackKeys = fallbackRaw
-      .split(/[,\;\n\r]+/)
-      .map((k) => k.replace(/[\r\n\t]/g, '').trim())
-      .filter((k) => k.length > 0);
-
-    const allKeys = [...splitKeys, ...fallbackKeys];
-    const validKeys = allKeys.filter(
+    const validKeys = splitKeys.filter(
       (k) => k.startsWith('AIza') || k.startsWith('AQ.') || k.length >= 20
     );
 

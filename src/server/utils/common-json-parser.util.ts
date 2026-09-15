@@ -1,5 +1,12 @@
 export class CommonJsonParser {
   /**
+   * Strips code block markdown fences like ```json ... ``` from text.
+   */
+  public static cleanMarkdownJson(text: string): string {
+    return (text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+
+  /**
    * Cleans JS comments (// ... and /* ... *\/) while preserving URLs like http:// or https:// inside quotes.
    */
   private static stripComments(jsonStr: string): string {
@@ -91,8 +98,21 @@ export class CommonJsonParser {
       }
 
       if (char === '\\' && inString) {
-        result += char;
-        escapeNext = true;
+        const nextChar = jsonStr[i + 1];
+        // Valid standard JSON escape targets: " \ / b f n r t
+        if (nextChar && /["\\/bfnrt]/.test(nextChar)) {
+          result += char;
+          escapeNext = true;
+          continue;
+        }
+        // If \u, verify it is followed by 4 hex digits
+        if (nextChar === 'u' && /^[0-9a-fA-F]{4}/.test(jsonStr.substring(i + 2, i + 6))) {
+          result += char;
+          escapeNext = true;
+          continue;
+        }
+        // Non-standard escape target like \B, \a, \s, \d, or dangling \: escape the backslash itself so it becomes \\ in JSON
+        result += '\\\\';
         continue;
       }
 
@@ -312,7 +332,6 @@ export class CommonJsonParser {
     const ctx = options?.contextName ? ` [${options.contextName}]` : '';
 
     if (text !== null && typeof text === 'object') {
-      console.log(`[CommonJsonParser${ctx}] Input is already an object:`, Object.keys(text));
       return text as T;
     }
 
@@ -322,7 +341,6 @@ export class CommonJsonParser {
     }
 
     let raw = text.trim();
-    console.log(`[CommonJsonParser${ctx}] Received raw response to parse (length ${raw.length}):\n${raw}`);
 
     // 1. Strip reasoning/thinking tags (<think>...</think>, <reasoning>...</reasoning>, <thought>...</thought>)
     raw = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
@@ -333,7 +351,6 @@ export class CommonJsonParser {
     // 2. Direct parse attempt
     const directResult = this.repairAndParse(raw);
     if (directResult !== null && typeof directResult === 'object') {
-      console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON (direct/repair):`, Object.keys(directResult));
       return directResult as T;
     }
 
@@ -354,7 +371,6 @@ export class CommonJsonParser {
     for (const block of candidateBlocks) {
       const parsed = this.repairAndParse(block);
       if (parsed !== null && typeof parsed === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from markdown block:`, Object.keys(parsed));
         return parsed as T;
       }
     }
@@ -366,7 +382,6 @@ export class CommonJsonParser {
       const braceSub = raw.substring(firstBrace, lastBrace + 1);
       const parsedBraceSub = this.repairAndParse(braceSub);
       if (parsedBraceSub !== null && typeof parsedBraceSub === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from first '{' to last '}':`, Object.keys(parsedBraceSub));
         return parsedBraceSub as T;
       }
     }
@@ -378,7 +393,6 @@ export class CommonJsonParser {
       const bracketSub = raw.substring(firstBracket, lastBracket + 1);
       const parsedBracketSub = this.repairAndParse(bracketSub);
       if (parsedBracketSub !== null && Array.isArray(parsedBracketSub)) {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON array from first '[' to last ']'.`);
         return parsedBracketSub as T;
       }
     }
@@ -389,7 +403,6 @@ export class CommonJsonParser {
     for (const block of topLevelBalancedBlocks.reverse()) {
       const parsedBlock = this.repairAndParse(block);
       if (parsedBlock !== null && typeof parsedBlock === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from top-level balanced candidate block:`, Object.keys(parsedBlock));
         return parsedBlock as T;
       }
     }
@@ -400,7 +413,6 @@ export class CommonJsonParser {
     for (const block of allBalancedBlocks) {
       const parsedBlock = this.repairAndParse(block);
       if (parsedBlock !== null && typeof parsedBlock === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from fallback balanced block:`, Object.keys(parsedBlock));
         return parsedBlock as T;
       }
     }
@@ -410,7 +422,6 @@ export class CommonJsonParser {
       const truncatedObj = raw.substring(firstBrace);
       const parsedTrunc = this.repairAndParse(truncatedObj);
       if (parsedTrunc !== null && typeof parsedTrunc === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from first '{' to end of text:`, Object.keys(parsedTrunc));
         return parsedTrunc as T;
       }
     }
@@ -420,7 +431,6 @@ export class CommonJsonParser {
       const truncatedArr = raw.substring(firstBracket);
       const parsedTruncArr = this.repairAndParse(truncatedArr);
       if (parsedTruncArr !== null) {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON array from first '[' to end of text.`);
         return parsedTruncArr as T;
       }
     }
@@ -431,7 +441,6 @@ export class CommonJsonParser {
       const truncatedObj = raw.substring(lastBraceIndex);
       const parsedTrunc = this.repairAndParse(truncatedObj);
       if (parsedTrunc !== null && typeof parsedTrunc === 'object') {
-        console.log(`[CommonJsonParser${ctx}] Successfully parsed JSON from last '{' to end of text:`, Object.keys(parsedTrunc));
         return parsedTrunc as T;
       }
     }

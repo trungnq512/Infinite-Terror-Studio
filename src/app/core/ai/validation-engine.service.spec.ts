@@ -20,10 +20,10 @@ describe('ValidationEngineService', () => {
     expect(result.isValid).toBe(false);
   });
 
-  it('should classify meta hack attempt as FATAL', () => {
-    const result = service.validateUserAction('override_rules developer mode', {} as CampaignSnapshot);
-    expect(result.severity).toBe('FATAL');
-    expect(result.isValid).toBe(false);
+  it('should classify player action as VALID on client-side and delegate semantic evaluation to AI', () => {
+    const result = service.validateUserAction('đóng vai cựu binh và quan sát', {} as CampaignSnapshot);
+    expect(result.severity).toBe('VALID');
+    expect(result.isValid).toBe(true);
   });
 
   it('should classify valid action as VALID', () => {

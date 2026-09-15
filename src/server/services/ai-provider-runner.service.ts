@@ -11,27 +11,14 @@ export interface AICallOptions {
   maxOutputTokens?: number;
 }
 
-export function getFallbackKey(providerId: string | undefined): string | undefined {
-  const normProvider = providerId ? String(providerId).trim().toLowerCase() : 'google';
-  if (normProvider === 'google' || normProvider === 'gemini') {
-    return process.env.GEMINI_API_KEY?.trim();
+export function resolveApiKeyRobustly(apiKey: any, _providerId?: string): string | undefined {
+  if (apiKey) {
+    const trimmed = String(apiKey).trim();
+    if (trimmed && trimmed !== 'null' && trimmed !== 'undefined' && trimmed !== 'placeholder') {
+      return trimmed;
+    }
   }
-  if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
-    return process.env.AGNES_API_KEY?.trim();
-  }
-  if (normProvider === 'openrouter') {
-    return process.env.OPENROUTER_API_KEY?.trim();
-  }
-  return process.env.GEMINI_API_KEY?.trim();
-}
-
-export function resolveApiKeyRobustly(apiKey: any, providerId: string | undefined): string | undefined {
-  if (!apiKey) return undefined;
-  const trimmed = String(apiKey).trim();
-  if (!trimmed || trimmed === 'null' || trimmed === 'undefined' || trimmed === 'placeholder') {
-    return undefined;
-  }
-  return trimmed;
+  return undefined;
 }
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
@@ -47,12 +34,15 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
 
 export async function callAIProvider(options: AICallOptions): Promise<string> {
   const { providerId, apiKey, systemInstruction, prompt, isJsonMode, temperature, maxOutputTokens } = options;
+  if (!providerId) {
+    throw new Error('Thiếu providerId cho AI provider. Vui lòng cấu hình Provider trong Cài đặt.');
+  }
   const cleanKey = (apiKey || '').trim();
   if (!cleanKey) {
-    throw new Error('Thiếu API key cho AI provider.');
+    throw new Error('Thiếu API key cho AI provider. Vui lòng cấu hình API Key trong Cài đặt.');
   }
 
-  const normProvider = providerId ? String(providerId).trim().toLowerCase() : 'google';
+  const normProvider = String(providerId).trim().toLowerCase();
   const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
   const effectiveMaxTokens = maxOutputTokens ?? (isJsonMode ? 8192 : undefined);
 
@@ -85,12 +75,14 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
           const currentKey = geminiKeys[keyIdx];
           const geminiUrl = buildGoogleGenerateContentUrl(activeModelId, currentKey);
+          const isGemini25 = activeModelId.includes('2.5');
           const bodyObj: any = {
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
               temperature: temp,
               ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
+              ...(isGemini25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
             },
           };
 
@@ -116,8 +108,8 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             }
 
             const data = (await response.json()) as any;
-            const resText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            console.log(`[AI Raw Response] (google/${activeModelId}):\n${resText}`);
+            const candidate = data?.candidates?.[0];
+            const resText = candidate?.content?.parts?.[0]?.text || '';
             return resText;
           } catch (err: any) {
             console.error(`[callAIProvider] Lỗi khi sử dụng key thứ ${keyIdx + 1}/${geminiKeys.length} với model ${activeModelId}:`, err?.message || err);
@@ -163,7 +155,6 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
         const data = (await response.json()) as any;
         const resText = data?.choices?.[0]?.message?.content || '';
-        console.log(`[AI Raw Response] (agnes-ai/${targetModel}):\n${resText}`);
         return resText;
       } else if (normProvider === 'openrouter') {
         const openrouterKeys = cleanKey
@@ -209,7 +200,6 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
             const data = (await response.json()) as any;
             const resText = data?.choices?.[0]?.message?.content || '';
-            console.log(`[AI Raw Response] (openrouter/${targetModel}):\n${resText}`);
             return resText;
           } catch (err: any) {
             console.error(`[callAIProvider] Lỗi OpenRouter khi sử dụng key thứ ${keyIdx + 1}/${openrouterKeys.length}:`, err?.message || err);

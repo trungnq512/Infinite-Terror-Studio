@@ -45,8 +45,8 @@ export interface ResolvedTurnPacket extends JsonRecord {
  */
 export class PromptBuilderService {
   private static readonly DEFAULT_TARGET_WORD_RANGE = {
-    min: 1500,
-    max: 3000,
+    min: 500,
+    max: 1000,
   } as const;
 
   /**
