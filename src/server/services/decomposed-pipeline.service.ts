@@ -67,7 +67,7 @@ export class DecomposedPipelineService {
 
     // 1. RADAR AGENT: Environmental & Intent Sensing
     const radarScan = {
-      hazardVector: isHellMode ? 'Áp lực sinh tồn địa ngục (Hell Mode - tăng 300% nguy cơ biến cố)' : 'Áp lực sinh tồn tiêu chuẩn',
+      hazardVector: isHellMode ? 'Áp lực sinh tồn cực hạn (tăng 300% nguy cơ biến cố)' : 'Áp lực sinh tồn tiêu chuẩn',
       intentType: actionText && actionText.trim().endsWith('?') ? 'inquiry' : 'action',
       ragEvidenceCount: ragContextFacts?.length || 0,
     };

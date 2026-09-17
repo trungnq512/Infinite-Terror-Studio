@@ -27,9 +27,10 @@
             'bg-emerald-950/60 text-emerald-300 border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.2)]': character.status === 'active',
             'bg-amber-950/60 text-amber-300 border-amber-500/50': character.status === 'injured',
             'bg-purple-950/60 text-purple-300 border-purple-500/50': character.status === 'separated',
+            'bg-zinc-800/60 text-zinc-400 border-zinc-700/50': character.status === 'inactive',
             'bg-red-950/60 text-red-400 border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.15)]': character.status === 'deceased'
           }">
-      {{ character.status === 'active' ? 'Hoạt động' : character.status === 'injured' ? 'Bị thương' : character.status === 'separated' ? 'Thất lạc' : 'Tử vong' }}
+      {{ character.status === 'active' ? 'Hoạt động' : character.status === 'injured' ? 'Bị thương' : character.status === 'separated' ? 'Thất lạc' : character.status === 'inactive' ? 'Lưu trữ (Inactive)' : 'Tử vong' }}
     </span>
   </div>
 
@@ -175,6 +176,14 @@
           </div>
           <div class="h-1 w-full bg-black/30 rounded-full overflow-hidden">
             <div class="h-full bg-sky-500/60 transition-all duration-500 rounded-full" [style.width.%]="prs.val"></div>
+          </div>
+        </div>
+
+        <!-- Trauma Marks & Scars -->
+        <div *ngIf="traumaMarks().length > 0" class="pt-2 mt-2 border-t border-[var(--border)]/40 space-y-1.5">
+          <span class="text-[9px] font-mono text-amber-400 block uppercase font-bold tracking-wider">⚡ Dấu Ấn Sang Chấn Tâm Lý (Trauma Marks)</span>
+          <div *ngFor="let mark of traumaMarks()" class="text-[10px] text-amber-200/90 font-mono bg-amber-950/20 px-2 py-1 rounded-lg border border-amber-500/20 leading-relaxed">
+            {{ mark }}
           </div>
         </div>
       </div>

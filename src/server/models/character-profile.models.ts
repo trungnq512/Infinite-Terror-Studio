@@ -1,4 +1,5 @@
 import { NPCModel, NpcType, NpcStatus, NPCUtil, CharacterPersonality, normalizeNpcStatus } from '../../app/core/models/NPC.js';
+import { PersonalityProfile } from './personality.models.js';
 
 export interface NewbiePublicProfileModel {
   appearance: string;
@@ -27,6 +28,7 @@ export interface NewbieEntityModel {
   isNameKnown: boolean;
   isDetailsKnown: boolean;
   personality?: CharacterPersonality;
+  personalityProfile?: PersonalityProfile;
   publicProfile?: NewbiePublicProfileModel;
   privateProfile?: NewbiePrivateProfileModel;
   equipment?: string[];

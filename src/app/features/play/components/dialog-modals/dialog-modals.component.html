@@ -231,9 +231,10 @@
                         'bg-emerald-950/50 text-emerald-300 border-emerald-800/40': npc.status === 'active',
                         'bg-amber-950/50 text-amber-300 border-amber-800/40': npc.status === 'injured',
                         'bg-purple-950/50 text-purple-300 border-purple-800/40': npc.status === 'separated',
+                        'bg-zinc-800/60 text-zinc-400 border-zinc-700/40': npc.status === 'inactive',
                         'bg-red-950/50 text-red-400 border-red-800/40': npc.status === 'deceased'
                       }">
-                  {{ npc.status === 'active' ? 'Hoạt động' : npc.status === 'injured' ? 'Bị thương' : npc.status === 'separated' ? 'Thất lạc' : 'Tử vong' }}
+                  {{ npc.status === 'active' ? 'Hoạt động' : npc.status === 'injured' ? 'Bị thương' : npc.status === 'separated' ? 'Thất lạc' : npc.status === 'inactive' ? 'Lưu trữ (Inactive)' : 'Tử vong' }}
                 </span>
               </div>
 
@@ -847,6 +848,12 @@
           <div class="text-[11px] text-[var(--muted)]">
             * Thể lực bị hao hụt bởi tổng lượng mệt mỏi tích lũy ({{ staminaState().totalLoad | number:'1.0-0' }}). Dưới đây là phân rã các loại mệt mỏi đang ảnh hưởng đến cơ thể bạn.
           </div>
+        </div>
+
+        <!-- Physiological Reasoning from AI GM -->
+        <div *ngIf="staminaState().lastReasoning" class="p-2.5 bg-cyan-950/40 border border-cyan-500/30 rounded-lg text-[11px] text-cyan-200/90 leading-relaxed font-sans mb-2">
+          <span class="font-bold text-cyan-300 block mb-0.5 font-mono text-[10px] uppercase tracking-wider">🔬 Phân tích Sinh lý (Chủ Thần AI):</span>
+          {{ staminaState().lastReasoning }}
         </div>
 
         <!-- Physical Load -->

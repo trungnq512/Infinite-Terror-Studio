@@ -1,4 +1,4 @@
-# Detailed Architecture & System Design Document
+# Detailed Architecture & System Design Document (v2.0.1)
 ## Infinite Terror Studio (Vô Hạn Khủng Bố: Không Gian Chủ Thần)
 
 This document provides a comprehensive technical architecture and design specification for **Infinite Terror Studio**, a hardcore survival RPG and interactive webnovel engine built on **Angular 21 (Zoneless)**, **Node.js Express SSR**, and **Google Gemini Generative AI**.
@@ -19,7 +19,7 @@ Infinite Terror Studio simulates the Lord God (Chủ Thần) dimension from the 
 5. **Canonical Lord God Currency**: The Lord God system awards two currencies exclusively:
    - **Điểm thưởng (Reward Points)**
    - **Chi tiết phụ tuyến (Side Plot Details: F, D, C, B, A, S, SS, SSS)**.
-6. **Pure Model-Driven Character Personality**: All character personality metrics (13 distinct traits) are generated and evolved directly by the AI model during generation and simulation rather than through rigid static archetype scripts.
+6. **Pure Model-Driven Character Personality & Trauma Dynamics (Engine V2)**: All character personality metrics (13 distinct traits) are generated and evolved dynamically. Teammates experience Inter-NPC social observation reactions (jealousy, pride, empathy, suspicion) and permanent Long-Term Personality Shifts after life-threatening trauma (horror sanity breaks, near-death experiences, heroic salvation, betrayal) with persistent trauma marks.
 
 ---
 
@@ -55,9 +55,10 @@ Infinite Terror Studio simulates the Lord God (Chủ Thần) dimension from the 
 |   |    SIMULATION RUNTIME (PHASE 1)    |                             |    NARRATIVE RUNTIME (PHASE 2)   |
 |   | - DifficultyEngineService          |                             | - ArchitectCoordinatorService    |
 |   | - RelationshipEngineService        |                             | - NarrativeDirectorService       |
-|   | - VectorDbService & GenesisRag     |                             | - StateDeltaExtractorService     |
-|   | - PromptBuilderService             |                             | - NarrativeValidatorService      |
-|   | - SimulationModelParser            |                             | - NARRATIVE_WRITER_SYSTEM_PROMPT |
+|   | - PersonalityEngineService (V2)    |                             | - StateDeltaExtractorService     |
+|   | - VectorDbService & GenesisRag     |                             | - NarrativeValidatorService      |
+|   | - PromptBuilderService             |                             | - NARRATIVE_WRITER_SYSTEM_PROMPT |
+|   | - SimulationModelParser            |                             |                                  |
 |   +------------------------------------+                             +----------------------------------+
 |                                                   |                                                     |
 |                                                   v                                                     |
@@ -342,6 +343,8 @@ STAGE 5: STATE DELTA EXTRACTION & ENTITY SYNCHRONIZATION
       d. Clamps resulting values to [0, 100].
       e. Appends high-impact interactions to relationshipMemories.
       f. Updates continuous relationship vector and discrete affection stage.
+      g. Evaluates Long-Term Personality Shift & Trauma: If horror sanity loss, near-death, heroic salvation, or betrayal occurs, PersonalityEngineService.applyPersonalityShift() mutates traits, records shiftHistory, and etches traumaMarks.
+      h. Synchronizes updated personality traits and profiles to both campaign.npcs and campaign.newbies.
 16. Turn response packet is assembled and sent back to client.
 
 =============================================================================================================
@@ -377,6 +380,18 @@ where $n$ is the frequency of similar actions in recent turn history.
 ### 6.5 Final Delta Formula
 $$\Delta A = \text{suggestedDelta} \times \text{PersonalityMod} \times \text{ResentmentDampener} \times D(n)$$
 $$\mathbf{R}_{\text{new}}.A = \min(100, \max(0, \mathbf{R}_{\text{old}}.A + \Delta A))$$
+
+### 6.6 Inter-NPC Social Dynamics & Long-Term Personality Shifts (Engine V2)
+1. **Inter-NPC Observation Response**:
+   When an interaction occurs between Actor $A$ and Target $B$, an observer NPC $O$ evaluates social sentiment based on active traits $\mathbf{P}_O$:
+   - **Jealousy Reaction**: If $\mathbf{P}_O.\text{jealousy} \ge 60$ and $A$ favors $B$, emotional state mutates ($\text{anger} + 15$, $\text{stress} + 15$, $\text{affection}_A - 10$).
+   - **Pride Reaction**: If $\mathbf{P}_O.\text{pride} \ge 65$, external dismissiveness masks internal insecurity ($\text{stress} + 10$).
+   - **Empathy Reaction**: If $\mathbf{P}_O.\text{empathy} \ge 65$, altruism triggers positive ripples ($\text{trust}_A + 10$, $\text{respect}_A + 10$).
+   - **Suspicion Reaction**: If $\mathbf{P}_O.\text{suspicion} \ge 65$, covert actions increase defensive wariness ($\text{stress} + 15$).
+2. **Long-Term Personality Shift Mutation**:
+   For severe traumatic milestones $M$ (horror sanity break, near-death experience, heroic salvation, betrayal) with severity weight $W(M) \in \{0.5, 1.0, 1.5\}$:
+   $$\mathbf{P}_{\text{new}}.T_i = \text{clamp}_{[0, 100]}\left(\mathbf{P}_{\text{old}}.T_i + \Delta T_i \times W(M) \times (1 + 0.02 \times \text{SanityLost})\right)$$
+   Persistent trauma marks (`traumaMarks`) are permanently recorded in the profile to guide subsequent narrative writing and behavioral boundaries.
 
 ---
 

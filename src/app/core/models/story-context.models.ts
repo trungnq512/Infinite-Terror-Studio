@@ -1,7 +1,7 @@
 import { RagChunk, ScoredRagChunk } from './rag.models.js';
 import { StructuredMemoryRecord } from './story-memory.models.js';
 
-export const CORE_SYSTEM_PROMPT_VERSION = 'v1.0.0-infinite-terror-compact';
+export const CORE_SYSTEM_PROMPT_VERSION = 'v2.0.1-multidimensional-narrative';
 
 export interface AuthoritativeStateSnapshot {
   player: {

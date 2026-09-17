@@ -85,7 +85,7 @@ export class CharacterProfile {
   personalityTraits = computed(() => {
     const character = this.npc();
     if (!character) return [];
-    const p = character.personality || {
+    const p = character.personalityProfile?.traits || character.personality || {
       kindness: 50,
       patience: 50,
       pride: 50,
@@ -107,6 +107,13 @@ export class CharacterProfile {
       { name: 'Đồng cảm (Empathy)', val: p.empathy ?? 50, icon: '💭' },
       { name: 'Hoài nghi (Suspicion)', val: p.suspicion ?? 50, icon: '🧐' },
       { name: 'Chân thành (Honesty)', val: p.honesty ?? 50, icon: '🤝' },
+      { name: 'Bao dung (Forgiveness)', val: p.forgiveness ?? 50, icon: '🕊️' },
+      { name: 'Độc lập (Independence)', val: p.independence ?? 50, icon: '🛡️' },
     ];
+  });
+
+  traumaMarks = computed(() => {
+    const character = this.npc();
+    return character?.personalityProfile?.traumaMarks || [];
   });
 }

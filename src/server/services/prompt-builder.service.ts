@@ -2,6 +2,8 @@ import { CharacterSetupFormValue } from '../../types.js';
 import { NARRATIVE_WRITER_SYSTEM_PROMPT } from '../prompts/prompt-templates.js';
 import { MovieWorldPoolService } from './movie-world-pool.service.js';
 import { CharacterConstantPoolService, CharacterConstantPoolEntry } from './character-constant-pool.service.js';
+import { PersonalityEngineService } from './personality-engine.service.js';
+import { PersonalityContext, InterNpcActionType, InterNpcObservationContext } from '../models/personality.models.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -99,7 +101,7 @@ QUY TẮC BẮT BUỘC - TUÂN THỦ TÀI LIỆU VÀ NGUỒN GỐC THỰC TẾ (
 Nhiệm vụ của bạn chỉ là tạo state khởi đầu có cấu trúc dạng JSON. Không viết chương truyện, không viết prose, không tự giải thích lore và không thêm thông báo Chủ Thần vào narrative ở bước này.
 
 SESSION SEED: ${seed}
-HELL MODE: ${isHellMode ? 'Bật. BẮT BUỘC NÂNG CẤP: Sub-boss/Side-boss/Boss được tăng 300% chỉ số AI trí tuệ tác chiến, tốc độ phản xạ và thể lực. Tần suất xuất hiện các biến cố nguy hiểm, cạm bẫy sinh học/cơ khí, sụp đổ môi trường và quái vật đột kích TĂNG CAO LÊN TỚI 70% ở mỗi khu vực.' : 'Tắt.'}
+TÌNH HUỐNG HIỂM HỌA: ${isHellMode ? 'Cực hạn. BẮT BUỘC NÂNG CẤP: Thực thể đầu mục / quái vật đột biến cấp cao được tăng 300% khả năng tác chiến dã chiến, tốc độ phản xạ và thể lực. Tần suất xuất hiện các biến cố nguy hiểm, cạm bẫy sinh học/cơ khí, sụp đổ môi trường và đợt đột kích TĂNG CAO LÊN TỚI 70% ở mỗi khu vực.' : 'Tiêu chuẩn.'}
 
 ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KHỞI TẠO CHI TIẾT
 
@@ -175,7 +177,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
       "action": "add"
     }
   ],
-  "fatigue": { "current": 100 },
+  "stamina": { "current": 140, "max": 140 }, // Tính theo công thức: (cellVitality*4) + (muscleStrength*2) + (mentalForce*1) + SkillBonus
+  "fatigue": { "current": 0 },
   "mentalState": { "label": "...", "description": "..." },
   "bodyState": { "label": "...", "description": "..." },
   "extractedStatuses": [],
@@ -303,6 +306,9 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
     const genesisData = this.asRecord(genesisDataInput);
     const missions = this.normalizeMissionList(missionInput, genesisData);
     const visibleNewbies = this.projectVisibleNewbies(genesisData.newbies);
+    const visibleNativeNpcs = this.projectVisibleNativeNpcs(
+      genesisData.scenarioNpcs || genesisData.nativeNpcs || scenario.scenarioNpcs || scenario.nativeNpcs || []
+    );
     const guideDescriptor = this.asText(
       scenario.guideDisplayDescriptor ?? scenario.guideName,
       'người đàn ông trung niên',
@@ -335,6 +341,7 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
         relation: 'unknown_person',
       },
       ...visibleNewbies,
+      ...visibleNativeNpcs,
     ];
 
     const officialRoster = this.projectVisibleRoster(
@@ -600,7 +607,7 @@ Trả về DUY NHẤT một JSON hợp lệ:
     }
 
     if (resolvedTurnPacket.hardDeathTriggered) {
-      promptSections.push(`[CHỈ THỊ TỬ VONG TẤT YẾU (HARD DEATH DO HẾT THỜI GIAN/LƯỢT TRONG BỘ PHIM)]:\n- Nhân vật đã hết thời hạn ngân sách lượt của bộ phim mà chưa giải quyết được bối cảnh/nhiệm vụ thoát thân.\n- Nguyên nhân sụp đổ: ${resolvedTurnPacket.hardDeathReason || 'Ngoại cảnh thảm họa xóa sổ hoàn toàn nhân vật'}.\n- YÊU CẦU: TUYỆT ĐỐI KHÔNG CÓ PLOT ARMOR, KHÔNG ĐỂ BOSS TỰ CHẾT, KHÔNG TỰ VẼ ĐƯỜNG SỐNG. Hãy viết phân cảnh cái chết tất yếu, bi tráng của nhân vật trước quy tắc tàn nhẫn của Chủ Thần.`);
+      promptSections.push(`[CHỈ THỊ TỬ VONG TẤT YẾU (HARD DEATH DO HẾT THỜI GIAN/LƯỢT TRONG BỘ PHIM)]:\n- Nhân vật đã hết thời hạn ngân sách lượt của bộ phim mà chưa giải quyết được bối cảnh/nhiệm vụ thoát thân.\n- Nguyên nhân sụp đổ: ${resolvedTurnPacket.hardDeathReason || 'Ngoại cảnh thảm họa xóa sổ hoàn toàn nhân vật'}.\n- YÊU CẦU: TUYỆT ĐỐI KHÔNG CÓ PLOT ARMOR, KHÔNG ĐỂ THỰC THỂ NGUY HIỂM TỰ CHẾT, KHÔNG TỰ VẼ ĐƯỜNG SỐNG. Hãy viết phân cảnh cái chết tất yếu, bi tráng của nhân vật trước quy tắc tàn nhẫn của Chủ Thần.`);
     }
 
     if (resolvedTurnPacket.deceasedEntities && Array.isArray(resolvedTurnPacket.deceasedEntities) && resolvedTurnPacket.deceasedEntities.length > 0) {
@@ -618,6 +625,167 @@ Trả về DUY NHẤT một JSON hợp lệ:
       if (poolDirective) {
         promptSections.push(poolDirective);
       }
+    }
+
+    if (packet.visibleEntities && Array.isArray(packet.visibleEntities) && packet.visibleEntities.length > 0) {
+      const entitySummaries = (packet.visibleEntities as any[])
+        .map((e) => {
+          const rel = e.relationship;
+          const relDesc = rel 
+            ? `[Thiện cảm: ${rel.affection ?? 50}/100, Tin cậy: ${rel.trust ?? 50}/100, Giai đoạn: ${rel.stage || 'Người lạ'}, Mức phối hợp: ${rel.cooperationLevel || 'measured_conditional'}]`
+            : '[Quan hệ: Chưa thiết lập sâu / Người lạ]';
+          return `- ${e.name || e.label || e.entityId} (${e.archetype || 'NPC'}): ${relDesc}`;
+        })
+        .join('\n');
+
+      promptSections.push(
+        `[CHỈ THỊ PHỐI HỢP CỦA NPC THEO THIỆN CẢM & KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM]:\n` +
+        `Danh sách thực thể có mặt và mức độ quan hệ:\n${entitySummaries}\n\n` +
+        `YÊU CẦU BẮT BUỘC KHI VIẾT NARRATIVE:\n` +
+        `1. KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM (NON-PROTAGONIST BIAS): Người chơi KHÔNG PHẢI là trung tâm vũ trụ hay mục tiêu xoay quanh của thế giới. Các NPC có đời sống, quan hệ, trao đổi và hỗ trợ lẫn nhau độc lập mà KHÔNG cần người chơi can thiệp hay xin phép. Tuyệt đối cấm NPC trầm trồ, tâng bốc người chơi vô cớ. Kẻ địch tấn công theo logic gần nhất/sơ hở nhất, không ưu ái nhắm riêng người chơi.\n` +
+        `2. SỰ PHỐI HỢP CỦA NPC TUÂN THỦ NGHIÊM NGẶT THEO CHỈ SỐ THIỆN CẢM (AFFECTION) & TIN CẬY (TRUST):\n` +
+        `   * Affection < 50 hoặc Trust < 40: Đặt an nguy bản thân lên hàng đầu. Từ chối nghe mệnh lệnh mạo hiểm, không liều mình cứu viện người chơi, không nhường súng/thuốc quý.\n` +
+        `   * Affection < 30 hoặc Resentment >= 30: Bất mãn/thù địch/cực kỳ đề phòng. Phớt lờ đề xuất của người chơi, sẵn sàng bỏ rơi hoặc đối đầu.\n` +
+        `   * Affection 50-69: Đồng hành thiện chí, phối hợp bọc lót vừa phải, trao đổi tiếp tế sòng phẳng, chưa liều mạng hy sinh vì người chơi.\n` +
+        `   * Affection >= 70 & Trust >= 60: Kề vai sinh tử, chủ động che chắn điểm mù, chia sẻ vật tư cuối cùng, dám mạo hiểm cứu người chơi trong gang tấc.\n` +
+        `   * NGUYÊN TẮC: "Không thiện cảm = Không phối hợp". Cấm tình huống mới gặp hoặc thiện cảm thấp/trung bình lại răm rắp tuân lệnh hay liều mạng bảo vệ!\n` +
+        `3. TÂM LÝ ĐA CHIỀU & BẢN CHẤT CON NGƯỜI PHỨC TẠP (MULTIDIMENSIONAL PSYCHOLOGY - REALISTIC CONTRAST):\n` +
+        `   * Trí tuệ ≠ Đạo đức: Người thông minh chưa chắc là người tốt (có thể lạnh lùng, toan tính, dùng người khác làm mồi nhử hoặc độc quyền tài nguyên sinh tồn).\n` +
+        `   * Yếu đuối ≠ Vô dụng: Kẻ sợ hãi, thể chất yếu hoặc ngây thơ vẫn có thể có năng lực chuyên môn quý giá (y tế, kỹ thuật, trực giác nguy hiểm).\n` +
+        `   * Thật thà ≠ Ngây ngô: Người mộc mạc, ít nói vẫn biết toan tính sinh tồn, mượn tay người khác giải quyết nguy hiểm hoặc che giấu nhược điểm.\n` +
+        `   * Động cơ đa tầng & Mâu thuẫn nội tâm: Hành vi xuất phát từ sự tương tác giữa tính cách, nỗi sợ, giá trị đạo đức và hậu quả; cảm xúc có tính kế thừa liên tục, không thay đổi đột ngột vô cớ.\n` +
+        `4. GIỚI HẠN THỂ LỰC & MỆT MỎI HỢP LÝ CỦA NPC (NPC PHYSICAL REALISM & BALANCED FATIGUE):\n` +
+        `   * NPC là con người/sinh vật bằng xương bằng thịt, TUYỆT ĐỐI KHÔNG CÓ THỂ LỰC VÔ HẠN nhưng CŨNG KHÔNG QUÁ YẾU ỚT VÔ LÝ. Cấm miêu tả NPC hoạt động năng nổ liên tục như cỗ máy, đồng thời cấm để NPC ngất xỉu hay kiệt quệ vô căn cứ chỉ vì đi bộ thường nhật hoặc mang vác nhẹ.\n` +
+        `   * ÁP DỤNG THÓI QUEN VẬN ĐỘNG & KINH NGHIỆM CHO NPC (NPC HABITUATION & MUSCLE MEMORY): Lính cựu binh, lính đánh thuê, NPC chuyên nghiệp có kinh nghiệm dã chiến biết điều hòa nhịp thở và loại bỏ động tác thừa, giúp tiết kiệm 30%-60% thể lực khi di chuyển và chiến đấu, không bị thở dốc vô lý khi chỉ mang trang bị cá nhân tiêu chuẩn.\n` +
+        `   * Khi vận động nặng, chạy nước rút hay giao tranh kéo dài, NPC BẮT BUỘC bộc lộ dấu hiệu kiệt sức sinh lý: lồng ngực phập phồng dữ dội, thở dốc hổn hển, mồ hôi đầm đìa, tay run rẩy làm giảm độ chính xác khi bắn súng, bước chân nặng nề, phải chống gối hoặc tựa tường lấy hơi.\n` +
+        `   * Hồi phục thể lực: Khi NPC được nghỉ ngơi, thở sâu, uống nước, hoặc ở trong phòng an toàn, NPC cũng hồi phục thể lực tương tự người chơi (+5 đến +25).\n` +
+        `   * Phân hóa thể trạng: Tân binh/dân thường kiệt sức nhanh hơn sau các đợt chạy tháo thân tốc độ cao, dễ bị chuột rút hoặc tụt lại phía sau nếu không có người hỗ trợ; Lính cựu binh dẻo dai hơn nhưng vẫn có giới hạn sinh học sau giao tranh ác liệt.\n` +
+        `5. CƠ CHẾ HỒI PHỤC & BIẾN CHUYỂN THỂ LỰC RÕ RỆT CHO NGƯỜI CHƠI (PLAYER STAMINA DYNAMICS & ACTIVE REST):\n` +
+        `   * Khi người chơi thực hiện các hành động nghỉ ngơi tích cực (đứng thở dốc, tựa tường, uống ngụm nước, ẩn nấp an toàn, kiểm tra súng đạn, hành động nhẹ không gắng sức), văn phong BẮT BUỘC khắc họa rõ nét cảm giác sinh lý học hồi phục: nhịp tim dần chậm lại, cảm giác nóng rát nơi cuống họng dịu đi, các bó cơ giãn ra, hơi ấm và sức sống dần tràn về các đầu ngón tay và khớp gối.\n` +
+        `   * Thói quen vận động & Hiệu suất kỹ năng (Habituation & Familiarity): Hành động quen thuộc, có kinh nghiệm hoặc kỹ năng thuần thục giúp giảm 30%-60% tiêu hao thể lực nhờ trí nhớ cơ bắp; tải trọng thông thường không làm tụt nhiều thể lực; chỉ có chạy bứt tốc, vật lộn hay chấn thương mới làm suy kiệt nhanh.\n` +
+        `6. KHU VỰC AN TOÀN / SAFE ROOM / PLOT ARMOR THEO KỊCH BẢN (SCRIPTED SAFE ROOMS):\n` +
+        `   * Ở những địa điểm kịch bản xác nhận là an toàn (ví dụ: Biệt thự Spencer trước khi tàu chạy, Buồng máy chủ sau khi vô hiệu hóa, Safe Room phòng nghỉ có rương đồ theo canon, trạm y tế khóa kín, Không Gian Chủ Thần...): TUYỆT ĐỐI KHÔNG ĐƯỢC có hiểm họa ngoài kịch bản xảy ra bên trong phòng (cấm quái vật tự dưng phá cửa hay spawn trong phòng).\n` +
+        `   * Nếu ở lại quá lâu / cố thủ chần chừ: TUYỆT ĐỐI KHÔNG dùng cách ép buộc rẻ tiền (tự sinh quái trong phòng hay ép phòng tự nổ tung); mà tạo hậu quả tự nhiên ngoài phòng: bỏ lỡ sự kiện/thời cơ cứu viện NPC, hoặc quái vật bên ngoài hành lang tụ tập đông hơn chờ sẵn khi bước ra khỏi phòng.\n` +
+        `7. VỊ TRÍ XUẤT HIỆN CHUẨN XÁC CỦA THỰC THỂ ĐẦU MỤC & PHẢN DIỆN CANON (CANON THREAT PLACEMENT & CLIMAX PACING):\n` +
+        `   * CHỈ XUẤT HIỆN Ở ĐÚNG ĐIỂM CAO TRÀO & GÂY CẤN NHẤT CỦA KỊCH BẢN: Thực thể nguy hiểm đầu mục (phản diện then chốt hoặc sinh vật đột biến đỉnh cao của bộ phim) BẮT BUỘC chỉ xuất hiện tại các mốc cao trào kịch bản (Climax beats) — như giây phút đào thoát cuối cùng (Act 3), khi tàu hỏa chuẩn bị phóng, khi cửa thoát hiểm đếm ngược, hoặc đối đầu tại trung tâm chỉ huy.\n` +
+        `   * XUẤT HIỆN TẠI VỊ TRÍ LÃNH ĐỊA THEO ĐÚNG LORE THẾ GIỚI PHIM: Các thực thể đột biến cấp cao nguy hiểm thứ cấp (như Licker đột biến canh giữ phòng nuôi cấy B, Facehugger trong phòng ấp trứng, Hunter trong đường ống ngầm) CHỈ xuất hiện tại đúng khu vực/lãnh địa nguy hiểm mà kịch bản hoặc lore gốc quy định, nơi có giá trị chiến lược hoặc ẩn chứa bí mật thí nghiệm, dù chúng không phải phản diện cuối cùng của phim.\n` +
+        `   * TUYỆT ĐỐI CẤM SPAWN NGẪU NHIÊN VÔ CĂN CỨ: Cấm để thực thể nguy hiểm đầu mục nhảy ra tùy tiện ở các hành lang bình thường, đầu màn chơi hay khúc chuyển tiếp không có cơ sở lore.\n` +
+        `   * CẤM TUYỆT ĐỐI CÁC TỪ NGỮ META-GAME: Cấm tiệt mọi từ 'boss', 'sub-boss', 'quái trùm', 'trùm phụ', 'creep', 'minion' trong toàn bộ lời dẫn truyện và thông báo Chủ Thần.\n` +
+        `8. TUYỆT ĐỐI BẢO TOÀN KỊCH BẢN NGUYÊN TÁC (ABSOLUTE SCRIPT & CANON FIDELITY):\n` +
+        `   * DÙ TRONG BẤT KỲ TÌNH HUỐNG NGUY CẤP NÀO, BẠN TUYỆT ĐỐI KHÔNG ĐƯỢC PHÁ VỠ KỊCH BẢN, CẤU TRÚC CANON HOẶC TRẬT TỰ DIỄN TIẾN HỒI KỊCH BẢN (Act 1 -> Act 2 -> Act 3).\n` +
+        `   * CẤM đưa quái vật, công nghệ hay thực thể ngoại lai không thuộc thế giới phim vào (vd: ở Resident Evil 1 tuyệt đối cấm Alien, ma quỷ hay sinh vật từ phim khác).\n` +
+        `   * CẤM đốt cháy giai đoạn kịch bản hoặc cho cơ sở sụp đổ/nổ tung trước thời hạn.\n` +
+        `   * CẤM giết sớm các NPC canon trước phân cảnh của họ nếu người chơi không trực tiếp gây ra. Mọi hiểm họa phải là hiểm họa HỢP LOGIC NỘI TẠI của bối cảnh đó.`
+      );
+    }
+
+    // Integrate Lightweight NPC Personality Engine V1 Guidance for visible NPCs
+    try {
+      if (Array.isArray(packet.visibleEntities) && packet.visibleEntities.length > 0) {
+        const personalityGuidances: string[] = [];
+        for (const rawEntity of packet.visibleEntities) {
+          const entity = rawEntity as Record<string, any>;
+          const profile = entity?.personalityProfile || (entity?.personality ? { traits: entity.personality } : null);
+          if (profile && profile.traits) {
+            const context: PersonalityContext = {
+              situation: typeof packet.lastActionAnalysis === 'object' && packet.lastActionAnalysis
+                ? String((packet.lastActionAnalysis as Record<string, any>).spatialContext || '')
+                : String(packet.recentPlotContext || ''),
+              recentEvent: String(packet.recentPlotContext || ''),
+              actorId: 'player',
+              actorAction: String(packet.playerAction || ''),
+              emotionalState: entity.emotionalState,
+              relationship: entity.relationship ? {
+                targetId: 'player',
+                trust: entity.relationship.trust,
+                affection: entity.relationship.affection,
+                respect: entity.relationship.respect,
+                fear: entity.relationship.fear,
+              } : undefined,
+              knownFacts: Array.isArray(entity.knownFacts) ? entity.knownFacts : undefined,
+            };
+
+            const npcName = entity.name || entity.label || entity.entityId || 'NPC';
+            const result = PersonalityEngineService.evaluateReaction(profile, context, { npcName });
+            let guidance = PersonalityEngineService.buildNarrativeGuidance(profile, context, result, { npcName });
+
+            // Include trauma marks / shift history if present
+            if (profile.traumaMarks && profile.traumaMarks.length > 0) {
+              guidance += `\n- Dấu ấn chấn thương tâm lý quá khứ: ${profile.traumaMarks.slice(-2).join('; ')}`;
+            }
+
+            if (guidance) {
+              personalityGuidances.push(guidance);
+            }
+          }
+        }
+
+        // Inter-NPC Observation Reasoning (when multiple NPCs are present and an interaction occurs)
+        if (packet.visibleEntities.length >= 2) {
+          const playerActionText = String(packet.playerAction || '').toLowerCase();
+          for (let i = 0; i < packet.visibleEntities.length; i++) {
+            const target = packet.visibleEntities[i] as Record<string, any>;
+            const targetName = String(target.name || target.label || target.entityId || '').toLowerCase();
+            if (targetName && targetName.length > 1 && playerActionText.includes(targetName)) {
+              let actionType: InterNpcActionType = 'gift_or_favor';
+              if (/tặng|cho|nhường|đưa|gift|share|chia sẻ|thuốc|súng|đạn/i.test(playerActionText)) {
+                actionType = 'gift_or_favor';
+              } else if (/khen|tán dương|chúc mừng|praise|ngưỡng mộ/i.test(playerActionText)) {
+                actionType = 'praise_or_favoritism';
+              } else if (/cứu|băng bó|chữa|an ủi|ôm|đỡ|vỗ vai|rescue|comfort/i.test(playerActionText)) {
+                actionType = 'rescue_or_comfort';
+              } else if (/thân mật|tỏ tình|hôn|nắm tay|yêu|flirt/i.test(playerActionText)) {
+                actionType = 'intimacy_or_flirt';
+              } else if (/mắng|chửi|đánh|đuổi|đe dọa|conflict|harm/i.test(playerActionText)) {
+                actionType = 'conflict_or_harm';
+              } else if (/thì thầm|nói nhỏ|bí mật|secret/i.test(playerActionText)) {
+                actionType = 'secret_exchange';
+              }
+
+              for (let j = 0; j < packet.visibleEntities.length; j++) {
+                if (i === j) continue;
+                const observer = packet.visibleEntities[j] as Record<string, any>;
+                const observerProfile = observer?.personalityProfile || (observer?.personality ? { traits: observer.personality } : null);
+                if (observerProfile && observerProfile.traits) {
+                  const interContext: InterNpcObservationContext = {
+                    observerId: observer.entityId || String(j),
+                    observerName: observer.name || observer.label || observer.entityId || 'NPC',
+                    actorId: 'player',
+                    actorName: 'Người chơi',
+                    targetId: target.entityId || String(i),
+                    targetName: target.name || target.label || target.entityId || 'Mục tiêu',
+                    actionType,
+                    actionDescription: String(packet.playerAction || ''),
+                    actorRelationship: observer.relationship ? {
+                      targetId: 'player',
+                      trust: observer.relationship.trust,
+                      affection: observer.relationship.affection,
+                      respect: observer.relationship.respect,
+                      fear: observer.relationship.fear,
+                    } : undefined,
+                    emotionalState: observer.emotionalState,
+                  };
+                  const interResult = PersonalityEngineService.evaluateInterNpcReaction(observerProfile, interContext);
+                  if (interResult.narrativeGuidance) {
+                    personalityGuidances.push(interResult.narrativeGuidance);
+                  }
+                }
+              }
+              break;
+            }
+          }
+        }
+
+        if (personalityGuidances.length > 0) {
+          promptSections.push(
+            `[HƯỚNG DẪN TÂM LÝ & PHẢN ỨNG NPC (PERSONALITY ENGINE V2 GUIDANCE)]:\n` +
+            `Hệ thống đánh giá tính cách, tương tác liên NPC (Inter-NPC Social Reasoning) và dấu ấn chấn thương tâm lý. Narrative Writer BẮT BUỘC tham chiếu các khuynh hướng hành vi dưới đây để diễn hoạt nhân vật tự nhiên, nhất quán, không rập khuôn:\n\n` +
+            personalityGuidances.join('\n\n')
+          );
+        }
+      }
+    } catch {
+      // Safe fallback: never crash narrative generation if personality evaluation fails
     }
 
     promptSections.push(
@@ -743,6 +911,26 @@ Trả về DUY NHẤT một JSON hợp lệ:
           'active',
         ),
         relation: isKnown ? 'teammate' : 'unknown_person',
+      };
+    });
+  }
+
+  private static projectVisibleNativeNpcs(value: unknown): JsonRecord[] {
+    return this.asArray(value).map((entry, index) => {
+      const npc = this.asRecord(entry);
+      const rawId = this.asText(npc.npcId ?? npc.id ?? npc.entityId, '');
+      const npcId = rawId || `world_1_${index + 1}`;
+      const npcName = this.asText(npc.npcName ?? npc.name, `Nhân vật bản địa #${index + 1}`);
+      const archetype = this.asText(npc.archetype ?? npc.role, 'Bản địa');
+      const descriptor = this.asText(npc.appearance ?? npc.description, `${npcName} (${archetype})`);
+
+      return {
+        entityId: npcId,
+        descriptor,
+        npcName,
+        archetype,
+        visibleStatus: this.asText(npc.status, 'active'),
+        relation: 'scenario_native',
       };
     });
   }

@@ -654,13 +654,14 @@ export class StoryParserUtil {
   }
 
   /**
-   * Calculates stamina decay or recovery based on action intensity and character efficiency.
+   * Calculates stamina decay or recovery based on action intensity, character efficiency, and familiarity.
    * Returns a delta (positive for recovery, negative for decay).
    */
   public static calculateStaminaDelta(
     intensity: number, // 0 to 100
     attributes: { cellVitality: number; muscleStrength: number; immunity: number },
-    isResting: boolean = false
+    isResting: boolean = false,
+    isHabituatedOrSkilled: boolean = false
   ): number {
     const cv = attributes.cellVitality || 20;
     const ms = attributes.muscleStrength || 20;
@@ -673,9 +674,14 @@ export class StoryParserUtil {
       return Math.round(baseRecovery * Math.max(0.5, efficiency));
     } else {
       const efficiency = (cv + ms) / 40;
+      // Light loads (intensity < 10) have minimal or 0 decay
+      if (intensity <= 5) return 0;
+      if (intensity <= 15) return isHabituatedOrSkilled ? -1 : -2;
+
       // Map intensity 0-100 to base decay 2-25
       const baseDecay = 2 + (intensity * 0.23); 
-      return -Math.round(baseDecay / Math.max(0.5, efficiency));
+      const habituationMultiplier = isHabituatedOrSkilled ? 0.6 : 1.0;
+      return -Math.max(1, Math.round((baseDecay * habituationMultiplier) / Math.max(0.5, efficiency)));
     }
   }
 }

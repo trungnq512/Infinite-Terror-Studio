@@ -30,6 +30,7 @@ Each turn request is constructed strictly according to the following 5-layer hie
 | - Confirmed Skills & Disciplines                                                  |
 | - Status & Mind/Body State (Mental: Tỉnh táo/Choáng váng; Body: Khỏe/Chấn thương) |
 | - Active Missions & Reward Targets                                                |
+| - NPC Profiles (13 Traits, Affection Stages, Trauma Marks, Emotional States)      |
 +-----------------------------------------------------------------------------------+
 | LAYER 3: Relevant Retrieved Lore (Ranked Keyword & Semantic RAG)                  |
 | - Hard Canon Rules (priority: critical)                                           |
@@ -39,7 +40,7 @@ Each turn request is constructed strictly according to the following 5-layer hie
 | LAYER 4: Recent Conversation & Story Memory Window                                |
 | - Verbatim Turns N-3 to N (Immediate momentum)                                    |
 | - Compressed Historical Arc Summary (Milestones, key NPC relationships)           |
-| - Structured Semantic Memory Records (Facts, oaths, flags)                        |
+| - Structured Semantic Memory Records (Facts, oaths, flags, trauma shift records)  |
 +-----------------------------------------------------------------------------------+
 | LAYER 5: Current Player Action (Trimmed & Validated)                              |
 | - Exact Player Action Input                                                       |

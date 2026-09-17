@@ -98,12 +98,16 @@ export interface StaminaState {
   activeConditions?: PersistentCondition[];
   activeInfluencesSummary?: string[]; // Readable list of active conditions & environmental loads
   physiologicalProfile?: PhysiologicalProfile;
+  lastReasoning?: string;
   lastUpdatedTimestamp?: string;
 }
 
 export interface StaminaUpdateInput {
   previousState?: StaminaState;
   previousStaminaValue?: { current: number; max: number };
+  targetStamina?: number;
+  reasoning?: string;
+  componentsOverride?: StaminaComponents;
   elapsedTimeMinutes: number;
   activity?: ActivityClassification;
   activitySegments?: ActivityTimeSegment[];

@@ -159,9 +159,9 @@ export class RollingArcPlanner {
       };
     }
     return {
-      label: isHellMode ? 'Hồi 3: Cao trào tử địa sớm (Early Hell Climax)' : 'Hồi 3: Sinh tử thoát hiểm (Climax)',
+      label: isHellMode ? 'Hồi 3: Cao trào tử địa sớm (Early Climax)' : 'Hồi 3: Sinh tử thoát hiểm (Climax)',
       objective: isHellMode
-        ? `Đấu tranh sinh tử trước Sub-boss/Boss thức tỉnh sớm; đếm ngược tử thần thúc ép, chấp nhận trả giá đắt để sống sót.`
+        ? `Đấu tranh sinh tử trước sinh vật biến dị nguy hiểm/thực thể đầu mục thức tỉnh sớm; đếm ngược tử thần thúc ép, chấp nhận trả giá đắt để sống sót.`
         : `Dốc toàn lực đột phá chốt chặn cuối cùng trước khi cánh cửa sinh mệnh vĩnh viễn đóng sập.`,
     };
   }
@@ -208,7 +208,7 @@ export class RollingArcPlanner {
         },
         nextAnticipatedCrisis: {
           id: `beat-${eventSeq}-2`,
-          description: 'Xuất hiện tín hiệu của Sub-boss/quái vật tăng cường với tốc độ săn mồi vượt trội.',
+          description: 'Xuất hiện tín hiệu của sinh vật đột biến cấp cao với tốc độ săn mồi vượt trội.',
           urgency: 'critical',
           triggerCondition: 'Khi tiểu đội vừa xử lý xong đợt quái đầu tiên.',
           expectedConsequence: 'Buộc phải tháo chạy tán loạn hoặc hợp lực dùng vũ khí hạng nặng.',
@@ -225,7 +225,7 @@ export class RollingArcPlanner {
     return {
       immediateBeat: {
         id: `beat-${eventSeq}-1`,
-        description: `Đối mặt trực diện với Boss chính hoặc đợt phục kích tử thần ngay tại lối thoát hiểm duy nhất của ${location}.`,
+        description: `Đối mặt trực diện với thực thể đầu mục hoặc đợt phục kích tử thần ngay tại lối thoát hiểm duy nhất của ${location}.`,
         urgency: 'critical',
         triggerCondition: 'Tiếp cận toa tàu thoát hiểm hoặc điểm truyền tống của Chủ Thần.',
         expectedConsequence: 'Phân định sinh tử toàn đội; khai mở tiềm năng hoặc trả giá bằng sinh mạng.',
@@ -234,14 +234,14 @@ export class RollingArcPlanner {
         id: `beat-${eventSeq}-2`,
         description: 'Hệ thống tự hủy kích hoạt chuông báo động 100 giây cuối cùng; địa hình bắt đầu sụp đổ từng phần.',
         urgency: 'critical',
-        triggerCondition: 'Khi máu của Boss giảm xuống ngưỡng nguy kịch hoặc hết thời gian kịch bản.',
+        triggerCondition: 'Khi sinh lực của thực thể đầu mục giảm xuống ngưỡng nguy kịch hoặc hết thời gian kịch bản.',
         expectedConsequence: 'Toàn bộ sinh mạng bị xoá sổ nếu không kịp bước vào vòng bảo hộ đúng hạn.',
       },
       foreshadowingSeeds: [
         'Đồng hồ đếm ngược chuyển sang màu đỏ nhấp nháy liên tục.',
         'Mặt đất rung chuyển dữ dội báo hiệu kết cấu ngầm đang tan rã.',
       ],
-      activeThreatVector: isHellMode ? 'Tử địa tuyệt đối: Boss + Thời gian tự hủy' : 'Cao trào quyết định',
+      activeThreatVector: isHellMode ? 'Tử địa tuyệt đối: Thực thể đầu mục + Thời gian tự hủy' : 'Cao trào quyết định',
     };
   }
 }

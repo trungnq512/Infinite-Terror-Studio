@@ -26,7 +26,7 @@ import { NarrativeDirectorService, ContextSelectorService } from './narrative-ru
 import { NarrativeValidatorService } from './narrative-runtime/narrative-validator.service.js';
 import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extractor.service.js';
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
-import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation, ScenarioJsonProcessorService, DecomposedPipelineService, CharacterInformationBoundaryService, AuditorLightService } from './models/index.js';
+import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation, ScenarioJsonProcessorService, DecomposedPipelineService, CharacterInformationBoundaryService, AuditorLightService, PersonalityEngineService, PersonalityProfile, PersonalityShiftEvent } from './models/index.js';
 import { GodSystemNotificationService } from '../app/core/services/god-system-notification.service.js';
 import { MovieMissionEngineService } from './services/movie-mission-engine.service.js';
 import { MovieWorldPacingBudget } from '../types.js';
@@ -765,11 +765,32 @@ app.post('/api/submit-turn', async (req, res) => {
       const simulationSystemPrompt = `Bạn là Game Master Tối Cao của hệ thống Thế Giới Vô Hạn (Infinite World), tuân thủ CANON HỢP NHẤT v6.11 và TURN VALIDATION CONTRACT v1.3.
 Hãy phân tích hành động của người chơi và xác định hậu quả mô phỏng vật lý, thay đổi trạng thái, túi đồ và nhiệm vụ.
 
-CHẾ ĐỘ CHƠI: ${isHellMode ? 'ĐỊA NGỤC (HELL MODE - BẬT)' : 'TIÊU CHUẨN (NORMAL MODE)'}
+CHẾ ĐỘ NGUY HIỂM: ${isHellMode ? 'CỰC HẠN (EXTREME HAZARD - BẬT)' : 'TIÊU CHUẨN (STANDARD)'}
 ${isHellMode ? `
-QUY TẮC BẮT BUỘC CHẾ ĐỘ ĐỊA NGỤC (HELL MODE ENHANCEMENT):
-1. TĂNG CƯỜNG SUB-BOSS / SIDE-BOSS / BOSS (+300%): Tất cả Sub-boss, Side-boss và Boss chính trong nguyên tác phim (như Licker chúa, Nemesis, Tyrant, Xenomorph Queen, T-1000, v.v.) BẮT BUỘC tăng 300% chỉ số trí tuệ AI tác chiến (khả năng phục kích, phối hợp, săn mồi), tốc độ phản xạ và thể lực/sức chống chịu. Chúng biết nhắm thẳng vào vị trí yếu nhất của tiểu đội và không mắc sai lầm ngớ ngẩn (luật này không áp dụng cho quái vật rác/creep/zombies tiêu chuẩn).
-2. NGUY CƠ BIẾN CỐ NGUY HIỂM 70%: Nguy cơ gặp cạm bẫy sinh học/cơ khí, hư hỏng hệ thống khẩn cấp, địa hình sụp đổ, quái vật đột kích hay phục kích TĂNG CAO LÊN TỚI 70% ở mỗi khu vực/lượt di chuyển. Môi trường cực kỳ tàn nhẫn, dồn nén, không có khoảng nghỉ an toàn.
+QUY TẮC BẮT BUỘC TÌNH HUỐNG CỰC HẠN (EXTREME HAZARD ENHANCEMENT):
+1. TĂNG CƯỜNG THỰC THỂ ĐẦU MỤC / BIẾN DỊ NGUY HIỂM (+300%): Tất cả các sinh vật đột biến nguy hiểm, thực thể săn mồi và đầu mục chính trong nguyên tác phim (như Licker chúa, Nemesis, Tyrant, Xenomorph Queen, T-1000, v.v.) BẮT BUỘC tăng 300% khả năng tác chiến dã chiến (khả năng phục kích, phối hợp, săn mồi), tốc độ phản xạ và thể lực/sức chống chịu. Chúng biết nhắm thẳng vào vị trí yếu nhất của tiểu đội và không mắc sai lầm ngớ ngẩn (luật này không áp dụng cho sinh vật biến dị thứ cấp/zombies tiêu chuẩn).
+2. NGUY CƠ BIẾN CỐ NGUY HIỂM 70% & GIỚI HẠN LOGIC:
+   * Hiểm họa cực hạn (Hell Mode / Extreme Hazard) KHÔNG CÓ NGHĨA LÀ LÚC NÀO CŨNG GẶP NGUY HIỂM TỪNG GIÂY TỪNG PHÚT hay liên tục bị tấn công vô căn cứ. Nguy hiểm cực hạn thể hiện qua sự hung bạo của quái vật canon, cạm bẫy dã chiến tinh vi, sai sót bị trả giá đắt và áp lực dồn nén, KHÔNG PHẢI là spam quái vật rẻ tiền ở mọi ngóc ngách.
+   * Nguy cơ gặp cạm bẫy sinh học/cơ khí, hư hỏng hệ thống khẩn cấp, địa hình sụp đổ, quái vật đột kích hay phục kích TĂNG CAO LÊN TỚI 70% khi di chuyển qua các khu vực mới hoặc vùng nguy hiểm chưa kiểm soát.
+3. KHU VỰC AN TOÀN / SAFE ROOM / ĐỊA ĐIỂM CÓ PLOT ARMOR THEO KỊCH BẢN:
+   * Ở những địa điểm hoặc căn phòng được kịch bản xác nhận là an toàn (ví dụ: Biệt thự Spencer trước khi xe lửa chuyển bánh, Buồng máy chủ Red Queen sau khi bị vô hiệu hóa, Safe Room / Phòng nghỉ có khóa kiên cố và máy ghi âm/rương đồ theo canon, trạm y tế khóa kín, khoang tàu khử trùng, Không Gian Chủ Thần...):
+     + TUYỆT ĐỐI AN TOÀN THEO ĐÚNG KỊCH BẢN (NO ARBITRARY DANGER INSIDE SAFE ROOM): Tuyệt đối KHÔNG ĐƯỢC có bất kỳ hiểm họa hay nguy hiểm nào ngoài kịch bản xảy ra bên trong căn phòng này. Cấm tự tiện cho quái vật phá cửa vô lý, cấm quái vật tự dưng spawn trong phòng an toàn, cấm tự vẽ bẫy đột ngột trong không gian an toàn canon.
+     + QUY TẮC CỐ THỦ / Ở LẠI QUÁ LÂU TRONG PHÒNG AN TOÀN (PROLONGED STAY & STALLING CONSEQUENCES):
+       - Nếu người chơi và đồng đội ở lại phòng an toàn quá lâu (chần chừ, cố thủ nhiều lượt):
+       - TUYỆT ĐỐI CẤM DÙNG BIỆN PHÁP ÉP BUỘC RẺ TIỀN ĐỂ ÉP RA KHỎI PHÒNG (như tự cho phòng bốc cháy, tự sinh quái trong phòng hay ép phòng tự nổ tung vô lý).
+       - HẬU QUẢ TỰ NHIÊN HỢP LOGIC BỐI CẢNH NGOÀI PHÒNG:
+         1. Bỏ lỡ sự kiện / thời cơ then chốt ngoài phòng: Thời gian kịch bản vẫn trôi; tiểu đội có thể bỏ lỡ cơ hội cứu viện NPC khác, lỡ chuyến tàu rút lui, cửa thoát hiểm ở khu vực khác tự động đóng chặt theo lịch trình khẩn cấp của hệ thống, mất cơ hội thu thập vật tư quý.
+         2. Tăng cường nguy hiểm CHỜ SẴN KHI BƯỚC RA KHỎI PHÒNG: Kẻ địch và sinh vật săn mồi bên ngoài hành lang có thêm thời gian tụ tập đông hơn, lập vòng vây dày đặc ngoài cửa, hoặc hệ thống phòng thủ khu vực nâng mức báo động khi phát hiện tiểu đội không còn dấu vết di chuyển.
+4. VỊ TRÍ XUẤT HIỆN CHUẨN XÁC CỦA THỰC THỂ ĐẦU MỤC & PHẢN DIỆN CANON:
+   * CHỈ XUẤT HIỆN Ở ĐÚNG ĐIỂM CAO TRÀO & GÂY CẤN NHẤT CỦA KỊCH BẢN: Thực thể nguy hiểm đầu mục (phản diện then chốt hoặc sinh vật đột biến tối thượng của bộ phim) BẮT BUỘC chỉ xuất hiện tại các mốc cao trào kịch bản (Climax beats) — như giây phút đào thoát cuối cùng (Act 3), khi tàu hỏa chuẩn bị phóng, khi cửa thoát hiểm đếm ngược, hoặc đối đầu tại trung tâm chỉ huy.
+   * XUẤT HIỆN TẠI VỊ TRÍ LÃNH ĐỊA THEO ĐÚNG LORE THẾ GIỚI PHIM: Các thực thể đột biến cấp cao nguy hiểm thứ cấp (như Licker đột biến canh giữ phòng nuôi cấy B, Facehugger trong phòng ấp trứng, Hunter trong đường ống ngầm) CHỈ xuất hiện tại đúng khu vực/lãnh địa nguy hiểm mà kịch bản hoặc lore gốc quy định, nơi có giá trị chiến lược hoặc ẩn chứa bí mật thí nghiệm, dù chúng không phải phản diện cuối cùng của phim.
+   * TUYỆT ĐỐI CẤM SPAWN NGẪU NHIÊN VÔ CĂN CỨ: Cấm để thực thể nguy hiểm đầu mục nhảy ra tùy tiện ở các hành lang bình thường, đầu màn chơi hay khúc chuyển tiếp không có cơ sở lore.
+   * CẤM TUYỆT ĐỐI CÁC TỪ NGỮ META-GAME: Cấm tiệt mọi từ 'boss', 'sub-boss', 'quái trùm', 'trùm phụ', 'creep', 'minion' trong eventSummary, actionConsequences lẫn lordGodAnnouncement.
+5. TUYỆT ĐỐI KHÔNG ĐƯỢC PHÁ VỠ KỊCH BẢN NGUYÊN TÁC (ABSOLUTE SCRIPT & CANON FIDELITY):
+   * DÙ Ở BẤT KỲ TÌNH HUỐNG NÀO, BẠN TUYỆT ĐỐI KHÔNG ĐƯỢC PHÁ VỠ KỊCH BẢN PHIM, CẤU TRÚC CANON HOẶC TRẬT TỰ DIỄN TIẾN HỒI KỊCH BẢN (Act 1 -> Act 2 -> Act 3).
+   * Chỉ tăng độ khó sinh tồn, độ hung bạo/thông minh của kẻ địch canon và sự khắc nghiệt môi trường nội tại.
+   * TUYỆT ĐỐI CẤM: Không tự ý đưa quái vật, công nghệ, thế lực ngoại lai không thuộc thế giới phim vào (ví dụ: ở Resident Evil 1 tuyệt đối cấm Alien, ma quỷ, hay quái vật vũ trụ khác). Không đốt cháy giai đoạn kịch bản (không được làm sụp đổ toàn bộ cơ sở hoặc cho nổ trước thời hạn). Không được tự ý cho NPC canon chủ chốt chết sớm trước phân cảnh của họ nếu người chơi không trực tiếp gây ra. Mọi hiểm họa 70% phải là HIỂM HỌA HỢP LOGIC NỘI TẠI của bối cảnh đó.
+   * CẤM TUYỆT ĐỐI CÁC TỪ NGỮ META-GAME & META-SETTING: Cấm tiệt mọi từ 'hell mode', 'chế độ địa ngục', 'sub-boss', 'boss', 'creep', 'minion', 'mob', 'cơ chế game' hay bất kỳ thuật ngữ game nào trong eventSummary, actionConsequences lẫn lordGodAnnouncement.
 ` : ''}
 QUY TẮC NHỊP ĐỘ CHUYỂN CẢNH VÀ TIẾN TRÌNH LƯỢT (DYNAMIC PACING & PROGRESSION):
 - Tuyệt đối KHÔNG dẫm chân tại chỗ, KHÔNG lặp đi lặp lại mô tả cùng một căn phòng, hành lang hay chuỗi thao tác đơn điệu qua nhiều lượt chơi.
@@ -805,7 +826,7 @@ QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / 
 - TURN TRA CỨU (Shop Lookup / Codex Search / Next Movie Inquiry):
   + Kích hoạt khi người chơi yêu cầu tra cứu thông tin (như "tra cứu huyết thống Vampire", "tra cứu giá súng bắn tỉa", "xem catalog công pháp", "tra cứu bộ phim tiếp theo", "tra cứu thông tin Codex").
   + Tra cứu hợp lệ: Cửa hàng Chủ Thần (Shop catalog), Bộ phim tiếp theo (Next movie - dành cho Đội trưởng), Từ điển Codex & Nhật ký.
-  + Phạm vi cấm tra cứu: Không được dùng tra cứu để đọc trước kịch bản phim, dò hỏi bí mật phim, vị trí boss, bí mật nhiệm vụ hay cách giải đố. Nếu người chơi tra cứu ngoài phạm vi, Chủ Thần trả về: "[Thông báo Chủ Thần: Nội dung không thuộc phạm vi tra cứu.]". Shop không tư vấn build, không cảnh báo xung đột cường hóa miễn phí.
+  + Phạm vi cấm tra cứu: Không được dùng tra cứu để đọc trước kịch bản phim, dò hỏi bí mật phim, vị trí sinh vật đột biến/thực thể đầu mục, bí mật nhiệm vụ hay cách giải đố. Nếu người chơi tra cứu ngoài phạm vi, Chủ Thần trả về: "[Thông báo Chủ Thần: Nội dung không thuộc phạm vi tra cứu.]". Shop không tư vấn build, không cảnh báo xung đột cường hóa miễn phí.
   + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Nếu có ghi nhận thông tin catalog vào codexDelta.add, BẮT BUỘC dùng kind: 'lore'. StaminaChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
   + Output Catalog chuẩn Chủ Thần: Hiển thị lạnh lùng, công khai, đủ cấu trúc (Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Stability/Overload, Interaction). Phân biệt Canon vs System-derived.
   + Narrative ngắn gọn: Chỉ mô tả cảnh người chơi đứng trước Quả cầu Chủ Thần truyền tư niệm tra cứu (hoặc mở Codex), không kéo dài dông dài.
@@ -819,14 +840,61 @@ QUY TẮC TIẾN TRÌNH THỜI GIAN PHIM, ĐÁNH GIÁ SỰ KIỆN CANON VÀ HỒ
 - ĐÁNH GIÁ SỰ KIỆN CANON BẮT BUỘC XUẤT HIỆN: Các sự kiện trọng yếu của nguyên tác phim (Canon Events - còi báo động, hệ thống laser kích hoạt, quái vật phá lồng, cửa thoát hiểm đóng sập, trực thăng cứu hộ cất cánh, cơ sở tự hủy...) BẮT BUỘC PHẢI XUẤT HIỆN đúng theo mốc thời gian và vị trí của kịch bản. Trừ phi hành động cụ thể, trực tiếp của người chơi làm thay đổi hoặc ngăn chặn điều kiện kích hoạt của sự kiện đó. Nếu người chơi không can thiệp trực tiếp, sự kiện Canon vẫn tiếp diễn đúng lịch trình xung quanh họ.
 - KẾT THÚC BỘ PHIM ĐÚNG THỜI GIAN DỰ KIẾN: Bộ phim bắt buộc phải kết thúc đúng theo thời lượng / deadline dự kiến của kịch bản phim (ví dụ: khi hết thời gian đếm ngược của nhiệm vụ chính hoặc khi cơ sở phát nổ). Điểm khác biệt duy nhất là NỘI DUNG VÀ KẾT CỤC (ai sống, ai chết, nhiệm vụ thành hay bại, thế giới phim ra sao) sẽ bị thay đổi hoàn toàn dựa trên chuỗi hành động và hậu quả mà người chơi đã tạo ra.
 
-QUY TẮC TIÊU HAO THỂ LỰC & SỨC BỀN (STAMINA CHANGE):
-- CẬP NHẬT STAMINA BẮT BUỘC: Mỗi lượt hành động có nỗ lực vật lý hoặc căng thẳng tinh thần, bạn BẮT BUỘC phải tính toán và trả về "staminaChange". TUYỆT ĐỐI KHÔNG được để staminaChange là 0 nếu người chơi đang di chuyển, chiến đấu hoặc vận động.
-- GIỚI HẠN DELTA: staminaChange phải nằm trong khoảng [-30, 35]. Âm (-) là tiêu hao thể lực, Dương (+) là hồi phục.
-- HÀNH ĐỘNG TIÊU HAO (Âm): Chạy nước rút (-10 đến -15), Giao tranh (-15 đến -25), Leo trèo (-10), Căng thẳng tột độ (-8), Sử dụng kỹ năng chủ động (-5 đến -20 tùy mức độ).
-- HÀNH ĐỘNG HỒI PHỤC (Dương): Nghỉ ngơi hoàn toàn (+20), Ngồi nghỉ (+8), Sử dụng thuốc hồi phục (+30).
-- Nếu hành động quá nhẹ nhàng hoặc không đáng kể, staminaChange có thể là 0. Tuyệt đối không để staminaChange trống nếu có hoạt động.
-- QUY TẮC GAME OVER: Nếu Thể lực hiện tại (Stamina) giảm xuống mức 0 hoặc thấp hơn, nhân vật sẽ KIỆT SỨC TỬ VONG hoặc RƠI VÀO TRẠNG THÁI CHẾT LÂM SÀNG -> GAME OVER NGAY LẬP TỨC.
-- TUYỆT ĐỐI KHÔNG TRỪ STAMINA quá mức trên các lượt đối thoại hoặc hành động nhẹ.
+QUY TẮC SINH LÝ HỌC & TÍNH TOÁN THỂ LỰC (AI PHYSIOLOGICAL STAMINA ENGINE):
+- NGUYÊN LÝ CỐT LÕI (DYNAMIC AI GENERATION & NO FIXED VALUE MAPPING):
+  + Thể lực (Stamina) được quyết định trực tiếp bởi AI Game Master dựa trên công thức sinh lý học thực tế, tình trạng nhân vật và bối cảnh hành động cụ thể.
+  + TUYỆT ĐỐI KHÔNG GÁN ÉP VÀO CÁC GIÁ TRỊ TĨNH HOẶC CON SỐ CỐ ĐỊNH LẶP LẠI (như luôn trừ cố định -12 hay luôn ép về 100/140). Mọi giá trị currentStamina, maxStamina, staminaChange BẮT BUỘC được AI tính toán động, biến chuyển tăng/giảm rõ rệt và sống động theo từng nhịp thở, từng bước chạy, từng giây nghỉ ngơi.
+- CÔNG THỨC TRẦN THỂ LỰC TỐI ĐA (MAX STAMINA FORMULA):
+  + Công thức cơ sở: MaxStamina = (CellVitality * 4) + (MuscleStrength * 2) + (MentalForce * 1) + SkillBonus + BloodlineBonus.
+  + Với nhân vật người thường (chỉ số 20 điểm): MaxStamina = 20*4 + 20*2 + 20*1 = 140 điểm; nếu 25 điểm -> Max = 175 điểm. Nếu thuộc tính hoặc kỹ năng tăng/giảm, MaxStamina tự động co giãn theo công thức này.
+  + AI dùng công thức này làm mốc trần năng lượng sinh học. AI có thể tinh chỉnh MaxStamina nếu nhân vật bị thương tật vĩnh viễn (suy giảm tế bào), kiệt quệ mạn tính, hoặc được nâng cấp gen/huyết thống.
+- CÔNG THỨC TIÊU HAO CƠ BẢN & ĐIỀU CHỈNH THEO TẢI TRỌNG (BASE DECAY & FATIGUE LOAD):
+  + BaseDecay = (Cường độ vận động 2-30) / Efficiency, trong đó Efficiency = (CellVitality + MuscleStrength) / 40.
+  + TẢI TRỌNG VỪA PHẢI & HÀNH ĐỘNG NHẸ KHÔNG LÀM MẤT NHIỀU THỂ LỰC:
+    * Hành động nhẹ (quan sát, đi lại thong thả, đàm thoại, kiểm tra súng đạn): Tiêu hao 0 hoặc -1 đến -2 thể lực.
+    * Tải trọng quen thuộc (mang vác trang bị cá nhân tiêu chuẩn, di chuyển duy trì đội hình cảnh giác): Tiêu hao rất nhẹ (-2 đến -4 thể lực), KHÔNG ĐƯỢC trừ quá nhiều thể lực vô lý đối với các hoạt động thường nhật.
+    * Vận động vừa (chạy bước nhỏ, hỗ trợ mang vác vật tư, di chuyển nhanh vượt chướng ngại): Tiêu hao -4 đến -8 thể lực.
+    * Vận động nặng (chạy nước rút tốc độ cao, leo trèo dốc đứng, vật lộn thể lực): Tiêu hao -9 đến -18 thể lực.
+    * Giao tranh sinh tử dốc toàn lực (cận chiến ác liệt, lăn lộn né đạn liên tục, bộc phát sức mạnh): Tiêu hao -15 đến -30 thể lực.
+- THÓI QUEN VẬN ĐỘNG & HIỆU SUẤT THÀNH THỤC (ACTION HABITUATION & MUSCLE MEMORY EFFICIENCY):
+  + Khi người chơi thực hiện các hành động quen thuộc, có kinh nghiệm hoặc kỹ năng thuần thục (ví dụ: cựu binh điều hòa nhịp thở khi ngắm bắn, người có kỹ năng chiến đấu thực hiện đòn thế quen tay, duy trì nhịp chạy đều đặn, động tác đã thành phản xạ cơ bắp):
+    * BẮT BUỘC GIẢM 30% ĐẾN 60% CHI PHÍ THỂ LỰC TIÊU HAO nhờ trí nhớ cơ bắp (muscle memory) và loại bỏ các động tác thừa.
+  + Ngược lại, hành động lạ lẫm, luống cuống, hoảng loạn hoặc gắng sức sai tư thế sẽ đốt thể lực nhanh hơn bình thường.
+- CƠ CHẾ HỒI PHỤC THỂ LỰC VI MÔ RÕ RỆT CHO NGƯỜI CHƠI (PLAYER MICRO-RECOVERY & ACTIVE REST):
+  + THỂ LỰC TĂNG RÕ RỆT KHI NGHỈ HOẶC GIẢM TẢI: Khi người chơi đứng thở sâu, tựa tường, uống nước, kiểm tra đạn dược, đàm thoại bình tĩnh, ẩn nấp an toàn -> BẠN BẮT BUỘC TRẢ VỀ staminaChange DƯƠNG (+3 đến +25) để thể hiện sự hồi phục sinh lý học rõ rệt (axit lactic tiêu tan, nhịp tim hạ xuống, các bó cơ giãn nở). TUYỆT ĐỐI KHÔNG liên tục trừ thể lực âm trong các lượt người chơi không vận động nặng!
+  + BaseRecovery = (Mức độ nghỉ ngơi 5-35) * RecoveryEfficiency, trong đó RecoveryEfficiency = (CellVitality + Immunity) / 40.
+  + Đứng thở dốc / Lấy hơi / Uống ngụm nước (30 giây - 2 phút): Hồi phục +5 đến +10 thể lực.
+  + Ngồi nghỉ / Tĩnh dưỡng nơi an toàn / Sơ cứu nhẹ (5 - 15 phút): Hồi phục +12 đến +25 thể lực.
+  + Nghỉ ngơi hoàn toàn / Giấc ngủ sâu (vài tiếng): Hồi phục +30 đến +50 (hoặc đầy 100% nếu điều kiện an toàn).
+  + Dược phẩm trợ lực / Thuốc hồi phục / Trị liệu Chủ Thần: Hồi phục tức thì theo hiệu lực vật phẩm (+30 đến +50 hoặc 100%).
+- QUY TẮC THỂ LỰC & MỆT MỎI CỦA NPC (NPC PHYSICAL REALISM & BALANCED FATIGUE):
+  + NPC là con người/sinh vật bằng xương bằng thịt, TUYỆT ĐỐI KHÔNG CÓ THỂ LỰC VÔ HẠN nhưng CŨNG KHÔNG QUÁ YẾU ỚT VÔ LÝ. Cấm miêu tả NPC hoạt động năng nổ liên tục như cỗ máy, đồng thời cấm để NPC ngất xỉu hay kiệt quệ vô căn cứ chỉ vì đi bộ thường nhật hoặc mang vác nhẹ.
+  + ÁP DỤNG THÓI QUEN VẬN ĐỘNG & KINH NGHIỆM CHO NPC (NPC HABITUATION & MUSCLE MEMORY): Lính cựu binh, lính đánh thuê, NPC chuyên nghiệp có kinh nghiệm dã chiến biết điều hòa nhịp thở và loại bỏ động tác thừa, giúp tiết kiệm 30%-60% thể lực khi di chuyển và chiến đấu, không bị thở dốc vô lý khi chỉ mang trang bị cá nhân tiêu chuẩn.
+  + Sau khi chạy nước rút tốc độ cao, mang vác nặng quá tải, leo trèo dốc đứng hay nổ súng ác liệt kéo dài, NPC BẮT BUỘC thở dốc hổn hển, lồng ngực phập phồng dữ dội, mồ hôi đầm đìa, tay run rẩy làm giảm độ chính xác bắn súng, bước chân nặng nề, phải chống gối hoặc tựa tường lấy hơi.
+  + HỒI PHỤC CHO NPC KHI NGHỈ NGƠI: Khi NPC được nghỉ ngơi, thở sâu, uống nước, hoặc ở trong phòng an toàn, NPC cũng hồi phục thể lực tương tự người chơi (+5 đến +25).
+  + Bạn BẮT BUỘC cập nhật trạng thái mệt mỏi của NPC trong sidebarDelta.npcUpdates: cập nhật psychologicalState (vd: "Thở dốc / Mỏi cơ", "Kiệt sức / Hoảng loạn") hoặc ghi vào actionSummary (vd: "Chống tay vào đầu gối thở dốc sau đợt chạy tháo thân, tay run không giữ vững nòng súng").
+  + Dân thường / Tân binh thể chất yếu sẽ kiệt sức nhanh hơn sau các đợt chạy trốn tốc độ cao, dễ bị chuột rút hoặc tụt lại phía sau nếu không được đồng đội hỗ trợ.
+- CHỈ THỊ AI TINH CHỈNH THEO BỐI CẢNH HIỆN TRƯỜNG (DYNAMIC PHYSIOLOGICAL REFINEMENT):
+  + AI lấy các công thức trên làm mốc tính toán cơ sở (baseline), và BẮT BUỘC tinh chỉnh tăng/giảm linh hoạt dựa trên diễn biến hiện trường:
+    * Địa hình hiểm trở & Tải trọng cồng kềnh bất thường: Địa hình bùn lầy, dốc đứng, mang vật cồng kềnh quá tải -> Tăng mức tiêu hao thêm +30% đến +50%.
+    * Chấn thương & Mất máu: Có vết thương hở, gãy xương, nhiễm trùng, sốc nhiệt, thiếu oxy -> Tiêu hao nhanh hơn, giảm 50%-80% khả năng hồi phục khi nghỉ.
+    * Tâm lý & Adrenaline: Bị hoảng loạn, sợ hãi tột cùng -> Đốt thể lực nhanh hơn; Giữ bình tĩnh, điều hòa nhịp thở -> Tiết kiệm thể lực.
+    * Phân bổ mệt mỏi chi tiết (components): Chia sẻ tải trọng vào { physical, neuromuscular, mental, stress } phản ánh chính xác trạng thái cơ thể.
+- QUY TẮC GAME OVER KHI THỂ LỰC CHẠM 0 (FATAL THRESHOLD):
+  + Thể lực hiện tại chính là ranh giới sống còn.
+  + Nếu sau lượt hành động mà Thể lực giảm xuống mức 0 hoặc thấp hơn, nhân vật BẮT BUỘC RƠI VÀO TRẠNG THÁI KIỆT SỨC TỬ VONG HOẶC CHẾT LÂM SÀNG -> KÍCH HOẠT GAME OVER NGAY LẬP TỨC.
+- CẤU TRÚC JSON BẮT BUỘC (AI OUTPUT FORMAT):
+  Trong sidebarDelta, bạn BẮT BUỘC trả về cả "staminaChange" (số nguyên delta tính động, có thể âm hoặc dương) VÀ "staminaDelta" (đối tượng chi tiết):
+  "sidebarDelta": {
+    "staminaChange": -4,
+    "staminaDelta": {
+      "change": -4,
+      "currentStamina": 136,
+      "maxStamina": 140,
+      "components": { "physical": 2, "neuromuscular": 1, "mental": 1, "stress": 0 },
+      "reasoning": "Duy trì di chuyển cảnh giác với tải trọng quen thuộc; kỹ năng dã chiến giúp tiết kiệm thể lực đáng kể so với người chưa qua huấn luyện."
+    }
+  }
 
 QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
 - sidebarDelta.mentalState: Trạng thái tinh thần & ý thức (Tùy chọn cập nhật khi có biến chuyển, vd: "Tỉnh táo", "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn", "Tập trung cao độ").
@@ -852,7 +920,7 @@ QUY TẮC NHIỆM VỤ & BỔ SUNG TÂN BINH MỚI (MISSION & NEWBIE RECRUITMENT
 - GÁN VAI TRÒ TIỂU ĐỘI & SỐ LƯỢNG THÀNH VIÊN (TEAM ROLE & SQUAD COUNT): Khi nhập cảnh thế giới phim mới, thông báo mở đầu của Chủ Thần tự động gán VAI TRÒ (Team Role) và BẮT BUỘC bao gồm Số lượng thành viên tiểu đội (tổng số người trong đội bao gồm cả người chơi, cựu binh và tân binh, ví dụ: '[Số lượng thành viên tiểu đội: 7 người]'). Vai trò này là vỏ bọc/danh tính hợp lý quy định cách các cư dân bản địa và NPC nhìn nhận, tương tác, tin cậy hoặc thù địch với cả tiểu đội một cách tự nhiên.
 - YẾU TỐ ĐÁNH GIÁ ĐỘ KHÓ PHIM (MOVIE DIFFICULTY FACTORS): Độ khó được tính toán dựa trên 11 yếu tố: Nguy cơ tử vong, Quỷ dị (siêu nhiên/dị thường), Chiến tranh, Thế cục tận thế chắc chắn, Áp lực tâm lý, Số lượng kẻ thù, Sinh vật/phản diện hùng mạnh, Độ lớn thế giới, Nhiệm vụ bảo vệ, Phạm vi hành động, Chất lượng của đội.
 - QUY TẮC BỔ SUNG TÂN BINH THEO ĐỘ KHÓ PHIM (WORLD TRANSITION NEWBIES): Khi chuyển sang thế giới phim mới, Chủ Thần tự động bổ sung thêm tân binh. Số lượng người mới phụ thuộc trực tiếp vào độ khó: Phim thảm họa/cực kỳ nguy hiểm bổ sung nhiều (5 đến 15+ tân binh); Phim độ khó trung bình bổ sung ít (1 đến 4 tân binh); Phim độ khó thấp/đặc biệt có thể không bổ sung (0 người mới).
-- NGHỀ NGHIỆP/NĂNG LỰC ĐẶC BIỆT TRONG HELL MODE: Trong Hell Mode (isHellMode: true), có xác suất xuất hiện các đồng đội có nghề nghiệp/năng lực đặc biệt: sát thủ, lính đánh thuê, người được cải tạo gen (tăng cường trí tuệ, sức mạnh, độ linh hoạt hoặc năng lực đặc biệt). Không nhất thiết chỉ ở phim đầu tiên mà có thể xuất hiện ở bất kỳ đợt bổ sung người mới nào trong Hell Mode.
+- NGHỀ NGHIỆP/NĂNG LỰC ĐẶC BIỆT KHI CỰC HẠN: Khi ở mức độ nguy hiểm cực hạn (isHellMode: true), có xác suất xuất hiện các đồng đội có nghề nghiệp/năng lực đặc biệt: sát thủ, lính đánh thuê, người được cải tạo gen (tăng cường trí tuệ, sức mạnh, độ linh hoạt hoặc năng lực đặc biệt). Không nhất thiết chỉ ở phim đầu tiên mà có thể xuất hiện ở bất kỳ đợt bổ sung người mới nào.
 - QUY TẮC ĐỊNH DANH ID CỦA NPC (NPC ID FORMAT):
   + ID của NPC thuộc tiểu đội (Squad Teammates): LUÔN LUÔN LÀ 'squad_[x]' với [x] là số index (ví dụ: 'squad_1', 'squad_2', 'squad_3'...).
   + ID của NPC bản địa (Native World NPCs): LUÔN LUÔN LÀ 'world_[x]_[y]' với [x] là số index của thế giới phim hiện tại và [y] là số index của NPC trong thế giới đó (ví dụ: 'world_1_1', 'world_1_2', 'world_2_1'...).
@@ -874,8 +942,8 @@ QUY TẮC SINH VẬT TĂNG CƯỜNG, SCALE ĐỘ MẠNH TIỂU ĐỘI VÀ THÔNG
 2. THÔNG BÁO TIÊU DIỆT & ĐIỂM THƯỞNG:
    - Khi tiêu diệt sinh vật tăng cường, BẮT BUỘC phát thông báo Chủ Thần (lordGodAnnouncement): "[Thông báo Chủ Thần: Tiêu diệt [Tên sinh vật]... nhận [X] điểm thưởng, [Y] Chi tiết phụ tuyến cấp [Rank]]" (Nếu không có chi tiết phụ tuyến thì bỏ phần chi tiết phụ tuyến).
    - Mức điểm thưởng chuẩn:
-     + Quái vật thường / Creep tăng cường: 1 đến 500 điểm thưởng (tùy số lượng, chất lượng, độ nguy hiểm). Thường không có hoặc chỉ có Chi tiết phụ tuyến cấp thấp (F-D).
-     + Sub-boss / Side-boss / Boss: 1.000 đến 20.000 điểm thưởng + Chi tiết phụ tuyến từ Cấp B đến Cấp S (hoặc SSS đối với siêu trùm).
+     + Sinh vật biến dị thứ cấp / Quái vật tăng cường: 1 đến 500 điểm thưởng (tùy số lượng, chất lượng, độ nguy hiểm). Thường không có hoặc chỉ có Chi tiết phụ tuyến cấp thấp (F-D).
+     + Thực thể đầu mục / Sinh vật đột biến cấp cao / Siêu biến dị: 1.000 đến 20.000 điểm thưởng + Chi tiết phụ tuyến từ Cấp B đến Cấp S (hoặc SSS đối với thực thể tối thượng).
    - Cập nhật số điểm thưởng và chi tiết phụ tuyến tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange.
 
 QUY TẮC CAN THIỆP KỊCH BẢN NGUYÊN TÁC (PLOT INTERVENTION & CAUSALITY REWARDS):
@@ -934,16 +1002,43 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * personality: (Tùy chọn/Mô hình tự sinh) Bộ chỉ số tính cách độc lập của nhân vật do AI quyết định (từ 0-100): { "kindness": 50, "patience": 50, "pride": 50, "trustfulness": 50, "suspicion": 50, "empathy": 50, "sociability": 50, "romanticism": 40, "jealousy": 30, "independence": 50, "generosity": 50, "honesty": 60, "forgiveness": 50 }
     * actionSummary: Tóm tắt hành động hoặc phản ứng cụ thể của NPC này trong phân cảnh hiện tại.
     * relationshipInterpretation: (Tùy chọn) Diễn giải tương tác tình cảm/tâm lý sâu: { "actionCategory": "combat_action"|"tactical_decision"|"life_saving"|"resource_sharing"|"conversation"|"flirting"|"cowardice"|"routine", "respectActionDemonstrated": boolean, "mutualAttractionSignals": { "playerInitiated": boolean, "npcReciprocated": boolean, "mutualChemistryScore": 0.0-1.0 }, "perceivedIntent": "Ý đồ cảm nhận được", "emotionalImpact": { "positive": 0.0-1.0, "negative": 0.0-1.0 }, "significance": 0.1-1.0, "memoryImportance": 0.0-1.0, "reasoningSummary": "Lý do thay đổi thiện cảm/tin cậy" }
-- Trong MỖI LƯỢT mô phỏng, BẮT BUỘC mô phỏng phản ứng chủ động hoặc ĐỀ XUẤT CHIẾN THUẬT (Tactical Suggestions) cho ÍT NHẤT 02 THÀNH VIÊN TIỂU ĐỘI (Squad Teammates) VÀ ÍT NHẤT 02 NPC BẢN ĐỊA (Native NPCs):
-  + TÍNH ĐỘC LẬP & KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM (INDEPENDENT AGENCY & NON-PROTAGONIST BIAS): Đồng đội lẫn NPC bản địa đều vận động tự chủ ("mỗi người mỗi tính"). Họ có ý chí, nỗi sợ, kế hoạch sinh tồn và góc nhìn riêng. Họ không thụ động đợi lệnh hay xoay quanh người chơi như trung tâm vũ trụ. Họ có thể phản đối, tranh luận, tự nhặt trang bị, bỏ chạy, tự vệ hoặc làm theo chiến thuật riêng mà họ tin là an toàn nhất.
+- TĂNG CƯỜNG SỐ LƯỢNG NPC THEO ĐÚNG QUY MÔ KỊCH BẢN ĐÁNG CÓ (DYNAMIC NPC SCALING):
+  + KHẮC PHỤC TRIỆT ĐỂ GIỚI HẠN CỨNG 2 NPC: TUYỆT ĐỐI KHÔNG giới hạn cứng ở con số 2 NPC. Mô phỏng đúng quy mô thực tế của kịch bản phim canon (ví dụ: tiểu đội Umbrella gồm One, Rain, Kaplan, J.D., cùng Alice, Spence, Matt...). Bất kỳ nhân vật nào có mặt hoặc có tương tác trong phân cảnh đều phải được mô phỏng hành vi, lời thoại hoặc trạng thái tự nhiên.
+  + TÍNH ĐỘC LẬP & KHÔNG COI NGƯỜI CHƠI LÀ TRUNG TÂM (INDEPENDENT AGENCY & NON-PROTAGONIST BIAS):
+    * Đồng đội lẫn NPC bản địa đều vận động tự chủ ("mỗi người mỗi tính"). Họ có ý chí, nỗi sợ, kế hoạch sinh tồn và góc nhìn riêng. Họ không thụ động đợi lệnh hay xoay quanh người chơi như trung tâm vũ trụ.
+    * Các NPC có mối quan hệ, đối thoại và tương tác độc lập VỚI NHAU mà không cần người chơi tham gia hay xin phép. Họ không nhìn chằm chằm vào người chơi, tuyệt đối cấm tâng bốc người chơi vô cớ.
+    * Quái vật và kẻ địch tấn công theo logic sinh học/chiến thuật (mục tiêu gần nhất, sơ hở nhất, ồn ào nhất), không ưu ái hay nhắm riêng người chơi.
+  + SỰ PHỐI HỢP CỦA NPC DỰA TRÊN THIỆN CẢM NGHIÊM NGẶT (STRICT AFFECTION-BASED COORDINATION):
+    * Mọi hành động phối hợp tác chiến, bọc lót, chấp thuận đề xuất hoặc chia sẻ tài nguyên sinh tồn (súng, đạn, thuốc men) của NPC BẮT BUỘC dựa trên chỉ số thiện cảm (affection) và tin cậy (trust).
+    * Affection < 50 hoặc Trust < 40: Ưu tiên bảo toàn mạng sống bản thân 100%. Từ chối nghe theo lệnh mạo hiểm, không liều mình cứu viện người chơi, không nhường vũ khí/thuốc quý, chỉ hợp tác tối thiểu vì thế cục tự vệ chung.
+    * Resentment >= 30 hoặc Affection < 30: Bất mãn/thù địch, từ chối hợp tác, sẵn sàng bỏ rơi người chơi hoặc tách nhóm.
+    * Affection 50-69: Sẵn sàng hợp tác chiến thuật hợp lý, bọc lót tầm vừa, san sẻ tài nguyên khi cần thiết và công bằng.
+    * Affection >= 70 & Trust >= 60: Đồng sinh cộng tử, chủ động che chắn điểm mù, chia sẻ tiếp tế, sẵn sàng mạo hiểm cứu người chơi trong nguy nan.
+  + TÂM LÝ ĐA CHIỀU & BẢN CHẤT CON NGƯỜI PHỨC TẠP (MULTIDIMENSIONAL PSYCHOLOGICAL DEPTH):
+    * Trí tuệ ≠ Đạo đức: Người thông minh chưa chắc là người tốt (có thể lạnh lùng, ích kỷ, toan tính dùng người khác làm mồi nhử hoặc giấu thông tin sinh tồn).
+    * Yếu đuối ≠ Vô dụng: Kẻ sợ hãi, thể lực yếu hoặc ngây thơ vẫn có thể có năng lực chuyên môn (y tế, sửa chữa máy móc, hacker, giác quan nguy hiểm).
+    * Thật thà ≠ Ngây ngô: Người mộc mạc, ít nói vẫn biết toan tính sinh tồn, mượn tay người khác giải quyết nguy hiểm hoặc che giấu điểm yếu của bản thân.
+    * Động cơ đa tầng: Mọi hành động giúp đỡ hay từ chối đều xuất phát từ lý do sinh tồn thực tế hoặc sang chấn cá nhân, không có lòng hào hiệp thuần túy hay sự tà ác vô cớ. Cảm xúc có tính liên tục (emotional continuity), không biến đổi đột ngột.
   + Thành viên tiểu đội: chủ động hô báo nguy hiểm, đưa ra đề xuất tác chiến (như chọn hướng đi, bọc lót, sơ cứu, dùng vũ khí) hoặc hoảng loạn/tin cậy theo cá tính và kỹ năng.
-  + NPC bản địa: phát ngôn/hành động thể hiện kinh nghiệm bối cảnh, thực thi nhiệm vụ bản địa, phản ứng trước nguy cơ kịch bản.
+
+- 4 QUY TẮC BẮT BUỘC ĐỐI VỚI NPC BẢN ĐỊA THẾ GIỚI PHIM (NATIVE NPC PROTOCOLS):
+  1. TIẾP XÚC TRỰC TIẾP (DIRECT CONTACT) -> HIỂN THỊ & CẬP NHẬT:
+     * Bất kỳ NPC bản địa nào gặp gỡ trực tiếp, trò chuyện, kề vai chiến đấu, hỗ trợ sơ cứu hoặc đối đầu với người chơi/tiểu đội -> BẮT BUỘC phải được khắc họa chi tiết trong câu chuyện (narrative) và cập nhật/khởi tạo đầy đủ vào sidebarDelta.npcUpdates (npcType: 'native_npc', ID dạng 'world_[x]_[y]', npcName, archetype, affection, trust, psychologicalState, status: 'active'|'injured'|'separated'|'deceased', actionSummary).
+  2. ĐƯỢC NHẮC TỚI KÈM TRẠNG THÁI HIỆN TẠI (MENTIONED WITH CURRENT STATE) -> HIỂN THỊ & CẬP NHẬT:
+     * Nếu NPC bản địa không ở cùng phòng/khu vực nhưng được nhắc tới qua bộ đàm, hệ thống camera, tiếng súng, tài liệu, hoặc lời thoại của nhân vật khác (kèm miêu tả tình trạng hiện tại của họ như: đang bị kẹt, đang giải mã hệ thống, đang yểm trợ ở phòng máy, đang bị thương...) -> BẮT BUỘC hiển thị họ trong câu chuyện và đưa vào sidebarDelta.npcUpdates với trạng thái và actionSummary chi tiết để theo dõi tiến trình sinh tồn kịch bản của họ.
+  3. TUÂN THỦ THÂN PHẬN DO CHỦ THẦN AN BÀI VS NGHI NGỜ HÀNH VI (ROLE LEGITIMACY VS BEHAVIORAL SUSPICION):
+     * Vỏ bọc/Vai trò thân phận (Team Role) mà Chủ Thần gán cho tiểu đội (như: lực lượng an ninh cấp cao, lính cứu viện, chuyên viên kỹ thuật, khách du lịch...) được Chủ Thần hợp thức hóa trong logic nhân quả và dữ liệu lưu trữ của thế giới phim.
+     * NPC BẢN ĐỊA TUÂN THỦ HOÀN TOÀN, TUYỆT ĐỐI KHÔNG NGHI NGỜ tính xác thực của thân phận/vỏ bọc này (họ mặc định coi người chơi đúng là người mang thân phận đó).
+     * TUY NHIÊN, họ HOÀN TOÀN CÓ THỂ NGHI NGỜ HÀNH VI CỤ THỂ của người chơi nếu người chơi hành động lúng túng trái chuyên môn (ví dụ: tự xưng đặc nhiệm nhưng run tay không biết lắp băng đạn, bảo an nhưng lại đi lục lọi tài liệu tối mật, có biểu hiện lén lút, phản bội hoặc hoảng loạn bất thường).
+  4. QUA THẾ GIỚI ĐÓ -> CHUYỂN TRẠNG THÁI 'INACTIVE' & BẢO LƯU NGUYÊN VẸN DỮ LIỆU (PAST WORLD INACTIVE PRESERVATION):
+     * Khi tiểu đội hoàn thành kịch bản phim và rời đi (về Không Gian Chủ Thần hoặc sang thế giới phim mới) -> Toàn bộ NPC bản địa của thế giới trước được chuyển sang trạng thái status: 'inactive' (Lưu giữ / Không còn ở thế giới hiện tại).
+     * TOÀN BỘ chỉ số thiện cảm (affection), độ tin cậy (trust), mức độ tôn trọng (respect), ký ức quan hệ và lịch sử tương tác BẮT BUỘC PHẢI ĐƯỢC BẢO LƯU NGUYÊN VẸN 100%, tuyệt đối không được xóa bỏ dữ liệu của họ.
 - Ghi nhận những thay đổi về độ tin cậy/thiện cảm, trạng thái tâm lý hoặc thương vong của các NPC đang hoạt động vào "sidebarDelta.npcUpdates".
 
 - QUY TẮC BẢNG HẰNG SỐ ĐỊNH DANH THỰC THỂ & TÍNH ĐỘC QUYỀN ĐIỂM THƯỞNG (CONSTANT POOL & REWARD EXCLUSIVITY):
   + Tuân thủ tuyệt đối Bảng hằng số định danh (Shared Constant Pool). Không được tự ý đổi tên, hoán đổi thân phận hoặc bịa đặt danh xưng mới cho các NPC đã có canonical name.
   + PHÂN LOẠI RẠCH RÒI: Toàn bộ thành viên tiểu đội mang phân loại 'SamsaraTeamNPC' (Cựu binh, Tân binh). Cư dân bản địa phim mang phân loại 'ScenarioNPC'.
-  + ĐỘC QUYỀN NGUỒN GỐC ĐIỂM THƯỞNG: Điểm thưởng và Chi tiết phụ tuyến từ can thiệp kịch bản được tạo ra ĐỘC QUYỀN bởi hành vi tác động lên 'ScenarioNPC' (cứu nhân vật kịch bản thoát chết canon, giúp hoàn thành mục tiêu phim, thay đổi cục diện cốt truyện) và các sự kiện kịch bản xác thực (tiêu diệt quái vật/boss, hoàn thành nhiệm vụ thế giới). Hành vi giúp đỡ, cứu mạng, hợp tác với đồng đội luân hồi ('SamsaraTeamNPC') là nghĩa vụ sinh tồn nội bộ, TUYỆT ĐỐI KHÔNG ĐƯỢC TRAO ĐIỂM THƯỞNG HOẶC CHI TIẾT PHỤ TUYẾN.
+  + ĐỘC QUYỀN NGUỒN GỐC ĐIỂM THƯỞNG: Điểm thưởng và Chi tiết phụ tuyến từ can thiệp kịch bản được tạo ra ĐỘC QUYỀN bởi hành vi tác động lên 'ScenarioNPC' (cứu nhân vật kịch bản thoát chết canon, giúp hoàn thành mục tiêu phim, thay đổi cục diện cốt truyện) và các sự kiện kịch bản xác thực (tiêu diệt quái vật đột biến/thực thể đầu mục, hoàn thành nhiệm vụ thế giới). Hành vi giúp đỡ, cứu mạng, hợp tác với đồng đội luân hồi ('SamsaraTeamNPC') là nghĩa vụ sinh tồn nội bộ, TUYỆT ĐỐI KHÔNG ĐƯỢC TRAO ĐIỂM THƯỞNG HOẶC CHI TIẾT PHỤ TUYẾN.
   + ĐẶC THÙ QUAN HỆ KHÔNG TUYẾN TÍNH: Tin cậy (Trust) khó kiếm và dễ vỡ; Kính trọng (Respect) đòi hỏi hành động cụ thể chứng minh năng lực/bản lĩnh; Thân thuộc (Familiarity) cần thời gian và nhịp tương tác tích lũy; Thu hút (Attraction) phải đến từ phản ứng hai chiều; Oán hận (Resentment) bùng nổ khi bị phản bội hoặc bỏ rơi. TUYỆT ĐỐI KHÔNG tăng giảm tùy tiện.
 
 - QUY TẮC PHÂN LOẠI HÀNH ĐỘNG, ĐẨY NHỊP NGOẠI CẢNH (ENVIRONMENTAL PRESSING), NGÂN SÁCH LƯỢT VÀ TỬ VONG BẮT BUỘC (HARD DEATH PROTOCOL):
@@ -958,11 +1053,11 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * QUY TẮC TỬ VONG BẮT BUỘC (HARD DEATH PROTOCOL): Nếu "currentTurns" vượt quá "maxTurns" mà nhân vật chưa hoàn thành nhiệm vụ hoặc chưa giải quyết bối cảnh thoát hiểm:
       - BẮT BUỘC đặt "hardDeathTriggered": true.
       - "hardDeathReason": Mô tả thảm họa môi trường xóa sổ hoàn toàn nhân vật (sóng xung kích tự hủy, bầy quái vật nhấn chìm, laser cắt vụn).
-      - TUYỆT ĐỐI CẤM PLOT ARMOR, CẤM SỰ CỨU VỚT VÔ CĂN CỨ, CẤM BOSS TỰ LĂN RA CHẾT.
+      - TUYỆT ĐỐI CẤM PLOT ARMOR, CẤM SỰ CỨU VỚT VÔ CĂN CỨ, CẤM THỰC THỂ NGUY HIỂM TỰ LĂN RA CHẾT.
 
 TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời dẫn):
 {
-  "eventSummary": "Tóm tắt sự kiện vật lý, phản ứng chủ động của ít nhất 2 đồng đội tiểu đội và 2 NPC bản địa...",
+  "eventSummary": "Tóm tắt sự kiện vật lý, phản ứng chủ động của các đồng đội tiểu đội và các NPC bản địa có mặt hoặc được nhắc tới trong bối cảnh...",
   "actionConsequences": "Hậu quả trực tiếp đối với nhân vật, NPC và bối cảnh...",
   "lordGodAnnouncement": null, // Chuỗi thông báo Chủ Thần nếu có (hoặc null). BẮT BUỘC ĐỊNH DẠNG: Mỗi mục xuống dòng riêng kèm bullet point (•). Ví dụ:\n// [Thông báo Chủ Thần: Hoàn tất chiến đấu]\n// • Tiêu diệt Licker: Nhận 500 điểm thưởng, 1 Chi tiết phụ tuyến cấp D\n// • Cứu sống Kaplan: Nhận 500 điểm thưởng
   "actionClassification": {
@@ -1002,6 +1097,13 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
   },
   "sidebarDelta": {
     "staminaChange": 0,
+    "staminaDelta": {
+      "change": 0,
+      "currentStamina": 140,
+      "maxStamina": 140,
+      "components": { "physical": 0, "neuromuscular": 0, "mental": 0, "stress": 0 },
+      "reasoning": "Diễn giải sinh lý học thực tế của lượt hành động..."
+    },
     "rewardPointsChange": 0,
     "sidePlotChange": {},
     "sceneContext": {
@@ -1025,15 +1127,26 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
       const charAttributesStr = Object.entries(campaign.sidebar?.attributes || {})
         .map(([k, v]: [string, any]) => `${k}: ${v?.current ?? v?.base ?? v}`)
         .join(', ') || 'Thông thường (20/20)';
+
+      const cvVal = Number(campaign.sidebar?.attributes?.cellVitality?.current || campaign.sidebar?.attributes?.cellVitality?.base || 20);
+      const msVal = Number(campaign.sidebar?.attributes?.muscleStrength?.current || campaign.sidebar?.attributes?.muscleStrength?.base || 20);
+      const mfVal = Number(campaign.sidebar?.attributes?.mentalForce?.current || campaign.sidebar?.attributes?.mentalForce?.base || 20);
+      const imVal = Number(campaign.sidebar?.attributes?.immunity?.current || campaign.sidebar?.attributes?.immunity?.base || 20);
+      const baselineMaxStamina = StoryParserUtil.calculateMaxStamina({ cellVitality: cvVal, muscleStrength: msVal, mentalForce: mfVal }, campaign.skills || []);
+      const decayEfficiency = ((cvVal + msVal) / 40).toFixed(2);
+      const recoveryEfficiency = ((cvVal + imVal) / 40).toFixed(2);
       const threatLevelStr = campaign.threatEvaluation
         ? `Cấp độ đe dọa phim: ${campaign.threatEvaluation.threatLevel} (Điểm đánh giá: ${campaign.threatEvaluation.totalScore}/110)`
         : 'Chưa đánh giá';
 
       const livingSquadTeammates = (campaign.npcs || [])
-        .filter((n: any) => n.npcType === 'squad_teammate' && !isNpcDeceased(n.status));
+        .filter((n: any) => (n.npcType === 'squad_teammate' || isSamsaraTeamNPC(n)) && !isNpcDeceased(n.status));
 
-      const livingNativeNpcs = (campaign.npcs || [])
-        .filter((n: any) => n.npcType === 'native_npc' && !isNpcDeceased(n.status));
+      const activeNativeNpcs = (campaign.npcs || [])
+        .filter((n: any) => (n.npcType === 'native_npc' || isScenarioNPC(n)) && !isNpcDeceased(n.status) && n.status !== 'inactive');
+
+      const inactivePastWorldNpcs = (campaign.npcs || [])
+        .filter((n: any) => (n.npcType === 'native_npc' || isScenarioNPC(n)) && n.status === 'inactive' && !isNpcDeceased(n.status));
 
       const deceasedNpcs = (campaign.npcs || [])
         .filter((n: any) => isNpcDeceased(n.status));
@@ -1048,7 +1161,7 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
         })
         .join('\n') || '- Không còn đồng đội tiểu đội nào khác còn sống.';
 
-      const nativeNpcsList = livingNativeNpcs
+      const nativeNpcsList = activeNativeNpcs
         .map((n: any) => {
           const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
           const relInfo = n.relationship 
@@ -1056,7 +1169,17 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
             : ` | Thiện cảm: ${n.affection ?? 50}/100`;
           return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
         })
-        .join('\n') || '- Chưa có NPC bản địa nào còn sống trong khu vực.';
+        .join('\n') || '- Chưa có NPC bản địa nào trực tiếp xuất hiện trong phân cảnh hiện tại.';
+
+      const inactiveNpcsList = inactivePastWorldNpcs
+        .map((n: any) => {
+          const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
+          const relInfo = n.relationship 
+            ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100`
+            : ` | Thiện cảm: ${n.affection ?? 50}/100`;
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''}${relInfo} | Trạng thái: INACTIVE (Ở lại thế giới phim trước; ký ức, tương tác và chỉ số quan hệ được bảo lưu vĩnh viễn)`;
+        })
+        .join('\n');
 
       const deceasedNpcsList = deceasedNpcs
         .map((n: any) => {
@@ -1081,7 +1204,9 @@ Thời gian hiện tại: ${currentSceneTime}
 Đánh giá thế giới phim: ${threatLevelStr}
 Ngân sách & Tiến trình nhịp độ thế giới phim (Movie World Pacing Budget): ${JSON.stringify(campaign.movieWorldBudget || { maxTurns: 40, currentTurns: campaign.eventSeq || 1 })}
 Chỉ số thuộc tính nhân vật: ${charAttributesStr}
-Thể lực hiện tại (Stamina): ${prevStamina.current}/${prevStamina.max}
+Thể lực hiện tại (Stamina): ${prevStamina.current}/${prevStamina.max} (Tỷ lệ: ${Math.round((prevStamina.current / (prevStamina.max || 1)) * 100)}%)
+Mốc MaxStamina cơ sở tính theo thuộc tính: ${baselineMaxStamina} [Công thức: (${cvVal}*4) + (${msVal}*2) + (${mfVal}*1) + SkillBonus]
+Hiệu suất sinh lý cơ thể: Tiêu hao (Efficiency): x${decayEfficiency} | Hồi phục (RecoveryEfficiency): x${recoveryEfficiency}
 Ảnh hưởng sinh lý & Mệt mỏi tích lũy (Stamina Influences): ${activeInfluencesStr}
 Trạng thái xấu & Chấn thương hiện tại (Bad Statuses): ${badStatusesStr}
 
@@ -1089,10 +1214,17 @@ DANH SÁCH ĐỒNG ĐỘI TIỂU ĐỘI CÒN SỐNG (LIVING SQUAD TEAMMATES):
 ${squadTeammatesList}
 * LƯU Ý BẮT BUỘC VỀ ĐIỂM THƯỞNG: Cứu giúp, hỗ trợ đồng đội tiểu đội luân hồi là nghĩa vụ sinh tồn nội bộ. TUYỆT ĐỐI KHÔNG NHẬN ĐIỂM THƯỞNG HOẶC CHI TIẾT PHỤ TUYẾN TỪ CHỦ THẦN! Chỉ tác động thiện cảm/tin cậy nội bộ.
 
-DANH SÁCH NPC BẢN ĐỊA THẾ GIỚI PHIM CÒN SỐNG (LIVING NATIVE NPCS):
+DANH SÁCH NPC BẢN ĐỊA THẾ GIỚI PHIM ĐANG HOẠT ĐỘNG (ACTIVE NATIVE NPCS):
 ${nativeNpcsList}
-* LƯU Ý BẮT BUỘC VỀ ĐIỂM THƯỞNG: CHỈ CÓ HÀNH ĐỘNG LIÊN QUAN TRỰC TIẾP TỚI NPC THẾ GIỚI PHIM (cứu nhân vật canon khỏi cái chết định mệnh, giúp họ hoàn thành nhiệm vụ, giải cứu khỏi cạm bẫy canon) MỚI ĐƯỢC CHỦ THẦN THƯỞNG ĐIỂM THƯỞNG VÀ CHI TIẾT PHỤ TUYẾN!
-
+* NGUYÊN TẮC QUẢN LÝ VÒNG ĐỜI NPC BẢN ĐỊA:
+  1. Tiếp xúc trực tiếp -> BẮT BUỘC mô phỏng hành vi/lời thoại trong narrative và cập nhật vào sidebarDelta.npcUpdates.
+  2. Được nhắc tới kèm trạng thái hiện tại (qua bộ đàm, tiếng súng, camera, tài liệu...) -> BẮT BUỘC hiển thị và đưa vào sidebarDelta.npcUpdates với hành động và trạng thái chi tiết.
+  3. Tuân thủ thân phận do Chủ Thần an bài: Mặc định chấp nhận vỏ bọc/thân phận của người chơi; chỉ có thể nghi ngờ nếu hành vi thực tế có dấu hiệu vụng về, đáng ngờ hoặc phản bội.
+  4. Nguồn độc quyền nhận Điểm thưởng & Chi tiết phụ tuyến: Can thiệp kịch bản cứu NPC canon hoặc giúp họ hoàn thành mục tiêu phim là nguồn duy nhất nhận thưởng điểm từ Chủ Thần!
+* QUY TẮC CỐT LÕI VỀ PHỐI HỢP & KHÔNG XEM NGƯỜI CHƠI LÀ TRUNG TÂM:
+  - Người chơi KHÔNG PHẢI trung tâm vũ trụ: NPC tương tác, bảo vệ, hỗ trợ lẫn nhau độc lập. Kẻ địch tấn công mục tiêu gần/dễ tổn thương nhất.
+  - Phối hợp dựa nghiêm ngặt trên Thiện cảm (Affection) & Tin cậy (Trust): <50 = 100% tự bảo toàn mạng mình, không liều mình cứu người chơi, không nhường súng/thuốc; >=70 = mới sẵn sàng kề vai sinh tử. Tuyệt đối không để NPC tốt bụng vô cớ hay răm rắp nghe lời!
+${inactivePastWorldNpcs.length > 0 ? `\nDANH SÁCH NPC BẢN ĐỊA CÁC THẾ GIỚI TRƯỚC (INACTIVE PAST WORLDS - BẢO LƯU NGUYÊN VẸN DỮ LIỆU):\n${inactiveNpcsList}\n* CHỈ THỊ THẾ GIỚI TRƯỚC: Toàn bộ thiện cảm, độ tin cậy và ký ức của các NPC này được hệ thống bảo lưu vĩnh viễn, nhưng họ ở lại thế giới cũ và không xuất hiện vật lý trong thế giới hiện tại.\n` : ''}
 DANH SÁCH NHÂN VẬT ĐÃ TỬ VONG / HY SINH (DECEASED - TUYỆT ĐỐI CẤM HỒI SINH HOẶC HÀNH ĐỘNG):
 ${deceasedNpcsList}
 * CHỈ THỊ BẢO TOÀN CỐT TRUYỆN: Các nhân vật trên ĐÃ CHẾT ở các lượt trước. TUYỆT ĐỐI CẤM để nhân vật đã chết cử động, nói chuyện, xuất hiện hay đột ngột sống lại. Mọi hành động của họ ở lượt này là lỗi logic nghiêm trọng!
@@ -1297,6 +1429,10 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
                 respect: Math.round(n.relationship?.respect ?? 50),
                 resentment: Math.round(n.relationship?.resentment ?? 0),
               },
+              personality: n.personality,
+              personalityProfile: n.personalityProfile,
+              relationship: n.relationship,
+              emotionalState: n.psychologicalState || n.emotionalState,
             };
           }),
         officialRosterProjection: (campaign.npcs || [])
@@ -1456,32 +1592,27 @@ ${narrativeText}`;
       openSceneRef: `scene-${nextEventSeq}`,
     }, lordGodAnnouncement);
 
-    // Calculate stamina safely based on real-world human exertion utility
-    const aiStaminaChange = Number(sidebarDelta.staminaChange || 0);
+    // AI-Driven Real-World Physiology Stamina Calculation
+    const staminaDeltaObj = sidebarDelta.staminaDelta || {};
+    const rawAiChange = typeof staminaDeltaObj.change === 'number'
+      ? staminaDeltaObj.change
+      : Number(sidebarDelta.staminaChange || 0);
+
     const attributes = campaign.sidebar?.attributes || {};
     const attrValues = {
-      cellVitality: attributes.cellVitality?.current || 20,
-      muscleStrength: attributes.muscleStrength?.current || 20,
-      immunity: attributes.immunity?.current || 20
+      cellVitality: attributes.cellVitality?.current || attributes.cellVitality?.base || 20,
+      muscleStrength: attributes.muscleStrength?.current || attributes.muscleStrength?.base || 20,
+      mentalForce: attributes.mentalForce?.current || attributes.mentalForce?.base || 20,
+      immunity: attributes.immunity?.current || attributes.immunity?.base || 20
     };
+    const calculatedBaseMaxStamina = StoryParserUtil.calculateMaxStamina(attrValues, campaign.skills || []);
 
-    let staminaDelta = 0;
-    if (aiStaminaChange < 0) {
-      // AI says CONSUME stamina (Tiredness) -> isResting = false
-      const intensity = Math.min(100, Math.abs(aiStaminaChange) * 4);
-      staminaDelta = StoryParserUtil.calculateStaminaDelta(intensity, attrValues, false); // Returns negative
-    } else if (aiStaminaChange > 0) {
-      // AI says RECOVER stamina (Recovery) -> isResting = true
-      const intensity = Math.min(100, aiStaminaChange * 4);
-      staminaDelta = StoryParserUtil.calculateStaminaDelta(intensity, attrValues, true); // Returns positive
-    } else {
-      staminaDelta = 0;
-    }
+    // Max Stamina baseline is calculated from attributes, but can be updated by AI if improved/degraded
+    const currentMaxStamina = Math.max(50, Math.round(Number(staminaDeltaObj.maxStamina) || prevStamina.max || calculatedBaseMaxStamina));
 
-    if (staminaDelta < -30) staminaDelta = -30;
-    if (staminaDelta > 35) staminaDelta = 35;
-
-    const nextStaminaCurrent = Math.min(prevStamina.max, Math.max(0, prevStamina.current + staminaDelta));
+    // Clamp delta realistically to protect bounds while allowing significant exertion or medical recovery
+    const staminaDelta = Math.min(100, Math.max(-60, rawAiChange));
+    const nextStaminaCurrent = Math.min(currentMaxStamina, Math.max(0, prevStamina.current + staminaDelta));
     
     let nextStatus = campaign.status || 'active';
     if (nextStaminaCurrent <= 0 || isHardDeathTriggered) {
@@ -1784,8 +1915,8 @@ ${narrativeText}`;
     });
 
     // Recalculate Max Stamina if attributes or skills changed, or if max stamina is missing/default
-    let finalMaxStamina = prevStamina.max;
-    if (!finalMaxStamina || finalMaxStamina === 100 || attributesChanged || (sidebarDelta.newStatuses && sidebarDelta.newStatuses.length > 0)) {
+    let finalMaxStamina = currentMaxStamina;
+    if (!finalMaxStamina || finalMaxStamina === 100 || attributesChanged) {
       finalMaxStamina = StoryParserUtil.calculateMaxStamina(
         {
           cellVitality: nextAttributes.cellVitality?.current || 20,
@@ -1794,6 +1925,9 @@ ${narrativeText}`;
         },
         finalSkills
       );
+    }
+    if (staminaDeltaObj.maxStamina && Number(staminaDeltaObj.maxStamina) >= 50) {
+      finalMaxStamina = Math.round(Number(staminaDeltaObj.maxStamina));
     }
 
     const nextStaminaClamped = Math.min(finalMaxStamina, Math.max(0, prevStamina.current + staminaDelta));
@@ -1817,6 +1951,9 @@ ${narrativeText}`;
     const newStaminaState = StaminaEngineService.updateStamina({
       previousState: prevSidebar.character?.staminaState,
       previousStaminaValue: { current: nextStaminaClamped, max: finalMaxStamina },
+      targetStamina: nextStaminaClamped,
+      reasoning: staminaDeltaObj.reasoning || (sidebarDelta.staminaChange ? `Thay đổi thể lực: ${sidebarDelta.staminaChange > 0 ? '+' : ''}${sidebarDelta.staminaChange}` : undefined),
+      componentsOverride: staminaDeltaObj.components,
       elapsedTimeMinutes: 3,
       activity: inferredActivity,
       character: {
@@ -2052,7 +2189,7 @@ ${narrativeText}`;
         if (up.psychologicalState && up.psychologicalState !== currentNpc.psychologicalState) {
           discrepancies.push(`Mâu thuẫn trạng thái tâm lý: Trích xuất "${up.psychologicalState}" vs Hiện tại "${currentNpc.psychologicalState}"`);
         }
-        const currentPersonality = up.personality
+        let currentPersonality = up.personality
           ? { ...(currentNpc.personality || NPCUtil.createDefaultPersonality()), ...up.personality }
           : (currentNpc.personality || NPCUtil.createDefaultPersonality());
         const currentRel = currentNpc.relationship || {
@@ -2246,6 +2383,50 @@ ${narrativeText}`;
 
         const finalStatus = willBeDeceased ? 'deceased' : (normalizeNpcStatus(up.status) || normalizeNpcStatus(currentNpc.status) || 'active');
 
+        // 4. Personality Shift & Psychological Scars Evaluation
+        let updatedPersonalityProfile: PersonalityProfile | undefined = currentNpc.personalityProfile;
+        if (!updatedPersonalityProfile) {
+          updatedPersonalityProfile = { traits: { ...currentPersonality } };
+        }
+
+        if (updatedPersonalityProfile && updatedPersonalityProfile.traits) {
+          const combinedContext = `${narrativeText} ${eventSummary} ${up.actionSummary || ''} ${up.psychologicalState || ''}`.toLowerCase();
+          
+          let shiftEvent: PersonalityShiftEvent | null = null;
+          if (/hoảng loạn tột độ|sụp đổ tinh thần|vỡ vụn|mất trí|sang chấn kinh hoàng|kinh hoàng tột độ|phát điên/i.test(combinedContext)) {
+            shiftEvent = {
+              eventType: 'horror_sanity_break',
+              severity: 'major',
+              description: up.actionSummary || 'Chứng kiến cảnh tượng kinh hoàng đe dọa trực tiếp lý trí sinh tồn',
+              sanityLost: 25,
+            };
+          } else if (finalStatus === 'injured' && /thoi thóp|hấp hối|chấn thương nặng|suýt chết|chết hụt/i.test(combinedContext)) {
+            shiftEvent = {
+              eventType: 'near_death_experience',
+              severity: 'major',
+              description: up.actionSummary || 'Trải qua giây phút cận kề cái chết trong gang tấc',
+            };
+          } else if (narrativeEvent.isLifeThreateningDanger && (up.trustChange || 0) >= 8) {
+            shiftEvent = {
+              eventType: 'heroic_salvation',
+              severity: 'major',
+              description: 'Được đồng đội liều mình giải cứu khỏi hiểm cảnh ngặt nghèo',
+            };
+          } else if (updatedResentment >= 40 && (up.resentmentChange || 0) >= 12) {
+            shiftEvent = {
+              eventType: 'betrayal',
+              severity: 'severe',
+              description: 'Bị đồng đội quay lưng hoặc lừa dối trong phân cảnh nguy hiểm',
+            };
+          }
+
+          if (shiftEvent) {
+            console.log(`[PersonalityEngine] Applying Long-Term Personality Shift for ${updatedName}: ${shiftEvent.eventType} (${shiftEvent.severity})`);
+            const shiftResult = PersonalityEngineService.applyPersonalityShift(updatedPersonalityProfile, shiftEvent);
+            currentPersonality = shiftResult.updatedTraits;
+          }
+        }
+
         existingNpcs[targetIndex] = {
           ...currentNpc,
           category: normalizeNpcCategory(currentNpc.category || currentNpc.npcType),
@@ -2259,6 +2440,7 @@ ${narrativeText}`;
           attraction: updatedAttraction,
           relationship: managerResult.updatedState,
           personality: currentPersonality,
+          personalityProfile: updatedPersonalityProfile,
           relationshipHistory: updatedHistory,
           relationshipMemories: updatedMemories,
           psychologicalState: willBeDeceased ? 'Tử vong' : (up.psychologicalState || currentNpc.psychologicalState),
@@ -2279,6 +2461,8 @@ ${narrativeText}`;
             if (up.archetype) matchedNewbie.occupation = up.archetype;
             matchedNewbie.status = finalStatus;
             matchedNewbie.isNameKnown = true;
+            matchedNewbie.personality = currentPersonality;
+            matchedNewbie.personalityProfile = updatedPersonalityProfile;
           }
         }
       } else if (up.npcName) {
@@ -2346,15 +2530,33 @@ ${narrativeText}`;
       ? rawPlace.trim()
       : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
 
-    // Filter out Scenario/Native NPCs if the party has returned to God Space
+    // Handle Native NPCs transition: When in God Space or transitioning between movie worlds,
+    // mark Native NPCs from previous worlds as 'inactive' while preserving 100% of their relationship data,
+    // memories, affection, trust, and interaction history.
     const isGodSpaceLocation = (
       locationLabel.toLowerCase().includes('không gian chủ thần') ||
       locationLabel.toLowerCase().includes('god space') ||
       locationLabel.toLowerCase().includes('quảng trường chủ thần')
     );
 
-    const activeSquadNpcs = isGodSpaceLocation
-      ? updatedNpcs.filter(n => isSamsaraTeamNPC(n) && !isScenarioNPC(n))
+    const prevWorldName = campaign.movieWorldBudget?.worldName;
+    const nextWorldName = nextMovieWorldBudget?.worldName;
+    const isWorldChanged = prevWorldName && nextWorldName && prevWorldName !== nextWorldName;
+
+    const activeSquadNpcs = (isGodSpaceLocation || isWorldChanged)
+      ? updatedNpcs.map(n => {
+          if (n.npcType === 'native_npc' || isScenarioNPC(n)) {
+            return {
+              ...n,
+              status: isNpcDeceased(n.status) ? 'deceased' : 'inactive',
+              psychologicalState: isNpcDeceased(n.status) ? 'Đã tử vong' : 'Ở lại thế giới phim trước (Inactive)',
+              lastActionSummary: isNpcDeceased(n.status)
+                ? (n.lastActionSummary || 'Đã tử vong ở thế giới phim.')
+                : (n.lastActionSummary || 'Ở lại thế giới phim trước. Toàn bộ tương tác và thiện cảm được bảo lưu.'),
+            };
+          }
+          return n;
+        })
       : updatedNpcs;
 
     let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);

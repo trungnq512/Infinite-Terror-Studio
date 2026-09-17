@@ -1,6 +1,6 @@
 import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
-import { NPCUtil } from '../../app/core/models/NPC.js';
+import { NPCUtil, isScenarioNPC, isNpcDeceased } from '../../app/core/models/NPC.js';
 import { SkillEngineService } from '../../app/core/skill-engine/skill-engine.service.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { StaminaEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
@@ -790,21 +790,27 @@ LƯU Ý QUAN TRỌNG:
     }));
 
     const normalizedTeammates = (teammates || []).map((t: any, idx: number) => {
+      const isNative = t.npcType === 'native_npc' || isScenarioNPC(t) || String(t.npcId || '').startsWith('world_');
+      const isDead = isNpcDeceased(t.status);
       const rawNpc = {
-        npcId: t.npcId || `squad_${idx + 1}`,
-        npcName: t.npcName || `Đồng đội ${idx + 1}`,
-        npcType: 'squad_teammate',
-        trust: t.trust || 60,
-        affection: t.affection || 60,
-        respect: t.respect || 60,
-        relationship: { affection: t.affection || 60, trust: t.trust || 60, respect: t.respect || 60, attraction: 20, familiarity: 40, resentment: 0 },
-        description: t.description || 'Đồng đội sinh tồn.',
+        npcId: t.npcId || (isNative ? `world_past_${idx + 1}` : `squad_${idx + 1}`),
+        npcName: t.npcName || (isNative ? `Nhân vật bản địa ${idx + 1}` : `Đồng đội ${idx + 1}`),
+        npcType: isNative ? 'native_npc' : 'squad_teammate',
+        trust: t.trust ?? (isNative ? 50 : 60),
+        affection: t.affection ?? (isNative ? 50 : 60),
+        respect: t.respect ?? (isNative ? 50 : 60),
+        relationship: t.relationship || { affection: t.affection || 50, trust: t.trust || 50, respect: t.respect || 50, attraction: 20, familiarity: 40, resentment: 0 },
+        relationshipHistory: t.relationshipHistory || [],
+        relationshipMemories: t.relationshipMemories || [],
+        description: t.description || (isNative ? 'Cư dân bản địa thế giới phim trước.' : 'Đồng đội sinh tồn.'),
         skills: Array.isArray(t.skills) ? t.skills : [],
         equipment: Array.isArray(t.equipment) ? t.equipment : [],
-        archetype: t.archetype || 'Thành viên tiểu đội sinh tồn',
-        status: t.status || 'active',
+        archetype: t.archetype || (isNative ? 'Bản địa' : 'Thành viên tiểu đội sinh tồn'),
+        status: isNative ? (isDead ? 'deceased' : 'inactive') : (t.status || 'active'),
+        psychologicalState: isNative ? (isDead ? 'Đã tử vong' : 'Ở lại thế giới phim trước (Inactive)') : (t.psychologicalState || 'Tỉnh táo'),
+        lastActionSummary: t.lastActionSummary || (isNative ? 'Ở lại thế giới phim trước. Toàn bộ tương tác và thiện cảm được bảo lưu.' : undefined),
       };
-      return NPCUtil.normalizeNPC(rawNpc, 'squad_teammate');
+      return NPCUtil.normalizeNPC(rawNpc, isNative ? 'native_npc' : 'squad_teammate');
     });
 
     const initialCodexEntries = [

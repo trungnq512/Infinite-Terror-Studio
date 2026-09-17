@@ -3,6 +3,8 @@ export * from './genesis.models.js';
 export * from './simulation.models.js';
 export * from './narrative.models.js';
 export * from './relationship.models.js';
+export * from './personality.models.js';
+export * from '../services/personality-engine.service.js';
 export * from '../services/relationship-engine.service.js';
 export * from '../services/scenario-json-processor.service.js';
 export * from '../services/character-information-boundary.service.js';

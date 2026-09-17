@@ -25,6 +25,9 @@ export class StaminaEngineService {
   public static updateStamina(input: StaminaUpdateInput): StaminaState {
     const elapsedTime = Math.max(0.1, input.elapsedTimeMinutes || 3);
     const profile = PhysiologicalProfileStrategy.createProfile(input.character);
+    if (input.previousStaminaValue?.max) {
+      profile.maxCapacity = input.previousStaminaValue.max;
+    }
 
     // 1. Establish initial component state
     let currentComponents: StaminaComponents = StaminaEngineService.extractPreviousComponents(
@@ -134,10 +137,61 @@ export class StaminaEngineService {
       };
     }
 
-    // Step 14: Calculate Composite Total Load
-    const compositeTotalLoad = StaminaEngineService.componentsToCompositeStamina(currentComponents);
-    const maxCap = profile.maxCapacity || 100;
-    const currentStamina = Math.max(0, maxCap - compositeTotalLoad);
+    // Step 14: Calculate Composite Total Load & Target Stamina
+    const maxCap = input.previousStaminaValue?.max || profile.maxCapacity || 100;
+    profile.maxCapacity = maxCap;
+
+    let currentStamina: number;
+    let compositeTotalLoad: number;
+
+    if (typeof input.targetStamina === 'number') {
+      currentStamina = Math.max(0, Math.min(maxCap, input.targetStamina));
+      compositeTotalLoad = Math.max(0, maxCap - currentStamina);
+
+      if (input.componentsOverride) {
+        const compSum = (input.componentsOverride.physical || 0) * 0.35 +
+                        (input.componentsOverride.neuromuscular || 0) * 0.25 +
+                        (input.componentsOverride.mental || 0) * 0.20 +
+                        (input.componentsOverride.stress || 0) * 0.20;
+        if (compSum > 0 && compositeTotalLoad > 0) {
+          const scale = compositeTotalLoad / compSum;
+          currentComponents = {
+            physical: Math.max(0, (input.componentsOverride.physical || 0) * scale),
+            neuromuscular: Math.max(0, (input.componentsOverride.neuromuscular || 0) * scale),
+            mental: Math.max(0, (input.componentsOverride.mental || 0) * scale),
+            stress: Math.max(0, (input.componentsOverride.stress || 0) * scale),
+          };
+        } else {
+          currentComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+        }
+      } else {
+        const existingSum = (currentComponents.physical || 0) * 0.35 +
+                            (currentComponents.neuromuscular || 0) * 0.25 +
+                            (currentComponents.mental || 0) * 0.20 +
+                            (currentComponents.stress || 0) * 0.20;
+        if (existingSum > 0 && compositeTotalLoad > 0) {
+          const scale = compositeTotalLoad / existingSum;
+          currentComponents = {
+            physical: Math.max(0, currentComponents.physical * scale),
+            neuromuscular: Math.max(0, currentComponents.neuromuscular * scale),
+            mental: Math.max(0, currentComponents.mental * scale),
+            stress: Math.max(0, currentComponents.stress * scale),
+          };
+        } else if (compositeTotalLoad > 0) {
+          currentComponents = {
+            physical: compositeTotalLoad * 0.35,
+            neuromuscular: compositeTotalLoad * 0.25,
+            mental: compositeTotalLoad * 0.20,
+            stress: compositeTotalLoad * 0.20,
+          };
+        } else {
+          currentComponents = { physical: 0, mental: 0, neuromuscular: 0, stress: 0 };
+        }
+      }
+    } else {
+      compositeTotalLoad = StaminaEngineService.componentsToCompositeStamina(currentComponents);
+      currentStamina = Math.max(0, maxCap - compositeTotalLoad);
+    }
 
     // Step 15: Estimate 10m recovery projection
     const sample10mInput: StaminaUpdateInput = {
@@ -189,6 +243,7 @@ export class StaminaEngineService {
       activeConditions: isFullAndHealthy ? [] : conditionEval.updatedConditions,
       activeInfluencesSummary: isFullAndHealthy ? [] : conditionEval.influencesSummary,
       physiologicalProfile: profile,
+      lastReasoning: input.reasoning || input.previousState?.lastReasoning,
       lastUpdatedTimestamp: new Date().toISOString(),
     };
   }

@@ -18,7 +18,7 @@ export interface SimulationNpcUpdateModel {
   archetype?: string;
   psychologicalState?: string;
   personality?: CharacterPersonality;
-  status?: 'active' | 'injured' | 'separated' | 'deceased';
+  status?: 'active' | 'injured' | 'separated' | 'deceased' | 'inactive';
   actionSummary?: string;
   equipment?: string[];
   relationshipInterpretation?: ActionRelationshipInterpretation;

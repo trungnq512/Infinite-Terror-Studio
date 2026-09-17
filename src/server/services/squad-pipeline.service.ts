@@ -1,4 +1,5 @@
 import { NewbieEntityModel, CharacterProfileUtil } from '../models/character-profile.models.js';
+import { NpcStatus } from '../../app/core/models/NPC.js';
 
 export interface NewbieData extends Partial<NewbieEntityModel> {
   entityId?: string;
@@ -9,7 +10,7 @@ export interface NewbieData extends Partial<NewbieEntityModel> {
   occupation: string;
   background: string;
   talent: string;
-  status: 'active' | 'injured' | 'separated' | 'deceased';
+  status: NpcStatus;
   isNameKnown: boolean;
   isDetailsKnown: boolean;
 }

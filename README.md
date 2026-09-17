@@ -1,6 +1,6 @@
-# Infinite Terror Studio
+# Infinite Terror Studio (v2.0.1)
 
-An elegant, Angular-based dark-fantasy / cinematic survival novel simulator powered by the latest Gemini AI models and Google GenAI SDK. Adhering strictly to **Canon Integration v6.11** and **Narrative Enhancement v1.4** guidelines.
+An elegant, Angular-based dark-fantasy / cinematic survival novel simulator powered by the latest Gemini AI models and Google GenAI SDK. Adhering strictly to **Canon Integration v6.11**, **Narrative Enhancement v1.4**, and **Lightweight NPC Personality Engine V2** guidelines.
 
 ---
 
@@ -89,6 +89,11 @@ Any side plot reward or subtraction is mathematically evaluated and auto-consoli
 - $3 \text{ A} \to 1 \text{ S}$
 - $3 \text{ S} \to 1 \text{ SS}$
 - $3 \text{ SS} \to 1 \text{ SSS}$
+
+### 4. Lightweight NPC Personality Engine V2 & Trauma Scars
+Teammates and native NPCs feature a dynamic 13-dimensional psychological model:
+- **Inter-NPC Social Reasoning**: NPCs observing interactions between the player and other teammates experience context-sensitive emotional ripples (e.g. jealousy when another NPC receives favor, empathy when a comrade is saved, suspicion when secrets are whispered).
+- **Long-Term Personality Shifts**: High-trauma milestones (horror sanity loss, near-death experiences, heroic salvation, betrayal) permanently mutate personality traits (clamped to $[0, 100]$), log transition histories, and etch persistent psychological trauma marks (`traumaMarks`) displayed in character dossiers.
 
 ---
 

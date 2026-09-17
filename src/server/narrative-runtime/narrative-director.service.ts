@@ -18,7 +18,7 @@ export class NarrativeDirectorService {
       requiredBeats.push(`[Biến cố cuốn chiếu] ${rollingPlan.vision.immediateBeat.description}`);
       if (rollingPlan.compass.isEarlyClimaxTriggered) {
         requiredBeats.push(
-          '[HELL CLIMAX SỚM] Đẩy cao trào sinh tử lên mức tối đa; quái vật tăng cường/Sub-boss hoặc thảm họa môi trường phải xuất hiện lập tức.'
+          '[CAO TRÀO CỰC HẠN SỚM] Đẩy cao trào sinh tử lên mức tối đa; sinh vật đột biến nguy hiểm hoặc thảm họa môi trường phải xuất hiện lập tức.'
         );
       }
     }

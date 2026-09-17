@@ -28,8 +28,9 @@ describe('StateCheckEngineService', () => {
     } as SidebarSnapshot;
 
     const initialized = service.initializeCharacterStamina(mockSidebar);
-    expect(initialized.character.stamina?.current).toBe(100);
-    expect(initialized.character.stamina?.max).toBe(100);
+    expect(initialized.character.stamina?.current).toBe(140);
+    expect(initialized.character.stamina?.max).toBe(140);
+    expect(initialized.character.stamina?.current).toBe(initialized.character.stamina?.max);
   });
 
   it('should auto-expire active statuses when eventSeq reaches expiresAtSeq', () => {

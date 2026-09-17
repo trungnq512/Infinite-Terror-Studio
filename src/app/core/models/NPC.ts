@@ -1,3 +1,5 @@
+import { PersonalityProfile, PersonalityTraits } from './personality.models.js';
+
 export type NpcCategory = 'SamsaraTeamNPC' | 'ScenarioNPC';
 export type NpcType = NpcCategory | 'squad_teammate' | 'native_npc';
 
@@ -17,7 +19,7 @@ export function normalizeNpcCategory(typeOrNpc?: string | { npcType?: string; ca
   return isSamsaraTeamNPC(typeOrNpc) ? 'SamsaraTeamNPC' : 'ScenarioNPC';
 }
 
-export type NpcStatus = 'active' | 'injured' | 'separated' | 'deceased';
+export type NpcStatus = 'active' | 'injured' | 'separated' | 'deceased' | 'inactive';
 
 export function isNpcDeceased(status?: string | null): boolean {
   if (!status) return false;
@@ -36,6 +38,9 @@ export function normalizeNpcStatus(rawStatus?: string | null): NpcStatus {
   }
   if (['separated', 'thất lạc', 'ly khai'].includes(s)) {
     return 'separated';
+  }
+  if (['inactive', 'không hoạt động', 'lưu trữ', 'quá khứ', 'bỏ lại'].includes(s)) {
+    return 'inactive';
   }
   return 'active';
 }
@@ -111,6 +116,7 @@ export interface NPCModel {
   affection: number; // 0 - 100, used for native NPCs (Affection/Relationship Meter)
   relationship?: RelationshipState; // Comprehensive multi-dimensional relationship state
   personality?: CharacterPersonality; // Underlying persistent personality dimensions
+  personalityProfile?: PersonalityProfile; // Lightweight Personality Engine Profile V1
   relationshipHistory?: RelationshipEvent[]; // History of interactive milestones
   relationshipMemories?: string[]; // Persistent narrative relationship memories
   baselineAffection?: number; // Resting baseline affection value (0-100)

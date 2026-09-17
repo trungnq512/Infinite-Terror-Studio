@@ -1,6 +1,6 @@
 # 🔒 LOCKED UI SPECIFICATION - Current Implementation
 
-**Last Updated**: 2026-09-06  
+**Last Updated**: 2026-09-16 (v2.0.1)  
 **Repository**: trungnq512/Infinite-Terror-Studio  
 **Component**: PlayComponent (`src/app/features/play/play.component.ts|html`)
 
@@ -375,7 +375,7 @@ overflow-wrap: break-word;
 - Text content inside narrative prose
 - Dialog content in modals (data display)
 - Attribute values (state-driven)
-- Mission/NPC data in dialogs
+- Mission/NPC data in dialogs (including 13-dimensional personality traits and trauma marks)
 - Codex entry descriptions
 - Error messages and user-facing text
 
