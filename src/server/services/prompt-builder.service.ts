@@ -84,8 +84,8 @@ export class PromptBuilderService {
     // The caller must persist the returned sessionSeed in Saved JSON.
     const seed = sessionSeed ?? Math.floor(Math.random() * 1_000_000) + 1;
     const normalizedStyle = this.normalizeWritingStyle(writingStyle);
-    const rolledMovie = MovieWorldPoolService.rollRandomMovieWorld();
-    const movieDirective = MovieWorldPoolService.getMovieDiversityPromptDirective(rolledMovie);
+    const rolledMovie = MovieWorldPoolService.rollRandomMovieWorld({ character, isHellMode });
+    const movieDirective = MovieWorldPoolService.getMovieDiversityPromptDirective(rolledMovie, character);
 
     return `VAI TRÒ: Bạn là Game Master tối cao và là Tiểu thuyết gia mạng bậc thầy của Hệ thống Không Gian Chủ Thần (God System / Infinite Terror).
     NHIỆM VỤ: Khởi tạo dữ liệu trạng thái JSON khởi đầu chuẩn xác cho THẾ GIỚI PHIM, hoàn toàn dựa trên dữ liệu thực tế từ thông tin người chơi và tri thức Canon trong hệ thống /docs (runtime & legacy).

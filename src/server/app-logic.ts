@@ -1750,13 +1750,27 @@ ${narrativeText}`;
 
     // Process Missions with Deduplication and MissionUtil normalization
     const updatedMissions = [...(campaign.missions || [])].map((m: any) => {
-      const update = (missionDelta.update || []).find((u: any) => u.id === m.id);
+      const update = (missionDelta.update || []).find((u: any) => 
+        (u.id && m.id && u.id === m.id) || 
+        (u.title && m.title && String(u.title).toLowerCase().trim() === String(m.title).toLowerCase().trim())
+      );
       if (update) {
         const nextStatus = update.status || m.status;
         const isNowCompleted = nextStatus === 'completed';
+        const isFailed = nextStatus === 'failed';
+        let nextProgress = typeof m.progressPercentage === 'number' ? m.progressPercentage : 0;
+        if (typeof update.progressPercentage === 'number') {
+          nextProgress = Math.max(0, Math.min(100, Math.round(update.progressPercentage)));
+        } else if (typeof (update as any).progress === 'number') {
+          nextProgress = Math.max(0, Math.min(100, Math.round((update as any).progress)));
+        }
+        if (isNowCompleted) nextProgress = 100;
+        if (isFailed) nextProgress = 0;
+
         return MissionUtil.createMission({
           ...m,
           status: nextStatus,
+          progressPercentage: nextProgress,
           rewardClaimed: update.rewardClaimed !== undefined 
             ? update.rewardClaimed 
             : (isNowCompleted ? true : m.rewardClaimed)

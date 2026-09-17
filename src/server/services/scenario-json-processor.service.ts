@@ -131,8 +131,25 @@ export class ScenarioJsonProcessorService {
 
     const missionDeltaRaw = (raw.missionDelta && typeof raw.missionDelta === 'object') ? raw.missionDelta : {};
     const missionDelta: SimulationMissionDeltaModel = {
-      update: Array.isArray(missionDeltaRaw.update) ? missionDeltaRaw.update : [],
-      add: Array.isArray(missionDeltaRaw.add) ? missionDeltaRaw.add : [],
+      update: Array.isArray(missionDeltaRaw.update)
+        ? missionDeltaRaw.update.map((u: any) => ({
+            id: String(u.id || '').trim(),
+            title: u.title ? String(u.title).trim() : undefined,
+            status: u.status,
+            progressPercentage: typeof u.progressPercentage === 'number'
+              ? Math.max(0, Math.min(100, Math.round(u.progressPercentage)))
+              : (typeof u.progress === 'number' ? Math.max(0, Math.min(100, Math.round(u.progress))) : undefined),
+            rewardClaimed: typeof u.rewardClaimed === 'boolean' ? u.rewardClaimed : undefined,
+          })).filter((u: any) => u.id || u.title)
+        : [],
+      add: Array.isArray(missionDeltaRaw.add)
+        ? missionDeltaRaw.add.map((a: any) => ({
+            ...a,
+            progressPercentage: typeof a.progressPercentage === 'number'
+              ? Math.max(0, Math.min(100, Math.round(a.progressPercentage)))
+              : (typeof a.progress === 'number' ? Math.max(0, Math.min(100, Math.round(a.progress))) : 0),
+          }))
+        : [],
     };
 
     const codexDeltaRaw = (raw.codexDelta && typeof raw.codexDelta === 'object') ? raw.codexDelta : {};

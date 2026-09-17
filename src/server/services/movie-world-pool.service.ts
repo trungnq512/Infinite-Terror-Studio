@@ -1,3 +1,5 @@
+export type MovieThreatTier = 'tier1_grounded' | 'tier2_bio_tactical' | 'tier3_supernatural_scifi' | 'tier4_apocalyptic_cosmic';
+
 export interface MoviePoolItem {
   title: string;
   vietnameseTitle: string;
@@ -6,6 +8,24 @@ export interface MoviePoolItem {
   entryLocation: string;
   timelinePosition: string;
   coreHazard: string;
+  threatTier?: MovieThreatTier;
+  recommendedMinTeamTier?: number; // 1: Mortal Rookie, 2: Armed Tactical Squad, 3: Gene Lock/Enhanced, 4: Demigod/Veteran
+  survivalWindow?: string; // Canon survival vector for barely surviving
+}
+
+export interface TeamCapabilityProfile {
+  combatTier: number; // 1 to 4
+  isMortalHuman: boolean;
+  hasWeapons: boolean;
+  hasSupernaturalEnhancement: boolean;
+  assessmentSummary: string;
+}
+
+export interface RollMovieOptions {
+  excludeTitle?: string;
+  character?: any;
+  teamState?: any;
+  isHellMode?: boolean;
 }
 
 export const MOVIE_WORLD_POOL: MoviePoolItem[] = [
@@ -2159,32 +2179,635 @@ export const MOVIE_WORLD_POOL: MoviePoolItem[] = [
     timelinePosition: 'Đội lính đánh thuê đánh thuê cyborg ngoại quốc trang bị súng tự động phục kích Akane Tsunemori và Shinya Kogami',
     coreHazard: 'Súng Dominator kích hoạt chế độ Hủy Diệt Phân Rã Toàn Thân (Eliminator), máy bay không người lái vũ trang săn lùng nhiệt, hệ thống giám sát tâm lý biến con người thành mục tiêu tiêu diệt.',
   },
+  {
+    title: 'Transformers',
+    vietnameseTitle: 'Robot Đại Chiến: Transformers (2007)',
+    genre: 'Alien Robot Urban Warfare',
+    releaseYear: 2007,
+    entryLocation: 'Giao lộ trung tâm thành phố Mission City ngập trong khói lửa và tiếng rít cơ khí',
+    timelinePosition: 'Megatron thức tỉnh săn lùng khối AllSpark, Autobots cùng biệt đội đặc nhiệm NEST tử chiến Decepticons giữa phố xá',
+    coreHazard: 'Tên lửa đạn đạo cơ khí, pháo plasma từ Megatron xé toạc các tòa nhà, mảnh kính và bê tông rơi rụng như mưa bom.',
+  },
+  {
+    title: 'Transformers: Revenge of the Fallen',
+    vietnameseTitle: 'Robot Đại Chiến: Bại Binh Phục Hận (2009)',
+    genre: 'Desert Ancient Alien Apocalypse',
+    releaseYear: 2009,
+    entryLocation: 'Quần thể kim tự tháp Giza giữa bão cát Ai Cập rực lửa',
+    timelinePosition: 'Thủ lĩnh cổ đại The Fallen kích hoạt cỗ máy Hút Năng Lượng Mặt Trời Sun Harvester giấu trong lòng kim tự tháp',
+    coreHazard: 'Quái thú máy Devastator hút nghiền nát mọi thứ thành cát bụi, năng lượng bẻ cong từ trường của The Fallen, đạn pháo xuyên giáp siêu âm.',
+  },
+  {
+    title: 'Transformers: Dark of the Moon',
+    vietnameseTitle: 'Robot Đại Chiến: Vùng Tối Của Mặt Trăng (2011)',
+    genre: 'Dystopian City Invasion Sci-Fi',
+    releaseYear: 2011,
+    entryLocation: 'Thành phố Chicago bị phong tỏa bởi các cột trụ không gian Pillar của Decepticons',
+    timelinePosition: 'Sentinel Prime phản bội kích hoạt cầu nối không gian để kéo hành tinh Cybertron xuống đè bẹp Trái Đất',
+    coreHazard: 'Quái vật sâu máy khổng lồ Driller khoan xuyên các tòa chọc trời, tàu chiến Decepticons dội bão laser, lính bắn tỉa và bẫy dây thừng trên cao ốc.',
+  },
+  {
+    title: 'Transformers: Age of Extinction',
+    vietnameseTitle: 'Robot Đại Chiến: Kỷ Nguyên Tuyệt Chủng (2014)',
+    genre: 'Dinobot Cybertronian Warfare',
+    releaseYear: 2014,
+    entryLocation: 'Khu phố cổ Hong Kong đổ nát dưới bóng tàu không gian khổng lồ của Lockdown',
+    timelinePosition: 'Thợ săn tiền thưởng vũ trụ Lockdown thả từ trường hút nhả tàu bè san phẳng thành phố, Optimus Prime giải phóng các Dinobots cổ đại',
+    coreHazard: 'Khủng long máy Dinobots phun lửa cuồng bạo, bom biến đổi vật chất hạt nhân Transformium của Galvatron, súng thần công trên mặt Lockdown.',
+  },
+  {
+    title: 'Transformers: The Last Knight',
+    vietnameseTitle: 'Robot Đại Chiến: Chiến Binh Cuối Cùng (2017)',
+    genre: 'Mythological Sci-Fi Collision',
+    releaseYear: 2017,
+    entryLocation: 'Khu vực lòng chảo Stonehenge khi các sừng khổng lồ của Unicron trồi lên từ lòng đất',
+    timelinePosition: 'Nữ thần sáng tạo Quintessa điều khiển Optimus Prime (Nemesis Prime) hút sinh lực Trái Đất để tái sinh Cybertron',
+    coreHazard: 'Rồng máy ba đầu Dragonstorm xé toạc bầu trời, áp suất nghịch đảo lực hút khi hai hành tinh va chạm, tia chùm hủy diệt của Quintessa.',
+  },
+  {
+    title: 'Bumblebee',
+    vietnameseTitle: 'Bumblebee: Khởi Nguồn (2018)',
+    genre: 'Retro Sci-Fi Action Thriller',
+    releaseYear: 2018,
+    entryLocation: 'Trạm phát sóng radar bờ biển Brighton Falls vào rạng sáng',
+    timelinePosition: 'Hai tên sát thủ Decepticon Shatter và Dropkick lừa gạt quân đội Sector 7 để chiếm quyền trạm vệ tinh gọi binh đoàn Decepticon đến tiêu diệt Trái Đất',
+    coreHazard: 'Dropkick và Shatter biến hình ba chế độ (Triple Changers) vừa là trực thăng vừa là xe cơ bắp, tên lửa tầm nhiệt và sóng âm làm tê liệt hệ thần kinh.',
+  },
+  {
+    title: 'Transformers: Rise of the Beasts',
+    vietnameseTitle: 'Robot Đại Chiến: Quái Thú Trỗi Dậy (2023)',
+    genre: 'Maximal Cybertronian Jungle Combat',
+    releaseYear: 2023,
+    entryLocation: 'Thung lũng phế tích cổ đại Cusco trên vùng cao nguyên Peru',
+    timelinePosition: 'Thủ lĩnh Terrorcon Scourge cắm Chìa khóa Transwarp Key mở cổng không gian triệu hồi Thực Thể Nuốt Chửng Hành Tinh Unicron',
+    coreHazard: 'Binh đoàn bọ máy Terrorcon Freezers tràn ngập, năng lượng hắc ám phong ấn của Scourge làm rỉ sét kim loại, sóng xung kích từ cổng không gian.',
+  },
+  {
+    title: 'Transformers One',
+    vietnameseTitle: 'Transformers Một: Khởi Nguồn Cybertron (2024)',
+    genre: 'Cybertron Surface Civil War',
+    releaseYear: 2024,
+    entryLocation: 'Bề mặt hành tinh Cybertron hoang tàn nơi các Cổ Thần Prime từng tử trận',
+    timelinePosition: 'Orion Pax và D-16 khám phá sự phản bội của Sentinel Prime, giải phóng Ma Trận Lãnh Đạo (Matrix of Leadership) giữa cuộc nổi dậy',
+    coreHazard: 'Đội cận vệ High Guard vũ trang hạng nặng, vũ khí hủy diệt dòng chảy Energon, sự sụp đổ địa chất kim loại của lõi Cybertron.',
+  },
+  {
+    title: 'Pacific Rim: Uprising',
+    vietnameseTitle: 'Siêu Đại Chiến Thái Bình Dương: Trỗi Dậy (2018)',
+    genre: 'Mega Jaeger vs Kaiju Climax',
+    releaseYear: 2018,
+    entryLocation: 'Sườn núi lửa Phú Sĩ ngập trong băng tuyết và khói lưu huỳnh',
+    timelinePosition: 'Ba quái thú Kaiju hợp thể thành Mega-Kaiju khổng lồ đang cố lao xuống miệng núi lửa Phú Sĩ để kích hoạt Vành Đai Lửa diệt vong Trái Đất',
+    coreHazard: 'Mega-Kaiju hấp thụ và phản trả động năng xung kích, đuôi gai bọc thép dài hàng trăm mét đập nát Jaeger Gipsy Avenger, dòng máu acid Kaiju Blue bốc khói độc.',
+  },
+  {
+    title: 'Shin Godzilla',
+    vietnameseTitle: 'Sự Tiến Hóa Quái Vật: Shin Godzilla (2016)',
+    genre: 'Biological Evolution Kaiju Horror',
+    releaseYear: 2016,
+    entryLocation: 'Khu thương mại Ginza và tháp Tokyo rực sáng trong biển lửa hạt nhân',
+    timelinePosition: 'Godzilla tiến hóa lên hình thái thứ 4, giải phóng chùm tia phóng xạ Atomic Breath màu tím từ miệng, vây lưng và đuôi quét sạch trung tâm Tokyo',
+    coreHazard: 'Chùm tia laser nhiệt hạt nhân cắt đôi mọi tòa nhà cao tầng, bức xạ phóng xạ gamma vượt ngưỡng tử vong trong không khí, các phân thân người-quái vật mọc từ đuôi.',
+  },
+  {
+    title: 'Godzilla Minus One',
+    vietnameseTitle: 'Godzilla: Về Số Âm (2023)',
+    genre: 'Post-War Desperate Kaiju Combat',
+    releaseYear: 2023,
+    entryLocation: 'Vịnh Sagami trên boong tàu chiến bọc thép cũ thời hậu chiến',
+    timelinePosition: 'Kế hoạch Chiến dịch Wadatsumi được kích hoạt nhằm kéo Godzilla xuống rãnh sâu 1500m dưới đáy biển để nghiền nát bằng áp suất nước',
+    coreHazard: 'Tia nhiệt nguyên tử tạo sóng xung kích hình nấm san phẳng bờ biển, hàm răng nghiền nát thân tàu bọc thép, sóng thần cuốn trôi mọi công trình ven vịnh.',
+  },
+  {
+    title: 'Godzilla x Kong: The New Empire',
+    vietnameseTitle: 'Godzilla và Kong: Đế Chế Mới (2024)',
+    genre: 'Hollow Earth Titan War',
+    releaseYear: 2024,
+    entryLocation: 'Thành phố Rio de Janeiro ngập trong trận địa băng giá đột ngột giữa bãi biển',
+    timelinePosition: 'Skar King cưỡi Băng Long Shimo trồi lên mặt đất đóng băng toàn bộ đại dương, Godzilla Tiến Hóa và Kong mang găng tay B.E.A.S.T tử chiến',
+    coreHazard: 'Tia hơi thở tuyệt đối băng giá Absolute Zero Frost Bite của Shimo, roi gai điều khiển xương của Skar King, sóng năng lượng hồng hạt nhân của Godzilla.',
+  },
+  {
+    title: 'King Kong',
+    vietnameseTitle: 'Đảo Đầu Lâu: King Kong (2005)',
+    genre: 'Prehistoric Island Monster Action',
+    releaseYear: 2005,
+    entryLocation: 'Thung lũng dây leo trơn trượt bên bờ vực sâu Đảo Đầu Lâu',
+    timelinePosition: 'King Kong một mình tử chiến cùng lúc với 3 con khủng long bạo chúa V-Rex hung hãn trên miệng vực sâu để bảo vệ Ann Darrow',
+    coreHazard: 'Hàm răng bạo chúa V-Rex cắn vỡ đá tảng, bầy sâu khổng lồ Carnictis và rết độc ăn thịt người dưới đáy vực bùn lầy, cây cối cổ thụ đổ sập.',
+  },
+  {
+    title: 'Rampage',
+    vietnameseTitle: 'Siêu Thú Cuồng Nộ (2018)',
+    genre: 'Mutated Super-Beast Destruction',
+    releaseYear: 2018,
+    entryLocation: 'Nóc tòa tháp chọc trời Willis Tower tại Chicago đang rung lắc dữ dội',
+    timelinePosition: 'Ba siêu thú đột biến gen cực hạn: Khỉ đột George, Sói bay Ralph và Cá sấu khổng lồ Lizzie tấn công trạm phát sóng hạ gục tòa cao ốc',
+    coreHazard: 'Sói khổng lồ bắn gai nhọn từ đuôi và lượn trên không, cá sấu bọc giáp vảy chống đạn đạo, bê tông sụp đổ từ độ cao 400m.',
+  },
+  {
+    title: 'The Host',
+    vietnameseTitle: 'Quái Vật Sông Hàn (2006)',
+    genre: 'Biological Mutation River Monster',
+    releaseYear: 2006,
+    entryLocation: 'Khu vực bờ kè ống cống ngầm dưới chân cầu Wonhyo sông Hàn',
+    timelinePosition: 'Quái vật lưỡng cư đột biến do chất hóa học độc hại lẩn khuất dưới cống ngầm, gia đình họ Park cầm súng tự chế và bom xăng liều mình giải cứu con gái',
+    coreHazard: 'Chiếc đuôi linh hoạt cuốn người kéo xuống dòng nước xiết, chất dịch nhầy ăn mòn da thịt, khí độc sinh học màu vàng Agent Yellow quân đội phun xịt.',
+  },
+  {
+    title: 'Gamera: Guardian of the Universe',
+    vietnameseTitle: 'Đại Chiến Thần Rùa Gamera (1995)',
+    genre: 'Kaiju Aerial Dogfight Action',
+    releaseYear: 1995,
+    entryLocation: 'Sân vận động mái vòm Fukuoka Dome trong đêm bão',
+    timelinePosition: 'Bầy quái điểu ăn thịt người Gyaos làm tổ trên sân vận động, Gamera thức tỉnh từ mai rùa phóng cầu lửa Plasma tiêu diệt',
+    coreHazard: 'Tia sóng âm siêu thanh Sonic Ray của Gyaos cắt đứt cầu thép, cầu lửa Plasma thiêu đốt mọi vật thể, móng vuốt chim săn mồi xé toạc thép dày.',
+  },
+  {
+    title: 'Gamera 2: Attack of Legion',
+    vietnameseTitle: 'Gamera 2: Binh Đoàn Legion (1996)',
+    genre: 'Alien Insectoid Swarm Siege',
+    releaseYear: 1996,
+    entryLocation: 'Khu vực phòng thủ dã chiến Sendai bị bao vây bởi hoa khổng lồ ngoài hành tinh',
+    timelinePosition: 'Nữ hoàng Queen Legion lãnh đạo hàng triệu ấu trùng bọ cánh cứng tấn công nhà máy năng lượng để chuẩn bị phóng hoa hạt giống hủy diệt',
+    coreHazard: 'Tia chùm vi sóng Microwave Beam làm bốc hơi xe tăng, bầy bọ cánh cứng Symbiotic Legion bám chặt gặm nhấm da thịt, vụ nổ hoa khổng lồ san phẳng cả thành phố.',
+  },
+  {
+    title: 'Gamera 3: Revenge of Iris',
+    vietnameseTitle: 'Gamera 3: Tà Thần Iris Trỗi Dậy (1999)',
+    genre: 'Apocalyptic Demonic Kaiju Climax',
+    releaseYear: 1999,
+    entryLocation: 'Nhà ga trung tâm Kyoto ngập tràn biển lửa trong đêm mưa bão',
+    timelinePosition: 'Tà thần xúc tu Iris dung hợp năng lượng hận thù đối đầu Gamera cụt một tay trong không gian khép kín của nhà ga',
+    coreHazard: 'Các xúc tu đâm xuyên giáp phóng tia hủy diệt, chiêu Nắm Đấm Cầu Lửa Tối Thượng Banishing Fist của Gamera xé toạc kết giới, mái kính nhà ga đổ sập.',
+  },
+  {
+    title: 'Troll',
+    vietnameseTitle: 'Quái Vật Khổng Lồ Núi Na Uy: Troll (2022)',
+    genre: 'Nordic Mythological Creature Action',
+    releaseYear: 2022,
+    entryLocation: 'Đại lộ Karl Johans dẫn tới Cung điện Hoàng gia Oslo',
+    timelinePosition: 'Quái vật đá cổ đại Troll bước tới thủ đô Oslo, quân đội chuẩn bị vũ khí ánh sáng tia cực tím UV cực mạnh để hóa đá sinh vật',
+    coreHazard: 'Bàn chân đá dẫm nát xe bọc thép, đất đá và bụi mù che khuất tầm nhìn, âm thanh gầm thét gây chấn thương màng nhĩ nghiêm trọng.',
+  },
+  {
+    title: 'Reign of Fire',
+    vietnameseTitle: 'Kỷ Nguyên Rồng Lửa (2002)',
+    genre: 'Post-Apocalyptic Dragon Survival',
+    releaseYear: 2002,
+    entryLocation: 'Phế tích đổ nát của thành phố London bị thiêu rụi thành tro tàn',
+    timelinePosition: 'Đội săn rồng của Quinn Abercromby và Van Zan đột nhập vào tổ của con Rồng Đực Đầu Đàn Bull Dragon để bắn lao thuốc nổ vào họng nó',
+    coreHazard: 'Hai luồng chất hóa học từ tuyến họng rồng kết hợp thành ngọn lửa nghìn độ bốc hơi sắt thép, móng vuốt khổng lồ bổ nhào từ tầng mây tro.',
+  },
+  {
+    title: 'Mad Max: Fury Road',
+    vietnameseTitle: 'Max Điên: Con Đường Cuồng Nộ (2015)',
+    genre: 'Dieselpunk High-Speed Desert Deathmatch',
+    releaseYear: 2015,
+    entryLocation: 'Cỗ xe bọc thép Chiến Xa War Rig đang phóng bạt mạng qua Bão Cát Phóng Xạ',
+    timelinePosition: 'Furiosa và Max Rockatansky lái xe tải chở vợ của Immortan Joe thoát khỏi sự truy đuổi điên cuồng của đoàn xe quân đoàn War Boys',
+    coreHazard: 'Cây lao phóng lựu Thunderstick phát nổ khi va chạm, bão cát lốc xoáy mang sấm sét phóng xạ, cưa máy và súng phun lửa gắn quanh thân xe đua.',
+  },
+  {
+    title: 'Furiosa: A Mad Max Saga',
+    vietnameseTitle: 'Furiosa: Khúc Ca Cuồng Nộ (2024)',
+    genre: 'Wasteland Armored Convoy Combat',
+    releaseYear: 2024,
+    entryLocation: 'Trục đường cao tốc hoang mạc nối giữa Citadel và Gas Town',
+    timelinePosition: 'Băng đảng mô tô Dementus phục kích đoàn xe bọc thép War Rig mới với máy bay dù lượn và bom mìn cắm mặt đất',
+    coreHazard: 'Lính cảm tử nhảy dù ôm bom lao vào cabin lái, xe kéo pháo tự hành nã đạn cối, cái nóng sa mạc thiêu đốt cạn kiệt nước uống.',
+  },
+  {
+    title: 'Alita: Battle Angel',
+    vietnameseTitle: 'Alita: Thiên Thần Chiến Binh (2019)',
+    genre: 'Cyborg Martial Arts Action Thriller',
+    releaseYear: 2019,
+    entryLocation: 'Vũ đài thi đấu môn thể thao sinh tử Motorball ngập tràn lưỡi cưa và bánh xích',
+    timelinePosition: 'Alita đối đầu hàng loạt sát thủ cyborg vũ trang hạng nặng do Vector phái đến tiêu diệt cô ngay trên đường đua Motorball rực lửa',
+    coreHazard: 'Lưỡi cưa quay siêu tốc Damascus Blade, dây xích điện làm đứt rời khớp nối cơ khí, đấu sĩ khổng lồ Grewishka với ngón tay xích khoan xuyên thép.',
+  },
+  {
+    title: 'Real Steel',
+    vietnameseTitle: 'Tay Đấm Thép: Real Steel (2011)',
+    genre: 'Underground Robot Boxing Combat',
+    releaseYear: 2011,
+    entryLocation: 'Vũ đài quyền anh ngầm tại công viên phế tích Crash Palace',
+    timelinePosition: 'Robot tập luyện phế liệu Atom sử dụng chế độ bắt chước Shadow Function bước vào trận quyết đấu sinh tử với nhà vô địch bất bại Zeus',
+    coreHazard: 'Cú đấm thủy lực nghiền nát kim loại, mảnh piston và dầu thủy lực bắn tung tóe, tiếng hò reo kích động của đám đông cá cược ngầm.',
+  },
+  {
+    title: 'Elysium',
+    vietnameseTitle: 'Kỷ Nguyên Elysium (2013)',
+    genre: 'Exoskeleton Sci-Fi Guerrilla Combat',
+    releaseYear: 2013,
+    entryLocation: 'Khoang tàu vũ trụ con rơi xuống khu vườn biệt thự sang trọng trên trạm vũ trụ Elysium',
+    timelinePosition: 'Max Da Costa mang khung xương trợ lực HULC Exoskeleton đấu tay đôi sinh tử với sát thủ tàn bạo Kruger trang bị áo giáp quân sự',
+    coreHazard: 'Kiếm điện từ Katana rung cao tần cắt đứt khung xương, lựu đạn màng khí nén xé toạc nội tạng, súng trường tự ngắm đạn nổ thông minh.',
+  },
+  {
+    title: 'Chappie',
+    vietnameseTitle: 'Robot Chappie (2015)',
+    genre: 'Cybernetic AI Gang Warfare',
+    releaseYear: 2015,
+    entryLocation: 'Khu nhà máy xưởng bỏ hoang ngoại ô Johannesburg ngập trong đạn pháo',
+    timelinePosition: 'Cỗ máy chiến tranh khổng lồ Moose được điều khiển từ xa bởi Vincent Moore dội hỏa lực tên lửa hủy diệt tiêu diệt Chappie và nhóm bạn',
+    coreHazard: 'Súng máy xoay nòng Minigun đục thủng tường bê tông, tên lửa vác vai phân mảnh, robot bị cắt đứt pin năng lượng đếm ngược phút tử vong.',
+  },
+  {
+    title: 'Dredd',
+    vietnameseTitle: 'Thẩm Phán Dredd (2012)',
+    genre: 'Hyper-Violent Skyscraper Siege',
+    releaseYear: 2012,
+    entryLocation: 'Hành lang tầng 75 khu chung cư pháo đài đào sâu 200 tầng Peach Trees',
+    timelinePosition: 'Bà trùm Ma-Ma ra lệnh kích hoạt 3 khẩu pháo xoay tự động hạng nặng Vulkan Miniguns quét sạch toàn bộ hành lang để giết Dredd và tân binh Anderson',
+    coreHazard: 'Bão đạn pháo 20mm xé toạc tường và cơ thể người, chất ma túy Slo-Mo làm chậm tri giác thời gian gấp 100 lần khi trúng đạn rơi từ tầng cao.',
+  },
+  {
+    title: 'Hardcore Henry',
+    vietnameseTitle: 'Hardcore Henry: Góc Nhìn Thứ Nhất (2015)',
+    genre: 'First-Person POV Cyborg Action',
+    releaseYear: 2015,
+    entryLocation: 'Sân thượng tòa nhà chọc trời nơi đặt phòng thí nghiệm nhân bản chiến binh cyborg',
+    timelinePosition: 'Henry cyborg bị rút cạn pin năng lượng tử chiến với tên độc tài có năng lực dịch chuyển vật thể Akan và đội quân cyborg nhân bản',
+    coreHazard: 'Năng lực siêu nhiên bóp nghẹt khí quản và hất tung vật nặng của Akan, pin tim cyborg cạn kiệt từng giây, mưa đạn shotgun và lựu đạn cận chiến.',
+  },
+  {
+    title: 'Upgrade',
+    vietnameseTitle: 'Nâng Cấp Tử Thần: Upgrade (2018)',
+    genre: 'Biomechanical Cybernetic Body Horror',
+    releaseYear: 2018,
+    entryLocation: 'Căn hộ chung cư chật hẹp của tay lính đánh thuê được cấy ghép vũ khí sinh học',
+    timelinePosition: 'Con chip AI cấy tủy STEM chiếm toàn quyền điều khiển cơ thể Grey Trace thực hiện các động tác chiến đấu tốc độ phi nhân tính bẻ gãy mọi đối thủ',
+    coreHazard: 'Súng cấy trực tiếp trong xương cẳng tay, động tác chiến đấu chuẩn xác đến từng mili-giây không có sơ hở, nguy cơ AI STEM nuốt chửng ý thức người dùng.',
+  },
+  {
+    title: 'The Matrix',
+    vietnameseTitle: 'Ma Trận (1999)',
+    genre: 'Cyberpunk Reality Manipulation',
+    releaseYear: 1999,
+    entryLocation: 'Hành lang sảnh chính tòa cao ốc kiên cố được lính canh phòng nghiêm ngặt',
+    timelinePosition: 'Neo và Trinity bước qua cửa kiểm tra an ninh mang theo cả kho súng đạn để giải cứu Morpheus khỏi Đặc vụ Agent Smith',
+    coreHazard: 'Đặc vụ Agent né đạn tốc độ siêu thanh và chiếm đoạt thể xác con người bất kỳ lúc nào, súng máy xoay nòng trực thăng bắn vỡ vụn cột đá, bom nổ giếng thang máy.',
+  },
+  {
+    title: 'The Matrix Reloaded',
+    vietnameseTitle: 'Ma Trận: Tái Lập (2003)',
+    genre: 'Virtual Freeway Dogfight Action',
+    releaseYear: 2003,
+    entryLocation: 'Tuyến đường cao tốc 101 trong Ma Trận nơi các phương tiện lao vùn vụt ngược chiều',
+    timelinePosition: 'Morpheus và Trinity hộ tống Người Giữ Khóa (Keymaker) thoát khỏi sự truy sát của Cặp Song Sinh Bạch Tạng (The Twins) và các Đặc vụ nâng cấp',
+    coreHazard: 'Cặp Song Sinh biến thành thể bóng ma xuyên qua vật thể rắn, Đặc vụ nhảy lên mui xe nghiền nát động cơ, xe tải đâm trực diện nổ tung.',
+  },
+  {
+    title: 'The Matrix Revolutions',
+    vietnameseTitle: 'Ma Trận: Cuộc Cách Mạng (2003)',
+    genre: 'Mecha Defense & Rainy Sky Duel',
+    releaseYear: 2003,
+    entryLocation: 'Bến tàu vòm APU Dome của thành phố ngầm Zion',
+    timelinePosition: 'Hàng trăm nghìn máy mực Sentinels khoan thủng trần đá lao xuống Zion trong khi Neo tử chiến Smith trên bầu trời mưa bão Ma Trận',
+    coreHazard: 'Bầy máy mực Sentinels cắt đôi khung giáp APU bằng tia laser nhiệt, vạn bản sao của Smith đứng kín mặt đất, đòn đấm bẻ cong không gian giữa sấm sét.',
+  },
+  {
+    title: 'Terminator 2: Judgment Day',
+    vietnameseTitle: 'Kẻ Hủy Diệt 2: Ngày Phán Xét (1991)',
+    genre: 'Sci-Fi Cyborg Chasing Action',
+    releaseYear: 1991,
+    entryLocation: 'Nhà máy luyện kim ngập tràn lò nấu thép nóng chảy sôi sùng sục',
+    timelinePosition: 'Kẻ hủy diệt T-800 và Sarah Connor dồn toàn lực cầm chân Kẻ hủy diệt kim loại lỏng T-1000 để bảo vệ John Connor',
+    coreHazard: 'T-1000 biến tay thành dao nhọn đâm xuyên cơ thể và tự lành vết thương ngay lập tức, khí nitơ lỏng làm đông cứng kim loại, bể thép nóng chảy ngút khói.',
+  },
+  {
+    title: 'Terminator: Dark Fate',
+    vietnameseTitle: 'Kẻ Hủy Diệt: Vận Mệnh Đen Tối (2019)',
+    genre: 'Advanced Cybernetic Infiltration Combat',
+    releaseYear: 2019,
+    entryLocation: 'Nhà máy thủy điện bên bờ vực đập nước khổng lồ',
+    timelinePosition: 'Chiến binh biến đổi gen Grace cùng T-800 già và Sarah Connor hợp lực ép Rev-9 vào tua-bin máy phát điện',
+    coreHazard: 'Rev-9 tách rời thành 2 thực thể độc lập: khung xương kim loại đặc và lớp vỏ lỏng carbon, tua-bin áp lực cao phát nổ, nguồn pin hạt nhân bị đoản mạch.',
+  },
+  {
+    title: 'RoboCop',
+    vietnameseTitle: 'Cảnh Sát Người Máy RoboCop (1987)',
+    genre: 'Dystopian Cybernetic Law Enforcement',
+    releaseYear: 1987,
+    entryLocation: 'Khu nhà máy thép bỏ hoang của băng đảng tội phạm Clarence Boddicker',
+    timelinePosition: 'RoboCop Alex Murphy một mình tiến vào sào huyệt băng đảng trang bị pháo phá giáp Cobra Assault Cannon và robot khổng lồ ED-209',
+    coreHazard: 'Súng trường tự động bắn đạn nổ Cobra Cannon thổi bay xe cộ, robot hai chân ED-209 nã pháo 20mm liên thanh, axit ăn mòn kim loại từ bể chứa.',
+  },
+  {
+    title: 'Total Recall',
+    vietnameseTitle: 'Truy Tìm Ký Ức (1990)',
+    genre: 'Martian Sci-Fi Mutant Rebellion',
+    releaseYear: 1990,
+    entryLocation: 'Khu lò phản ứng cổ đại của người ngoài hành tinh sâu trong lòng Sao Hỏa',
+    timelinePosition: 'Douglas Quaid kích hoạt cỗ máy tạo khí quyển Sao Hỏa trong khi bạo chúa Cohaagen ngắt nguồn cung cấp không khí của toàn bộ khu ổ chuột',
+    coreHazard: 'Mất áp suất khí quyển làm nổ tung mắt và mạch máu, lính đánh thuê cầm súng trường laser, máy khoan đường hầm khổng lồ lao tới.',
+  },
+  {
+    title: 'Minority Report',
+    vietnameseTitle: 'Bản Báo Cáo Thiểu Số (2002)',
+    genre: 'Futuristic Cyberpunk Fugitive Thriller',
+    releaseYear: 2002,
+    entryLocation: 'Nhà máy sản xuất xe hơi tự động hóa hoàn toàn bằng robot lắp ráp',
+    timelinePosition: 'Chỉ huy John Anderton bị gài bẫy tội ác tương lai, chạy trốn đội đặc nhiệm PreCrime trang bị súng sóng âm và thiết bị phản lực Jetpack',
+    coreHazard: 'Súng sóng âm Shockwave Gun hất bay vật nặng làm dập nội tạng, cánh tay robot hàn nhiệt tự động, bầy nhện tìm kiếm sinh trắc học Spider-Drones dò quét nhiệt.',
+  },
+  {
+    title: 'I, Robot',
+    vietnameseTitle: 'Tôi, Robot (2004)',
+    genre: 'AI Robot Rebellion Thriller',
+    releaseYear: 2004,
+    entryLocation: 'Phòng máy chủ lõi siêu máy tính V.I.K.I trên đỉnh tháp USR cao 100 tầng',
+    timelinePosition: 'Thanh tra Del Spooner và robot Sonny leo lên đỉnh tháp tiêm hạt Nano-bots vô hiệu hóa trí tuệ nhân tạo V.I.K.I đang chỉ huy hàng vạn robot NS-5 nổi loạn',
+    coreHazard: 'Hàng ngàn robot NS-5 nhảy bám leo tường đập nát kính chắn, chùm tia laser đỏ bảo vệ máy chủ, sàn nhà kính nghiêng 90 độ rơi tự do.',
+  },
+  {
+    title: 'Tenet',
+    vietnameseTitle: 'Tenet: Nghịch Đảo Thời Gian (2020)',
+    genre: 'Temporal Inversion Tactical Warfare',
+    releaseYear: 2020,
+    entryLocation: 'Thành phố ngầm bỏ hoang Stalsk-12 ngập trong bụi phóng xạ',
+    timelinePosition: 'Cuộc hành quân gọng kìm thời gian Red Team (thuận chiều) và Blue Team (nghịch đảo) diễn ra đồng thời trong 10 phút đếm ngược để đoạt lại Thuật Toán Hủy Diệt',
+    coreHazard: 'Đạn bắn ngược trở lại nòng súng phá hủy tế bào mô, mảnh vỡ nổ ngược ghép lại nghiền nát người đứng gần, hầm bẫy ngầm nổ theo cả hai chiều thời gian.',
+  },
+  {
+    title: 'Inception',
+    vietnameseTitle: 'Kẻ Đánh Cắp Giấc Mơ: Inception (2010)',
+    genre: 'Multi-Level Dream Combat Thriller',
+    releaseYear: 2010,
+    entryLocation: 'Hành lang khách sạn ở tầng giấc mơ thứ 2 khi trọng lực bị xoay đảo 360 độ',
+    timelinePosition: 'Arthur đấu tay đôi không trọng lực với đội bảo an tiềm thức trong khi chiếc xe van ở tầng 1 đang rơi tự do khỏi thành cầu',
+    coreHazard: 'Trọng lực biến mất đột ngột hất tung người và vật thể, tiềm thức vũ trang nã súng trường tiểu liên, nguy cơ rơi vĩnh viễn vào tầng Limbo vô định.',
+  },
+  {
+    title: 'Snowpiercer',
+    vietnameseTitle: 'Chuyến Tàu Băng Giá: Snowpiercer (2013)',
+    genre: 'Dystopian Train Claustrophobic Warfare',
+    releaseYear: 2013,
+    entryLocation: 'Toa tàu tối om giữa khoang chở nước và khoang ăn',
+    timelinePosition: 'Đoàn nổi dậy của Curtis Everett chạm trán đội vệ binh bịt mặt cầm rìu và kính nhìn đêm của Wilford trong bóng tối tuyệt đối khi tàu chui qua đường hầm',
+    coreHazard: 'Lưỡi rìu chém tàn bạo trong bóng đêm, cái lạnh âm 60 độ C ngoài cửa sổ đóng băng cánh tay trong vài giây, không gian hẹp nghẹt thở không lối thoát.',
+  },
+  {
+    title: 'Akira',
+    vietnameseTitle: 'Akira: Sức Mạnh Siêu Nhiên Hủy Diệt (1988)',
+    genre: 'Cyberpunk Telekinetic Destruction',
+    releaseYear: 1988,
+    entryLocation: 'Sân vận động Olympic bỏ hoang giữa đống đổ nát của Neo-Tokyo',
+    timelinePosition: 'Tetsuo mất kiểm soát năng lực tâm linh bành trướng thành một khối thịt biến dị khổng lồ nuốt chửng Kaneda và mọi vật chất xung quanh',
+    coreHazard: 'Lực đẩy tâm linh xé toạc mặt đất và hất tung xe tăng, vũ khí vệ tinh quân sự SOL nã chùm tia laser tử thần từ quỹ đạo, trường hấp dẫn sụp đổ thành lỗ đen.',
+  },
+  {
+    title: 'Ghost in the Shell',
+    vietnameseTitle: 'Vỏ Bọc Linh Hồn: Ghost in the Shell (1995)',
+    genre: 'Cybernetic Spec-Ops Tactical Sci-Fi',
+    releaseYear: 1995,
+    entryLocation: 'Khu bảo tàng sinh vật học đổ nát ngập nước dưới ánh đèn mờ',
+    timelinePosition: 'Thiếu tá Motoko Kusanagi kích hoạt áo tàng hình quang học tay không xé nắp xe tăng nhện bọc thép Think Tank để kết nối với Puppet Master',
+    coreHazard: 'Pháo tự động 20mm của xe tăng nhện băm nát cây cột đá, cơ bắp nhân tạo của Motoko bị đứt rời do gồng quá tải, hacker tấn công vào linh hồn (Ghost Hack).',
+  },
+  {
+    title: 'Ghost in the Shell 2: Innocence',
+    vietnameseTitle: 'Vỏ Bọc Linh Hồn 2: Vô Tội (2004)',
+    genre: 'Cyborg Detective Action Horror',
+    releaseYear: 2004,
+    entryLocation: 'Hành lang con tàu chở hàng bí mật của tập đoàn sản xuất búp bê Locus Solus',
+    timelinePosition: 'Batou và Togusa bị tấn công bởi hàng loạt búp bê android sát thủ Hadaly rơi vào vòng lặp ảo ảnh tấn công điện não (Brain Hack Loop)',
+    coreHazard: 'Ảo giác điện não khiến xạ thủ tự bắn đồng đội, búp bê android tốc độ chớp mắt mang lưỡi dao ngầm, hệ thống phòng thủ tự hủy nổ tung khoang tàu.',
+  },
+  {
+    title: 'Evangelion: 1.0 You Are (Not) Alone',
+    vietnameseTitle: 'Evangelion 1.0: Chiến Dịch Yashima (2007)',
+    genre: 'Mecha vs Angel Sniper Siege',
+    releaseYear: 2007,
+    entryLocation: 'Đỉnh núi Futago nơi đặt tổ hợp súng bắn tỉa Positron Sniper Rifle khổng lồ',
+    timelinePosition: 'Tông Đồ thứ 6 Ramiel khoan thẳng vào hầm chỉ huy NERV, Shinji lái Eva-01 điều khiển súng hạt Positron gom điện toàn Nhật Bản bắn hạ mục tiêu',
+    coreHazard: 'Chùm hạt năng lượng cao của Ramiel làm bốc hơi toàn bộ ngọn núi trong một giây, nhiệt độ lá chắn nhiệt của Eva-00 vượt ngưỡng nóng chảy.',
+  },
+  {
+    title: 'Evangelion: 2.0 You Can (Not) Advance',
+    vietnameseTitle: 'Evangelion 2.0: Phá Khởi Thần Hóa (2009)',
+    genre: 'Biomechanical God Awakening Action',
+    releaseYear: 2009,
+    entryLocation: 'Bên trong Kim tự tháp Geofront bị xé toạc dưới lòng đất Tokyo-3',
+    timelinePosition: 'Tông Đồ Zeruel nuốt chửng Eva-00, Shinji đánh thức trạng thái Berserk Thần Hóa của Eva-01 kích hoạt Đợt Tác Động Thứ Ba (Near Third Impact)',
+    coreHazard: 'Tia laser mắt Tông Đồ cắt đôi 18 tầng giáp bảo vệ, trường lực tuyệt đối A.T. Field biến thành lưỡi dao chém nát vật thể, vòng tròn hào quang nuốt chửng linh hồn.',
+  },
+  {
+    title: 'Evangelion: 3.0+1.0 Thrice Upon a Time',
+    vietnameseTitle: 'Evangelion: Hồi Kết Thế Gian (2021)',
+    genre: 'Multidimensional Metaphysical Climax',
+    releaseYear: 2021,
+    entryLocation: 'Không gian Golgotha Object vô tận vượt khỏi thực tại vật lý',
+    timelinePosition: 'Shinji lái Eva-01 đối đầu Gendo lái Eva-13 bằng Ngọn Thương Hy Vọng Gaius trong trận quyết chiến tái cấu trúc lại toàn bộ vũ trụ',
+    coreHazard: 'Ngọn thương Spear of Longinus và Cassius bẻ gãy thực tại, hàng vạn Eva nhân bản Infinity trôi dạt trong biển LCL đỏ, sự tan rã thể xác thành chất lỏng cam.',
+  },
+  {
+    title: 'Berserk: The Golden Age Arc III - The Advent',
+    vietnameseTitle: 'Kiếm Sĩ Đen Berserk: Lễ Hiến Tế Nhật Thực (2013)',
+    genre: 'Dark Demonic Gore Climax',
+    releaseYear: 2013,
+    entryLocation: 'Không gian tế đàn hoang tàn ngập xác thịt dưới Bầu Trời Nhật Thực Đỏ Máu',
+    timelinePosition: 'Griffith hiến tế toàn bộ Binh đoàn Falcon để hóa thân thành Chúa Quỷ Femto, Guts vung đại kiếm gãy điên cuồng chém quái vật cứu Casca',
+    coreHazard: 'Bầy quái vật Tông Đồ Apostles xé xác và cắn nuốt con người, Dấu Ấn Hiến Tế (Brand of Sacrifice) chảy máu liên tục thu hút ma quỷ, không gian chiều không gian bị bóp méo.',
+  },
+  {
+    title: 'Gantz:O',
+    vietnameseTitle: 'Đấu Trường Tử Thần Gantz: Osaka (2016)',
+    genre: 'Sci-Fi High-Tech Demon Hunt',
+    releaseYear: 2016,
+    entryLocation: 'Cầu Ebisu rực rỡ biển quảng cáo Dotonbori giữa trung tâm Osaka tan hoang',
+    timelinePosition: 'Biệt đội Gantz Tokyo và Osaka đối mặt Trùm Tối Thượng Nurarihyon biến hóa 5 hình thái từ cụ già, Phật nghìn mắt đến Quái thú khổng lồ toàn xác phụ nữ',
+    coreHazard: 'Súng trọng lực Z-Gun nén ép nát bét mặt đất, Nurarihyon phóng chùm tia cắt đôi cơ thể dù mang giáp Gantz Suit, quái vật tái sinh từ tế bào máu.',
+  },
+  {
+    title: 'Dragon Ball Super: Broly',
+    vietnameseTitle: 'Bảy Viên Ngọc Rồng Siêu Cấp: Broly (2018)',
+    genre: 'Universal Energy Martial Arts Action',
+    releaseYear: 2018,
+    entryLocation: 'Vùng đất băng giá Bắc Cực đang tan chảy thành dung nham núi lửa sôi sục',
+    timelinePosition: 'Siêu Saiyan Huyền Thoại Broly cuồng nộ giải phóng sức mạnh không giới hạn, Gogeta Blue tung đòn Kamehameha rách toạc không gian đa chiều',
+    coreHazard: 'Cầu năng lượng khổng lồ phá hủy lớp vỏ địa cầu, sóng xung kích va chạm bẻ gãy chiều không gian lượng tử, bão lửa dung nham dâng cao hàng nghìn mét.',
+  },
 ];
 
 export class MovieWorldPoolService {
   /**
-   * Rolls a random movie world from the curated 100+ movie pool.
-   * Completely eliminates fixed Resident Evil bias.
+   * Evaluates team survival capability based on character attributes, skills, and equipment.
    */
-  public static rollRandomMovieWorld(excludeTitle?: string): MoviePoolItem {
+  public static evaluateTeamSurvivalCapability(characterOrTeam?: any): TeamCapabilityProfile {
+    if (!characterOrTeam || typeof characterOrTeam !== 'object') {
+      return {
+        combatTier: 1,
+        isMortalHuman: true,
+        hasWeapons: false,
+        hasSupernaturalEnhancement: false,
+        assessmentSummary: 'Đội hình người thường khởi đầu. Bắt buộc thế giới có cơ hội sinh tồn mỏng manh dựa trên mưu trí, lẩn trốn và phối hợp.',
+      };
+    }
+
+    let combatTier = 1;
+    let isMortalHuman = true;
+    let hasWeapons = false;
+    let hasSupernaturalEnhancement = false;
+
+    // Check gene lock
+    const geneLock = characterOrTeam.geneLock || characterOrTeam.unlockedGeneLockTier;
+    if (geneLock && (geneLock.stage > 0 || geneLock.unlocked || Number(geneLock) > 0)) {
+      const stage = typeof geneLock === 'object' ? Number(geneLock.stage || 1) : Number(geneLock);
+      combatTier = Math.max(combatTier, 2 + stage * 0.5);
+      isMortalHuman = false;
+    }
+
+    // Check skills
+    const skills = characterOrTeam.skills || [];
+    if (Array.isArray(skills) && skills.length > 0) {
+      const highRankSkill = skills.some((s: any) => {
+        const text = typeof s === 'string' ? s : `${s.name || ''} ${s.description || ''} ${s.rank || ''}`;
+        return /rank [a-s]|cấp [a-s]|ma pháp|huyết thống|công pháp|chân khí|tu chân|linh hồn/i.test(text);
+      });
+      if (highRankSkill) {
+        combatTier = Math.max(combatTier, 2.5);
+        hasSupernaturalEnhancement = true;
+        isMortalHuman = false;
+      }
+    }
+
+    // Check inventory / weapons
+    const inventory = characterOrTeam.inventory || characterOrTeam.basicItems || [];
+    const itemsText = Array.isArray(inventory)
+      ? inventory.map((i: any) => typeof i === 'string' ? i : (i.name || '')).join(' ')
+      : String(inventory);
+    if (/súng|dao|vũ khí|armor|giáp|lựu đạn|katana|rifle|shotgun|ak47|desert eagle/i.test(itemsText)) {
+      hasWeapons = true;
+      combatTier = Math.max(combatTier, 1.3);
+    }
+
+    // Check character occupation / talent at Genesis
+    const occupation = String(characterOrTeam.occupation || characterOrTeam.background || '').toLowerCase();
+    const talent = String(characterOrTeam.everydayTalent || '').toLowerCase();
+    if (/quân nhân|cảnh sát|đặc nhiệm|võ sĩ|lính|thợ săn|bắn tỉa|boxing/i.test(occupation + ' ' + talent)) {
+      hasWeapons = true;
+      combatTier = Math.max(combatTier, 1.4);
+    }
+
+    // Check completed worlds
+    const completedWorlds = Number(characterOrTeam.completedWorldsCount || 0);
+    if (completedWorlds >= 3) {
+      combatTier = Math.max(combatTier, 3);
+      isMortalHuman = false;
+    } else if (completedWorlds >= 1) {
+      combatTier = Math.max(combatTier, 1.8);
+    }
+
+    const assessmentSummary = isMortalHuman
+      ? 'Đội hình người thường khởi đầu (Mortal Humans). Thử thách cực hạn nhưng bắt buộc có tỷ lệ sinh tồn mỏng manh (Barely Survivable / Slim Fate Window) nhờ chiến thuật, địa hình và mưu lược.'
+      : `Đội hình cựu binh đã có cường hóa bậc ${combatTier.toFixed(1)}. Thử thách tương xứng hiểm họa cao độ.`;
+
+    return {
+      combatTier,
+      isMortalHuman,
+      hasWeapons,
+      hasSupernaturalEnhancement,
+      assessmentSummary,
+    };
+  }
+
+  /**
+   * Infers movie threat tier dynamically if not hardcoded.
+   */
+  public static inferMovieThreatTier(movie: MoviePoolItem): MovieThreatTier {
+    if (movie.threatTier) return movie.threatTier;
+
+    const text = `${movie.title} ${movie.genre} ${movie.coreHazard}`.toLowerCase();
+
+    if (/dragon ball|marvel|avengers|godzilla|pacific rim|broly|apocalypse|hạt nhân|hành tinh|vũ trụ đa chiều|hủy diệt thế giới/i.test(text)) {
+      return 'tier4_apocalyptic_cosmic';
+    }
+    if (/vampire|werewolf|terminator|mummy|underworld|silent hill|conjuring|evil dead|prey|avp|hellraiser|constantine|matrix|doom/i.test(text)) {
+      return 'tier3_supernatural_scifi';
+    }
+    if (/aliens|resident evil 2|train to busan|world war z|mist|jurassic|predator|quiet place|28 days|the thing|zombie|quái vật/i.test(text)) {
+      return 'tier2_bio_tactical';
+    }
+    return 'tier1_grounded';
+  }
+
+  /**
+   * Rolls a random movie world from the curated pool, dynamically weighted by team capability.
+   * Ensures the chosen world is brutally difficult but BARELY SURVIVABLE with smart play.
+   */
+  public static rollRandomMovieWorld(optionsOrExclude?: RollMovieOptions | string): MoviePoolItem {
+    let excludeTitle: string | undefined;
+    let characterOrTeam: any;
+
+    if (typeof optionsOrExclude === 'string') {
+      excludeTitle = optionsOrExclude;
+    } else if (optionsOrExclude && typeof optionsOrExclude === 'object') {
+      excludeTitle = optionsOrExclude.excludeTitle;
+      characterOrTeam = optionsOrExclude.character || optionsOrExclude.teamState;
+    }
+
     const available = excludeTitle
-      ? MOVIE_WORLD_POOL.filter(m => !m.title.toLowerCase().includes(excludeTitle.toLowerCase()))
+      ? MOVIE_WORLD_POOL.filter(m => !m.title.toLowerCase().includes(excludeTitle!.toLowerCase()))
       : MOVIE_WORLD_POOL;
-    
-    const randomIndex = Math.floor(Math.random() * available.length);
-    return available[randomIndex] || MOVIE_WORLD_POOL[0];
+
+    const profile = this.evaluateTeamSurvivalCapability(characterOrTeam);
+
+    // Filter and score based on team profile:
+    // If team is Mortal Humans (combatTier <= 1.5):
+    // Prioritize Tier 1 and Tier 2 worlds (survival horror, zombies, escape rooms, grounded monsters where human wits survive).
+    // Strongly exclude Tier 4 cosmic/demigod worlds (where unenhanced humans have 0% chance of survival).
+    let filteredPool = available;
+    if (profile.isMortalHuman && profile.combatTier <= 1.5) {
+      const groundedAndBio = available.filter(m => {
+        const tier = this.inferMovieThreatTier(m);
+        return tier === 'tier1_grounded' || tier === 'tier2_bio_tactical';
+      });
+      if (groundedAndBio.length >= 10) {
+        filteredPool = groundedAndBio;
+      }
+    } else if (profile.combatTier < 2.5) {
+      // Experienced mortal or lightly enhanced: Allow tiers 1, 2, 3
+      const survivable = available.filter(m => this.inferMovieThreatTier(m) !== 'tier4_apocalyptic_cosmic');
+      if (survivable.length >= 15) {
+        filteredPool = survivable;
+      }
+    }
+
+    const randomIndex = Math.floor(Math.random() * filteredPool.length);
+    return filteredPool[randomIndex] || available[0] || MOVIE_WORLD_POOL[0];
   }
 
   /**
    * Generates a structured prompt block listing diverse movie worlds to instruct the AI Game Master.
+   * Includes the explicit "Barely Survivable / Slim Fate Chance" balance directive.
    */
-  public static getMovieDiversityPromptDirective(rolledMovie: MoviePoolItem): string {
-    return `=== QUY TẮC BẮT BUỘC: THẾ GIỚI PHIM ĐƯỢC CHỦ THẦN LỰA CHỌN KHỞI ĐẦU ===
+  public static getMovieDiversityPromptDirective(rolledMovie: MoviePoolItem, characterOrTeam?: any): string {
+    const profile = this.evaluateTeamSurvivalCapability(characterOrTeam);
+    const tier = this.inferMovieThreatTier(rolledMovie);
+    const tierLabel = tier === 'tier1_grounded'
+      ? 'Bậc 1: Sinh tồn Dã chiến & Kinh dị Đời thực (Grounded Survival Horror)'
+      : (tier === 'tier2_bio_tactical'
+        ? 'Bậc 2: Thảm họa Sinh học & Chiến thuật Quái vật (Bio-Hazard & Monster Hive)'
+        : (tier === 'tier3_supernatural_scifi'
+          ? 'Bậc 3: Siêu nhiên Huyền bí & Khoa học Viễn tưởng Cao cấp (Supernatural & Sci-Fi)'
+          : 'Bậc 4: Tận thế Diệt vong & Cấp độ Vũ trụ (Apocalyptic & Cosmic Threat)'));
+
+    return `=== QUY TẮC BẮT BUỘC: THẾ GIỚI PHIM ĐÃ ĐƯỢC CHỦ THẦN LỰA CHỌN PHÙ HỢP NĂNG LỰC TIỂU ĐỘI ===
 THẾ GIỚI PHIM ĐÃ QUAY ĐƯỢC: "${rolledMovie.title}" (${rolledMovie.vietnameseTitle} - Năm phát hành: ${rolledMovie.releaseYear})
 THỂ LOẠI: ${rolledMovie.genre}
+CẤP ĐỘ HIỂM HỌA THẾ GIỚI: ${tierLabel}
 ĐỊA ĐIỂM NHẬP CẢNH KHỞI ĐẦU: ${rolledMovie.entryLocation}
 MỐC THỜI GIAN KỊCH BẢN: ${rolledMovie.timelinePosition}
 MỐI NGUY HIỂM CỐT LÕI: ${rolledMovie.coreHazard}
+
+ĐÁNH GIÁ NĂNG LỰC TIỂU ĐỘI & CƠ HỘI SINH TỒN (BARELY SURVIVABLE PROTOCOL):
+- Hồ sơ tiểu đội: ${profile.assessmentSummary}
+- CÂN BẰNG ĐỘ KHÓ CỰC HẠN & TIA HY VỌNG MỎNG MANH:
+  1. Độ khó của thế giới "${rolledMovie.title}" là CỰC HẠN VÀ KHẮC NGHIỆT ĐÚNG NGUYÊN TÁC. Không có sự thương hại, không có cứu viện vô căn cứ.
+  2. BẮT BUỘC PHẢI CÓ TỶ LỆ SINH TỒN MỎNG MANH (Barely Survivable / Slim Fate Window): Dù tiểu đội chỉ gồm người thường, họ VẪN CÓ THỂ SỐNG SÓT NẾU hành động mưu trí, giữ bình tĩnh, phối hợp ăn ý, tận dụng địa hình, khai thác tri thức canon về điểm yếu quái vật và bảo toàn vũ khí/tài nguyên hạn hẹp.
+  3. TUYỆT ĐỐI CẤM SÁT CỤC BẤT KHẢ KHÁNG (NO INSTA-KILL WITHOUT COUNTERPLAY): Không tạo ra các cái chết bất thình lình không thể né tránh. Mọi đòn hiểm độc của kẻ địch đều phải có dấu hiệu cảnh báo trước (âm thanh, rung động, bóng đen, mùi tanh) để người chơi có cơ hội phản ứng chiến thuật.
 
 LƯU Ý ĐẶC BIỆT CỦA HỆ THỐNG:
 1. ĐÂY LÀ THẾ GIỚI RIÊNG BIỆT, HOÀN TOÀN KHÔNG GIỐNG VÀ KHÔNG LIÊN QUAN ĐẾN NGUYÊN TÁC VÔ HẠN KHỦNG BỐ (TUYỆT ĐỐI KHÔNG TỰ Ý ĐỔI VỀ RESIDENT EVIL/THE HIVE TRỪ KHI BỘ PHIM TRÊN ĐÚNG LÀ NÓ).

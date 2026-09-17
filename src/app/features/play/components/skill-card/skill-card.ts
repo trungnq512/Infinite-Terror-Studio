@@ -13,7 +13,10 @@ export interface SkillBadge {
   standalone: true,
   imports: [CommonModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './skill-card.html'
+  templateUrl: './skill-card.html',
+  host: {
+    class: 'block h-full'
+  }
 })
 export class SkillCardComponent {
   skill = input<any>(null);

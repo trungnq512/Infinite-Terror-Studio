@@ -114,11 +114,20 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <!-- Skills -->
     <div class="space-y-2">
-      <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">⚡ Kỹ Năng &amp; Năng Lực Chuyên Môn</span>
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">⚡ Kỹ Năng &amp; Năng Lực Chuyên Môn</span>
+        <span class="text-[9px] font-mono text-sky-400/70">Nhấn xem chi tiết</span>
+      </div>
       <div *ngIf="character.skills && character.skills.length > 0; else noSkills" class="flex flex-wrap gap-1.5">
-        <span *ngFor="let sk of character.skills" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-sky-300 font-medium flex items-center gap-1 hover:border-sky-500/30 transition-all select-none">
+        <button 
+          type="button"
+          *ngFor="let sk of character.skills" 
+          (click)="skillClick.emit(sk)"
+          class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-sky-300 font-medium flex items-center gap-1 hover:border-sky-500/50 hover:bg-sky-950/20 hover:text-sky-200 transition-all cursor-pointer active:scale-95 select-none shadow-sm text-left"
+          title="Nhấn để xem chi tiết kỹ năng"
+        >
           <span>⚡</span> {{ sk }}
-        </span>
+        </button>
       </div>
       <ng-template #noSkills>
         <span class="text-xs text-[var(--muted)] italic block p-2.5 bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-xl text-center">Không có kỹ năng đặc biệt</span>
@@ -127,11 +136,20 @@
 
     <!-- Equipment -->
     <div class="space-y-2">
-      <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">🎒 Trang Bị &amp; Vật Phẩm Mang Theo</span>
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-mono uppercase text-[var(--muted)] font-bold tracking-wider block">🎒 Trang Bị &amp; Vật Phẩm Mang Theo</span>
+        <span class="text-[9px] font-mono text-amber-400/70">Nhấn xem chi tiết</span>
+      </div>
       <div *ngIf="character.equipment && character.equipment.length > 0; else noEquip" class="flex flex-wrap gap-1.5">
-        <span *ngFor="let eq of character.equipment" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-amber-300 font-medium flex items-center gap-1 hover:border-amber-500/30 transition-all select-none">
+        <button 
+          type="button"
+          *ngFor="let eq of character.equipment" 
+          (click)="equipmentClick.emit(eq)"
+          class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-amber-300 font-medium flex items-center gap-1 hover:border-amber-500/50 hover:bg-amber-950/20 hover:text-amber-200 transition-all cursor-pointer active:scale-95 select-none shadow-sm text-left"
+          title="Nhấn để xem chi tiết trang bị"
+        >
           <span>🎒</span> {{ eq }}
-        </span>
+        </button>
       </div>
       <ng-template #noEquip>
         <span class="text-xs text-[var(--muted)] italic block p-2.5 bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-xl text-center">Không mang trang bị đặc chủng</span>

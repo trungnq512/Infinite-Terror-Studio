@@ -1148,17 +1148,12 @@ export class PlayComponent implements OnInit {
 
   getMissionProgress(mission: any): number {
     if (!mission) return 0;
-    if (mission.progressPercentage !== undefined && mission.progressPercentage !== null) {
-      return mission.progressPercentage;
-    }
     if (mission.status === 'completed') return 100;
     if (mission.status === 'failed') return 0;
-    
-    // Deterministic progress based on character stats and event sequence
-    const seq = this.campaign()?.eventSeq || 1;
-    const titleSum = (mission.title || '').split('').reduce((acc: number, c: string) => acc + c.charCodeAt(0), 0);
-    const progress = Math.min(95, Math.max(10, ((titleSum + seq * 17) % 8) * 11 + 12));
-    return progress;
+    if (typeof mission.progressPercentage === 'number' && !isNaN(mission.progressPercentage)) {
+      return Math.max(0, Math.min(100, Math.round(mission.progressPercentage)));
+    }
+    return 0;
   }
 
   actionText = '';

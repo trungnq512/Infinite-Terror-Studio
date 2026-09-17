@@ -30,15 +30,98 @@ export class DialogModalsComponent {
 
   // Local state for detail popup
   selectedDetailEntry = signal<any>(null);
-  selectedDetailType = signal<'item' | 'skill'>('item');
+  selectedDetailType = signal<'item' | 'skill' | 'status' | 'specialty'>('item');
 
-  openDetailPopup(entry: any, type: 'item' | 'skill') {
+  openDetailPopup(entry: any, type: 'item' | 'skill' | 'status' | 'specialty') {
     this.selectedDetailEntry.set(entry);
     this.selectedDetailType.set(type);
   }
 
   closeDetailPopup() {
     this.selectedDetailEntry.set(null);
+  }
+
+  getMentalStateDetail() {
+    const ms = this.statusSummary()?.mentalState || this.statusSummary()?.consciousness || {};
+    return {
+      name: ms.label || 'Tỉnh táo',
+      title: ms.label || 'Tỉnh táo',
+      icon: '🧠',
+      category: 'mental',
+      typeLabel: 'Ý thức & Tinh thần',
+      severity: ms.severity || 'positive',
+      description: ms.description || 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.',
+      tags: ['Tâm lý', 'Tinh thần', 'Ý thức']
+    };
+  }
+
+  getBodyStateDetail() {
+    const bs = this.statusSummary()?.bodyState || {};
+    return {
+      name: bs.label || 'Khỏe mạnh',
+      title: bs.label || 'Khỏe mạnh',
+      icon: '🩺',
+      category: 'physical',
+      typeLabel: 'Thể trạng & Cơ thể',
+      severity: bs.severity || 'positive',
+      description: bs.description || 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.',
+      tags: ['Thể trạng', 'Cơ thể', 'Sinh mệnh']
+    };
+  }
+
+  statusToDetail(status: any) {
+    return {
+      name: status.name || 'Hiệu ứng',
+      title: status.name || 'Hiệu ứng',
+      icon: status.severity === 'negative' ? '⚠️' : (status.severity === 'positive' ? '✨' : '🌀'),
+      category: 'buff_debuff',
+      typeLabel: 'Hiệu ứng đang tác động',
+      severity: status.severity || 'neutral',
+      duration: status.duration || 'Đang diễn ra',
+      description: status.description || 'Hiệu ứng tác động lên nhân vật trong quá trình sinh tồn.',
+      tags: ['Hiệu ứng', status.severity === 'positive' ? 'Buff' : (status.severity === 'negative' ? 'Debuff' : 'Trạng thái')]
+    };
+  }
+
+  foundationToDetail(foundation: any) {
+    return {
+      name: foundation.name || 'Nền tảng Huyết thống',
+      title: foundation.name || 'Nền tảng Huyết thống',
+      icon: '🧬',
+      category: 'foundation',
+      typeLabel: 'Cường hóa & Nền tảng',
+      severity: 'foundation',
+      description: foundation.description || 'Cường hóa cấu trúc gen hoặc huyết thống đặc thù trao tặng từ Chủ Thần.',
+      tags: ['Huyết thống', 'Cải tạo Gen', 'Chủ Thần']
+    };
+  }
+
+  onNpcSkillClick(skillRaw: any) {
+    const skillObj = typeof skillRaw === 'string'
+      ? {
+          name: skillRaw,
+          title: skillRaw,
+          description: `Kỹ năng chuyên môn của NPC. Đây là năng lực nền tảng được định hình từ xuất thân, nghề nghiệp và quá trình sinh tồn.`,
+          category: 'passive',
+          rarity: 'D',
+          tags: ['NPC', 'Chuyên môn']
+        }
+      : skillRaw;
+    this.openDetailPopup(skillObj, 'skill');
+  }
+
+  onNpcEquipmentClick(equipRaw: any) {
+    const itemObj = typeof equipRaw === 'string'
+      ? {
+          name: equipRaw,
+          description: `Trang bị và vật phẩm mang theo của NPC này.`,
+          source: 'Trang bị cá nhân',
+          usageInstructions: 'Sử dụng theo bối cảnh',
+          condition: 'Tốt (100%)',
+          tags: ['Trang bị NPC', 'Vật dụng']
+        }
+      : equipRaw;
+    this.openDetailPopup(itemObj, 'item');
   }
 
   // Missions

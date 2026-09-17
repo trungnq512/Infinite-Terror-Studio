@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NPCModel, NPCUtil } from '../../../../core/models/NPC';
 
@@ -11,6 +11,9 @@ import { NPCModel, NPCUtil } from '../../../../core/models/NPC';
 })
 export class CharacterProfile {
   npc = input<NPCModel | null>(null);
+
+  skillClick = output<any>();
+  equipmentClick = output<any>();
 
   trustInfo = computed(() => {
     const character = this.npc();

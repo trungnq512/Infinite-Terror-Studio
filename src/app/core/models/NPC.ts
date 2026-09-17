@@ -324,8 +324,8 @@ export class NPCUtil {
 
     const rawId = String(raw.npcId || raw.id || raw.entityId || '');
     const personality = raw.personality && typeof raw.personality === 'object'
-      ? { ...NPCUtil.createDefaultPersonality(), ...raw.personality }
-      : NPCUtil.createDefaultPersonality();
+      ? { ...NPCUtil.createDefaultPersonality(raw.archetype, type, nameVal, rawId), ...raw.personality }
+      : NPCUtil.createDefaultPersonality(raw.archetype, type, nameVal, rawId);
 
     const relationshipHistory: RelationshipEvent[] = Array.isArray(raw.relationshipHistory)
       ? raw.relationshipHistory
@@ -361,21 +361,66 @@ export class NPCUtil {
     };
   }
 
-  public static createDefaultPersonality(archetype?: string, npcType?: string): CharacterPersonality {
+  public static createDefaultPersonality(archetype?: string, npcType?: string, name?: string, seedStr?: string): CharacterPersonality {
+    const text = `${archetype || ''} ${npcType || ''} ${name || ''} ${seedStr || ''}`.toLowerCase();
+    
+    // Deterministic hash to generate consistent yet unique trait distribution per NPC
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) {
+      hash = (hash * 31 + text.charCodeAt(i)) | 0;
+    }
+    const pseudoRand = (offset: number) => {
+      const x = Math.sin(hash + offset * 13.37) * 10000;
+      return x - Math.floor(x);
+    };
+
+    const isVeteran = text.includes('cựu binh') || text.includes('veteran') || text.includes('kinh nghiệm') || text.includes('squad_1') || text.includes('dẫn nhập');
+    const isDoctor = text.includes('bác sĩ') || text.includes('y tế') || text.includes('doctor') || text.includes('nurse') || text.includes('y sĩ');
+    const isPoliceOrSoldier = text.includes('công an') || text.includes('cảnh sát') || text.includes('lính') || text.includes('soldier') || text.includes('đặc nhiệm') || text.includes('bảo vệ');
+    const isStudent = text.includes('học sinh') || text.includes('sinh viên') || text.includes('student') || text.includes('trẻ');
+    const isTech = text.includes('lập trình') || text.includes('kỹ sư') || text.includes('hacker') || text.includes('it') || text.includes('công nghệ');
+    const isRebelOrMerc = text.includes('sát thủ') || text.includes('tội phạm') || text.includes('xã hội đen') || text.includes('nổi loạn') || text.includes('lính đánh thuê');
+
+    let baseKindness = 50, basePatience = 50, basePride = 50, baseTrustfulness = 50, baseSuspicion = 50;
+    let baseEmpathy = 50, baseSociability = 50, baseRomanticism = 40, baseJealousy = 30, baseIndependence = 50;
+    let baseGenerosity = 50, baseHonesty = 60, baseForgiveness = 50;
+
+    if (isVeteran) {
+      baseKindness = 42; basePatience = 68; basePride = 65; baseTrustfulness = 32; baseSuspicion = 75;
+      baseEmpathy = 45; baseSociability = 38; baseIndependence = 80; baseHonesty = 70; baseForgiveness = 40;
+    } else if (isDoctor) {
+      baseKindness = 75; basePatience = 72; basePride = 48; baseTrustfulness = 58; baseSuspicion = 42;
+      baseEmpathy = 82; baseSociability = 62; baseGenerosity = 70; baseHonesty = 75; baseForgiveness = 68;
+    } else if (isPoliceOrSoldier) {
+      baseKindness = 52; basePatience = 60; basePride = 62; baseTrustfulness = 45; baseSuspicion = 65;
+      baseEmpathy = 50; baseSociability = 55; baseIndependence = 70; baseHonesty = 80; baseForgiveness = 45;
+    } else if (isStudent) {
+      baseKindness = 65; basePatience = 38; basePride = 42; baseTrustfulness = 68; baseSuspicion = 35;
+      baseEmpathy = 65; baseSociability = 68; baseRomanticism = 60; baseIndependence = 38; baseForgiveness = 60;
+    } else if (isTech) {
+      baseKindness = 48; basePatience = 65; basePride = 55; baseTrustfulness = 42; baseSuspicion = 58;
+      baseEmpathy = 45; baseSociability = 35; baseIndependence = 72; baseHonesty = 68; baseForgiveness = 52;
+    } else if (isRebelOrMerc) {
+      baseKindness = 30; basePatience = 45; basePride = 75; baseTrustfulness = 25; baseSuspicion = 85;
+      baseEmpathy = 32; baseSociability = 40; baseJealousy = 55; baseIndependence = 85; baseHonesty = 40;
+    }
+
+    const clamp = (val: number) => Math.max(15, Math.min(90, Math.round(val)));
+
     return {
-      kindness: 50,
-      patience: 50,
-      pride: 50,
-      trustfulness: 50,
-      suspicion: 50,
-      empathy: 50,
-      sociability: 50,
-      romanticism: 40,
-      jealousy: 30,
-      independence: 50,
-      generosity: 50,
-      honesty: 60,
-      forgiveness: 50,
+      kindness: clamp(baseKindness + (pseudoRand(1) * 24 - 12)),
+      patience: clamp(basePatience + (pseudoRand(2) * 24 - 12)),
+      pride: clamp(basePride + (pseudoRand(3) * 24 - 12)),
+      trustfulness: clamp(baseTrustfulness + (pseudoRand(4) * 24 - 12)),
+      suspicion: clamp(baseSuspicion + (pseudoRand(5) * 24 - 12)),
+      empathy: clamp(baseEmpathy + (pseudoRand(6) * 24 - 12)),
+      sociability: clamp(baseSociability + (pseudoRand(7) * 24 - 12)),
+      romanticism: clamp(baseRomanticism + (pseudoRand(8) * 24 - 12)),
+      jealousy: clamp(baseJealousy + (pseudoRand(9) * 24 - 12)),
+      independence: clamp(baseIndependence + (pseudoRand(10) * 24 - 12)),
+      generosity: clamp(baseGenerosity + (pseudoRand(11) * 24 - 12)),
+      honesty: clamp(baseHonesty + (pseudoRand(12) * 24 - 12)),
+      forgiveness: clamp(baseForgiveness + (pseudoRand(13) * 24 - 12)),
     };
   }
 

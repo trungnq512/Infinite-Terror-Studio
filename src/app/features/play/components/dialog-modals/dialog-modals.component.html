@@ -264,15 +264,22 @@
 
           <!-- Right Pane: Detailed Profile Card -->
           <div class="md:col-span-7 lg:col-span-8 overflow-y-auto pl-1 custom-scrollbar">
-            <app-character-profile [npc]="selectedNpc()"></app-character-profile>
+            <app-character-profile 
+              [npc]="selectedNpc()"
+              (skillClick)="onNpcSkillClick($event)"
+              (equipmentClick)="onNpcEquipmentClick($event)"
+            ></app-character-profile>
           </div>
         </div>
       </div>
 
       <!-- Skills Content -->
       <div *ngIf="activeDialog() === 'skills'" class="flex flex-col h-[60vh] min-h-[300px]">
-        <strong class="block text-xs uppercase text-[var(--muted)] font-mono mb-4 shrink-0">Danh sách Kỹ năng</strong>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pr-2 pb-2 flex-1 content-start custom-scrollbar">
+        <div class="flex items-center justify-between mb-4 shrink-0">
+          <strong class="block text-xs uppercase text-[var(--muted)] font-mono">Danh sách Kỹ năng &amp; Năng lực</strong>
+          <span class="text-[10px] font-mono text-cyan-400/80">Nhấn thẻ để xem chi tiết</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr overflow-y-auto pr-2 pb-2 flex-1 content-start custom-scrollbar">
           <!-- Actual Skills -->
           <app-skill-card
             *ngFor="let skill of actualSkills()"
@@ -280,80 +287,269 @@
             (cardClick)="openDetailPopup($event, 'skill')"
           ></app-skill-card>
           <!-- Skill Cards (Placeholder) -->
-          <div *ngFor="let placeholder of skillPlaceholders()" class="p-3 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1 opacity-50 justify-center items-center min-h-[5rem]">
-            <span class="text-xs text-[var(--muted)]">Ô kỹ năng trống</span>
+          <div *ngFor="let placeholder of skillPlaceholders()" class="p-4 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl flex flex-col gap-1.5 opacity-50 justify-center items-center min-h-[170px] h-full text-center select-none">
+            <span class="text-2xl opacity-40">⚡</span>
+            <span class="text-xs text-[var(--muted)] font-medium">Ô kỹ năng trống</span>
+            <span class="text-[10px] text-[var(--muted)]/60 font-mono">Chưa mở khóa năng lực</span>
           </div>
         </div>
       </div>
 
       <!-- Status Content -->
       <div *ngIf="activeDialog() === 'status'" class="flex flex-col h-[60vh] min-h-[300px] overflow-y-auto custom-scrollbar pr-2 space-y-6">
+        <!-- 1. Thể trạng & Tinh thần -->
         <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">1. Thể trạng &amp; Tinh thần</strong>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- Mind & Mental State -->
-            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
-              <span class="text-xs font-mono uppercase text-[var(--muted)]">Ý thức &amp; Tinh thần</span>
-              <strong class="text-sm text-[var(--foreground)] flex items-center gap-1.5">
-                🧠 {{ statusSummary()?.mentalState?.label || statusSummary()?.consciousness?.label || 'Tỉnh táo' }}
-              </strong>
-              <p class="text-xs text-[var(--muted)] leading-relaxed">
-                {{ statusSummary()?.mentalState?.description || 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.' }}
-              </p>
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-1">
+            <strong class="block text-xs uppercase text-[var(--muted)] font-mono">1. Thể trạng &amp; Tinh thần</strong>
+            <span class="text-[10px] font-mono text-sky-400/80">Nhấn thẻ để xem chi tiết</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 auto-rows-fr">
+            <!-- Mind & Mental State Card -->
+            <div
+              (click)="openDetailPopup(getMentalStateDetail(), 'status')"
+              class="group flex flex-col justify-between p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-sky-500/50 rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-full min-h-[170px]"
+              id="status-card-mental"
+            >
+              <div class="absolute inset-y-0 left-0 w-1 bg-sky-500 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"></div>
+
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-lg bg-sky-950/20 border border-sky-500/20 flex items-center justify-center text-lg group-hover:bg-sky-500/20 group-hover:border-sky-400/40 transition-all duration-300 shrink-0">
+                      🧠
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                      <h4 class="font-bold text-sm text-[var(--foreground)] group-hover:text-sky-300 transition-colors truncate font-sans tracking-tight">
+                        {{ statusSummary()?.mentalState?.label || statusSummary()?.consciousness?.label || 'Tỉnh táo' }}
+                      </h4>
+                      <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider mt-0.5">
+                        Ý thức &amp; Tinh thần
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex-shrink-0">
+                    <span class="px-2 py-0.5 rounded bg-sky-950/40 border border-sky-500/30 text-[10px] font-bold font-mono text-sky-300 uppercase">
+                      Tâm lý
+                    </span>
+                  </div>
+                </div>
+
+                <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-3 min-h-[2.25rem]">
+                  {{ statusSummary()?.mentalState?.description || 'Đầu óc thanh tỉnh, nhận thức bối cảnh và phản xạ thần kinh hoạt động bình thường.' }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30">
+                <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 bg-sky-500/10 text-sky-400 border-sky-500/20">
+                  <span>👁️</span> Tinh thần
+                </span>
+                <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+                  <span>⚡</span> Nhận thức
+                </span>
+              </div>
             </div>
-            <!-- Physical Body State -->
-            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1">
-              <span class="text-xs font-mono uppercase text-[var(--muted)]">Thể trạng &amp; Cơ thể</span>
-              <strong class="text-sm text-[var(--foreground)] flex items-center gap-1.5">
-                🩺 {{ statusSummary()?.bodyState?.label || 'Khỏe mạnh' }}
-              </strong>
-              <p class="text-xs text-[var(--muted)] leading-relaxed">
-                {{ statusSummary()?.bodyState?.description || 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.' }}
-              </p>
+
+            <!-- Physical Body State Card -->
+            <div
+              (click)="openDetailPopup(getBodyStateDetail(), 'status')"
+              class="group flex flex-col justify-between p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-emerald-500/50 rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-full min-h-[170px]"
+              id="status-card-physical"
+            >
+              <div class="absolute inset-y-0 left-0 w-1 bg-emerald-500 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"></div>
+
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-lg bg-emerald-950/20 border border-emerald-500/20 flex items-center justify-center text-lg group-hover:bg-emerald-500/20 group-hover:border-emerald-400/40 transition-all duration-300 shrink-0">
+                      🩺
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                      <h4 class="font-bold text-sm text-[var(--foreground)] group-hover:text-emerald-300 transition-colors truncate font-sans tracking-tight">
+                        {{ statusSummary()?.bodyState?.label || 'Khỏe mạnh' }}
+                      </h4>
+                      <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider mt-0.5">
+                        Thể trạng &amp; Cơ thể
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex-shrink-0">
+                    <span class="px-2 py-0.5 rounded bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-bold font-mono text-emerald-300 uppercase">
+                      Sinh mệnh
+                    </span>
+                  </div>
+                </div>
+
+                <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-3 min-h-[2.25rem]">
+                  {{ statusSummary()?.bodyState?.description || 'Cơ thể dẻo dai, các cơ quan và khớp xương bình thường, chưa có tổn thương.' }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30">
+                <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+                  <span>💪</span> Thể chất
+                </span>
+                <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 bg-teal-500/10 text-teal-400 border-teal-500/20">
+                  <span>🩺</span> Ổn định
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
+        <!-- 2. Hiệu ứng đang tác động (Buffs / Debuffs) -->
         <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">2. Hiệu ứng đang tác động (Buffs / Debuffs)</strong>
-          <div *ngIf="actualStatuses().length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- Dynamic Active Statuses -->
-            <div *ngFor="let status of actualStatuses()" class="p-3 border rounded-xl flex flex-col gap-1"
-                 [ngClass]="{
-                   'bg-emerald-950/20 border-emerald-900/50 text-emerald-300': status.severity === 'positive',
-                   'bg-rose-950/20 border-rose-900/50 text-rose-300': status.severity === 'negative',
-                   'bg-slate-900/20 border-slate-700/50 text-slate-300': !status.severity || status.severity === 'neutral'
-                 }">
-              <strong class="text-sm flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full"
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-1">
+            <strong class="block text-xs uppercase text-[var(--muted)] font-mono">2. Hiệu ứng đang tác động (Buffs / Debuffs)</strong>
+            <span *ngIf="actualStatuses().length > 0" class="text-[10px] font-mono text-amber-400/80">Nhấn thẻ để xem chi tiết</span>
+          </div>
+
+          <div *ngIf="actualStatuses().length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4 auto-rows-fr">
+            <!-- Dynamic Active Statuses as Standard Cards -->
+            <div
+              *ngFor="let status of actualStatuses()"
+              (click)="openDetailPopup(statusToDetail(status), 'status')"
+              class="group flex flex-col justify-between p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-full min-h-[170px]"
+              [ngClass]="{
+                'border-emerald-500/30 hover:border-emerald-500/60': status.severity === 'positive',
+                'border-rose-500/30 hover:border-rose-500/60': status.severity === 'negative',
+                'border-[var(--border)] hover:border-slate-500/60': !status.severity || status.severity === 'neutral'
+              }"
+              id="status-card-{{ status.name }}"
+            >
+              <div 
+                class="absolute inset-y-0 left-0 w-1 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"
+                [ngClass]="{
+                  'bg-emerald-500': status.severity === 'positive',
+                  'bg-rose-500': status.severity === 'negative',
+                  'bg-slate-400': !status.severity || status.severity === 'neutral'
+                }"
+              ></div>
+
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div 
+                      class="w-10 h-10 rounded-lg flex items-center justify-center text-lg border transition-all duration-300 shrink-0"
                       [ngClass]="{
-                        'bg-emerald-400': status.severity === 'positive',
-                        'bg-rose-400': status.severity === 'negative',
-                        'bg-slate-400': !status.severity || status.severity === 'neutral'
-                      }"></span>
-                {{ status.name }}
-              </strong>
-              <p class="text-xs opacity-80 leading-relaxed">{{ status.description }}</p>
+                        'bg-emerald-950/30 border-emerald-500/30 text-emerald-400': status.severity === 'positive',
+                        'bg-rose-950/30 border-rose-500/30 text-rose-400': status.severity === 'negative',
+                        'bg-slate-900/30 border-slate-700/30 text-slate-300': !status.severity || status.severity === 'neutral'
+                      }"
+                    >
+                      <span>{{ status.severity === 'negative' ? '⚠️' : (status.severity === 'positive' ? '✨' : '🌀') }}</span>
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                      <h4 
+                        class="font-bold text-sm truncate font-sans tracking-tight transition-colors"
+                        [ngClass]="{
+                          'text-emerald-300 group-hover:text-emerald-200': status.severity === 'positive',
+                          'text-rose-300 group-hover:text-rose-200': status.severity === 'negative',
+                          'text-[var(--foreground)] group-hover:text-slate-200': !status.severity || status.severity === 'neutral'
+                        }"
+                      >
+                        {{ status.name }}
+                      </h4>
+                      <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider mt-0.5">
+                        {{ status.duration || 'Đang diễn ra' }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex-shrink-0">
+                    <span 
+                      class="px-2 py-0.5 rounded border text-[10px] font-bold font-mono uppercase"
+                      [ngClass]="{
+                        'bg-emerald-950/40 border-emerald-500/30 text-emerald-300': status.severity === 'positive',
+                        'bg-rose-950/40 border-rose-500/30 text-rose-300': status.severity === 'negative',
+                        'bg-slate-900/40 border-slate-700/30 text-slate-300': !status.severity || status.severity === 'neutral'
+                      }"
+                    >
+                      {{ status.severity === 'positive' ? 'Buff' : (status.severity === 'negative' ? 'Debuff' : 'Hiệu ứng') }}
+                    </span>
+                  </div>
+                </div>
+
+                <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-3 min-h-[2.25rem]">
+                  {{ status.description }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30">
+                <span 
+                  class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1"
+                  [ngClass]="{
+                    'bg-emerald-500/10 text-emerald-400 border-emerald-500/20': status.severity === 'positive',
+                    'bg-rose-500/10 text-rose-400 border-rose-500/20': status.severity === 'negative',
+                    'bg-slate-500/10 text-slate-400 border-slate-500/20': !status.severity || status.severity === 'neutral'
+                  }"
+                >
+                  <span>{{ status.severity === 'positive' ? '🟢' : (status.severity === 'negative' ? '🔴' : '⚪') }}</span>
+                  {{ status.severity === 'positive' ? 'Tăng ích' : (status.severity === 'negative' ? 'Tác động xấu' : 'Trung tính') }}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div *ngIf="actualStatuses().length === 0" class="p-4 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl text-center text-xs text-[var(--muted)]">
-            Không có hiệu ứng bất thường nào đang tác động.
+          <div *ngIf="actualStatuses().length === 0" class="p-6 bg-[var(--surface-hover)] border border-dashed border-[var(--border)] rounded-xl text-center text-xs text-[var(--muted)] flex flex-col items-center justify-center gap-1.5 min-h-[120px]">
+            <span class="text-2xl opacity-40">🛡️</span>
+            <span>Không có hiệu ứng bất thường nào đang tác động.</span>
           </div>
         </div>
 
+        <!-- 3. Cường hóa & Nền tảng -->
         <div class="space-y-3">
-          <strong class="block text-xs uppercase text-[var(--muted)] font-mono border-b border-[var(--border)] pb-1">3. Cường hóa &amp; Nền tảng</strong>
-          <div *ngIf="actualFoundations().length > 0" class="grid grid-cols-1 gap-3">
-            <div *ngFor="let foundation of actualFoundations()" class="p-3 bg-indigo-950/20 border border-indigo-500/30 rounded-xl flex flex-col gap-1">
-              <strong class="text-sm text-indigo-300 flex items-center gap-1.5">
-                🧬 {{ foundation.name }}
-              </strong>
-              <p class="text-xs text-indigo-200/80 leading-relaxed">{{ foundation.description }}</p>
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-1">
+            <strong class="block text-xs uppercase text-[var(--muted)] font-mono">3. Cường hóa &amp; Nền tảng</strong>
+            <span *ngIf="actualFoundations().length > 0" class="text-[10px] font-mono text-indigo-400/80">Nhấn thẻ để xem chi tiết</span>
+          </div>
+
+          <div *ngIf="actualFoundations().length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4 auto-rows-fr">
+            <!-- Dynamic Foundations as Standard Cards -->
+            <div
+              *ngFor="let foundation of actualFoundations()"
+              (click)="openDetailPopup(foundationToDetail(foundation), 'status')"
+              class="group flex flex-col justify-between p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-indigo-500/30 hover:border-indigo-500/60 rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-full min-h-[170px]"
+              id="foundation-card-{{ foundation.name }}"
+            >
+              <div class="absolute inset-y-0 left-0 w-1 bg-indigo-500 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"></div>
+
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-lg bg-indigo-950/30 border border-indigo-500/30 flex items-center justify-center text-lg text-indigo-300 group-hover:bg-indigo-500/20 group-hover:border-indigo-400/50 transition-all duration-300 shrink-0">
+                      🧬
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                      <h4 class="font-bold text-sm text-indigo-300 group-hover:text-indigo-200 transition-colors truncate font-sans tracking-tight">
+                        {{ foundation.name }}
+                      </h4>
+                      <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider mt-0.5">
+                        Huyết thống / Cải tạo Gen
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex-shrink-0">
+                    <span class="px-2 py-0.5 rounded bg-indigo-950/40 border border-indigo-500/30 text-[10px] font-bold font-mono text-indigo-300 uppercase">
+                      Huyết thống
+                    </span>
+                  </div>
+                </div>
+
+                <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-3 min-h-[2.25rem]">
+                  {{ foundation.description }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30">
+                <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 bg-indigo-500/10 text-indigo-300 border-indigo-500/20">
+                  <span>🧬</span> Cường hóa Chủ Thần
+                </span>
+              </div>
             </div>
           </div>
+
           <div *ngIf="actualFoundations().length === 0" class="grid grid-cols-1 gap-3">
-            <div class="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1 items-center justify-center text-center opacity-60 border-dashed min-h-[4rem]">
+            <div class="p-6 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl flex flex-col gap-1.5 items-center justify-center text-center opacity-60 border-dashed min-h-[120px]">
+              <span class="text-2xl opacity-40">🧬</span>
               <p class="text-xs text-[var(--muted)]">Chưa mở khóa huyết thống siêu phàm hoặc cải tạo sinh học tại Chủ Thần.</p>
             </div>
           </div>

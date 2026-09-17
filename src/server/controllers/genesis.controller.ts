@@ -118,7 +118,7 @@ export class GenesisController {
 
     // If worldName is missing or invalid, gracefully fallback to canon movie pool
     if (!worldName || worldName.toLowerCase() === 'undefined' || worldName.toLowerCase() === 'null') {
-      const fallbackMovie = MovieWorldPoolService.rollRandomMovieWorld();
+      const fallbackMovie = MovieWorldPoolService.rollRandomMovieWorld({ character, isHellMode });
       worldName = fallbackMovie.vietnameseTitle || fallbackMovie.title;
       if (!scenarioObj.entryLocation) scenarioObj.entryLocation = fallbackMovie.entryLocation;
       if (!scenarioObj.timelinePosition) scenarioObj.timelinePosition = fallbackMovie.timelinePosition;
@@ -253,11 +253,49 @@ export class GenesisController {
       }
     }, 'squad_teammate');
 
+    const inferRookieEquipment = (occupation: string, background: string, rawEq?: any): string[] => {
+      if (Array.isArray(rawEq) && rawEq.length > 0 && !(rawEq.length === 1 && rawEq[0] === 'Vật dụng cá nhân')) {
+        return rawEq.map((e: any) => String(e?.name || e).trim()).filter(Boolean);
+      }
+      const occ = `${occupation || ''} ${background || ''}`.toLowerCase();
+      if (occ.includes('bác sĩ') || occ.includes('y tế') || occ.includes('y tá') || occ.includes('dược sĩ')) {
+        return ['Túi sơ cứu y tế', 'Cồn sát khuẩn & Băng gạc', 'Kéo y tế'];
+      }
+      if (occ.includes('công an') || occ.includes('cảnh sát') || occ.includes('bảo vệ')) {
+        return ['Gậy baton kim loại', 'Đèn pin chiến thuật', 'Điện thoại & Ví da'];
+      }
+      if (occ.includes('lính') || occ.includes('bộ đội') || occ.includes('đặc nhiệm') || occ.includes('sát thủ') || occ.includes('đánh thuê')) {
+        return ['Dao găm dã chiến', 'Áo khoác rằn ri', 'Bật lửa & Dây thừng'];
+      }
+      if (occ.includes('sinh viên') || occ.includes('học sinh')) {
+        return ['Ba lô đi học', 'Bình nước giữ nhiệt', 'Điện thoại thông minh'];
+      }
+      if (occ.includes('lập trình') || occ.includes('it') || occ.includes('kỹ sư')) {
+        return ['Laptop dã chiến', 'Pin sạc dự phòng', 'Bộ phụ kiện & Cáp sạc'];
+      }
+      if (occ.includes('thợ máy') || occ.includes('cơ khí') || occ.includes('sửa chữa')) {
+        return ['Bộ kìm & Cờ lê đa năng', 'Găng tay làm việc', 'Đèn pin mini'];
+      }
+      if (occ.includes('đầu bếp') || occ.includes('nấu ăn')) {
+        return ['Dao bếp gấp gọn', 'Bật lửa gas', 'Gói gia vị cá nhân'];
+      }
+      if (occ.includes('huấn luyện viên') || occ.includes('thể thao') || occ.includes('vận động viên')) {
+        return ['Bình nước thể thao', 'Thanh năng lượng', 'Băng quấn cổ tay'];
+      }
+      if (occ.includes('giáo viên') || occ.includes('nhà báo') || occ.includes('văn phòng')) {
+        return ['Sổ tay ghi chép', 'Bút bi kim loại', 'Bình giữ nhiệt & Ví tiền'];
+      }
+      return ['Điện thoại di động', 'Bật lửa & Chìa khóa', 'Bình nước cá nhân'];
+    };
+
     const rookieNpcs = rawNewbies.map((newbie: any, idx: number) => {
       const pub = newbie.publicProfile || {};
       const priv = newbie.privateProfile || {};
       const rookieName = String(priv.name || newbie.name || newbie.npcName || `Tân binh #${idx + 1}`).trim();
       const rookieApp = String(pub.appearance || newbie.description || `Thanh niên #${idx + 1}`).trim();
+      const rookieOcc = priv.occupation || newbie.occupation || 'Người thường';
+      const rookieBg = priv.background || newbie.background || 'Đến từ thế giới thực';
+      const rookieEq = inferRookieEquipment(rookieOcc, rookieBg, newbie.equipment || priv.equipment);
 
       return NPCUtil.normalizeNPC({
         npcId: newbie.entityId || `squad_${idx + 2}`,
@@ -267,10 +305,10 @@ export class GenesisController {
         affection: 45,
         respect: 45,
         relationship: { affection: 45, trust: 45, respect: 45, attraction: 10, familiarity: 20, resentment: 0 },
-        description: `${rookieName} (${rookieApp}): Tân binh đến từ thế giới thực.`,
-        skills: priv.talent ? [priv.talent] : ['Kỹ năng đời thường'],
-        equipment: ['Vật dụng cá nhân'],
-        archetype: 'Tân binh đời thường',
+        description: `${rookieName} (${rookieApp}): Tân binh đến từ thế giới thực. Nghề nghiệp: ${rookieOcc}.`,
+        skills: priv.talent ? [priv.talent] : [`Chuyên môn: ${rookieOcc}`],
+        equipment: rookieEq,
+        archetype: rookieOcc || 'Tân binh đời thường',
         status: pub.status || 'active',
         publicProfile: {
           appearance: rookieApp,
@@ -278,9 +316,9 @@ export class GenesisController {
         },
         privateProfile: {
           name: rookieName,
-          occupation: priv.occupation || 'Người thường',
-          background: priv.background || 'Đến từ thế giới thực',
-          talent: priv.talent || 'Kỹ năng đời thường'
+          occupation: rookieOcc,
+          background: rookieBg,
+          talent: priv.talent || `Chuyên môn: ${rookieOcc}`
         }
       }, 'squad_teammate');
     });

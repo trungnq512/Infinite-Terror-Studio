@@ -27,7 +27,9 @@ export interface SimulationNpcUpdateModel {
 export interface SimulationMissionDeltaModel {
   update: Array<{
     id: string;
-    status: 'active' | 'completed' | 'failed';
+    title?: string;
+    status?: 'active' | 'completed' | 'failed';
+    progressPercentage?: number;
     rewardClaimed?: boolean;
   }>;
   add: Array<{
@@ -41,6 +43,7 @@ export interface SimulationMissionDeltaModel {
     deadline?: string;
     isMainMission?: boolean;
     status?: 'active' | 'completed' | 'failed';
+    progressPercentage?: number;
   }>;
 }
 
