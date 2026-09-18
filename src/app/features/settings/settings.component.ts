@@ -142,7 +142,15 @@ export class SettingsComponent implements OnInit {
 
   getMaskedKey(key?: string): string {
     if (!key) return '';
-    return key.length > 8 ? `...${key.slice(-4)}` : '****';
+    const keys = key.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+    if (keys.length === 0) return '';
+    if (keys.length === 1) {
+      const k = keys[0];
+      return k.length > 8 ? `...${k.slice(-4)}` : '****';
+    }
+    const firstKey = keys[0];
+    const maskedFirst = firstKey.length > 8 ? `...${firstKey.slice(-4)}` : '****';
+    return `${keys.length} keys (${maskedFirst})`;
   }
 
   isSaveDisabled(): boolean {

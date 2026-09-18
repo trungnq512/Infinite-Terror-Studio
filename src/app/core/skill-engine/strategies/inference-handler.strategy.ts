@@ -7,7 +7,13 @@ import {
 export type AICapabilityQueryFn = (prompt: string, systemInstruction?: string) => Promise<string>;
 
 function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
+  if (!text || typeof text !== 'string') {
+    return [];
+  }
   let cleaned = text.trim();
+  if (!cleaned || cleaned === 'undefined' || cleaned === 'null') {
+    return [];
+  }
   if (cleaned.startsWith('```')) {
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   }
@@ -17,9 +23,14 @@ function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
     cleaned = cleaned.substring(firstBracket, lastBracket + 1);
   }
 
-  const parsed = JSON.parse(cleaned);
+  let parsed: any;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return [];
+  }
   if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error('AI không trả về danh sách kỹ năng hợp lệ (mảng JSON rỗng hoặc sai định dạng).');
+    return [];
   }
 
   return parsed.map((item: any) => {

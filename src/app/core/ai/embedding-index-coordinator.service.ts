@@ -79,7 +79,7 @@ export class EmbeddingIndexCoordinatorService {
     if (typeof window === 'undefined') return;
     try {
       const cached = localStorage.getItem('infinite_terror_local_vectors');
-      if (cached) {
+      if (cached && cached !== 'undefined' && cached !== 'null') {
         const list: any[] = JSON.parse(cached);
         for (const item of list) {
           // Backward compatibility check for older full-chunk caches

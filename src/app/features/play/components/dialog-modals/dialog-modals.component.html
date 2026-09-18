@@ -5,12 +5,13 @@
 >
   <div 
     class="dialog-card"
-    [ngClass]="(activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'skills' || activeDialog() === 'inventory' || activeDialog() === 'npcs') ? 'dialog-card--wide' : 'dialog-card--narrow'"
+    [ngClass]="activeDialog() === 'map' ? 'dialog-card--extra-wide' : ((activeDialog() === 'codex' || activeDialog() === 'context_inspector' || activeDialog() === 'skills' || activeDialog() === 'inventory' || activeDialog() === 'npcs') ? 'dialog-card--wide' : 'dialog-card--narrow')"
   >
     <!-- Dialog Header -->
     <div class="dialog-card__header">
       <h3 class="dialog-card__title">
         <ng-container [ngSwitch]="activeDialog()">
+          <span *ngSwitchCase="'map'">🗺️ Bản Đồ Chiến Thuật &amp; Định Vị Thực Địa</span>
           <span *ngSwitchCase="'skills'">⚡ Kỹ năng đã xác nhận</span>
           <span *ngSwitchCase="'status'">❤️ Tình trạng &amp; Thể trạng</span>
           <span *ngSwitchCase="'inventory'">🎒 Túi đồ mang theo</span>
@@ -28,6 +29,18 @@
 
     <!-- Dialog Body -->
     <div class="dialog-card__body custom-scrollbar">
+      <!-- Tactical Map Content -->
+      <div *ngIf="activeDialog() === 'map'" class="flex flex-col -m-4">
+        <app-tactical-map
+          [mapData]="tacticalMapData()"
+          [isGenerating]="isMapGenerating()"
+          [generationError]="mapGenerationError()"
+          (selectActionPrompt)="selectActionPrompt.emit($event); closeDialog.emit()"
+          (rescanWithAI)="rescanMap.emit($event)"
+          (close)="closeDialog.emit()"
+        ></app-tactical-map>
+      </div>
+
       <!-- Missions Content -->
       <div *ngIf="activeDialog() === 'missions'" class="flex flex-col h-[70vh] min-h-[400px]">
         <!-- God System Canon Rule Banner -->

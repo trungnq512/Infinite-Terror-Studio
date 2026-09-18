@@ -4,6 +4,7 @@
     [locationLabel]="campaign()?.sidebar?.sceneContext?.locationLabel"
     [timeLabel]="campaign()?.sidebar?.sceneContext?.timeLabel"
     [mainMissionDeadline]="mainMissionDeadline()"
+    (openMap)="openDialog.emit('map')"
   ></app-time-place-box>
 
   <!-- 2. Thông tin nhân vật & Sáu tố chất -->

@@ -105,7 +105,7 @@ export class StoryMemoryService {
         const key = localStorage.key(i);
         if (key && key.startsWith(this.STORAGE_PREFIX)) {
           const id = key.substring(this.STORAGE_PREFIX.length);
-          if (id && !foundIds.has(id)) {
+          if (id && id !== 'undefined' && id !== 'null' && !foundIds.has(id)) {
             try {
               const raw = localStorage.getItem(key);
               const parsed = this.safeParseJson<CampaignSnapshot>(raw);
@@ -153,7 +153,7 @@ export class StoryMemoryService {
   getCampaign(id: string): CampaignSnapshot | null {
     if (!id || id === 'undefined' || id === 'null') return null;
     const cleanId = decodeURIComponent(String(id || '')).trim();
-    if (!cleanId) return null;
+    if (!cleanId || cleanId === 'undefined' || cleanId === 'null') return null;
 
     // 1. In-memory hot cache lookup
     if (this.inMemoryCampaigns.has(cleanId)) {
@@ -198,16 +198,19 @@ export class StoryMemoryService {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && (key.startsWith(this.STORAGE_PREFIX) || key.includes('campaign'))) {
-        if (key.includes(cleanId) || cleanId.includes(key.replace(this.STORAGE_PREFIX, ''))) {
-          const itemRaw = localStorage.getItem(key);
-          const parsed = this.safeParseJson<CampaignSnapshot>(itemRaw);
-          if (parsed && typeof parsed === 'object') {
-            parsed.id = parsed.id || cleanId;
-            parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
-            parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
-            parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
-            this.inMemoryCampaigns.set(cleanId, parsed);
-            return parsed;
+        const potentialId = key.replace(this.STORAGE_PREFIX, '');
+        if (potentialId && potentialId !== 'undefined' && potentialId !== 'null') {
+          if (key.includes(cleanId) || cleanId.includes(potentialId)) {
+            const itemRaw = localStorage.getItem(key);
+            const parsed = this.safeParseJson<CampaignSnapshot>(itemRaw);
+            if (parsed && typeof parsed === 'object') {
+              parsed.id = parsed.id || cleanId;
+              parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
+              parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
+              parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
+              this.inMemoryCampaigns.set(cleanId, parsed);
+              return parsed;
+            }
           }
         }
       }
@@ -217,7 +220,7 @@ export class StoryMemoryService {
   }
 
   saveCampaign(campaign: CampaignSnapshot) {
-    if (!campaign || !campaign.id || campaign.id === 'undefined') return;
+    if (!campaign || !campaign.id || campaign.id === 'undefined' || campaign.id === 'null') return;
     const cleanId = String(campaign.id).trim();
     campaign.id = cleanId;
 

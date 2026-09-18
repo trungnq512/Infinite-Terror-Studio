@@ -24,6 +24,8 @@ import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.s
 import { ConditionEvaluatorStrategy } from '../../core/fatigue-engine/strategies/condition-evaluator.strategy';
 import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
 import { GodSystemNotificationService } from '../../core/services/god-system-notification.service';
+import { TacticalMapService } from '../../core/services/tactical-map.service';
+import { TacticalMapData } from '../../core/models/tactical-map';
 
 import { PlayTopBarComponent } from './components/play-top-bar/play-top-bar.component';
 import { NarrativeReaderComponent } from './components/narrative-reader/narrative-reader.component';
@@ -33,7 +35,7 @@ import { PopupNotificationModalComponent } from './components/popup-notification
 import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
 import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina' | 'map';
 
 @Component({
   selector: 'app-play',
@@ -65,12 +67,67 @@ export class PlayComponent implements OnInit {
   private entityRegistry = inject(EntityRegistryService);
   private sanitizer = inject(DomSanitizer);
   readonly voiceService = inject(VoiceNarrationService);
+  private tacticalMapService = inject(TacticalMapService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
   readonly campaignNotFound = signal<boolean>(false);
   readonly requestedCampaignId = signal<string>('');
   readonly availableCampaigns = computed(() => this.storyMemory.campaigns());
   readonly Math = Math;
+
+  readonly aiTacticalMapData = signal<TacticalMapData | null>(null);
+  readonly isMapGenerating = signal<boolean>(false);
+  readonly mapGenerationError = signal<string | null>(null);
+
+  readonly tacticalMapData = computed<TacticalMapData | null>(() => {
+    if (this.aiTacticalMapData()) {
+      return this.aiTacticalMapData();
+    }
+    const camp = this.campaign();
+    if (camp?.tacticalMap && Array.isArray(camp.tacticalMap.sectors) && camp.tacticalMap.sectors.length > 0) {
+      return camp.tacticalMap;
+    }
+    return null;
+  });
+
+  async generateTacticalMapWithAI(userPrompt?: string) {
+    const camp = this.campaign();
+    if (!camp || this.isMapGenerating()) return;
+
+    this.isMapGenerating.set(true);
+    this.mapGenerationError.set(null);
+
+    const profile = this.prefs.getActiveProfile();
+
+    try {
+      const generated = await this.tacticalMapService.fetchAIGeneratedMap(camp, userPrompt, profile);
+      this.aiTacticalMapData.set(generated);
+
+      const updatedCamp: CampaignSnapshot = {
+        ...camp,
+        tacticalMap: generated,
+      };
+      this.storyMemory.saveCampaign(updatedCamp);
+      this.campaign.set(updatedCamp);
+    } catch (err: any) {
+      console.error('Lỗi khi tạo bản đồ chiến thuật bằng AI:', err);
+      let errorMsg = 'Không thể kết nối trinh sát vệ tinh Chủ Thần.';
+      if (err.error?.error) {
+        errorMsg = err.error.error;
+      } else if (err.message) {
+        errorMsg = err.message;
+      }
+      this.mapGenerationError.set(errorMsg);
+    } finally {
+      this.isMapGenerating.set(false);
+    }
+  }
+
+  onSelectActionPrompt(prompt: string) {
+    if (prompt) {
+      this.actionText = prompt;
+    }
+  }
 
   openStaminaDetailsModal(): void {
     this.openDialog('stamina');
@@ -1197,7 +1254,7 @@ export class PlayComponent implements OnInit {
     });
     this.route.paramMap.subscribe(async (params) => {
       const id = params.get('campaignId');
-      if (id) {
+      if (id && id !== 'undefined' && id !== 'null') {
         this.requestedCampaignId.set(id);
         let found = this.storyMemory.getCampaign(id);
         if (!found) {
@@ -1216,6 +1273,8 @@ export class PlayComponent implements OnInit {
         } else {
           this.campaignNotFound.set(true);
         }
+      } else {
+        this.campaignNotFound.set(true);
       }
     });
   }
@@ -1440,7 +1499,9 @@ export class PlayComponent implements OnInit {
 
   openDialog(d: ActiveDialog) {
     this.activeDialog.set(d);
-    if (d === 'codex') {
+    if (d === 'map') {
+      // If there is no scan or info of the tactical map -> show empty (no auto-forcing scan)
+    } else if (d === 'codex') {
       this.searchCodexText.set('');
       this.selectedCodexEntry.set(null);
     } else if (d === 'missions') {

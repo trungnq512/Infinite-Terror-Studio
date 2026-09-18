@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -12,4 +12,6 @@ export class TimePlaceBoxComponent {
   locationLabel = input<string | undefined>('The Hive');
   timeLabel = input<string | undefined>('20:00');
   mainMissionDeadline = input<string | undefined>();
+  openMap = output<void>();
 }
+

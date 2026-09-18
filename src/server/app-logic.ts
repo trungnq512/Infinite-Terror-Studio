@@ -286,6 +286,118 @@ Lưu ý QUAN TRỌNG:
   }
 });
 
+// Generate Tactical Map via AI Model
+app.post('/api/generate-tactical-map', async (req, res) => {
+  try {
+    const {
+      providerId,
+      modelId,
+      apiKey,
+      userPrompt,
+      campaignContext
+    } = req.body;
+
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
+
+    if (!resolvedApiKey) {
+      return res.status(400).json({
+        success: false,
+        error: 'Chưa có API key hợp lệ cho AI Provider. Vui lòng cấu hình trong Cài đặt chung hoặc kiểm tra biến môi trường.',
+      });
+    }
+
+    const worldTitle = campaignContext?.worldTitle || 'Resident Evil - The Hive';
+    const facilityName = campaignContext?.facilityName || campaignContext?.locationLabel || 'Cơ Sở Ngầm Umbrella';
+    const locationLabel = campaignContext?.locationLabel || 'Khu Vực Thí Nghiệm';
+    const locationDetail = campaignContext?.locationDetail || 'Không gian vắng lặng, ánh đèn chập chờn';
+    const timeLabel = campaignContext?.timeLabel || '00:04:12';
+    const characterName = campaignContext?.characterName || 'Người Sống Sót';
+    const statusSummary = campaignContext?.statusSummary || 'Bình thường';
+    const recentNarrative = campaignContext?.recentNarrative || '';
+    const activeMissions = campaignContext?.activeMissions || 'Sinh tồn và tìm đường thoát';
+    const customInstruction = userPrompt ? String(userPrompt).trim() : '';
+
+    const promptText = `Bạn là Hệ Thống Bản Đồ Chiến Thuật & Trinh Sát Không Gian Thực Địa của Chủ Thần (Tactical Map Reconnaissance AI).
+Nhiệm vụ: Phân tích bối cảnh tự sự thời gian thực và tạo cấu trúc bản đồ chiến thuật chi tiết dạng JSON cho người chơi.
+
+THÔNG TIN THỰC ĐỊA:
+- Thế giới / Phim: ${worldTitle}
+- Cơ sở / Tòa nhà: ${facilityName}
+- Tầng & Vị trí hiện tại: ${locationLabel} (${locationDetail})
+- Thời gian & Trạng thái: ${timeLabel}
+- Nhân vật & Thể trạng: ${characterName} - ${statusSummary}
+- Diễn biến gần nhất: ${recentNarrative}
+- Mục tiêu nhiệm vụ: ${activeMissions}
+${customInstruction ? `- Chỉ thị trinh sát ưu tiên: ${customInstruction}` : ''}
+
+QUY TẮC BẢN ĐỒ & KHÔNG GIAN (Hệ tọa độ Canvas 880px rộng x 540px cao):
+1. Tạo từ 3 đến 5 phòng/khu vực (sectors) nối với nhau logic.
+   - Mỗi sector gồm:
+     + "id": mã định danh duy nhất (vd: "sec_entrance", "sec_lab", "sec_vent")
+     + "name": tên tiếng Việt cụ thể của phòng
+     + "code": mã phân khu ngắn (vd: "B4-01", "VENT-02")
+     + "floorLevel": tầng (vd: "Tầng B4", "Tầng 1")
+     + "type": "hub" | "corridor" | "lab" | "command" | "storage" | "danger_zone" | "escape" | "safe_room"
+     + "description": mô tả chi tiết không gian và đặc điểm
+     + "environmentNotes": ghi chú môi trường (nhiệt độ, không khí, âm thanh rùng rợn)
+     + "securityStatus": "normal" | "alert" | "lockdown" | "breached"
+     + "isCurrentLocation": true cho đúng 1 phòng người chơi đang đứng, các phòng khác false
+     + "rect": { "x": number, "y": number, "width": number, "height": number } (tọa độ x: 40-700, y: 40-380, width: 140-240, height: 110-180). Các phòng không đè lên nhau.
+     + "hazards": danh sách mối nguy hiểm ([{ "id", "name", "icon", "threatLevel": "critical"|"high"|"moderate"|"low", "description", "hazardType": "bio"|"mechanical_trap"|"monster_nest"|"environmental"|"security_system", "countermeasure", "coords": { "x": 15-85, "y": 20-80 }, "radius": 24-36 }])
+     + "objects": danh sách vật thể tương tác thực tế ([{ "id", "name", "icon", "category": "terminal"|"loot"|"door"|"specimen"|"hazard_device"|"mechanism"|"key_item"|"medical"|"fixture"|"barricade", "description", "status": "interactive"|"locked"|"operational"|"damaged"|"looted"|"online"|"offline", "actionPrompt": "câu lệnh hành động đề xuất", "coords": { "x": 15-85, "y": 20-80 } }])
+     + "exits": các lối ra vào ([{ "id", "targetRoomId", "targetRoomName", "direction": "north"|"south"|"east"|"west"|"vent"|"tunnel", "status": "open"|"locked"|"blocked"|"sealed", "requiresKeyOrHack", "description" }])
+2. "perspective": Góc nhìn của nhân vật:
+   - "facingDirection": "N"|"NE"|"E"|"SE"|"S"|"SW"|"W"|"NW"
+   - "facingAngleDeg": số 0-359
+   - "fieldOfViewDeg": 70-85
+   - "viewDistance": 85-115
+   - "currentActionTarget": thứ nhân vật đang đối diện trực tiếp
+   - "lightingCondition": "darkness"|"dim_emergency"|"flickering"|"illuminated"|"infrared"
+   - "bearingDescription": mô tả góc phương vị tiếng Việt
+   - "compassHeading": chuỗi la bàn (vd "045° NE")
+3. "connections": danh sách hành lang nối giữa các phòng ([{ "fromId", "toId", "type": "corridor"|"door"|"vent"|"elevator", "isPassable": boolean, "pathD": "M x1 y1 L x2 y2" }])
+4. "playerCoordinates": { "x": number, "y": number }, "playerRelativeCoords": { "x": 50, "y": 50 }, "playerSectorId": id phòng hiện tại.
+5. "worldTitle", "facilityName", "currentFloor", "playerLocationName", "overviewSummary", "securityLevel", "environmentalHazardRating": "safe"|"low"|"moderate"|"high"|"extreme"|"lethal".
+
+YÊU CẦU BẮT BUỘC:
+Trả về DUY NHẤT một JSON object hợp lệ bắt đầu bằng "{" và kết thúc bằng "}". Tuyệt đối không bọc markdown \`\`\`json, không kèm lời dẫn.`;
+
+    const jsonResponseText = await callAIProvider({
+      providerId: providerId || 'google',
+      modelId: modelId || 'gemini-3.8-flash',
+      apiKey: resolvedApiKey,
+      prompt: promptText,
+      isJsonMode: true,
+      temperature: 0.7,
+    });
+
+    if (!jsonResponseText) {
+      return res.status(500).json({
+        success: false,
+        error: 'AI Provider không phản hồi dữ liệu bản đồ chiến thuật.',
+      });
+    }
+
+    const cleaned = jsonResponseText
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '');
+
+    const parsedMap = AIJsonParser.parse(cleaned);
+
+    return res.status(200).json({
+      success: true,
+      mapData: parsedMap,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: `Lỗi xử lý tạo bản đồ chiến thuật bằng AI: ${err?.message || 'Không rõ lỗi'}`,
+    });
+  }
+});
+
 // Validate item AI
 app.post('/api/validate-item-ai', async (req, res) => {
   return res.status(200).json({ valid: true });

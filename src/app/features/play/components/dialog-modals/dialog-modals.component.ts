@@ -6,6 +6,8 @@ import { CharacterProfile } from '../character-profile/character-profile';
 import { ItemCardComponent } from '../item-card/item-card';
 import { SkillCardComponent } from '../skill-card/skill-card';
 import { DetailPopupComponent } from '../detail-popup/detail-popup';
+import { TacticalMapComponent } from '../tactical-map/tactical-map.component';
+import { TacticalMapData } from '../../../../core/models/tactical-map';
 
 @Component({
   selector: 'app-dialog-modals',
@@ -16,7 +18,8 @@ import { DetailPopupComponent } from '../detail-popup/detail-popup';
     CharacterProfile,
     ItemCardComponent,
     SkillCardComponent,
-    DetailPopupComponent
+    DetailPopupComponent,
+    TacticalMapComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dialog-modals.component.html',
@@ -195,5 +198,13 @@ export class DialogModalsComponent {
   });
   closeStaminaDetailsModal = output<void>();
 
+  // Tactical Map
+  tacticalMapData = input<TacticalMapData | null>(null);
+  isMapGenerating = input<boolean>(false);
+  mapGenerationError = input<string | null>(null);
+  selectActionPrompt = output<string>();
+  rescanMap = output<string | undefined>();
+
   closeDialog = output<void>();
 }
+

@@ -1,0 +1,1052 @@
+<div class="tactical-map-container flex flex-col h-full text-slate-200">
+  <!-- TOP TACTICAL HEADER & FILTER BAR -->
+  <div class="p-3 bg-slate-900/95 border-b border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-emerald-950/80 border border-emerald-500/50 flex items-center justify-center text-emerald-400 font-mono shadow-[0_0_10px_rgba(16,185,129,0.2)]">
+        🗺️
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="font-bold text-sm text-emerald-300 font-mono tracking-wide uppercase">
+            {{ mapData()?.facilityName || 'Bản Đồ Chiến Thuật' }}
+          </h2>
+          @if (mapData()?.currentFloor) {
+            <span class="px-2 py-0.5 text-[10px] font-mono rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-400">
+              {{ mapData()!.currentFloor }}
+            </span>
+          }
+        </div>
+        <p class="text-[11px] text-slate-400">
+          {{ mapData()?.worldTitle || 'Chưa Có Dữ Liệu Quét' }}
+          @if (mapData()?.securityLevel) {
+            · {{ mapData()!.securityLevel }}
+          }
+        </p>
+      </div>
+    </div>
+
+    <!-- FILTER & ZOOM BUTTONS ROW -->
+    <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+      <!-- FILTER BUTTONS -->
+      <div class="flex items-center gap-1 bg-slate-950/60 p-1 rounded-lg border border-slate-800">
+        <button
+          type="button"
+          (click)="activeFilter.set('all')"
+          class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
+          [ngClass]="activeFilter() === 'all' ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300 font-bold shadow-[0_0_8px_rgba(16,185,129,0.3)]' : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'"
+        >
+          👁️ Tất Cả
+        </button>
+        <button
+          type="button"
+          (click)="activeFilter.set('player')"
+          class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
+          [ngClass]="activeFilter() === 'player' ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300 font-bold shadow-[0_0_8px_rgba(16,185,129,0.3)]' : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'"
+        >
+          📍 Vị Trí
+        </button>
+        <button
+          type="button"
+          (click)="activeFilter.set('hazards')"
+          class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
+          [ngClass]="activeFilter() === 'hazards' ? 'bg-rose-950/60 border-rose-500 text-rose-300 font-bold shadow-[0_0_8px_rgba(244,63,94,0.3)]' : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'"
+        >
+          ⚠️ Nguy Hiểm ({{ allHazardsCount() }})
+        </button>
+        <button
+          type="button"
+          (click)="activeFilter.set('objects')"
+          class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
+          [ngClass]="activeFilter() === 'objects' ? 'bg-amber-950/60 border-amber-500 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]' : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'"
+        >
+          📦 Vật Thể ({{ allObjectsCount() }})
+        </button>
+        <button
+          type="button"
+          (click)="activeFilter.set('exits')"
+          class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
+          [ngClass]="activeFilter() === 'exits' ? 'bg-blue-950/60 border-blue-500 text-blue-300 font-bold shadow-[0_0_8px_rgba(59,130,246,0.3)]' : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'"
+        >
+          🚪 Cửa Ra ({{ allExitsCount() }})
+        </button>
+      </div>
+
+      <!-- ZOOM TOOLBAR IN HEADER -->
+      <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-lg border border-emerald-500/30">
+        <button
+          type="button"
+          (click)="zoomOut()"
+          [disabled]="zoomLevel() <= 0.5"
+          title="Thu nhỏ bản đồ (-25%)"
+          class="w-7 h-7 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold"
+        >
+          −
+        </button>
+        
+        <button
+          type="button"
+          (click)="resetZoom()"
+          title="Đặt lại mức thu phóng 100%"
+          class="px-2 h-7 flex items-center justify-center rounded bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-emerald-500/40 cursor-pointer text-[11px] font-mono min-w-[50px]"
+        >
+          {{ (zoomLevel() * 100).toFixed(0) }}%
+        </button>
+
+        <button
+          type="button"
+          (click)="zoomIn()"
+          [disabled]="zoomLevel() >= 3.0"
+          title="Phóng to bản đồ (+25%)"
+          class="w-7 h-7 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold"
+        >
+          +
+        </button>
+
+        <div class="h-4 w-px bg-slate-700 mx-0.5"></div>
+
+        <button
+          type="button"
+          (click)="focusPlayer()"
+          title="Phóng to và căn giữa vị trí của bạn"
+          class="px-2.5 h-7 flex items-center gap-1 rounded bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/50 cursor-pointer text-[11px] font-mono font-medium shadow-[0_0_8px_rgba(16,185,129,0.2)]"
+        >
+          🎯 Vị Trí Của Tôi
+        </button>
+
+        <button
+          type="button"
+          (click)="resetZoom()"
+          title="Xem toàn cảnh bản đồ"
+          class="px-2 h-7 flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer text-[11px] font-mono"
+        >
+          🗺️ Toàn Cảnh
+        </button>
+      </div>
+
+      <!-- AI RECONNAISSANCE RESCAN BUTTON -->
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          (click)="triggerRescan()"
+          [disabled]="isGenerating()"
+          title="Yêu cầu AI phân tích lại diễn biến cốt truyện và cập nhật bản đồ chiến thuật chi tiết"
+          class="px-2.5 h-7 flex items-center gap-1.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-300 border border-emerald-500/50 cursor-pointer text-xs font-mono font-bold transition-all shadow-[0_0_10px_rgba(16,185,129,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          @if (isGenerating()) {
+            <span class="inline-block w-3 h-3 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></span>
+            <span>Đang Quét AI...</span>
+          } @else {
+            <span>🔄 Quét Lại AI</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          (click)="toggleReconPromptInput()"
+          title="Nhập chỉ thị trinh sát tùy biến cho AI"
+          class="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer text-xs transition-colors"
+        >
+          ⚙️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (showReconPromptInput()) {
+    <div class="p-2.5 bg-slate-900 border-b border-emerald-500/30 flex flex-wrap items-center gap-2">
+      <span class="text-xs text-emerald-400 font-mono flex items-center gap-1">📡 Chỉ thị trinh sát:</span>
+      <input
+        type="text"
+        [value]="reconPrompt()"
+        (input)="reconPrompt.set($any($event.target).value)"
+        (keydown.enter)="triggerRescan()"
+        placeholder="Vd: Ưu tiên tìm vũ khí và bẫy laser; hoặc kiểm tra lối thông gió..."
+        class="flex-1 min-w-[200px] px-3 py-1 bg-slate-950 border border-slate-700 rounded text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono"
+      />
+      <button
+        type="button"
+        (click)="triggerRescan()"
+        [disabled]="isGenerating()"
+        class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-mono font-bold cursor-pointer disabled:opacity-50 shadow-sm"
+      >
+        Quét Ngay
+      </button>
+      <button
+        type="button"
+        (click)="showReconPromptInput.set(false)"
+        class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded text-xs cursor-pointer"
+      >
+        Đóng
+      </button>
+    </div>
+  }
+
+  @if (generationError()) {
+    <div class="p-2.5 bg-rose-950/90 border-b border-rose-500/40 text-rose-300 flex items-center justify-between text-xs font-mono px-4">
+      <div class="flex items-center gap-2">
+        <span>⚠️ LỖI TRINH SÁT VỆ TINH: {{ generationError() }}</span>
+      </div>
+      <button
+        type="button"
+        (click)="triggerRescan()"
+        class="px-2.5 py-1 rounded bg-rose-900 hover:bg-rose-800 border border-rose-500 text-white font-bold cursor-pointer"
+      >
+        Thử Lại
+      </button>
+    </div>
+  }
+
+  <!-- MAIN SPLIT WORKSPACE: MAP CANVAS + INSPECTOR PANEL -->
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 bg-slate-950 overflow-y-auto lg:overflow-hidden custom-scrollbar">
+    
+    <!-- LEFT PANE: INTERACTIVE BLUEPRINT SVG MAP (Col-Span 7) -->
+    <div class="lg:col-span-7 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-slate-950 relative overflow-hidden select-none min-h-[340px] sm:min-h-[400px] lg:min-h-0">
+      
+      <!-- AI SCANNING OVERLAY -->
+      @if (isGenerating()) {
+        <div class="absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center pointer-events-auto select-none p-6 text-center">
+          <div class="relative flex items-center justify-center mb-4">
+            <div class="w-32 h-32 rounded-full border border-emerald-500/30 animate-ping absolute"></div>
+            <div class="w-24 h-24 rounded-full border border-emerald-500/50 flex items-center justify-center">
+              <div class="w-16 h-16 rounded-full border border-emerald-400/80 flex items-center justify-center">
+                <span class="text-3xl animate-pulse">🛰️</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-emerald-300 font-bold text-sm font-mono tracking-wider">📡 VỆ TINH TRINH SÁT CHỦ THẦN: ĐANG QUÉT THỰC ĐỊA BẰNG AI...</p>
+          <p class="text-xs text-slate-400 mt-1 max-w-sm">Phân tích không gian tự sự, thiết lập các phòng kết nối, vật thể tương tác và các mối đe dọa sinh học...</p>
+        </div>
+      }
+
+      <!-- Tactical Grid Background -->
+      <div class="absolute inset-0 blueprint-grid pointer-events-none opacity-35"></div>
+      
+      <!-- TOP HUD OVERLAY: Coordinates + Zoom Level Indicator -->
+      <div class="absolute top-2 left-3 font-mono text-[10px] text-emerald-500/80 z-20 select-none flex items-center gap-2.5 bg-slate-900/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-emerald-500/20 shadow-sm">
+        <span class="flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+          RADAR ACTIVE
+        </span>
+        <span class="text-slate-600">|</span>
+        <span>THU PHÓNG: {{ (zoomLevel() * 100).toFixed(0) }}%</span>
+        @if (panX() !== 0 || panY() !== 0) {
+          <span class="text-slate-600">|</span>
+          <span class="text-slate-400">TỌA ĐỘ: ({{ panX() }}, {{ panY() }})</span>
+        }
+      </div>
+
+      <!-- TOP RIGHT HUD OVERLAY: Tactical Perspective & Compass Quick Heading -->
+      @if (effectivePerspective(); as persp) {
+        <div class="absolute top-2 right-3 z-20 select-none flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-sm p-1 rounded-md border border-slate-700/60 shadow-md font-mono text-[11px]">
+          <span class="text-[10px] text-slate-400 px-1">🧭 HƯỚNG:</span>
+          <button
+            type="button"
+            (click)="rotatePerspective(-45)"
+            title="Xoay góc nhìn sang trái 45°"
+            class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+          >
+            ↶
+          </button>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 font-bold border border-emerald-500/40 text-[10px]">
+            {{ persp.compassHeading }}
+          </span>
+          <button
+            type="button"
+            (click)="rotatePerspective(45)"
+            title="Xoay góc nhìn sang phải 45°"
+            class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+          >
+            ↷
+          </button>
+          @if (customHeadingDeg() !== null) {
+            <button
+              type="button"
+              (click)="resetPerspective()"
+              title="Đặt lại hướng thực địa của nhân vật"
+              class="text-[9px] px-1 py-0.5 text-amber-400 hover:text-amber-200 cursor-pointer underline"
+            >
+              ĐẶT LẠI
+            </button>
+          }
+        </div>
+      }
+
+      <!-- FLOATING PAN/ZOOM HINT PILL -->
+      <div class="absolute bottom-11 left-3 z-20 pointer-events-none font-mono text-[10px] text-slate-400/90 bg-slate-900/85 px-2.5 py-1 rounded-md border border-slate-800/80 backdrop-blur-xs flex items-center gap-2">
+        <span>🖱️ Kéo để trượt bản đồ</span>
+        <span>·</span>
+        <span>⚙️ Cuộn chuột để phóng to/thu nhỏ</span>
+      </div>
+
+      <!-- MAP SVG VIEWPORT CONTAINER (PAN & ZOOM CAPABLE) -->
+      <div
+        class="flex-1 w-full h-full relative overflow-hidden flex items-center justify-center"
+        [ngClass]="isDragging() ? 'cursor-grabbing' : 'cursor-grab'"
+        (wheel)="onWheel($event)"
+        (mousedown)="onMouseDown($event)"
+        (mousemove)="onMouseMove($event)"
+        (mouseup)="onMouseUp()"
+        (mouseleave)="onMouseUp()"
+        (touchstart)="onTouchStart($event)"
+        (touchmove)="onTouchMove($event)"
+        (touchend)="onTouchEnd()"
+      >
+        <svg 
+          viewBox="0 0 880 540" 
+          class="w-full h-full select-none filter drop-shadow-2xl transition-transform ease-out duration-75"
+        >
+          <defs>
+            <!-- Pattern grid lines -->
+            <pattern id="tactical-subgrid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(16, 185, 129, 0.05)" stroke-width="0.5"/>
+            </pattern>
+
+            <!-- Pattern diagonal stripes for hazard perimeter -->
+            <pattern id="danger-stripes" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(244, 63, 94, 0.2)" stroke-width="2"/>
+            </pattern>
+
+            <!-- Radial gradient for active beacon -->
+            <radialGradient id="player-radar-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#34d399" stop-opacity="0.9"/>
+              <stop offset="50%" stop-color="#10b981" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#059669" stop-opacity="0"/>
+            </radialGradient>
+
+            <!-- Radial gradient for flashlight / vision cone perspective -->
+            <radialGradient id="player-vision-cone" cx="0%" cy="0%" r="100%">
+              <stop offset="0%" stop-color="#34d399" stop-opacity="0.45"/>
+              <stop offset="60%" stop-color="#059669" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#047857" stop-opacity="0"/>
+            </radialGradient>
+
+            <!-- Radial gradient for danger pulse -->
+            <radialGradient id="danger-radar-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.75"/>
+              <stop offset="60%" stop-color="#e11d48" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#be123c" stop-opacity="0"/>
+            </radialGradient>
+
+            <!-- Marker arrow for exits -->
+            <marker id="arrow-exit" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+
+          <!-- TRANSFORM GROUP DRIVEN BY ZOOM LEVEL & PAN COORDINATES -->
+          <g [attr.transform]="'translate(' + panX() + ',' + panY() + ') scale(' + zoomLevel() + ')'" transform-origin="440 270">
+            
+            <!-- Background Grid Fill -->
+            <rect width="880" height="540" fill="url(#tactical-subgrid)"/>
+
+            <!-- OUTER BOUNDARY HULL -->
+            <rect x="2" y="2" width="876" height="536" fill="none" stroke="rgba(16, 185, 129, 0.15)" stroke-width="1.5" stroke-dasharray="6 4" rx="10"/>
+
+            @if (!hasMapData()) {
+              <!-- EMPTY BLUEPRINT RADAR CANVAS -->
+              <g class="empty-blueprint-display">
+                <!-- Concentric radar circles -->
+                <circle cx="440" cy="270" r="220" fill="none" stroke="rgba(16, 185, 129, 0.08)" stroke-width="1" stroke-dasharray="6 4" />
+                <circle cx="440" cy="270" r="150" fill="none" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1" />
+                <circle cx="440" cy="270" r="80" fill="none" stroke="rgba(16, 185, 129, 0.18)" stroke-width="1" stroke-dasharray="4 3" />
+                <circle cx="440" cy="270" r="8" fill="rgba(16, 185, 129, 0.2)" stroke="#10b981" stroke-width="1" />
+                
+                <!-- Crosshairs -->
+                <line x1="140" y1="270" x2="740" y2="270" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1" stroke-dasharray="3 3" />
+                <line x1="440" y1="50" x2="440" y2="490" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1" stroke-dasharray="3 3" />
+
+                <!-- Central Tactical Telemetry Box -->
+                <g transform="translate(440, 270)">
+                  <rect x="-210" y="-58" width="420" height="116" rx="12" fill="rgba(15, 23, 42, 0.95)" stroke="rgba(51, 65, 85, 0.85)" stroke-width="1.5" />
+                  <text x="0" y="-24" text-anchor="middle" font-family="monospace" font-size="13" font-weight="bold" fill="#34d399" letter-spacing="1.5">
+                    📡 CHƯA CÓ DỮ LIỆU TRINH SÁT THỰC ĐỊA
+                  </text>
+                  <text x="0" y="0" text-anchor="middle" font-family="monospace" font-size="10" fill="#94a3b8">
+                    Chưa quét cấu trúc phân khu, lối đi hoặc hiểm họa.
+                  </text>
+                  <text x="0" y="18" text-anchor="middle" font-family="monospace" font-size="9" fill="#64748b">
+                    Hệ thống không sử dụng dữ liệu mặc định hay phòng mẫu.
+                  </text>
+                  <text x="0" y="38" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#10b981">
+                    ▶ Nhấn [Quét Lại AI] bên trên để kích hoạt vệ tinh trinh sát
+                  </text>
+                </g>
+              </g>
+            } @else {
+              <!-- CONNECTION PATHWAYS (Corridors / Doors / Vents) -->
+              <g class="map-connections" stroke-linecap="round">
+                @for (conn of (mapData()?.connections || []); track conn.fromId + '-' + conn.toId) {
+                  <path
+                    [attr.d]="conn.pathD"
+                    [attr.stroke]="conn.type === 'vent' ? '#f59e0b' : (conn.isPassable ? '#10b981' : '#f43f5e')"
+                    [attr.stroke-dasharray]="conn.type === 'vent' ? '5 5' : (conn.isPassable ? 'none' : '3 3')"
+                    [attr.stroke-width]="conn.type === 'vent' ? '3' : '5'"
+                    opacity="0.75"
+                    fill="none"
+                  />
+                  @if (conn.label) {
+                    <!-- Corridor text badge -->
+                    <g [attr.transform]="'translate(' + conn.labelCoords.x + ',' + conn.labelCoords.y + ')'">
+                      <rect x="-24" y="-8" width="48" height="16" rx="3" fill="rgba(15, 23, 42, 0.85)" stroke="#334155" stroke-width="0.8"/>
+                      <text x="0" y="3" text-anchor="middle" font-family="monospace" font-size="7.5" fill="#94a3b8">
+                        {{ conn.label }}
+                      </text>
+                    </g>
+                  }
+                }
+              </g>
+
+            <!-- SECTOR ROOM BOXES -->
+            @for (sec of mapData().sectors; track sec.id) {
+              <g
+                class="map-sector-node transition-all duration-150"
+                [attr.transform]="'translate(' + sec.rect.x + ',' + sec.rect.y + ')'"
+              >
+                <!-- Room Base Box -->
+                <rect
+                  x="0"
+                  y="0"
+                  [attr.width]="sec.rect.width"
+                  [attr.height]="sec.rect.height"
+                  rx="8"
+                  [attr.fill]="sec.isCurrentLocation ? 'rgba(6, 78, 59, 0.5)' : (sec.type === 'danger_zone' ? 'rgba(76, 5, 25, 0.4)' : 'rgba(15, 23, 42, 0.82)')"
+                  [attr.stroke]="(currentSector()?.id === sec.id) ? '#34d399' : (sec.isCurrentLocation ? '#10b981' : (sec.type === 'danger_zone' ? '#f43f5e' : '#334155'))"
+                  [attr.stroke-width]="(currentSector()?.id === sec.id) ? '2.5' : (sec.isCurrentLocation ? '2' : '1.2')"
+                  (click)="selectSector(sec)"
+                  class="cursor-pointer hover:stroke-emerald-400 transition-colors"
+                />
+
+                <!-- Room Sector Header Bar -->
+                <rect
+                  x="0"
+                  y="0"
+                  [attr.width]="sec.rect.width"
+                  height="26"
+                  rx="8"
+                  [attr.fill]="sec.isCurrentLocation ? 'rgba(5, 150, 105, 0.45)' : (sec.type === 'danger_zone' ? 'rgba(225, 29, 72, 0.35)' : 'rgba(30, 41, 59, 0.7)')"
+                  (click)="selectSector(sec)"
+                  class="cursor-pointer"
+                />
+                <text
+                  x="8"
+                  y="17"
+                  font-family="monospace"
+                  font-size="10.5"
+                  font-weight="bold"
+                  [attr.fill]="sec.isCurrentLocation ? '#6ee7b7' : (sec.type === 'danger_zone' ? '#fda4af' : '#94a3b8')"
+                  (click)="selectSector(sec)"
+                  class="cursor-pointer"
+                >
+                  {{ sec.code }} · {{ sec.name }}
+                </text>
+
+                <!-- Floor level / Dimensions subtext -->
+                <text
+                  x="8"
+                  y="40"
+                  font-family="monospace"
+                  font-size="8.5"
+                  fill="#64748b"
+                >
+                  {{ sec.floorLevel }}
+                </text>
+
+                <!-- WALL EXITS & PORTALS (On North, South, East, West Walls) -->
+                @if (activeFilter() === 'all' || activeFilter() === 'exits') {
+                  @for (exit of sec.exits; track exit.id) {
+                    @let wall = getExitWallCoords(sec, exit.direction);
+                    <g
+                      [attr.transform]="'translate(' + wall.x + ',' + wall.y + ')'"
+                      class="cursor-pointer hover:scale-125 transition-transform"
+                      (click)="selectSector(sec); activeTab.set('exits')"
+                    >
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="7"
+                        [attr.fill]="exit.status === 'open' ? 'rgba(6, 78, 59, 0.9)' : (exit.status === 'locked' ? 'rgba(136, 19, 55, 0.9)' : 'rgba(30, 41, 59, 0.9)')"
+                        [attr.stroke]="exit.status === 'open' ? '#34d399' : (exit.status === 'locked' ? '#f43f5e' : '#64748b')"
+                        stroke-width="1.2"
+                      />
+                      <text x="0" y="3" text-anchor="middle" font-size="7">
+                        {{ exit.status === 'open' ? '🚪' : (exit.status === 'locked' ? '🔒' : '⛔') }}
+                      </text>
+                    </g>
+                  }
+                }
+
+                <!-- HAZARDS IN ROOM (At Exact Coordinates) -->
+                @if (activeFilter() === 'all' || activeFilter() === 'hazards') {
+                  @for (h of sec.hazards; track h.id) {
+                    @let hX = getHazardX(sec, h);
+                    @let hY = getHazardY(sec, h);
+                    <g
+                      [attr.transform]="'translate(' + hX + ',' + hY + ')'"
+                      (click)="selectHazard(h, $event)"
+                      class="cursor-pointer hover:scale-110 transition-transform group"
+                    >
+                      <!-- Hazard Threat Radius Ring -->
+                      <circle
+                        cx="0"
+                        cy="0"
+                        [attr.r]="h.radius || 30"
+                        fill="url(#danger-radar-glow)"
+                        [attr.stroke]="h.threatLevel === 'critical' ? '#f43f5e' : '#fb923c'"
+                        stroke-width="1"
+                        stroke-dasharray="3 3"
+                        class="animate-pulse"
+                      />
+
+                      <!-- Center Hazard Marker Badge -->
+                      <rect
+                        x="-17"
+                        y="-12"
+                        width="34"
+                        height="24"
+                        rx="4"
+                        fill="rgba(136, 19, 55, 0.9)"
+                        stroke="#f43f5e"
+                        stroke-width="1.2"
+                        class="filter drop-shadow-md"
+                      />
+                      <text x="-12" y="4" font-size="12">{{ h.icon }}</text>
+                      <text x="3" y="3" font-family="monospace" font-size="7" font-weight="bold" fill="#fecdd3">DGR</text>
+
+                      <!-- Object name label on zoom >= 1.25 or hover -->
+                      @if (zoomLevel() >= 1.25 || selectedHazard()?.id === h.id) {
+                        <g transform="translate(0, 20)">
+                          <rect x="-35" y="-6" width="70" height="13" rx="3" fill="rgba(15, 23, 42, 0.92)" stroke="#f43f5e" stroke-width="0.8"/>
+                          <text x="0" y="3" text-anchor="middle" font-family="monospace" font-size="6.5" font-weight="bold" fill="#fda4af">
+                            {{ h.name }}
+                          </text>
+                        </g>
+                      }
+                    </g>
+                  }
+                }
+
+                <!-- OBJECTS IN ROOM (At Exact Coordinates) -->
+                @if (activeFilter() === 'all' || activeFilter() === 'objects') {
+                  @for (obj of sec.objects; track obj.id) {
+                    @let objX = getObjectX(sec, obj);
+                    @let objY = getObjectY(sec, obj);
+                    @let style = getObjectCategoryColor(obj.category);
+                    <g
+                      [attr.transform]="'translate(' + objX + ',' + objY + ')'"
+                      (click)="selectObject(obj, $event)"
+                      class="cursor-pointer hover:scale-115 transition-transform"
+                    >
+                      <!-- Contact Crosshair Footprint -->
+                      <line x1="-12" y1="0" x2="12" y2="0" stroke="rgba(255,255,255,0.2)" stroke-width="0.7"/>
+                      <line x1="0" y1="-10" x2="0" y2="10" stroke="rgba(255,255,255,0.2)" stroke-width="0.7"/>
+
+                      <!-- Object Interactive Badge -->
+                      <rect
+                        x="-19"
+                        y="-11"
+                        width="38"
+                        height="22"
+                        rx="4"
+                        [attr.fill]="style.bg"
+                        [attr.stroke]="(selectedObject()?.id === obj.id) ? '#38bdf8' : style.border"
+                        [attr.stroke-width]="(selectedObject()?.id === obj.id) ? '1.8' : '1'"
+                        class="filter drop-shadow-md"
+                      />
+                      <text x="-14" y="4" font-size="11">{{ obj.icon }}</text>
+                      <text x="1" y="3" font-family="monospace" font-size="7" font-weight="bold" [attr.fill]="style.text">OBJ</text>
+
+                      <!-- Object name label visible on zoom >= 1.25 or when selected -->
+                      @if (zoomLevel() >= 1.25 || selectedObject()?.id === obj.id) {
+                        <g transform="translate(0, 18)">
+                          <rect x="-38" y="-6" width="76" height="13" rx="3" fill="rgba(15, 23, 42, 0.92)" [attr.stroke]="style.border" stroke-width="0.8"/>
+                          <text x="0" y="3" text-anchor="middle" font-family="monospace" font-size="6.5" font-weight="medium" [attr.fill]="style.text">
+                            {{ obj.name }}
+                          </text>
+                        </g>
+                      }
+                    </g>
+                  }
+                }
+
+                <!-- CURRENT PLAYER POSITION RADAR BEACON & TACTICAL PERSPECTIVE VISION CONE -->
+                @if (sec.isCurrentLocation) {
+                  @if (effectivePerspective(); as persp) {
+                    <g [attr.transform]="'translate(' + (sec.rect.width / 2) + ',' + (sec.rect.height / 2 - 4) + ')'">
+                      
+                      <!-- 1. TACTICAL PERSPECTIVE: VISION CONE / FLASHLIGHT FIELD OF VIEW -->
+                      <path
+                        [attr.d]="getVisionConePath(0, 0, persp.facingAngleDeg, persp.fieldOfViewDeg, persp.viewDistance)"
+                        fill="url(#player-vision-cone)"
+                        stroke="#34d399"
+                        stroke-width="1"
+                        stroke-dasharray="3 3"
+                        opacity="0.85"
+                      />
+
+                      <!-- 2. RADAR PULSE BEACON -->
+                      <circle cx="0" cy="0" r="32" fill="url(#player-radar-glow)" class="animate-ping opacity-60"/>
+                      <circle cx="0" cy="0" r="18" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3 3"/>
+                      
+                      <!-- 3. COMPASS DIRECTIONAL ARROW -->
+                      <g [attr.transform]="'rotate(' + persp.facingAngleDeg + ' 0 0)'">
+                        <polygon points="0,-16 5,-4 -5,-4" fill="#34d399" stroke="#ffffff" stroke-width="0.8"/>
+                        <circle cx="0" cy="0" r="8" fill="#10b981" stroke="#ffffff" stroke-width="2"/>
+                      </g>
+                      
+                      <!-- 4. PLAYER PIN BADGE WITH BEARING -->
+                      <rect x="-48" y="16" width="96" height="18" rx="4" fill="rgba(6, 78, 59, 0.95)" stroke="#34d399" stroke-width="1"/>
+                      <text x="0" y="28" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="bold" fill="#6ee7b7">
+                        📍 BẠN Ở ĐÂY · {{ persp.facingDirection }}
+                      </text>
+                    </g>
+                  }
+                }
+              </g>
+            }
+          }
+
+          </g>
+        </svg>
+      </div>
+
+      <!-- BOTTOM LEGEND HUD -->
+      <div class="p-2.5 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-400 z-10">
+        <div class="flex items-center gap-3 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 border border-white inline-block"></span>
+            <span>📍 Vị trí &amp; Hướng nhìn</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-rose-900 border border-rose-500 inline-block text-[9px] text-center leading-3">⚠️</span>
+            <span class="text-rose-300">Điểm nguy hiểm / Cạm bẫy</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-blue-900 border border-blue-400 inline-block text-[9px] text-center leading-3">📦</span>
+            <span class="text-blue-300">Vật thể tương tác</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-950 border border-emerald-500 inline-block text-[8px] text-center leading-3">🚪</span>
+            <span>Cửa ra vào &amp; Cửa sập</span>
+          </div>
+        </div>
+
+        <div class="text-[10px] text-slate-500 flex items-center gap-2">
+          <span>Tỷ lệ: 1:100 Thực địa</span>
+          @if (effectivePerspective(); as persp) {
+            <span>·</span>
+            <span class="text-emerald-400">Tầm quét: {{ persp.viewDistance }}m</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANE: DETAIL TACTICAL INTELLIGENCE INSPECTOR (Col-Span 5) -->
+    <div class="lg:col-span-5 flex flex-col bg-slate-900/70 border-t lg:border-t-0 min-h-[350px] lg:min-h-0 overflow-hidden">
+      @if (currentSector(); as sec) {
+        <!-- SECTOR HEADER IN INSPECTOR -->
+        <div class="p-4 border-b border-slate-800 bg-slate-900/95 shrink-0">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold tracking-wider uppercase"
+                  [ngClass]="sec.isCurrentLocation ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50' : 'bg-slate-800 text-slate-300 border border-slate-700'">
+              {{ sec.code }} · {{ sec.floorLevel }}
+            </span>
+            @if (sec.isCurrentLocation) {
+              <span class="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-mono text-[10px] font-bold animate-pulse">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                VỊ TRÍ HIỆN TẠI
+              </span>
+            }
+          </div>
+
+          <h3 class="text-base font-bold text-slate-100 font-serif mb-1">
+            {{ sec.name }}
+          </h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            {{ sec.description }}
+          </p>
+        </div>
+
+        <!-- INSPECTOR NAVIGATION TABS -->
+        <div class="flex border-b border-slate-800 bg-slate-950/80 font-mono text-xs overflow-x-auto custom-scrollbar shrink-0">
+          <button
+            type="button"
+            (click)="activeTab.set('overview')"
+            class="flex-1 min-w-[80px] py-2.5 px-2 text-center border-b-2 transition-colors cursor-pointer text-xs"
+            [ngClass]="activeTab() === 'overview' ? 'border-emerald-500 text-emerald-400 font-bold bg-emerald-950/20' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          >
+            📋 Môi Trường
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('hazards')"
+            class="flex-1 min-w-[90px] py-2.5 px-2 text-center border-b-2 transition-colors cursor-pointer text-xs"
+            [ngClass]="activeTab() === 'hazards' ? 'border-rose-500 text-rose-400 font-bold bg-rose-950/20' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          >
+            ⚠️ Nguy Hiểm ({{ sec.hazards.length }})
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('objects')"
+            class="flex-1 min-w-[90px] py-2.5 px-2 text-center border-b-2 transition-colors cursor-pointer text-xs"
+            [ngClass]="activeTab() === 'objects' ? 'border-amber-500 text-amber-400 font-bold bg-amber-950/20' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          >
+            📦 Vật Thể ({{ sec.objects.length }})
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('exits')"
+            class="flex-1 min-w-[80px] py-2.5 px-2 text-center border-b-2 transition-colors cursor-pointer text-xs"
+            [ngClass]="activeTab() === 'exits' ? 'border-blue-500 text-blue-400 font-bold bg-blue-950/20' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          >
+            🚪 Lối Đi ({{ sec.exits.length }})
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('perspective')"
+            class="flex-1 min-w-[85px] py-2.5 px-2 text-center border-b-2 transition-colors cursor-pointer text-xs"
+            [ngClass]="activeTab() === 'perspective' ? 'border-cyan-500 text-cyan-400 font-bold bg-cyan-950/20' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          >
+            🧭 Góc Nhìn
+          </button>
+        </div>
+
+        <!-- TAB CONTENT AREA WITH DEDICATED SCROLLBAR -->
+        <div class="p-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar min-h-0">
+          
+          <!-- TAB 1: OVERVIEW & ENVIRONMENT -->
+          @if (activeTab() === 'overview') {
+            <div class="space-y-3.5">
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+                <div class="text-[11px] font-mono text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="text-xs">🌡️</span>
+                  Điều Kiện Môi Trường Thực Địa
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed font-sans">
+                  {{ sec.environmentNotes }}
+                </p>
+              </div>
+
+              <!-- OBJECTS IN ROOM QUICK CHIPS -->
+              @if (sec.objects.length > 0) {
+                <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+                  <div class="text-[11px] font-mono text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
+                    <span class="flex items-center gap-1.5">
+                      <span class="text-xs">📦</span>
+                      Vật Thể Hiện Diện ({{ sec.objects.length }})
+                    </span>
+                    <span class="text-[10px] text-slate-500 font-normal">Chỉ xem nhanh</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (obj of sec.objects; track obj.id) {
+                      <button
+                        type="button"
+                        (click)="selectObject(obj)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/90 border border-slate-800 text-xs font-mono text-slate-300 hover:border-slate-600 hover:text-slate-100 hover:bg-slate-900 cursor-pointer transition-colors"
+                        [title]="obj.description || obj.name"
+                      >
+                        <span class="text-xs leading-none">{{ obj.icon || '📦' }}</span>
+                        <span>{{ obj.name }}</span>
+                        @if (obj.status === 'locked') {
+                          <span class="text-[9px] text-amber-400" title="Đang khóa">🔒</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+                <div class="text-[11px] font-mono text-slate-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="text-xs">🛡️</span>
+                  Trạng Thái An Ninh &amp; Phong Tỏa
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold"
+                        [ngClass]="sec.securityStatus === 'lockdown' ? 'bg-rose-950 text-rose-300 border border-rose-600' : (sec.securityStatus === 'alert' ? 'bg-amber-950 text-amber-300 border border-amber-600' : 'bg-emerald-950 text-emerald-300 border border-emerald-600')">
+                    {{ sec.securityStatus === 'lockdown' ? '🔒 PHONG TỎA BẬC CAO' : (sec.securityStatus === 'alert' ? '⚠️ BÁO ĐỘNG ĐỎ' : '🟢 BÌNH THƯỜNG') }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Quick Tactical summary -->
+              <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-300 space-y-1">
+                <div class="font-mono font-bold text-[11px] text-emerald-400">💡 Lời Khuyên Chiến Thuật:</div>
+                <p class="text-[12px] text-slate-300 leading-relaxed">
+                  @if (sec.type === 'danger_zone') {
+                    Khu vực này có mật độ hiểm họa rất cao. Khuyến cáo kiểm tra đạn dược và chuẩn bị phương án rút lui trước khi hành động.
+                  } @else if (sec.isCurrentLocation) {
+                    Bạn đang ở đây. Hãy tương tác với các vật thể trong phòng hoặc di chuyển qua các cửa nối khả dụng.
+                  } @else {
+                    Khu vực liên kết. Có thể tiếp cận bằng cách di chuyển qua các hành lang mở.
+                  }
+                </p>
+              </div>
+            </div>
+          }
+
+          <!-- TAB 2: DANGEROUS PLACES & HAZARDS -->
+          @if (activeTab() === 'hazards') {
+            <div class="space-y-3">
+              @if (sec.hazards.length === 0) {
+                <div class="p-6 text-center text-slate-500 text-xs border border-dashed border-slate-800 rounded-lg">
+                  🛡️ Chưa phát hiện điểm nguy hiểm hoặc cạm bẫy hoạt động trong khu vực này.
+                </div>
+              }
+
+              @for (h of sec.hazards; track h.id) {
+                <div 
+                  class="p-3 rounded-lg border transition-all cursor-pointer"
+                  [ngClass]="(selectedHazard()?.id === h.id) ? 'bg-rose-950/60 border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.2)]' : 'bg-slate-900/90 border-rose-900/50 hover:border-rose-500/50'"
+                  (click)="selectedHazard.set(h)"
+                >
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-base">{{ h.icon }}</span>
+                      <strong class="text-xs font-bold text-rose-200">{{ h.name }}</strong>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border" [ngClass]="getThreatBadgeClass(h.threatLevel)">
+                      {{ getThreatLabel(h.threatLevel) }}
+                    </span>
+                  </div>
+
+                  <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
+                    {{ h.description }}
+                  </p>
+
+                  <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400 mb-2">
+                    <span>📍 Vị trí: ({{ h.coords.x }}%, {{ h.coords.y }}%)</span>
+                    <span>·</span>
+                    <span>Bán kính nguy hiểm: {{ h.radius || 30 }}m</span>
+                  </div>
+
+                  <div class="p-2 rounded bg-rose-950/40 border border-rose-800/40 text-[11px] text-rose-300 font-mono space-y-0.5">
+                    <span class="font-bold text-rose-400">🛡️ Chiến Thuật Khắc Chế:</span>
+                    <p class="text-slate-300 font-sans text-[11px]">{{ h.countermeasure }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- TAB 3: OBJECTS & LOCATED ITEMS (VIEW-ONLY CHIPS) -->
+          @if (activeTab() === 'objects') {
+            <div class="space-y-3">
+              <div class="text-[11px] font-mono text-slate-400 flex items-center justify-between">
+                <span>📦 Danh sách vật thể trong khu vực ({{ sec.objects.length }}):</span>
+                <span class="text-[10px] text-slate-500">Chỉ xem nhanh</span>
+              </div>
+
+              @if (sec.objects.length === 0) {
+                <div class="p-6 text-center text-slate-500 text-xs border border-dashed border-slate-800 rounded-lg font-mono">
+                  📦 Không có vật thể nào được định vị trong khu vực này.
+                </div>
+              } @else {
+                <!-- OBJECT CHIPS DISPLAY -->
+                <div class="flex flex-wrap gap-2">
+                  @for (obj of sec.objects; track obj.id) {
+                    <button
+                      type="button"
+                      (click)="selectObject(obj)"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-all cursor-pointer select-none"
+                      [ngClass]="(selectedObject()?.id === obj.id) ? 'bg-blue-950/80 border-blue-400 text-blue-200 ring-1 ring-blue-400/40 shadow-[0_0_8px_rgba(59,130,246,0.3)]' : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-slate-100 hover:bg-slate-800'"
+                      [title]="obj.description || obj.name"
+                    >
+                      <span class="text-sm leading-none">{{ obj.icon || '📦' }}</span>
+                      <span class="font-medium text-slate-200">{{ obj.name }}</span>
+                      @if (obj.status === 'locked') {
+                        <span class="text-[10px] text-amber-400" title="Đang khóa">🔒</span>
+                      }
+                    </button>
+                  }
+                </div>
+
+                <!-- SELECTED OBJECT COMPACT DETAILS (INFO ONLY, NO ACTIONS) -->
+                @if (selectedObject(); as sel) {
+                  <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono space-y-1.5 transition-all">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5 font-bold text-slate-200">
+                        <span>{{ sel.icon }}</span>
+                        <span>{{ sel.name }}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-slate-400">
+                        {{ sel.category }}
+                      </span>
+                    </div>
+                    @if (sel.description) {
+                      <p class="text-slate-300 text-[11px] font-sans leading-relaxed">
+                        {{ sel.description }}
+                      </p>
+                    }
+                    <div class="text-[10px] text-slate-500 font-mono">
+                      📍 Tọa độ thực địa: ({{ sel.coords.x }}%, {{ sel.coords.y }}%)
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          }
+
+          <!-- TAB 4: ROUTES & EXITS -->
+          @if (activeTab() === 'exits') {
+            <div class="space-y-3">
+              @if (sec.exits.length === 0) {
+                <div class="p-6 text-center text-slate-500 text-xs border border-dashed border-slate-800 rounded-lg">
+                  🚪 Đây là phòng cụt hoặc lối thoát đang bị niêm phong hoàn toàn.
+                </div>
+              }
+
+              @for (exit of sec.exits; track exit.id) {
+                <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 font-bold text-xs text-slate-200">
+                      <span>🚪</span>
+                      <span>Dẫn Đến: {{ exit.targetRoomName }} (Hướng {{ exit.direction }})</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold"
+                          [ngClass]="exit.status === 'open' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50' : 'bg-rose-950 text-rose-300 border border-rose-500/50'">
+                      {{ exit.status === 'open' ? '🟢 CỬA MỞ' : '🔒 ĐANG KHÓA' }}
+                    </span>
+                  </div>
+
+                  <p class="text-[11px] text-slate-400">
+                    {{ exit.description }}
+                  </p>
+
+                  @if (exit.requiresKeyOrHack) {
+                    <div class="p-1.5 rounded bg-rose-950/30 border border-rose-800/30 text-[10px] font-mono text-rose-300">
+                      🔑 Yêu cầu: {{ exit.requiresKeyOrHack }}
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- TAB 5: PERSPECTIVE & SENSORY INTELLIGENCE -->
+          @if (activeTab() === 'perspective') {
+            @if (effectivePerspective(); as persp) {
+              <div class="space-y-3.5">
+                <!-- Perspective Direction & Compass Card -->
+                <div class="p-3.5 rounded-lg bg-slate-900 border border-cyan-500/30 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-mono font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <span>🧭</span>
+                      Góc Nhìn Thực Địa &amp; La Bàn Tác Chiến
+                    </span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950 border border-cyan-500/50 text-cyan-300 font-bold">
+                      {{ persp.compassHeading }}
+                    </span>
+                  </div>
+
+                  <div class="p-2.5 rounded bg-slate-950 border border-slate-800 text-xs font-mono space-y-1">
+                    <div class="text-slate-300">
+                      <strong>Định hướng:</strong> {{ persp.bearingDescription }}
+                    </div>
+                    <div class="text-slate-400">
+                      <strong>Góc mở tầm nhìn (FOV):</strong> {{ persp.fieldOfViewDeg }}° hình quạt
+                    </div>
+                    <div class="text-slate-400">
+                      <strong>Tầm nhìn khả dụng:</strong> {{ persp.viewDistance }} mét
+                    </div>
+                  </div>
+
+                  <!-- Direction Controls Grid -->
+                  <div class="space-y-1.5">
+                    <div class="text-[11px] text-slate-400 font-mono">Chuyển hướng quan sát:</div>
+                    <div class="grid grid-cols-4 gap-1.5 font-mono text-xs">
+                      <button
+                        type="button"
+                        (click)="setPerspectiveHeading('N')"
+                        class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+                        [class.border-cyan-400]="persp.facingDirection === 'N'"
+                      >
+                        ▲ Bắc (0°)
+                      </button>
+                      <button
+                        type="button"
+                        (click)="setPerspectiveHeading('E')"
+                        class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+                        [class.border-cyan-400]="persp.facingDirection === 'E'"
+                      >
+                        ► Đông (90°)
+                      </button>
+                      <button
+                        type="button"
+                        (click)="setPerspectiveHeading('S')"
+                        class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+                        [class.border-cyan-400]="persp.facingDirection === 'S'"
+                      >
+                        ▼ Nam (180°)
+                      </button>
+                      <button
+                        type="button"
+                        (click)="setPerspectiveHeading('W')"
+                        class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+                        [class.border-cyan-400]="persp.facingDirection === 'W'"
+                      >
+                        ◄ Tây (270°)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Current Action Target -->
+                @if (persp.currentActionTarget) {
+                  <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 space-y-1.5">
+                    <div class="text-[11px] font-mono text-emerald-400 font-bold uppercase">
+                      🎯 Mục Tiêu Trực Diện Trước Mặt:
+                    </div>
+                    <p class="text-xs text-slate-200 leading-relaxed font-sans">
+                      {{ persp.currentActionTarget }}
+                    </p>
+                  </div>
+                }
+
+                <!-- Lighting Condition -->
+                <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+                  <div class="text-[11px] font-mono text-slate-400 font-bold uppercase flex items-center gap-1.5">
+                    <span>💡</span>
+                    Điều Kiện Chiếu Sáng
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/40">
+                      {{ persp.lightingCondition === 'pitch_black' ? '🌑 Tối Đen Mù Mịt' : (persp.lightingCondition === 'night_vision' ? '🟢 Kính Nhìn Đêm (NVG)' : '🔦 Đèn Pin Tác Chiến') }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <div class="p-6 text-center text-slate-500 font-mono text-xs">
+                Chưa có dữ liệu góc nhìn thực địa.
+              </div>
+            }
+          }
+
+        </div>
+      } @else {
+        <!-- EMPTY STATE FOR INSPECTOR WHEN NO SECTOR EXISTS -->
+        <div class="p-8 flex flex-col items-center justify-center text-center h-full space-y-4 text-slate-500 font-mono">
+          <div class="w-16 h-16 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-3xl text-slate-600 shadow-inner">
+            🛰️
+          </div>
+          <div class="space-y-1.5 max-w-xs">
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-widest">Chưa có thông tin thực địa</h3>
+            <p class="text-[11px] text-slate-500 leading-relaxed font-sans">
+              Bản đồ chiến thuật trống do chưa có dữ liệu quét trinh sát từ AI. Hệ thống không sử dụng dữ liệu mặc định hay phòng mẫu.
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="triggerRescan()"
+            [disabled]="isGenerating()"
+            class="px-4 py-2 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/80 text-xs font-mono font-medium transition-colors cursor-pointer shadow-sm flex items-center gap-2 disabled:opacity-50"
+          >
+            <span>🛰️</span>
+            <span>Kích hoạt quét thực địa bằng AI</span>
+          </button>
+        </div>
+      }
+    </div>
+
+  </div>
+</div>

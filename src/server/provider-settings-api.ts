@@ -296,9 +296,14 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
   }
 
   if (providerId === 'agnes-ai') {
+    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+    if (keys.length === 0) {
+      throw new ProviderApiError(400, 'Không tìm thấy API key Agnes AI hợp lệ.');
+    }
+    const primaryKey = keys[0];
     const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
       headers: {
-        Authorization: 'Bearer ' + apiKey,
+        Authorization: 'Bearer ' + primaryKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
@@ -312,9 +317,14 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
   }
 
   if (providerId === 'openrouter') {
+    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+    if (keys.length === 0) {
+      throw new ProviderApiError(400, 'Không tìm thấy API key OpenRouter hợp lệ.');
+    }
+    const primaryKey = keys[0];
     const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
-        Authorization: 'Bearer ' + apiKey,
+        Authorization: 'Bearer ' + primaryKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
@@ -384,9 +394,14 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
   }
 
   if (providerId === 'agnes-ai') {
+    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+    if (keys.length === 0) {
+      throw new ProviderApiError(400, 'Không tìm thấy API key Agnes AI hợp lệ.');
+    }
+    const primaryKey = keys[0];
     const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
       headers: {
-        Authorization: 'Bearer ' + apiKey,
+        Authorization: 'Bearer ' + primaryKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
@@ -400,9 +415,14 @@ async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey
   }
 
   if (providerId === 'openrouter') {
+    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
+    if (keys.length === 0) {
+      throw new ProviderApiError(400, 'Không tìm thấy API key OpenRouter hợp lệ.');
+    }
+    const primaryKey = keys[0];
     const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
-        Authorization: 'Bearer ' + apiKey,
+        Authorization: 'Bearer ' + primaryKey,
       },
     });
     const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };

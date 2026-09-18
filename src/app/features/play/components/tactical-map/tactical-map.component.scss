@@ -1,0 +1,45 @@
+.tactical-map-container {
+  min-height: 540px;
+  height: 74vh;
+  background-color: #020617;
+}
+
+.blueprint-grid {
+  background-size: 30px 30px;
+  background-image: 
+    linear-gradient(to right, rgba(16, 185, 129, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.07) 1px, transparent 1px);
+}
+
+.cursor-grab {
+  cursor: grab;
+}
+
+.cursor-grabbing {
+  cursor: grabbing;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(52, 211, 153, 0.45) rgba(15, 23, 42, 0.7);
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+    display: block;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.7);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(52, 211, 153, 0.45);
+    border-radius: 4px;
+
+    &:hover {
+      background: rgba(52, 211, 153, 0.75);
+    }
+  }
+}

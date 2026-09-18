@@ -280,7 +280,7 @@ export class CommonJsonParser {
   private static repairAndParse(rawStr: string): any {
     if (!rawStr || typeof rawStr !== 'string') return null;
     const text = rawStr.trim();
-    if (!text) return null;
+    if (!text || text === 'undefined' || text === 'null') return null;
 
     // Stage 1: Try direct parse
     try {

@@ -17,9 +17,28 @@ export interface ConditionEvaluationResult {
 export type AIConditionQueryFn = (prompt: string, systemInstruction?: string) => Promise<string>;
 
 function parseConditionFromJson(jsonStrOrObj: any, defaultName: string): PersistentCondition {
+  const fallbackCondition: PersistentCondition = {
+    id: `cond-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: defaultName || 'Trạng thái không xác định',
+    category: 'PHYSICAL',
+    type: 'PERSISTENT',
+    severity: 'moderate',
+    active: true,
+    isNew: true,
+    immediateImpact: {},
+    ongoingLoadPerMin: {},
+  };
+
+  if (!jsonStrOrObj || typeof jsonStrOrObj === 'undefined') {
+    return fallbackCondition;
+  }
+
   let data = jsonStrOrObj;
   if (typeof data === 'string') {
     let cleaned = data.trim();
+    if (!cleaned || cleaned === 'undefined' || cleaned === 'null') {
+      return fallbackCondition;
+    }
     if (cleaned.startsWith('```')) {
       cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
     }
@@ -28,7 +47,15 @@ function parseConditionFromJson(jsonStrOrObj: any, defaultName: string): Persist
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
       cleaned = cleaned.substring(firstBrace, lastBrace + 1);
     }
-    data = JSON.parse(cleaned);
+    try {
+      data = JSON.parse(cleaned);
+    } catch {
+      return fallbackCondition;
+    }
+  }
+
+  if (!data || typeof data !== 'object') {
+    return fallbackCondition;
   }
 
   const id = data.id || `cond-${Date.now()}-${Math.floor(Math.random() * 1000)}`;

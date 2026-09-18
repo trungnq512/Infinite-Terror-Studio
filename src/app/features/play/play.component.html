@@ -206,5 +206,10 @@
   (justExit)="justExit()"
   [staminaState]="staminaState()"
   (closeStaminaDetailsModal)="closeStaminaDetailsModal()"
+  [tacticalMapData]="tacticalMapData()"
+  [isMapGenerating]="isMapGenerating()"
+  [mapGenerationError]="mapGenerationError()"
+  (rescanMap)="generateTacticalMapWithAI($event)"
+  (selectActionPrompt)="onSelectActionPrompt($event)"
   (closeDialog)="closeDialog()"
 ></app-dialog-modals>

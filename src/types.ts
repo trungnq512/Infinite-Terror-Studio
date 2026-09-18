@@ -1,4 +1,5 @@
 import { NPCModel } from './app/core/models/NPC.js';
+import { TacticalMapData } from './app/core/models/tactical-map.js';
 
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';
@@ -170,6 +171,7 @@ export interface CampaignSnapshot {
   npcs?: NPCModel[];
   narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
   movieWorldBudget?: MovieWorldPacingBudget;
+  tacticalMap?: TacticalMapData;
 }
 
 export interface CharacterSetupFileV1 {

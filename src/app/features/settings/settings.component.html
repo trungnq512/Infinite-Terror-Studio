@@ -305,7 +305,6 @@
           </div>
 
           <textarea
-            *ngIf="selectedProfile()!.providerId === 'google'"
             [(ngModel)]="inputApiKey"
             (ngModelChange)="onApiKeyChange()"
             rows="3"
@@ -313,17 +312,8 @@
             class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--accent)] resize-y"
           ></textarea>
 
-          <input
-            *ngIf="selectedProfile()!.providerId !== 'google'"
-            type="password"
-            [(ngModel)]="inputApiKey"
-            (ngModelChange)="onApiKeyChange()"
-            [placeholder]="selectedProfile()!.apiKey ? 'Nhập key mới nếu muốn thay đổi...' : 'Dán API Key vào đây...'"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          />
-
-          <p *ngIf="selectedProfile()!.providerId === 'google'" class="text-xs text-[var(--muted)] mt-1">
-            💡 <strong>Hỗ trợ Multi-API Key cho Gemini:</strong> Nhập nhiều key ngăn cách bằng dấu phẩy (<code>,</code>), chấm phẩy (<code>;</code>) hoặc xuống dòng. Hệ thống Chủ Thần sẽ tự động xoay vòng và dự phòng key tiếp theo nếu có lỗi quota (429/kiệt quệ tài nguyên).
+          <p class="text-xs text-[var(--muted)] mt-1">
+            💡 <strong>Hỗ trợ Multi-API Key:</strong> Nhập nhiều key ngăn cách bằng dấu phẩy (<code>,</code>), chấm phẩy (<code>;</code>) hoặc xuống dòng. Hệ thống Chủ Thần sẽ tự động xoay vòng và dự phòng key tiếp theo nếu có lỗi quota (429/kiệt quệ tài nguyên) hoặc lỗi kết nối.
           </p>
           <p class="text-xs text-[var(--muted)] mt-1 flex items-center gap-1">
             <span>🔒</span> API Key chỉ được gửi tới Backend để gọi Provider, tuyệt đối không công khai trên trình duyệt.
