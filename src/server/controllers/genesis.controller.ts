@@ -72,6 +72,7 @@ export class GenesisController {
         prompt: simulationPrompt,
         isJsonMode: true,
         temperature: 0.7,
+        maxOutputTokens: 4096,
       });
 
       parsedSimData = CommonJsonParser.parse(simResponse, { contextName: 'Genesis Simulation AI' });
@@ -149,6 +150,27 @@ export class GenesisController {
     }
 
     const starterSkillsPromise = (async () => {
+      // 1. If simulation already provided starter skills, use them directly (saves 20-30s and prevents timeouts)
+      const candidateSimSkills = Array.isArray(simDataObj?.skills) && simDataObj.skills.length > 0
+        ? simDataObj.skills
+        : (Array.isArray(simDataObj?.character?.skills) && simDataObj.character.skills.length > 0
+          ? simDataObj.character.skills
+          : (Array.isArray(simDataObj?.starterSkills) && simDataObj.starterSkills.length > 0
+            ? simDataObj.starterSkills
+            : (Array.isArray(parsedSimData?.skills) && parsedSimData.skills.length > 0 ? parsedSimData.skills : [])));
+
+      if (candidateSimSkills.length > 0) {
+        return candidateSimSkills.map((s: any, idx: number) => ({
+          id: `skill-start-${idx}`,
+          name: s.name || s.title || `Kỹ năng ${idx + 1}`,
+          title: s.name || s.title || `Kỹ năng ${idx + 1}`,
+          description: s.description || 'Kỹ năng khởi đầu',
+          category: s.category || 'active',
+          kind: 'skill',
+          tags: ['starter-skill', s.category || 'active'],
+        }));
+      }
+
       try {
         const inferredCapabilities = await SkillEngineService.inferStartingSkills({
           name: character.name || 'Người chơi',
@@ -178,6 +200,7 @@ export class GenesisController {
               systemInstruction: systemPrompt,
               prompt: promptText,
               isJsonMode: true,
+              maxOutputTokens: 2048,
             });
             return response;
           });
@@ -194,17 +217,6 @@ export class GenesisController {
         }));
       } catch (skillErr) {
         console.warn('[GenesisController] Skill inference AI warning:', skillErr);
-        if (Array.isArray(parsedSimData?.skills) && parsedSimData.skills.length > 0) {
-          return parsedSimData.skills.map((s: any, idx: number) => ({
-            id: `skill-start-${idx}`,
-            name: s.name,
-            title: s.name,
-            description: s.description || 'Kỹ năng khởi đầu',
-            category: s.category || 'active',
-            kind: 'skill',
-            tags: ['starter-skill'],
-          }));
-        }
         return [
           {
             id: 'skill-start-0',
@@ -415,6 +427,7 @@ export class GenesisController {
         prompt: writerPrompt,
         temperature: 0.85,
         isJsonMode: true,
+        maxOutputTokens: 8192,
       });
 
       let extractedProse = '';
@@ -511,6 +524,7 @@ LƯU Ý QUAN TRỌNG:
             systemInstruction: 'Bạn là nhà văn tiểu thuyết tiếp tục viết đoạn văn đang dở. Chỉ trả về văn xuôi tiếng Việt thuần túy tiếp theo, kết thúc bằng dấu câu hoàn chỉnh.',
             temperature: 0.7,
             isJsonMode: false,
+            maxOutputTokens: 1024,
           });
 
           if (continuationResponse && typeof continuationResponse === 'string' && continuationResponse.trim().length > 10) {

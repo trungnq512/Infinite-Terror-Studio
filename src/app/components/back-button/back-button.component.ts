@@ -11,5 +11,15 @@ import { RouterLink } from '@angular/router';
 })
 export class BackButtonComponent {
   @Input() to = '/';
+  @Input() defaultRoute?: string;
   @Input() label = 'Quay lại';
+  @Input() text?: string;
+
+  get resolvedTo(): string {
+    return this.defaultRoute || this.to || '/';
+  }
+
+  get resolvedLabel(): string {
+    return this.text || this.label || 'Quay lại';
+  }
 }

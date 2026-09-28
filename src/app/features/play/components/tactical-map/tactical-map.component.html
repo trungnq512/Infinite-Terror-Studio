@@ -309,7 +309,7 @@
             <!-- Radial gradient for active beacon -->
             <radialGradient id="player-radar-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#34d399" stop-opacity="0.9"/>
-              <stop offset="50%" stop-color="#10b981" stop-opacity="0.35"/>
+              <stop offset="50%" stop-color="var(--accent)" stop-opacity="0.35"/>
               <stop offset="100%" stop-color="#059669" stop-opacity="0"/>
             </radialGradient>
 
@@ -329,7 +329,7 @@
 
             <!-- Marker arrow for exits -->
             <marker id="arrow-exit" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
             </marker>
           </defs>
 
@@ -349,7 +349,7 @@
                 <circle cx="440" cy="270" r="220" fill="none" stroke="rgba(16, 185, 129, 0.08)" stroke-width="1" stroke-dasharray="6 4" />
                 <circle cx="440" cy="270" r="150" fill="none" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1" />
                 <circle cx="440" cy="270" r="80" fill="none" stroke="rgba(16, 185, 129, 0.18)" stroke-width="1" stroke-dasharray="4 3" />
-                <circle cx="440" cy="270" r="8" fill="rgba(16, 185, 129, 0.2)" stroke="#10b981" stroke-width="1" />
+                <circle cx="440" cy="270" r="8" fill="rgba(16, 185, 129, 0.2)" stroke="var(--accent)" stroke-width="1" />
                 
                 <!-- Crosshairs -->
                 <line x1="140" y1="270" x2="740" y2="270" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1" stroke-dasharray="3 3" />
@@ -367,7 +367,7 @@
                   <text x="0" y="18" text-anchor="middle" font-family="monospace" font-size="9" fill="#64748b">
                     Hệ thống không sử dụng dữ liệu mặc định hay phòng mẫu.
                   </text>
-                  <text x="0" y="38" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#10b981">
+                  <text x="0" y="38" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="var(--accent)">
                     ▶ Nhấn [Quét Lại AI] bên trên để kích hoạt vệ tinh trinh sát
                   </text>
                 </g>
@@ -378,7 +378,7 @@
                 @for (conn of (mapData()?.connections || []); track conn.fromId + '-' + conn.toId) {
                   <path
                     [attr.d]="conn.pathD"
-                    [attr.stroke]="conn.type === 'vent' ? '#f59e0b' : (conn.isPassable ? '#10b981' : '#f43f5e')"
+                    [attr.stroke]="conn.type === 'vent' ? '#f59e0b' : (conn.isPassable ? 'var(--accent)' : '#f43f5e')"
                     [attr.stroke-dasharray]="conn.type === 'vent' ? '5 5' : (conn.isPassable ? 'none' : '3 3')"
                     [attr.stroke-width]="conn.type === 'vent' ? '3' : '5'"
                     opacity="0.75"
@@ -410,7 +410,7 @@
                   [attr.height]="sec.rect.height"
                   rx="8"
                   [attr.fill]="sec.isCurrentLocation ? 'rgba(6, 78, 59, 0.5)' : (sec.type === 'danger_zone' ? 'rgba(76, 5, 25, 0.4)' : 'rgba(15, 23, 42, 0.82)')"
-                  [attr.stroke]="(currentSector()?.id === sec.id) ? '#34d399' : (sec.isCurrentLocation ? '#10b981' : (sec.type === 'danger_zone' ? '#f43f5e' : '#334155'))"
+                  [attr.stroke]="(currentSector()?.id === sec.id) ? '#34d399' : (sec.isCurrentLocation ? 'var(--accent)' : (sec.type === 'danger_zone' ? '#f43f5e' : '#334155'))"
                   [attr.stroke-width]="(currentSector()?.id === sec.id) ? '2.5' : (sec.isCurrentLocation ? '2' : '1.2')"
                   (click)="selectSector(sec)"
                   class="cursor-pointer hover:stroke-emerald-400 transition-colors"
@@ -590,7 +590,7 @@
                       <!-- 3. COMPASS DIRECTIONAL ARROW -->
                       <g [attr.transform]="'rotate(' + persp.facingAngleDeg + ' 0 0)'">
                         <polygon points="0,-16 5,-4 -5,-4" fill="#34d399" stroke="#ffffff" stroke-width="0.8"/>
-                        <circle cx="0" cy="0" r="8" fill="#10b981" stroke="#ffffff" stroke-width="2"/>
+                        <circle cx="0" cy="0" r="8" fill="var(--accent)" stroke="#ffffff" stroke-width="2"/>
                       </g>
                       
                       <!-- 4. PLAYER PIN BADGE WITH BEARING -->
@@ -1039,7 +1039,7 @@
             type="button"
             (click)="triggerRescan()"
             [disabled]="isGenerating()"
-            class="px-4 py-2 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/80 text-xs font-mono font-medium transition-colors cursor-pointer shadow-sm flex items-center gap-2 disabled:opacity-50"
+            class="chip-button font-mono font-bold text-xs bg-emerald-950/80 text-emerald-300 border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.25)]"
           >
             <span>🛰️</span>
             <span>Kích hoạt quét thực địa bằng AI</span>

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { CampaignSnapshot, NarrativeEntry } from '../../../types';
+import { CampaignSnapshot, NarrativeEntry, EpisodicSummaryChunk } from '../../../types';
 import {
   CampaignMemoryStore,
   MemoryFactCertainty,
@@ -7,6 +7,8 @@ import {
   StructuredMemoryRecord,
 } from '../models/story-memory.models';
 import { TokenBudgetService } from '../ai/token-budget.service';
+import { IndexedDbStorageService } from './indexed-db-storage.service';
+import { LocalVectorMemoryIndexService } from '../ai/local-vector-memory-index.service';
 
 @Injectable({
   providedIn: 'root',
@@ -18,12 +20,89 @@ export class StoryMemoryService {
   private readonly TURN_HISTORY_PREFIX = 'it.turn-history.v1.campaign.';
 
   private tokenBudgetService = inject(TokenBudgetService);
+  private indexedDbStorage = inject(IndexedDbStorageService);
+  private vectorMemoryIndex = inject(LocalVectorMemoryIndexService);
   private readonly inMemoryCampaigns = new Map<string, CampaignSnapshot>();
+
+  private setInMemoryCampaign(id: string, campaign: CampaignSnapshot): void {
+    if (!id || !campaign) return;
+    if (this.inMemoryCampaigns.size >= 10 && !this.inMemoryCampaigns.has(id)) {
+      const oldestKey = this.inMemoryCampaigns.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.inMemoryCampaigns.delete(oldestKey);
+      }
+    }
+    this.inMemoryCampaigns.set(id, campaign);
+  }
 
   readonly campaigns = signal<CampaignSnapshot[]>([]);
 
   constructor() {
     this.refreshList();
+    this.initAsyncStorage();
+  }
+
+  private async initAsyncStorage(): Promise<void> {
+    try {
+      await this.indexedDbStorage.migrateFromLocalStorage();
+      const idbCampaigns = await this.indexedDbStorage.getAllCampaigns();
+      if (idbCampaigns && idbCampaigns.length > 0) {
+        for (const c of idbCampaigns) {
+          if (c && c.id) {
+            this.setInMemoryCampaign(c.id, c);
+          }
+        }
+      }
+      this.refreshList();
+    } catch (err) {
+      console.warn('[StoryMemoryService] Error initializing IndexedDB storage:', err);
+    }
+  }
+
+  /**
+   * Generates Tier-2 Episodic Summary chunks every 5 turns to retain long-term storyline context.
+   */
+  public generateEpisodicSummariesIfNeeded(campaign: CampaignSnapshot): CampaignSnapshot {
+    if (!campaign || !Array.isArray(campaign.narratives) || campaign.narratives.length === 0) {
+      return campaign;
+    }
+
+    const narratives = campaign.narratives;
+    const CHUNK_SIZE = 5;
+    const existingSummaries = Array.isArray(campaign.episodicSummaries) ? [...campaign.episodicSummaries] : [];
+
+    const totalChunks = Math.floor(narratives.length / CHUNK_SIZE);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const chapterIndex = i + 1;
+      const startIndex = i * CHUNK_SIZE;
+      const endIndex = Math.min(startIndex + CHUNK_SIZE, narratives.length);
+      const chunkNarratives = narratives.slice(startIndex, endIndex);
+
+      const startSeq = chunkNarratives[0].eventSeq || (startIndex + 1);
+      const endSeq = chunkNarratives[chunkNarratives.length - 1].eventSeq || endIndex;
+
+      const alreadyExists = existingSummaries.some((s) => s.chapterIndex === chapterIndex);
+      if (!alreadyExists) {
+        const actionsText = chunkNarratives.map((n) => n.playerAction).filter(Boolean).join('; ');
+        const beats = chunkNarratives.flatMap((n) => n.narrativeBeats || []).filter(Boolean);
+        const uniqueBeats = Array.from(new Set(beats));
+
+        const summaryText = `[Chương ${chapterIndex} (Lượt ${startSeq}-${endSeq})]: Diễn biến tập trung vào ${actionsText || 'hoạt động sinh tồn'}.${uniqueBeats.length > 0 ? ' Cột mốc then chốt: ' + uniqueBeats.join(', ') + '.' : ''}`;
+
+        existingSummaries.push({
+          chapterIndex,
+          title: `Hồi ${chapterIndex}: Lượt ${startSeq} đến ${endSeq}`,
+          startEventSeq: startSeq,
+          endEventSeq: endSeq,
+          summary: summaryText,
+          keyMilestones: uniqueBeats.slice(0, 5),
+        });
+      }
+    }
+
+    campaign.episodicSummaries = existingSummaries;
+    return campaign;
   }
 
   private safeParseJson<T>(raw: string | null): T | null {
@@ -93,7 +172,7 @@ export class StoryMemoryService {
             parsed.id = id;
             list.push(parsed);
             foundIds.add(id);
-            this.inMemoryCampaigns.set(id, parsed);
+            this.setInMemoryCampaign(id, parsed);
           }
         } catch (e) {
           console.warn(`Failed to parse campaign ${id}:`, e);
@@ -113,7 +192,7 @@ export class StoryMemoryService {
                 parsed.id = id; // Ensure ID consistency
                 list.push(parsed);
                 foundIds.add(id);
-                this.inMemoryCampaigns.set(id, parsed);
+                this.setInMemoryCampaign(id, parsed);
               }
             } catch (e) {
               console.warn(`Failed to parse orphan campaign ${id}:`, e);
@@ -177,7 +256,7 @@ export class StoryMemoryService {
         parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
         parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
         parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
-        this.inMemoryCampaigns.set(cleanId, parsed);
+        this.setInMemoryCampaign(cleanId, parsed);
         return parsed;
       }
     }
@@ -190,7 +269,7 @@ export class StoryMemoryService {
       (c.id && c.id.toLowerCase() === cleanId.toLowerCase())
     );
     if (foundInList) {
-      this.inMemoryCampaigns.set(cleanId, foundInList);
+      this.setInMemoryCampaign(cleanId, foundInList);
       return foundInList;
     }
 
@@ -208,7 +287,7 @@ export class StoryMemoryService {
               parsed.narratives = Array.isArray(parsed.narratives) ? parsed.narratives : [];
               parsed.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
               parsed.codexEntries = Array.isArray(parsed.codexEntries) ? parsed.codexEntries : [];
-              this.inMemoryCampaigns.set(cleanId, parsed);
+              this.setInMemoryCampaign(cleanId, parsed);
               return parsed;
             }
           }
@@ -224,10 +303,23 @@ export class StoryMemoryService {
     const cleanId = String(campaign.id).trim();
     campaign.id = cleanId;
 
-    // 1. Hot in-memory cache update
-    this.inMemoryCampaigns.set(cleanId, campaign);
+    // Generate Tier-2 Episodic Summaries for cumulative narrative history
+    this.generateEpisodicSummariesIfNeeded(campaign);
 
-    // 2. Safe localStorage persistence with Quota protection
+    // 1. Hot in-memory cache update
+    this.setInMemoryCampaign(cleanId, campaign);
+
+    // 2. Async IndexedDB storage (unlimited client quota)
+    this.indexedDbStorage.saveCampaign(campaign).catch((err) => {
+      console.warn('[StoryMemoryService] Error saving campaign to IndexedDB:', err);
+    });
+
+    // 3. Incrementally index campaign narrative into local vector index in background
+    this.vectorMemoryIndex.indexCampaignNarrative(campaign).catch((err) => {
+      console.warn('[StoryMemoryService] Error indexing campaign narrative vectors:', err);
+    });
+
+    // 4. Fallback localStorage persistence
     try {
       localStorage.setItem(this.STORAGE_PREFIX + cleanId, JSON.stringify(campaign));
 
@@ -243,15 +335,14 @@ export class StoryMemoryService {
       this.saveTurnSnapshot(campaign);
       this.refreshList();
     } catch (err: any) {
-      console.warn('[StoryMemoryService] localStorage quota exceeded or error, pruning and retrying...', err);
+      console.warn('[StoryMemoryService] localStorage quota exceeded, pruning old localStorage keys...', err);
       this.pruneOldStorageData();
       try {
         localStorage.setItem(this.STORAGE_PREFIX + cleanId, JSON.stringify(campaign));
         this.saveTurnSnapshot(campaign);
         this.refreshList();
       } catch (retryErr) {
-        console.error('[StoryMemoryService] Failed to persist campaign to localStorage even after pruning:', retryErr);
-        // In-memory cache is still preserved!
+        console.warn('[StoryMemoryService] Kept campaign in IndexedDB & Memory only.');
         this.refreshList();
       }
     }
@@ -261,6 +352,14 @@ export class StoryMemoryService {
     if (!id || String(id) === 'undefined' || String(id) === 'null') return;
     const normalizedId = String(id).trim();
     this.inMemoryCampaigns.delete(normalizedId);
+
+    // Delete from IndexedDB and local vector memory index
+    this.indexedDbStorage.deleteCampaign(normalizedId).catch((err) => {
+      console.warn('[StoryMemoryService] Error deleting campaign from IndexedDB:', err);
+    });
+    this.vectorMemoryIndex.clearCampaignVectors(normalizedId).catch((err) => {
+      console.warn('[StoryMemoryService] Error clearing campaign vectors:', err);
+    });
     
     try {
       localStorage.removeItem(this.STORAGE_PREFIX + normalizedId);

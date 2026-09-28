@@ -1,60 +1,98 @@
 <div
   (click)="cardClick.emit(skill())"
-  class="group flex flex-col justify-between p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-cyan-500/50 rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-full min-h-[170px]"
+  class="group flex flex-col justify-between p-3.5 sm:p-4 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-cyan-500/50 rounded-xl transition-all duration-300 cursor-pointer shadow-sm relative overflow-hidden select-none active:scale-[0.98] h-[190px] w-full"
+  [title]="skill()?.title || skill()?.name || 'Kỹ năng'"
   id="skill-card-{{ skill()?.id || skill()?.name }}"
 >
   <!-- Active subtle highlight bar on hover -->
   <div class="absolute inset-y-0 left-0 w-1 bg-cyan-500 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"></div>
 
-  <div>
-    <div class="flex items-start justify-between gap-3 mb-2">
-      <div class="flex items-center gap-3 min-w-0">
+  <div class="min-w-0">
+    <!-- Header row -->
+    <div class="flex items-start justify-between gap-2 mb-2 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <!-- Icon Wrapper -->
-        <div class="w-10 h-10 rounded-lg bg-cyan-950/20 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-400/40 transition-all duration-300 shrink-0">
-          <lucide-icon [name]="Zap" class="w-5 h-5"></lucide-icon>
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-cyan-950/20 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-400/40 transition-all duration-300 shrink-0">
+          <lucide-icon [name]="Zap" class="w-4 h-4 sm:w-5 sm:h-5"></lucide-icon>
         </div>
         
-        <!-- Title & Main Category -->
-        <div class="flex flex-col min-w-0">
-          <h4 class="font-bold text-sm text-[var(--foreground)] group-hover:text-cyan-300 transition-colors truncate font-sans tracking-tight" id="skill-title-{{ skill()?.id || skill()?.name }}">
-            {{ skill()?.title || skill()?.name }}
-          </h4>
-          <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider mt-0.5">
-            {{ skill()?.activationType === 'active' ? 'Chủ động' : (skill()?.activationType === 'passive' ? 'Bị động' : (skill()?.category === 'active' ? 'Chủ động' : 'Nội tại')) }}
-          </span>
+        <!-- Title & Category & Level -->
+        <div class="flex flex-col min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 min-w-0 flex-nowrap">
+            <h4 
+              class="font-bold text-xs sm:text-sm text-[var(--foreground)] group-hover:text-cyan-300 transition-colors truncate font-sans tracking-tight block min-w-0 flex-1" 
+              id="skill-title-{{ skill()?.id || skill()?.name }}"
+              [title]="skill()?.title || skill()?.name"
+            >
+              {{ skill()?.title || skill()?.name }}
+            </h4>
+            <!-- Stack Count Badge -->
+            <span *ngIf="skill()?.stackCount && skill()?.stackCount > 1" class="shrink-0 px-1.5 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/40 text-[9px] font-mono font-bold text-cyan-300">
+              x{{ skill()?.stackCount }}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5 mt-0.5 min-w-0 flex-nowrap">
+            <span class="text-[9px] sm:text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider shrink-0 truncate max-w-[80px]">
+              {{ skill()?.activationType === 'active' ? 'Chủ động' : (skill()?.activationType === 'passive' ? 'Bị động' : (skill()?.category === 'active' ? 'Chủ động' : (skill()?.category === 'passive' ? 'Bị động' : (skill()?.category || 'Kỹ năng')))) }}
+            </span>
+            <!-- Level / Stage Badge -->
+            <span *ngIf="skill()?.level" class="shrink-0 px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/20 text-[9px] font-mono text-cyan-400 font-bold">
+              Cấp {{ skill()?.level }}
+            </span>
+            <span *ngIf="skill()?.stage && !skill()?.level" class="shrink-0 px-1.5 py-0.2 rounded bg-purple-500/10 border border-purple-500/20 text-[9px] font-mono text-purple-400 font-bold">
+              GĐ {{ skill()?.stage }}
+            </span>
+          </div>
         </div>
       </div>
 
-      <!-- Rarity Badge -->
-      <div *ngIf="skill()?.rarity" class="flex-shrink-0">
-        <span class="px-2 py-0.5 rounded bg-black/30 border border-white/10 text-[10px] font-bold font-mono text-cyan-400">
+      <!-- Right Header Badges (Rarity & Upgraded) -->
+      <div class="flex flex-col items-end gap-1 shrink-0 ml-1">
+        <span *ngIf="skill()?.rarity" class="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] sm:text-[10px] font-bold font-mono text-cyan-400 shrink-0">
           {{ skill()?.rarity }}
+        </span>
+        <span *ngIf="skill()?.isUpgraded || (skill()?.progressionHistory && skill()?.progressionHistory.length > 0)" class="px-1.5 py-0.2 rounded bg-emerald-950/60 border border-emerald-500/30 text-[8px] font-bold font-mono text-emerald-400 uppercase tracking-tighter shrink-0">
+          Đã đột phá
         </span>
       </div>
     </div>
 
-    <!-- Description snippet (truncated with uniform height) -->
-    <p class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-3 min-h-[2.25rem]" id="skill-desc-{{ skill()?.id || skill()?.name }}">
+    <!-- Description snippet -->
+    <p 
+      class="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed mb-1 min-h-[2.25rem] max-h-[2.25rem] overflow-hidden" 
+      id="skill-desc-{{ skill()?.id || skill()?.name }}"
+      [title]="skill()?.description || (skill()?.title || skill()?.name)"
+    >
       {{ skill()?.description || 'Kỹ năng đặc biệt của nhân vật.' }}
     </p>
   </div>
 
-  <!-- Capability Badges Footer -->
-  <div class="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30">
-    <div 
-      *ngFor="let badge of badges()" 
-      [class]="'flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9px] font-bold font-mono transition-all duration-300 ' + badge.color"
-    >
-      <lucide-icon [name]="badge.icon" class="w-2.5 h-2.5"></lucide-icon>
-      {{ badge.label }}
+  <!-- Capability Badges & Child Skills Counter Footer -->
+  <div class="flex items-center justify-between gap-1.5 mt-auto pt-2 border-t border-[var(--border)]/30 min-w-0 flex-nowrap">
+    <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
+      <div 
+        *ngFor="let badge of badges()" 
+        [class]="'flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full border text-[8px] sm:text-[9px] font-bold font-mono shrink-0 ' + badge.color"
+        [title]="badge.label"
+      >
+        <lucide-icon [name]="badge.icon" class="w-2.5 h-2.5 shrink-0"></lucide-icon>
+        <span class="truncate">{{ badge.label }}</span>
+      </div>
+      <div *ngIf="badges().length === 0" class="text-[8px] sm:text-[9px] font-mono text-[var(--muted)]/60 py-0.5 truncate">
+        Kỹ năng nền tảng
+      </div>
     </div>
-    <div *ngIf="badges().length === 0" class="text-[9px] font-mono text-[var(--muted)]/60 py-0.5">
-      Kỹ năng nền tảng
+
+    <!-- Child Skills / Sub-skills Count Chip -->
+    <div *ngIf="(skill()?.children && skill()?.children.length > 0) || (skill()?.subSkills && skill()?.subSkills.length > 0)" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-950/50 border border-cyan-500/40 text-[9px] font-mono text-cyan-300 font-bold shrink-0 shadow-sm ml-auto">
+      <lucide-icon [name]="Zap" class="w-2.5 h-2.5 text-cyan-400 shrink-0"></lucide-icon>
+      +{{ (skill()?.children?.length || skill()?.subSkills?.length || 0) }} chiêu
     </div>
   </div>
 
   <!-- Click indicator -->
-  <div class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+  <div class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
     <lucide-icon [name]="Target" class="w-3 h-3 text-cyan-500/50"></lucide-icon>
   </div>
 </div>

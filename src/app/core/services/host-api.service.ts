@@ -56,31 +56,49 @@ export class HostApiService {
   }
 
   async generateCharacter(profile: ProviderProfile | null): Promise<Partial<CharacterSetupFormValue>> {
-    const res: any = await firstValueFrom(
-      this.http.post('/api/generate-character', {
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/generate-character',
+        {
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    if (res && res.success && res.character) {
-      return res.character;
+
+    const parsed = this.parseResponseSafely(rawText, 'Không thể tạo nhân vật từ AI provider.');
+    if (parsed && parsed.success && parsed.character) {
+      return parsed.character;
     }
-    throw new Error(res?.error || 'Không thể tạo nhân vật từ AI provider.');
+    throw new Error(parsed?.error || 'Không thể tạo nhân vật từ AI provider.');
   }
 
   async generateGodSpaceSetup(profile: ProviderProfile | null): Promise<any> {
-    const res: any = await firstValueFrom(
-      this.http.post('/api/generate-god-space-setup', {
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/generate-god-space-setup',
+        {
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    if (res && res.success && res.setup) {
-      return res.setup;
+
+    const parsed = this.parseResponseSafely(rawText, 'Không thể tạo thiết lập God Space từ AI provider.');
+    if (parsed && parsed.success && parsed.setup) {
+      return parsed.setup;
     }
-    throw new Error(res?.error || 'Không thể tạo thiết lập God Space từ AI provider.');
+    throw new Error(parsed?.error || 'Không thể tạo thiết lập God Space từ AI provider.');
   }
 
   async initializeCampaign(form: CharacterSetupFormValue, profile: ProviderProfile | null, clientRagResult?: any): Promise<any> {
@@ -105,33 +123,41 @@ export class HostApiService {
       )
     );
 
+    const parsed = this.parseResponseSafely(rawText, 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
+    if (parsed?.kind === 'technical_failure') {
+      throw new Error(parsed.publicMessage || 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
+    }
+    return parsed;
+  }
+
+  private parseResponseSafely(rawText: string, fallbackErrorMsg: string): any {
     if (!rawText || !rawText.trim()) {
       throw new Error('Máy chủ phản hồi rỗng. Vui lòng kiểm tra kết nối mạng và thử lại.');
     }
 
     const trimmed = rawText.trim();
     if (trimmed.startsWith('<') || trimmed.includes('<!DOCTYPE') || trimmed.includes('<html')) {
-      throw new Error('Phiên kết nối hoặc xác thực Google AI Studio bị làm mới (nhận phản hồi HTML). Vui lòng tải lại trang.');
+      const lower = trimmed.toLowerCase();
+      if (lower.includes('504') || lower.includes('gateway time-out') || lower.includes('gateway timeout')) {
+        throw new Error('Mô hình AI mất nhiều thời gian hơn dự kiến để khởi tạo thế giới (504 Gateway Timeout). Vui lòng thử lại.');
+      }
+      if (lower.includes('502') || lower.includes('bad gateway')) {
+        throw new Error('Máy chủ đang bận xử lý hoặc kết nối lại (502 Bad Gateway). Vui lòng thử lại sau giây lát.');
+      }
+      if (lower.includes('429') || lower.includes('too many requests')) {
+        throw new Error('Hệ thống AI đạt giới hạn tốc độ (429 Rate Limit). Vui lòng thử lại sau vài giây.');
+      }
+      throw new Error('Phiên kết nối hoặc dịch vụ bị gián đoạn. Vui lòng thử lại.');
     }
 
     try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed?.kind === 'technical_failure') {
-        throw new Error(parsed.publicMessage || 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
-      }
-      return parsed;
+      return JSON.parse(trimmed);
     } catch (parseErr: any) {
-      if (parseErr?.message?.includes('Lỗi kỹ thuật khi khởi tạo') || parseErr?.message?.includes('Phiên kết nối')) {
-        throw parseErr;
-      }
       const repaired = this.tryRepairJson(trimmed);
       if (repaired) {
-        if (repaired?.kind === 'technical_failure') {
-          throw new Error(repaired.publicMessage || 'Lỗi kỹ thuật khi khởi tạo chiến dịch.');
-        }
         return repaired;
       }
-      throw new Error(`Dữ liệu máy chủ trả về không thể phân tích cú pháp: ${parseErr?.message || 'Lỗi định dạng JSON'}`);
+      throw new Error(`${fallbackErrorMsg} (${parseErr?.message || 'Lỗi định dạng JSON'})`);
     }
   }
 
@@ -139,6 +165,7 @@ export class HostApiService {
     try {
       let clean = str.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
       clean = clean.replace(/,\s*([\}\]])/g, '$1');
+      clean = clean.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
       return JSON.parse(clean);
     } catch {
       return null;
@@ -173,18 +200,25 @@ export class HostApiService {
     teammates: any[],
     profile: ProviderProfile | null
   ): Promise<any> {
-    const res: any = await firstValueFrom(
-      this.http.post('/api/initialize-god-space', {
-        character,
-        rewardPoints,
-        sidePlots,
-        teammates,
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/initialize-god-space',
+        {
+          character,
+          rewardPoints,
+          sidePlots,
+          teammates,
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    return res;
+    return this.parseResponseSafely(rawText, 'Lỗi khởi tạo God Space.');
   }
 
   async extractCodex(
@@ -192,16 +226,24 @@ export class HostApiService {
     existingNames: string[],
     profile: ProviderProfile | null
   ): Promise<any[]> {
-    const res: any = await firstValueFrom(
-      this.http.post("/api/extract-codex", {
-        narrative,
-        existingNames,
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        "/api/extract-codex",
+        {
+          narrative,
+          existingNames,
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    return res.codexEntries || [];
+    const parsed = this.parseResponseSafely(rawText, 'Lỗi trích xuất Codex.');
+    return parsed?.codexEntries || [];
   }
 
   async extractEntities(
@@ -234,31 +276,46 @@ export class HostApiService {
       selectedModel = apiKeyOrProfile.modelId || selectedModel;
     }
 
-    return await firstValueFrom(
-      this.http.post<any>('/api/extract-entities', {
-        narrative,
-        existingEntities,
-        apiKey,
-        providerId,
-        modelId: selectedModel,
-        currentEventSeq: currentEventSeq || 1,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/extract-entities',
+        {
+          narrative,
+          existingEntities,
+          apiKey,
+          providerId,
+          modelId: selectedModel,
+          currentEventSeq: currentEventSeq || 1,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
+    return this.parseResponseSafely(rawText, 'Lỗi trích xuất thực thể.');
   }
 
   async auditState(
     campaign: CampaignSnapshot,
     profile: ProviderProfile | null
   ): Promise<any> {
-    const res: any = await firstValueFrom(
-      this.http.post('/api/dev/audit-state', {
-        campaign,
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-      })
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/dev/audit-state',
+        {
+          campaign,
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    return res;
+    return this.parseResponseSafely(rawText, 'Lỗi kiểm toán trạng thái.');
   }
 
   async submitTurn(
@@ -270,20 +327,33 @@ export class HostApiService {
     const idempotencyKey = typeof crypto?.randomUUID === 'function'
       ? crypto.randomUUID()
       : `turn-${campaign.id}-${campaign.eventSeq}-${Date.now()}`;
-    const res: any = await firstValueFrom(
-      this.http.post('/api/submit-turn', {
-        campaign,
-        campaignId: campaign.id,
-        expectedEventSeq: campaign.eventSeq,
-        idempotencyKey,
-        actionText,
-        providerId: profile?.providerId,
-        modelId: profile?.modelId,
-        apiKey: profile?.apiKey,
-        assembledContext,
-      })
+
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/submit-turn',
+        {
+          campaign,
+          campaignId: campaign.id,
+          expectedEventSeq: campaign.eventSeq,
+          idempotencyKey,
+          actionText,
+          providerId: profile?.providerId,
+          modelId: profile?.modelId,
+          apiKey: profile?.apiKey,
+          assembledContext,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
     );
-    return res;
+
+    const parsed = this.parseResponseSafely(rawText, 'Lỗi kỹ thuật khi thực thi lượt.');
+    if (parsed?.kind === 'technical_failure') {
+      throw new Error(parsed.publicMessage || 'Lỗi kỹ thuật khi thực thi lượt.');
+    }
+    return parsed;
   }
 
   async testConnection(profile: ProviderProfile): Promise<any> {
@@ -392,5 +462,47 @@ export class HostApiService {
     } catch {
       throw new Error("Lỗi xác thực nghề nghiệp từ AI provider.");
     }
+  }
+
+  async refineSkills(campaign: any, skills: any[], profile: ProviderProfile): Promise<any> {
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/refine-skills',
+        {
+          campaign,
+          skills,
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
+    );
+
+    return this.parseResponseSafely(rawText, 'Lỗi kỹ thuật khi tái cấu trúc kỹ năng.');
+  }
+
+  async refineStatuses(campaign: any, statuses: any[], profile: ProviderProfile): Promise<any> {
+    const rawText = await firstValueFrom(
+      this.http.post(
+        '/api/refine-statuses',
+        {
+          campaign,
+          statuses,
+          providerId: profile.providerId,
+          modelId: profile.modelId,
+          apiKey: profile.apiKey,
+        },
+        {
+          responseType: 'text',
+          headers: { Accept: 'application/json' },
+        }
+      )
+    );
+
+    return this.parseResponseSafely(rawText, 'Lỗi kỹ thuật khi chuẩn hóa trạng thái.');
   }
 }

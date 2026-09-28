@@ -9,14 +9,27 @@
         class="h-9 w-auto object-contain dark:invert transition-all"
         referrerpolicy="no-referrer"
       />
+      <span class="font-serif font-bold text-sm tracking-wide text-[var(--foreground)]">Gunter</span>
       <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
-        v2.1.1
+        v2.3.0
       </span>
     </div>
 
-    <!-- Right: Sci-Fi Status Indicator -->
-    <div class="flex items-center gap-2">
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs">
+    <!-- Right: Theme toggle & Sci-Fi Status Indicator -->
+    <div class="flex items-center gap-2.5">
+      <button
+        type="button"
+        (click)="themeService.toggleTheme()"
+        class="icon-button"
+        appTooltip="Chuyển đổi giao diện sáng/tối"
+        aria-label="Chuyển đổi giao diện sáng/tối"
+        title="Chuyển đổi giao diện"
+      >
+        <span *ngIf="themeService.currentTheme() === 'dark'" class="text-sm">☀️</span>
+        <span *ngIf="themeService.currentTheme() !== 'dark'" class="text-sm">🌙</span>
+      </button>
+
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs shadow-xs">
         <span class="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shadow-[0_0_8px_var(--accent)]"></span>
         <span class="text-[var(--accent)] font-semibold uppercase tracking-wider text-[10px]">Chủ Thần Online</span>
       </div>

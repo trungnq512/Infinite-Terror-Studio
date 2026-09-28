@@ -12,12 +12,24 @@
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--foreground);
-    transition: all 0.2s ease;
+    transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     cursor: pointer;
     text-align: center;
+    user-select: none;
 
     &:hover {
       border-color: var(--accent);
+      background-color: var(--surface);
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: scale(0.98);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--accent);
     }
   }
 }

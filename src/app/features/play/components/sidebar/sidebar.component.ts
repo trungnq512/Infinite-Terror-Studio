@@ -5,6 +5,7 @@ import { StatsComponent } from './components/stats/stats.component';
 import { AssetsBoxComponent } from './components/assets-box/assets-box.component';
 import { QuickPanelComponent } from './components/quick-panel/quick-panel.component';
 import { SaveExitButtonComponent } from './components/save-exit-button/save-exit-button.component';
+import { SkeletonLoaderComponent } from '../../../../components/skeleton-loader/skeleton-loader';
 
 @Component({
   selector: 'app-sidebar',
@@ -14,7 +15,8 @@ import { SaveExitButtonComponent } from './components/save-exit-button/save-exit
     StatsComponent,
     AssetsBoxComponent,
     QuickPanelComponent,
-    SaveExitButtonComponent
+    SaveExitButtonComponent,
+    SkeletonLoaderComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar.component.html',
@@ -32,6 +34,7 @@ export class SidebarComponent {
   activeMissionsCount = input<number>(0);
   squadNpcCount = input<number>(0);
   nativeNpcCount = input<number>(0);
+  isSubmitting = input<boolean>(false);
 
   openStaminaDetailsModal = output<void>();
   openDialog = output<string>();

@@ -1,4 +1,4 @@
-<div class="max-w-4xl mx-auto p-4 sm:p-6">
+<div class="max-w-4xl mx-auto p-4 sm:p-6 font-sans text-base">
   <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
     <app-back-button to="/" label="Về trang chủ"></app-back-button>
     <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
@@ -12,7 +12,7 @@
       <strong class="block text-sm text-[var(--foreground)]">Nhập / Khôi phục Save File</strong>
       <span class="text-xs text-[var(--muted)]">Nhập file .json chứa snapshot đầy đủ của thế giới để chơi tiếp</span>
     </div>
-    <label class="primary-button inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer shadow-sm">
+    <label class="primary-button px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer shadow-sm">
       <span>📥 Nhập Saved JSON</span>
       <input type="file" accept=".json" (change)="onImportSaveJson($event)" class="hidden" />
     </label>
@@ -40,7 +40,7 @@
         </h3>
         <button
           (click)="closePopup()"
-          class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
+          class="icon-button text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none cursor-pointer"
           type="button"
           aria-label="Đóng"
         >
@@ -54,7 +54,7 @@
         <button
           type="button"
           (click)="closePopup()"
-          class="primary-button px-5 py-2.5 rounded-xl font-medium text-sm transition-all shadow-md cursor-pointer"
+          class="primary-button px-5 py-2 text-sm shadow-sm"
           id="saved-btn-close-popup"
         >
           Ok
@@ -71,7 +71,7 @@
     <div class="bg-[var(--surface)] border border-red-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-5">
       <div class="flex items-center gap-3 text-red-400">
         <span class="text-2xl">⚠️</span>
-        <h3 class="text-lg font-bold">Xác nhận xóa chiến dịch</h3>
+        <h3 class="text-lg font-bold font-serif">Xác nhận xóa chiến dịch</h3>
       </div>
       
       <p class="text-sm text-[var(--foreground)] leading-relaxed bg-red-950/10 p-4 rounded-xl border border-red-900/20">
@@ -84,14 +84,14 @@
         <button
           type="button"
           (click)="cancelDelete()"
-          class="px-5 py-2.5 rounded-xl font-medium text-sm bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--surface)] transition-all cursor-pointer"
+          class="secondary-button px-4 py-2 text-sm"
         >
           Hủy bỏ
         </button>
         <button
           type="button"
           (click)="executeDelete()"
-          class="px-5 py-2.5 rounded-xl font-medium text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/20 transition-all cursor-pointer"
+          class="danger-button px-4 py-2 text-sm"
         >
           Xóa vĩnh viễn
         </button>
@@ -104,7 +104,7 @@
     <div class="text-4xl mb-3">📜</div>
     <h3 class="text-lg font-bold mb-1 text-[var(--foreground)] font-serif">Chưa có chiến dịch nào được lưu</h3>
     <p class="text-sm text-[var(--muted)] mb-6">Hãy khởi tạo một thế giới mới hoặc nhập file Save để tiếp tục cuộc phiêu lưu.</p>
-    <a routerLink="/new-campaign" class="primary-button inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm">
+    <a routerLink="/new-campaign" class="primary-button px-5 py-2.5 rounded-xl font-semibold text-sm">
       Khởi tạo thế giới mới
     </a>
   </div>
@@ -132,23 +132,23 @@
       <div class="flex items-center gap-2">
         <button
           (click)="openCampaign(camp.id)"
-          class="primary-button px-4 py-2 rounded-xl font-medium text-sm cursor-pointer shadow-sm"
+          class="primary-button px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer shadow-sm"
         >
           Chơi tiếp ➜
         </button>
         <button
           (click)="exportSave(camp)"
           title="Xuất file Save JSON"
-          class="p-2 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] cursor-pointer"
+          class="icon-button"
         >
-          📥
+          <span>📥</span>
         </button>
         <button
           (click)="deleteSave(camp.id)"
           title="Xóa chiến dịch này"
-          class="p-2 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] text-red-400 hover:bg-red-950/30 cursor-pointer"
+          class="icon-button hover:border-red-500/50 hover:bg-red-950/30 text-red-400"
         >
-          🗑️
+          <span>🗑️</span>
         </button>
       </div>
     </div>

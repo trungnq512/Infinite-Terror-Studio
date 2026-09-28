@@ -1,4 +1,4 @@
-<main class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
+<main class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto font-sans text-base">
   <!-- Top Bar -->
   <div class="mb-6 pb-4 border-b border-[var(--border)] space-y-4">
     <div class="flex items-center justify-between">
@@ -19,12 +19,12 @@
     <!-- God Space Setup Title & Buttons -->
     <div class="space-y-3 pt-2">
       <h3 class="text-sm font-bold text-[var(--muted)] text-center uppercase tracking-widest font-mono">God Space Setup</h3>
-      <div class="flex flex-wrap items-center justify-center gap-3">
+      <div class="flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
           (click)="randomizeByAI()"
           [disabled]="isGenerating() || isRandomizing()"
-          class="px-4 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+          class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-amber-400 bg-amber-600/20 hover:bg-amber-600/30 border-amber-500/30 cursor-pointer shadow-xs"
         >
           <svg class="w-4 h-4" [class.animate-spin]="isRandomizing()" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
@@ -37,7 +37,7 @@
         <button
           type="button"
           (click)="exportJson()"
-          class="px-4 py-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 text-sky-400 border border-sky-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+          class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-sky-400 bg-sky-600/20 hover:bg-sky-600/30 border-sky-500/30 cursor-pointer shadow-xs"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
@@ -48,7 +48,7 @@
         <button
           type="button"
           (click)="fileInput.click()"
-          class="px-4 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+          class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-emerald-400 bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/30 cursor-pointer shadow-xs"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>

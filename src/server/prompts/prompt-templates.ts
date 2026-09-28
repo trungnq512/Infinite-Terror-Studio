@@ -844,6 +844,29 @@ Phần thưởng nhiệm vụ, tiêu diệt sinh vật và can thiệp kịch b�
     * TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi.
     * Mọi thông tin mặt hàng tra cứu catalog trong codexDelta.add BẮT BUỘC phân loại là kind: 'lore'.
   + CHỈ KHI NGƯỜI CHƠI ĐÃ XÁC NHẬN MUA / CƯỜNG HÓA CHÍNH THỨC VÀ ĐÃ KHẤU TRỪ ĐIỂM (rewardPointsChange < 0) HOẶC THỰC TẾ KHAI MỞ / ĐỘT PHÁ TRONG KỊCH BẢN -> Game Master MỚI ĐƯỢC CẤP KỸ NĂNG MỚI HOẶC CẬP NHẬT THUỘC TÍNH (attributeChanges).
+- QUY TẮC TIẾN TRÌNH KỸ NĂNG & TIẾN HÓA TRẠNG THÁI (SKILL PROGRESSION, HIERARCHY & STATUS EVOLUTION):
+  + Khi một kỹ năng được thăng cấp / đột phá lên bậc cao hơn (ví dụ: Bắn súng Sơ cấp ➔ Bắn súng Trung cấp, hoặc Huyết thống Cấp D ➔ Cấp C):
+    * BẮT BUỘC ghi rõ upgradesFrom: '<id_kỹ_năng_cũ>' hoặc xóa kỹ năng cũ trong codexDelta.remove để kỹ năng cấp cao thay thế kỹ năng cấp thấp, lưu giữ lộ trình đột phá.
+    * Ghi rõ cấp bậc / giai đoạn trong tên hoặc trường level / stage (ví dụ: level: 'Trung Cấp', level: 2, hoặc stage: 1).
+  + Khi mở khóa các chiêu thức nhánh hoặc kỹ năng con thuộc một kỹ năng chính / môn phái:
+    * Ghi rõ parentSkillId: '<id_kỹ_năng_chính>' để tự động gom nhóm dưới dạng kỹ năng nhánh trong chi tiết thẻ kỹ năng.
+  + Đối với Trạng thái (Statuses / Buffs / Debuffs / Injuries / Foundations):
+    * PHÂN LOẠI THỜI LƯỢNG & TÍNH KÉO DÀI (STATUS LIFECYCLE & DURATION):
+      - Tạm thời (Temporary / Expiring): Có thời hạn nhất định (ví dụ: '3 lượt', '15 phút', '1 cảnh', 'Tạm thời'). AI theo dõi sát sao: khi hết thời gian tác dụng hoặc dược lực/cơn hưng phấn qua đi, AI BẮT BUỘC quyết định loại bỏ trạng thái này bằng cách đưa ID/tên vào statePatch.removedStatusNames hoặc codexDelta.remove.
+      - Liên tục / Kéo dài (Continuous / Persistent / Untreated): Các chấn thương, vết thương hở, bệnh lý (ví dụ: 'Chảy máu', 'Trúng độc', 'Gãy xương', 'Nhiễm T-Virus', 'Suy nhược'). Trạng thái này DUY TRÌ LIÊN TỤC và KHÔNG TỰ BIẾN MẤT nếu không có hành động điều trị (băng bó, phẫu thuật, dùng huyết thanh, tiêm thuốc giải). Nếu không điều trị kịp thời, trạng thái có thể tăng nặng (tiến hóa lên Giai đoạn/Cấp cao hơn).
+      - Vĩnh viễn (Permanent / Foundation): Biến đổi gen, cường hóa huyết thống từ Chủ Thần (severity: 'foundation', duration: 'Vĩnh viễn'). Tuyệt đối không tự ý xóa trừ phi bị Chủ Thần tước đoạt/phá hủy cấu trúc gen.
+    * QUYẾT ĐỊNH GIẢI TRỪ & XÓA TRẠNG THÁI (STATUS CLEANSING & REMOVAL LOGIC):
+      - Khi người chơi hoặc đồng đội thực hiện thành công hành động cứu chữa/trị liệu phù hợp (băng bó vết thương, uống thuốc giải độc, tiêm morphin, phẫu thuật gắp đạn, hoặc chữa trị toàn diện tại Không gian Chủ Thần): AI BẮT BUỘC xóa trạng thái tương ứng bằng cách thêm ID hoặc tên vào statePatch.removedStatusNames hoặc codexDelta.remove.
+      - Nếu hành động chỉ sơ cứu tạm thời hoặc làm chậm độc tính: AI giảm cấp độ (ví dụ: 'Chảy máu Cấp 2' ➔ 'Chảy máu Cấp 1') hoặc giảm số tầng stackCount thay vì xóa hoàn toàn.
+    * TIẾN HÓA & CỘNG DỒN CẤP ĐỘ:
+      - Khi hiệu ứng biến chuyển giai đoạn (ví dụ: Weakened I ➔ Weakened II, hoặc Nhiễm T-Virus Giai đoạn 1 ➔ Giai đoạn 2):
+        * BẮT BUỘC ghi rõ upgradesFrom: '<id_trạng_thái_cũ>' để thẻ cấp cao thay thế thẻ cấp thấp, lưu lại toàn bộ lộ trình tiến hóa.
+        * Ghi rõ level / stage tương ứng (ví dụ: level: 'II', stage: 2).
+      - Khi phát sinh các triệu chứng phụ kèm theo hoặc hiệu ứng nhánh từ một căn bệnh / trạng thái gốc (ví dụ: Chóng mặt, Buồn nôn, Rối loạn thị giác do Trúng Độc Sinh Học):
+        * BẮT BUỘC ghi rõ parentStatusId: '<id_trạng_thái_gốc>' (ví dụ: parentStatusId: 'status_trung_doc_sinh_hoc').
+      - Khi hiệu ứng cộng dồn nhiều tầng (như Chảy máu, Bỏng, Trúng độc, Cuồng nộ):
+        * Ghi nhận stackCount / stacks (ví dụ: stackCount: 2, stackCount: 3).
+      - Gán đầy đủ severity ('positive' | 'negative' | 'neutral' | 'foundation') và duration (ví dụ: '3 lượt', 'Vĩnh viễn', 'Đang diễn ra'). LƯU Ý BẮT BUỘC VỀ PHÂN LOẠI SEVERITY: Chỉ sử dụng 'negative' cho các hiệu ứng NGUY HẠI TẬP TRUNG, MẦM BỆNH, ĐỘC TỐ HOẶC VẾT THƯƠNG NẶNG (như Trúng độc, Nhiễm T-Virus, Chảy máu chí mạng, Nguyền rủa). Tuyệt đối KHÔNG DÙNG 'negative' (debuff) cho các trạng thái sinh lý, tâm lý hoặc di chuyển bình thường (như Tinh thần tập trung, Tăng nhịp tim, Cảnh giác, Tựa tường nghỉ ngơi, Đi bộ, Thở dốc nhẹ, Tải trọng dã chiến) — các trạng thái này BẮT BUỘC dán nhãn 'neutral'!
 - THUẬT NGỮ CHUẨN VÀ ĐỘC QUYỀN (STRICT TERMINOLOGY LOCK):
   + BẮT BUỘC dùng duy nhất 2 thuật ngữ tiếng Việt: "Điểm thưởng" (Reward Points) và "Chi tiết phụ tuyến" (Side Plot Details) (hoặc "Chi tiết phụ tuyến cấp [Rank]" với Rank F->SSS).
   + TUYỆT ĐỐI NGHIÊM CẤM AI tự ý đổi từ, viết tắt, việt hóa sai hoặc dùng các từ thay thế/tương đương như:
@@ -914,10 +937,29 @@ QUY TẮC BẮT BUỘC VỀ THUẬT NGỮ & PHẦN THƯỞNG:
 6. NHIỆM VỤ CHÍNH TỔNG THỂ: Chỉ có 01 Nhiệm vụ chính gắn liền với cốt truyện bộ phim canon. Phần thưởng Nhiệm vụ chính biến thiên theo cấp độ nguy hiểm bộ phim (1.000 đến 10.000+ Điểm thưởng, có thể kèm Chi tiết phụ tuyến Cấp D->S nếu là phim thảm họa/đấu đội). Phạt thất bại: "Tử vong / Khấu trừ [X] điểm thưởng".
 7. VAI TRÒ THÂN PHẬN & NHẬN DIỆN NPC: Gán cho tiểu đội một Vai trò/vỏ bọc thân phận hợp lệ trong bối cảnh phim (ví dụ: nhóm bảo an, lực lượng đặc nhiệm, nhóm cứu hộ...). Vai trò này giúp NPC bản địa nhận diện, giao tiếp tự nhiên và cung cấp nguồn lực hỗ trợ đội thực hiện Nhiệm vụ chính.
 8. NHIỆM VỤ PHỤ HỖ TRỢ & ĐỐI NGƯỢC: Có thể tạo thêm nhiệm vụ phụ hỗ trợ hoặc cặp nhiệm vụ phụ đối ngược nhau. Khi một nhiệm vụ đối ngược hoàn thành -> nhiệm vụ còn lại tự động thất bại. TUYỆT ĐỐI KHÔNG phát thông báo Chủ Thần đếm % tiến độ hay báo cáo từng giai đoạn nhỏ của nhiệm vụ.
-9. BẢNG HẰNG SỐ ĐỊNH DANH THỰC THỂ & TÊN NHÂN VẬT (SHARED CONSTANT POOL):
+9. BẢNG HẰNG SỐ ĐỊNH DANH THỰC THỂ, ID XÁC ĐỊNH & MAPPER PHÍA CLIENT (CANONICAL ENTITY IDS & CLIENT MAPPER ARCHITECTURE):
+   - Mọi thực thể sinh ra (Nhiệm vụ, Kỹ năng, Vật phẩm, NPC, Trạng thái) BẮT BUỘC ĐƯỢC GÁN TRƯỜNG "id" DUY NHẤT VÀ XÁC ĐỊNH:
+     * Kỹ năng (skills): Gán 'id' dạng 'skill_[slug_ten_ky_nang]' (ví dụ: 'skill_ban_sung_chuan_xac', 'skill_phan_xa_chot_nhoang').
+     * Vật phẩm (equipment/starter items): Gán 'id' dạng 'item_[slug_ten_vat_pham]' (ví dụ: 'item_dao_gam_m9', 'item_bat_lua_dien').
+     * Nhiệm vụ (missions): Gán 'id' dạng 'mission_[slug_ten_nhiem_vu]' (ví dụ: 'mission_song_sot_qua_24_gio').
+     * NPC: squad_1 (cựu binh), squad_2, squad_3 (tân binh), scenario_* (NPC kịch bản bản địa).
+   - PHÍA CLIENT CÓ BỘ ÁNH XẠ LOSSLESS MAPPER: Phía client sở hữu mapper để đối chiếu và ánh xạ lại toàn bộ thực thể theo ID, đảm bảo không thất thoát dữ liệu giữa Server và Client.
    - Phân loại rạch ròi: Toàn bộ thành viên tiểu đội mang phân loại 'SamsaraTeamNPC' (Cựu binh squad_1, Tân binh squad_2, squad_3...). Nhân vật kịch bản thế giới phim mang phân loại 'ScenarioNPC' (ID scenario_* / world_*).
    - Tên thật (canonicalName) và đặc điểm nhận dạng của từng NPC khi sinh ra tại bước này tạo thành Hằng Số Chung (Constant Pool) bất biến cho toàn bộ chiến dịch. Không được hoán đổi danh xưng hoặc đổi tên giữa các lượt sau.
-10. CẤM TUYỆT ĐỐI THUẬT NGỮ META-GAME & META-SETTING: Cấm tiệt mọi từ ngữ 'hell mode', 'chế độ địa ngục', 'sub-boss', 'boss', 'creep', 'minion', 'mob', 'cơ chế game', 'HP', 'MP', 'stat check' hoặc bất kỳ thuật ngữ game nào trong mô tả bối cảnh, nhiệm vụ, kỹ năng hay facts.
+10. QUY TẮC PHÂN TÍCH TÀI NĂNG THÀNH KỸ NĂNG (STORY & TALENT PARSER SYSTEM PROTOCOL):
+    - Chuyển hóa thiên phú đời thường/nghề nghiệp của người chơi thành các Kỹ Năng khởi đầu có cấu trúc hoàn chỉnh:
+      + Phân bậc kỹ năng theo thuộc tính trung bình (Stats Average):
+        * Tier 1 - Sơ cấp / Cơ bản (Thuộc tính trung bình < 22): Tên kỹ năng phản ánh kỹ năng cơ bản đời thường, mô tả công năng bước đầu.
+        * Tier 2 - Trung cấp / Thành thạo (Thuộc tính trung bình 22 - 28): Tên kỹ năng phản ánh trình độ tinh thông, phản xạ tác chiến dã chiến cao.
+        * Tier 3 - Cao cấp / Bậc thầy / Thượng thừa (Thuộc tính trung bình >= 29): Tên kỹ năng phản ánh trình độ đại sư / bản năng sinh học xuất chúng.
+      + Phân loại rõ ràng: 'active' (chủ động kích hoạt), 'passive' (nội tại / bị động), 'buff_debuff' (trạng thái cơ thể).
+      + Thuộc tính activationType: 'active' hoặc 'passive'.
+11. QUY TẮC ĐỊNH DẠNG VẬT PHẨM KHỞI ĐẦU (STARTER ITEMS FORMATTING PROTOCOL):
+    - Toàn bộ vật dụng mang theo của người chơi và tân binh phải được chuẩn hóa đầy đủ:
+      + 'name': Tên vật dụng rõ ràng, không trùng lặp.
+      + 'description': Mô tả chi tiết 3 phần: (1) Chất liệu / ngoại quan / công năng, (2) Nguồn gốc (source - ví dụ: "Vật dụng mang theo ban đầu khi nhập cảnh"), (3) Hướng dẫn sử dụng (usageInstructions - cách dùng thực tế trong sinh tồn).
+      + 'condition': "Hoàn hảo (100%)".
+12. CẤM TUYỆT ĐỐI THUẬT NGỮ META-GAME & META-SETTING: Cấm tiệt mọi từ ngữ 'hell mode', 'chế độ địa ngục', 'sub-boss', 'boss', 'creep', 'minion', 'mob', 'cơ chế game', 'HP', 'MP', 'stat check' hoặc bất kỳ thuật ngữ game nào trong mô tả bối cảnh, nhiệm vụ, kỹ năng hay facts.
 
 Trả về DUY NHẤT một JSON hợp lệ chứa dữ liệu khởi tạo thế giới phim (scenario, attributes, skills, newbies, missions, openingFacts).
 `.trim();

@@ -9,7 +9,7 @@
       *ngIf="isDevMode() && !isSubmitting()"
       (click)="triggerStateAudit.emit()"
       class="play-top-bar__audit-btn shadow-sm"
-      title="Rà soát và đồng bộ lại Túi đồ/Nhiệm vụ dựa trên Cốt truyện bằng AI"
+      appTooltip="Đồng bộ hóa lại Túi đồ và Nhiệm vụ dựa trên nội dung cốt truyện bằng AI"
     >
       <span class="text-sm leading-none">🔄</span> AI Audit State
     </button>
@@ -17,7 +17,7 @@
       *ngIf="isDevMode() && !isSubmitting()"
       (click)="openRewindModal.emit()"
       class="play-top-bar__rewind-btn shadow-sm"
-      title="Thu hồi lượt chơi hoặc reset state (Dev Mode)"
+      appTooltip="Thu hồi lượt chơi trước đó hoặc khôi phục về trạng thái khởi tạo"
     >
       <span class="text-sm leading-none">⏪</span> Thu hồi lượt
     </button>

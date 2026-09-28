@@ -103,9 +103,42 @@ export class StatusResolverUtil {
       }
 
       if (canApply) {
-        // Prevent duplicates
-        const alreadyHas = finalStatuses.some(s => (s.statusId || s.id) === incomingMeta.id);
-        if (!alreadyHas) {
+        // Prevent duplicates and resolve progression/stacking
+        let resolved = false;
+        for (let i = finalStatuses.length - 1; i >= 0; i--) {
+          const existing = finalStatuses[i];
+          const existingName = existing.name || '';
+          const incomingName = incomingMeta.name || incoming.name || '';
+          
+          if (StatusResolverUtil.isProgressionUpgrade(existingName, incomingName)) {
+            const { keep } = StatusResolverUtil.resolveProgression(existing, {
+              ...incoming,
+              statusId: incomingMeta.id,
+              name: incomingMeta.name,
+              description: incomingMeta.description,
+              kind: 'status',
+              severity: incomingMeta.category === 'debuff' ? 'negative' : 'positive',
+              sourceEventSeq: currentEventSeq,
+              durationTurns: incoming.durationTurns || incomingMeta.defaultDurationTurns || null
+            });
+            
+            if (keep === existing) {
+              // Existing status is the better one, discard incoming
+              resolved = true;
+              break;
+            } else {
+              // Incoming is the upgrade, replace existing
+              removedStatusIds.push(existing.statusId || existing.id);
+              finalStatuses.splice(i, 1, keep);
+              addedStatusIds.push(incomingMeta.id);
+              notifications.push(`⚡ [NÂNG CẤP TRẠNG THÁI] Trạng thái ${existingName} đã được nâng cấp/thay thế bằng ${incomingName}.`);
+              resolved = true;
+              break;
+            }
+          }
+        }
+
+        if (!resolved) {
           finalStatuses.push({
             ...incoming,
             statusId: incomingMeta.id,
@@ -127,6 +160,97 @@ export class StatusResolverUtil {
       addedStatusIds,
       notifications
     };
+  }
+
+  public static getBaseNameAndLevel(name: string): { base: string; level: number } {
+    const normalized = name.toLowerCase().trim();
+    
+    // Roman numeral suffixes: bậc I, bậc II...
+    const romanMap: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+    const romanRegex = /\s+(bậc\s+)?(ix|iv|v?i{0,3})$/i;
+    const romanMatch = normalized.match(romanRegex);
+    if (romanMatch) {
+      const roman = romanMatch[2].toLowerCase();
+      if (romanMap[roman] !== undefined) {
+        const base = normalized.replace(romanRegex, '').trim();
+        return { base, level: romanMap[roman] };
+      }
+    }
+
+    // Stage level words
+    const stageMap: Record<string, number> = {
+      'sơ cấp': 1, 'sơ giai': 1,
+      'trung cấp': 2, 'trung giai': 2,
+      'cao cấp': 3, 'cao giai': 3,
+      'thần cấp': 4, 'thánh cấp': 5
+    };
+    for (const [stage, lvl] of Object.entries(stageMap)) {
+      if (normalized.endsWith(' ' + stage)) {
+        const base = normalized.substring(0, normalized.length - stage.length - 1).trim();
+        return { base, level: lvl };
+      }
+    }
+
+    // Numbers: Cấp 1, Cấp 2, Level 1...
+    const numRegex = /\s+(cấp|level|lv\.?|huyết\s+thống\s+cấp)?\s*(\d+)$/i;
+    const numMatch = normalized.match(numRegex);
+    if (numMatch) {
+      const level = parseInt(numMatch[2], 10);
+      const base = normalized.replace(numRegex, '').trim();
+      return { base, level };
+    }
+
+    return { base: normalized, level: 0 };
+  }
+
+  public static isProgressionUpgrade(nameA: string, nameB: string): boolean {
+    const normA = nameA.toLowerCase().trim();
+    const normB = nameB.toLowerCase().trim();
+    if (normA === normB) return true;
+
+    const infoA = StatusResolverUtil.getBaseNameAndLevel(normA);
+    const infoB = StatusResolverUtil.getBaseNameAndLevel(normB);
+
+    if (infoA.base && infoB.base && infoA.base === infoB.base) {
+      return true;
+    }
+
+    // Substring upgrades, e.g. "Sức mạnh" vs "Sức mạnh cường hóa"
+    const upgradeKeywords = ['cường hóa', 'cực hạn', 'thức tỉnh', 'hoàn mỹ', 'nâng cấp', 'vô hạn', 'tiến hóa'];
+    for (const keyword of upgradeKeywords) {
+      if (normA + ' ' + keyword === normB || normB + ' ' + keyword === normA) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  public static resolveProgression(oldEntry: any, newEntry: any): { keep: any; discard: any } {
+    const nameOld = oldEntry.name || '';
+    const nameNew = newEntry.name || '';
+    const normOld = nameOld.toLowerCase().trim();
+    const normNew = nameNew.toLowerCase().trim();
+
+    const infoOld = StatusResolverUtil.getBaseNameAndLevel(nameOld);
+    const infoNew = StatusResolverUtil.getBaseNameAndLevel(nameNew);
+
+    if (infoOld.base === infoNew.base) {
+      if (infoNew.level >= infoOld.level) {
+        return { keep: newEntry, discard: oldEntry };
+      } else {
+        return { keep: oldEntry, discard: newEntry };
+      }
+    }
+
+    if (normNew.includes(normOld) && normNew.length > normOld.length) {
+      return { keep: newEntry, discard: oldEntry };
+    }
+    if (normOld.includes(normNew) && normOld.length > normNew.length) {
+      return { keep: oldEntry, discard: newEntry };
+    }
+
+    return { keep: newEntry, discard: oldEntry };
   }
 
   /**

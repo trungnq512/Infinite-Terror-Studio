@@ -77,15 +77,19 @@ export class TurnController {
       return true;
     });
 
-    const newStatuses = (sidebarDelta.newStatuses || []).map((status: any, idx: number) => ({
-      id: `status-${nextEventSeq}-${idx}`,
-      name: status.name || status.label || 'Trạng thái',
-      description: status.description || `Trạng thái: ${status.name || status.label}`,
-      kind: 'status',
-      severity: status.severity || 'neutral',
-      tags: ['active-status', status.severity === 'negative' ? 'debuff' : 'buff'],
-      sourceEventSeq: nextEventSeq
-    }));
+    const newStatuses = (sidebarDelta.newStatuses || []).map((status: any, idx: number) => {
+      const sev = status.severity || 'neutral';
+      const tag = sev === 'negative' ? 'debuff' : (sev === 'positive' ? 'buff' : (sev === 'foundation' ? 'foundation' : 'status'));
+      return {
+        id: `status-${nextEventSeq}-${idx}`,
+        name: status.name || status.label || 'Trạng thái',
+        description: status.description || `Trạng thái: ${status.name || status.label}`,
+        kind: 'status',
+        severity: sev,
+        tags: ['active-status', tag],
+        sourceEventSeq: nextEventSeq
+      };
+    });
 
     updatedCodexEntries = [...updatedCodexEntries, ...newStatuses, ...newCodexEntries].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 

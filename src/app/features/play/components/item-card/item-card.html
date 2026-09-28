@@ -1,6 +1,7 @@
 <div
   (click)="cardClick.emit(item())"
   class="group flex items-center justify-between p-3.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] hover:border-[var(--accent)] rounded-xl transition-all duration-200 cursor-pointer shadow-sm relative overflow-hidden select-none"
+  [title]="item()?.name || 'Vật phẩm'"
   id="item-card-{{ item()?.id || item()?.name }}"
 >
   <!-- Active subtle highlight bar on hover -->

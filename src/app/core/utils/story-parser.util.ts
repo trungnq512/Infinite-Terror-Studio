@@ -558,7 +558,14 @@ export class StoryParserUtil {
       'một', 'hai', 'ba', 'bản đồ', 'lối đi', 'chiếc', 'cánh cửa', 'bí mật', 'vết thương', 
       'nguy hiểm', 'bóng tối', 'gian phòng', 'hành lang', 'bức thư', 'kế hoạch', 'quyết định',
       'phương án', 'lời khuyên', 'thông tin', 'manh mối', 'vật', 'đồ', 'đồ đạc', 'người đàn ông',
-      'thanh niên', 'người phụ nữ', 'tiếng hét', 'âm thanh', 'ánh sáng', 'vật lạ'
+      'thanh niên', 'người phụ nữ', 'tiếng hét', 'âm thanh', 'ánh sáng', 'vật lạ',
+      'ánh', 'ánh mắt', 'ánh lửa', 'ánh nhìn', 'bóng', 'tiếng', 'bước', 'sự', 'cái', 'con',
+      'người', 'nhà', 'phòng', 'khu', 'kho', 'độ', 'điểm', 'giây', 'phút', 'giờ', 'ngày', 'đêm',
+      'mức', 'mục', 'mốc', 'lớp', 'bậc', 'cấp', 'khoảng', 'phần', 'nửa', 'đầu', 'đuôi', 'bên',
+      'phía', 'trong', 'ngoài', 'trên', 'dưới', 'trước', 'sau', 'giữa', 'cùng', 'này', 'kia',
+      'đó', 'ấy', 'nào', 'sao', 'gì', 'ai', 'đâu', 'lúc', 'khi', 'thời', 'nơi', 'chỗ', 'đám',
+      'vết', 'luồng', 'tia', 'sợi', 'làn', 'mùi', 'vị', 'sắc', 'hơi', 'khí', 'khói', 'bụi',
+      'đất', 'đá', 'lá', 'cỏ', 'cát', 'gỗ', 'máu', 'thịt', 'xương', 'da', 'tóc', 'răng', 'móng'
     ]);
 
     for (const entry of narratives) {
@@ -632,16 +639,17 @@ export class StoryParserUtil {
    */
   public static calculateMaxStamina(
     attributes: { cellVitality: number; muscleStrength: number; mentalForce: number },
-    skills: Array<{ title: string }>
+    skills: Array<any>
   ): number {
     let skillBonus = 0;
     skills.forEach(s => {
-      const lowerTitle = (s.title || '').toLowerCase();
+      const name = s.name || s.title || '';
+      const lowerTitle = String(name).toLowerCase();
       if (lowerTitle.includes('master') || lowerTitle.includes('bậc thầy') || lowerTitle.includes('thượng thừa')) {
         skillBonus += 30;
       } else if (lowerTitle.includes('proficient') || lowerTitle.includes('thành thạo')) {
         skillBonus += 15;
-      } else if (lowerTitle.includes('basic') || lowerTitle.includes('cơ bản') || lowerTitle.includes('khả năng')) {
+      } else if (lowerTitle.includes('basic') || lowerTitle.includes('cơ bản') || lowerTitle.includes('khả năng') || lowerTitle.includes('sức bền sinh học') || lowerTitle.includes('biological endurance')) {
         skillBonus += 5;
       }
     });

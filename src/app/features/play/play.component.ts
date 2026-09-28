@@ -16,7 +16,6 @@ import { CampaignSnapshot, NarrativeEntry } from '../../../types';
 import { NPCModel, NPCUtil } from '../../core/models/NPC';
 import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
 import { CharacterProfile } from './components/character-profile/character-profile';
-import { StoryParserUtil } from '../../core/utils/story-parser.util';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
 import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
@@ -26,6 +25,10 @@ import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.mo
 import { GodSystemNotificationService } from '../../core/services/god-system-notification.service';
 import { TacticalMapService } from '../../core/services/tactical-map.service';
 import { TacticalMapData } from '../../core/models/tactical-map';
+import { NarrativeCacheUtil } from '../../core/utils/narrative-cache.util';
+import { SkillStatusHierarchyUtil } from '../../core/utils/skill-status-hierarchy.util';
+
+import { CodexDictionaryService } from '../../core/services/codex-dictionary.service';
 
 import { PlayTopBarComponent } from './components/play-top-bar/play-top-bar.component';
 import { NarrativeReaderComponent } from './components/narrative-reader/narrative-reader.component';
@@ -34,6 +37,7 @@ import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { PopupNotificationModalComponent } from './components/popup-notification-modal/popup-notification-modal.component';
 import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
 import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
+import { SkeletonLoaderComponent } from '../../components/skeleton-loader/skeleton-loader';
 
 type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina' | 'map';
 
@@ -49,7 +53,8 @@ type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'miss
     SidebarComponent,
     PopupNotificationModalComponent,
     RewindModalComponent,
-    DialogModalsComponent
+    DialogModalsComponent,
+    SkeletonLoaderComponent
   ],
   templateUrl: './play.component.html',
   styleUrl: './play.component.scss'
@@ -68,6 +73,7 @@ export class PlayComponent implements OnInit {
   private sanitizer = inject(DomSanitizer);
   readonly voiceService = inject(VoiceNarrationService);
   private tacticalMapService = inject(TacticalMapService);
+  private codexDictionary = inject(CodexDictionaryService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
   readonly campaignNotFound = signal<boolean>(false);
@@ -78,6 +84,10 @@ export class PlayComponent implements OnInit {
   readonly aiTacticalMapData = signal<TacticalMapData | null>(null);
   readonly isMapGenerating = signal<boolean>(false);
   readonly mapGenerationError = signal<string | null>(null);
+
+  readonly isRestructuring = signal<boolean>(false);
+  readonly isRestructuringSkills = signal<boolean>(false);
+  readonly isRestructuringStatuses = signal<boolean>(false);
 
   readonly tacticalMapData = computed<TacticalMapData | null>(() => {
     if (this.aiTacticalMapData()) {
@@ -378,6 +388,12 @@ export class PlayComponent implements OnInit {
   }
 
   constructor() {
+    // Index discovered entities into CodexDictionaryService lazily
+    effect(() => {
+      const entities = this.allDiscoveredEntities();
+      this.codexDictionary.loadAndIndexEntries(entities);
+    });
+
     // Narrative Hook: Triggers a re-parsing of active items and skills whenever the story phase or narratives change
     effect(() => {
       const camp = this.campaign();
@@ -399,8 +415,11 @@ export class PlayComponent implements OnInit {
     });
   }
   readonly entityGraph = computed(() => {
+    const dialog = this.activeDialog();
+    const viewMode = this.codexViewMode();
     const camp = this.campaign();
-    return camp ? this.entityLinking.processCampaignGraph(camp) : null;
+    if (!camp || dialog !== 'codex' || viewMode !== 'graph') return null;
+    return this.entityLinking.processCampaignGraph(camp);
   });
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
@@ -422,6 +441,7 @@ export class PlayComponent implements OnInit {
 
   // Story Narrative Editing State
   readonly editingNarrativeIndex = signal<number | null>(null);
+  readonly editingNarrativeEventSeq = signal<number | null>(null);
   readonly editingNarrativeMode = signal<'json' | 'form'>('json');
   readonly editingJsonError = signal<string | null>(null);
   editingNarrativeText = '';
@@ -429,15 +449,26 @@ export class PlayComponent implements OnInit {
   editingNarrativeJson = '';
   readonly narrativeJsonPlaceholder = '{ "eventSeq": 1, "playerAction": "...", "narrative": "..." }';
 
-  startEditNarrative(index: number) {
+  startEditNarrative(eventSeqOrIndex: number) {
     const camp = this.campaign();
-    if (!camp || !camp.narratives || !camp.narratives[index]) return;
-    const item = camp.narratives[index];
-    this.editingNarrativeIndex.set(index);
+    if (!camp || !camp.narratives || camp.narratives.length === 0) return;
+
+    // Find the narrative by eventSeq first, fallback to index
+    let globalIndex = camp.narratives.findIndex(n => n.eventSeq === eventSeqOrIndex);
+    if (globalIndex === -1 && eventSeqOrIndex >= 0 && eventSeqOrIndex < camp.narratives.length) {
+      globalIndex = eventSeqOrIndex;
+    }
+    if (globalIndex === -1) return;
+
+    const item = camp.narratives[globalIndex];
+    if (!item) return;
+
+    this.editingNarrativeIndex.set(globalIndex);
+    this.editingNarrativeEventSeq.set(item.eventSeq);
     this.editingNarrativeMode.set('json');
     this.editingNarrativeText = item.narrative || '';
     this.editingPlayerAction = item.playerAction || '';
-    const jsonStr = item ? JSON.stringify(item, null, 2) : '{}';
+    const jsonStr = JSON.stringify(item, null, 2);
     this.editingNarrativeJson = jsonStr && jsonStr !== 'undefined' ? jsonStr : '{}';
     this.editingJsonError.set(null);
   }
@@ -465,9 +496,13 @@ export class PlayComponent implements OnInit {
         return;
       }
     } else if (mode === 'json' && this.editingNarrativeMode() === 'form') {
-      const index = this.editingNarrativeIndex();
       const camp = this.campaign();
-      if (index !== null && camp?.narratives?.[index]) {
+      const eventSeq = this.editingNarrativeEventSeq();
+      let index = camp?.narratives?.findIndex(n => n.eventSeq === eventSeq) ?? -1;
+      if (index === -1) {
+        index = this.editingNarrativeIndex() ?? -1;
+      }
+      if (index !== -1 && camp?.narratives?.[index]) {
         const item = { ...camp.narratives[index] };
         item.narrative = this.editingNarrativeText;
         item.playerAction = this.editingPlayerAction;
@@ -509,6 +544,7 @@ export class PlayComponent implements OnInit {
 
   cancelEditNarrative() {
     this.editingNarrativeIndex.set(null);
+    this.editingNarrativeEventSeq.set(null);
     this.editingNarrativeText = '';
     this.editingPlayerAction = '';
     this.editingNarrativeJson = '';
@@ -516,9 +552,15 @@ export class PlayComponent implements OnInit {
   }
 
   saveEditNarrative() {
-    const index = this.editingNarrativeIndex();
     const camp = this.campaign();
-    if (index === null || !camp || !camp.narratives || !camp.narratives[index]) return;
+    if (!camp || !camp.narratives || camp.narratives.length === 0) return;
+
+    const eventSeq = this.editingNarrativeEventSeq();
+    let index = camp.narratives.findIndex(n => n.eventSeq === eventSeq);
+    if (index === -1) {
+      index = this.editingNarrativeIndex() ?? -1;
+    }
+    if (index === -1 || !camp.narratives[index]) return;
 
     let updatedItem: NarrativeEntry;
 
@@ -569,7 +611,9 @@ export class PlayComponent implements OnInit {
 
     this.campaign.set(updatedCamp);
     this.storyMemory.saveCampaign(updatedCamp);
+    NarrativeCacheUtil.invalidateTurn(updatedItem.eventSeq);
     this.editingNarrativeIndex.set(null);
+    this.editingNarrativeEventSeq.set(null);
     this.editingNarrativeText = '';
     this.editingPlayerAction = '';
     this.editingNarrativeJson = '';
@@ -653,34 +697,21 @@ export class PlayComponent implements OnInit {
     const camp = this.campaign();
     if (!camp) return [];
     const explicitItems = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'item' && !this.isNpcOwned(e) && !isAssetOrCurrencyItem(e.name)) : [];
-    
-    // Automatically extract items from the story feed
-    const narratives = camp.narratives || [];
-    const extracted = StoryParserUtil.monitorAndExtractFromNarratives(narratives, explicitItems);
-    
-    const filteredExtracted = extracted.filter(item => 
-      item.kind === 'item' &&
-      !isAssetOrCurrencyItem(item.name) &&
-      !explicitItems.some(exp => exp.name.toLowerCase() === item.name.toLowerCase())
-    );
-    
-    const allRaw = [...explicitItems, ...filteredExtracted];
 
-    return allRaw
+    return explicitItems
       .filter(item => !isAssetOrCurrencyItem(item.name))
       .map(item => {
-      const itemAny = item as any;
-      const formatted = StoryParserUtil.formatItem(item.name, item.description || '');
-      return {
-        ...item,
-        name: formatted.name || item.name,
-        description: (item.description && item.description.length > 10) ? item.description : formatted.description,
-        source: itemAny.source || formatted.source,
-        usageInstructions: itemAny.usageInstructions || formatted.usageInstructions,
-        isQuestItem: itemAny.isQuestItem ?? (itemAny.tags?.includes('quest') || item.name?.toLowerCase().includes('chìa khóa') || item.name?.toLowerCase().includes('thẻ từ')),
-        condition: itemAny.condition || 'Hoàn hảo (100%)'
-      };
-    });
+        const itemAny = item as any;
+        return {
+          ...item,
+          name: item.name,
+          description: item.description || `Vật phẩm sinh tồn: ${item.name}`,
+          source: itemAny.source || 'Trang bị mang theo hoặc thu thập trong thế giới',
+          usageInstructions: itemAny.usageInstructions || 'Trang bị trực tiếp hoặc sử dụng khi tương tác tình huống',
+          isQuestItem: itemAny.isQuestItem ?? (itemAny.tags?.includes('quest') || item.name?.toLowerCase().includes('chìa khóa') || item.name?.toLowerCase().includes('thẻ từ')),
+          condition: itemAny.condition || 'Hoàn hảo (100%)'
+        };
+      });
   });
 
   readonly sidebarInventoryList = computed(() => {
@@ -734,20 +765,7 @@ export class PlayComponent implements OnInit {
     if (!camp) return [];
     const explicitSkills = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'skill' && !this.isNpcOwned(e)) : [];
     
-    // Automatically extract skills from the story feed
-    const narratives = camp.narratives || [];
-    const extracted = StoryParserUtil.monitorAndExtractFromNarratives(narratives, explicitSkills);
-    
-    const filteredExtracted = extracted.filter(skill => 
-      skill.kind === 'skill' &&
-      !this.isNpcOwned(skill) &&
-      !explicitSkills.some(exp => exp.name.toLowerCase() === skill.name.toLowerCase())
-    );
-    
-    return [...explicitSkills, ...filteredExtracted].map(skill => ({
-      ...skill,
-      activationType: (skill as any).activationType || (skill.description?.toLowerCase().includes('bị động') || skill.description?.toLowerCase().includes('nội tại') ? 'passive' : 'active')
-    }));
+    return SkillStatusHierarchyUtil.processSkills(explicitSkills);
   });
 
   readonly actualFoundations = computed(() => {
@@ -765,7 +783,7 @@ export class PlayComponent implements OnInit {
   readonly actualStatuses = computed(() => {
     const camp = this.campaign();
     if (!camp || !camp.codexEntries) return [];
-    return camp.codexEntries.filter((e: any) => {
+    const rawStatuses = camp.codexEntries.filter((e: any) => {
       // Only include active status effects (buffs/debuffs) affecting the player directly
       if (e.kind !== 'status' && e.kind !== 'buff_temporary' && !e.tags?.includes('active-status')) {
         return false;
@@ -784,6 +802,14 @@ export class PlayComponent implements OnInit {
         descLower.includes('môi trường xung quanh');
       return !isEnvironmental;
     });
+
+    return SkillStatusHierarchyUtil.processStatuses(rawStatuses);
+  });
+
+  readonly statusPlaceholders = computed(() => {
+    const statuses = this.actualStatuses();
+    const count = Math.max(0, 6 - statuses.length);
+    return Array.from({ length: count }).map((_, i) => i);
   });
 
   searchCodexText = signal('');
@@ -862,94 +888,31 @@ export class PlayComponent implements OnInit {
   });
 
   /**
-   * Category stats breakdown for quick overview
+   * Category stats breakdown for quick overview from CodexDictionaryService
    */
   readonly discoveredStats = computed(() => {
-    const all = this.allDiscoveredEntities();
-    const lore = all.filter(e => e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system').length;
-    const npc = all.filter(e => e.kind === 'npc').length;
-    const items = all.filter(e => e.kind === 'item').length;
-    const quests = all.filter(e => e.kind === 'quest').length;
-    const questItems = all.filter(e => e.isQuestItem).length;
-    return {
-      total: all.length,
-      lore,
-      npc,
-      items,
-      quests,
-      questItems
-    };
+    this.allDiscoveredEntities(); // reactive trigger
+    return this.codexDictionary.getDiscoveredStats();
   });
 
   /**
-   * Filtered entities for the main Codex modal dialog
+   * Filtered entities for the main Codex modal dialog using inverted search index
    */
   readonly filteredDiscoveredEntities = computed(() => {
-    const all = this.allDiscoveredEntities();
+    this.allDiscoveredEntities(); // reactive trigger
     const category = this.codexCategoryFilter();
-    const search = this.searchCodexText().toLowerCase().trim();
-
-    return all.filter(e => {
-      // Category match
-      let matchCat = true;
-      if (category === 'lore') {
-        matchCat = (e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system');
-      } else if (category === 'npc') {
-        matchCat = (e.kind === 'npc');
-      } else if (category === 'item') {
-        matchCat = (e.kind === 'item');
-      } else if (category === 'quest') {
-        matchCat = (e.kind === 'quest' || e.isQuestItem);
-      } else if (category === 'skill') {
-        matchCat = (e.kind === 'skill');
-      } else if (category === 'status') {
-        matchCat = (e.kind === 'status' || e.kind === 'buff_temporary');
-      } else if (category === 'foundation') {
-        matchCat = (e.kind === 'foundation');
-      }
-
-      if (!matchCat) return false;
-
-      // Text search match
-      if (!search) return true;
-      const nameMatch = (e.name || '').toLowerCase().includes(search);
-      const descMatch = (e.description || '').toLowerCase().includes(search);
-      const tagMatch = (e.tags || []).some((t: string) => t.toLowerCase().includes(search));
-      const kindMatch = (e.kind || '').toLowerCase().includes(search);
-      return nameMatch || descMatch || tagMatch || kindMatch;
-    });
+    const search = this.searchCodexText();
+    return this.codexDictionary.searchEntries(search, category);
   });
 
   /**
    * Filtered entities specifically for the sidebar quick codex view
    */
   readonly sidebarFilteredEntities = computed(() => {
-    const all = this.allDiscoveredEntities();
+    this.allDiscoveredEntities(); // reactive trigger
     const category = this.sidebarCategoryFilter();
-    const search = this.sidebarSearchText().toLowerCase().trim();
-
-    return all.filter(e => {
-      // Category match
-      let matchCat = true;
-      if (category === 'lore') {
-        matchCat = (e.kind === 'lore' || e.kind === 'location' || e.kind === 'god_system');
-      } else if (category === 'npc') {
-        matchCat = (e.kind === 'npc');
-      } else if (category === 'item') {
-        matchCat = (e.kind === 'item');
-      } else if (category === 'quest') {
-        matchCat = (e.kind === 'quest' || e.isQuestItem);
-      }
-
-      if (!matchCat) return false;
-
-      // Text search match
-      if (!search) return true;
-      const nameMatch = (e.name || '').toLowerCase().includes(search);
-      const descMatch = (e.description || '').toLowerCase().includes(search);
-      const tagMatch = (e.tags || []).some((t: string) => t.toLowerCase().includes(search));
-      return nameMatch || descMatch || tagMatch;
-    });
+    const search = this.sidebarSearchText();
+    return this.codexDictionary.searchEntries(search, category);
   });
 
   /**
@@ -1021,145 +984,54 @@ export class PlayComponent implements OnInit {
       }
     }
 
-    return camp.narratives.map(item => {
-      if (!item.narrative) {
-        return { ...item, parsedText: [{ type: 'text', content: '' }] };
-      }
+    const charName = camp.sidebar?.character?.name;
+    const npcs = camp.npcs;
 
-      let rawText = item.narrative;
-      if (typeof rawText === 'string') {
-        let trimmed = rawText.trim();
-        // Remove markdown code fences if wrapped in ```json ... ```
-        if (trimmed.startsWith('```')) {
-          trimmed = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-        }
-        // If it starts with { and contains "narrative", unwrap it
-        if (trimmed.startsWith('{')) {
-          try {
-            const parsed = JSON.parse(trimmed);
-            if (parsed && typeof parsed === 'object') {
-              const candidate = parsed.narrative || parsed.story || parsed.prose || parsed.content;
-              if (candidate && typeof candidate === 'string') {
-                rawText = candidate;
-              }
-              // If the JSON object also contains an announcement, adopt it if not already present
-              const ann = GodSystemNotificationService.normalize(parsed);
-              if (ann && !item.godSystemAnnouncement && !item.lordGodAnnouncement) {
-                item.godSystemAnnouncement = ann;
-                item.lordGodAnnouncement = ann;
-              }
-            }
-          } catch {
-            const match = trimmed.match(/"(?:narrative|story|prose)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-            if (match && match[1]) {
-              try {
-                rawText = JSON.parse(`"${match[1]}"`);
-              } catch {
-                rawText = match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
-              }
-            }
-          }
-        }
-      }
-
-      // Cleanup AI injected markdown links or internal IDs (e.g. [Alice](squad_1) -> Alice)
-      rawText = rawText.replace(/\[([^\]]+)\]\((?:squad|world|npc|native)[_a-zA-Z0-9-]+\)/gi, '$1');
-      // Cleanup stray [squad_1] or (squad_1)
-      rawText = rawText.replace(/\s*[\[\(](?:squad|world|npc|native)[_a-zA-Z0-9-]+[\]\)]/gi, '');
-
-      const finalParsedParts: { type: 'text' | 'codex' | 'notification' | 'dialog' | 'lord-god-announcement', content: string, entry?: any }[] = [];
-
-      const processCodexInner = (text: string, type: 'text' | 'dialog') => {
-        if (!text) return;
-        if (!regex) {
-          finalParsedParts.push({ type, content: text });
-          return;
-        }
-        const codexParts = text.split(regex);
-        codexParts.forEach(codexPart => {
-          if (!codexPart) return;
-          const partLower = codexPart.toLowerCase();
-          const found = sortedAliases.find(a => a.name.toLowerCase() === partLower);
-          if (found) {
-            finalParsedParts.push({ type: 'codex', content: codexPart, entry: found.entry });
-          } else {
-            finalParsedParts.push({ type, content: codexPart });
-          }
-        });
-      };
-
-      // Split narrative by blocks or lines to preserve paragraphs and recognize system notices
-      const rawLines = rawText.split('\n');
-      let currentProseBuffer: string[] = [];
-
-      const flushProseBuffer = () => {
-        if (currentProseBuffer.length === 0) return;
-        const textBlock = currentProseBuffer.join('\n');
-        currentProseBuffer = [];
-
-        // Detect dialogue vs prose in this block
-        const dialogRegex = /("[^"]*"|“[^”]*”|«[^»]*»)/g;
-        const dialogParts = textBlock.split(dialogRegex);
-        
-        dialogParts.forEach(dialogPart => {
-          if (!dialogPart) return;
-          const isQuoted = dialogPart.match(/^("[^"]*"|“[^”]*”|«[^»]*»)$/);
-          if (isQuoted) {
-            processCodexInner(dialogPart, 'dialog');
-          } else {
-            processCodexInner(dialogPart, 'text');
-          }
-        });
-      };
-
-      for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
-        const line = rawLines[lineIndex];
-        const trimmed = line.trim();
-
-        // Check if line is a Lord God announcement / System notice
-        const isGodNotice = GodSystemNotificationService.isGodNoticeLine(trimmed);
-
-        if (isGodNotice) {
-          flushProseBuffer();
-          const cleanContent = GodSystemNotificationService.cleanNoticeText(trimmed);
-          finalParsedParts.push({ type: 'lord-god-announcement', content: cleanContent });
-        } else {
-          currentProseBuffer.push(line);
-        }
-      }
-
-      flushProseBuffer();
-
-      const announcementData = item.godSystemAnnouncement || item.lordGodAnnouncement;
-      if (announcementData) {
-        const renderableParts = GodSystemNotificationService.extractRenderableParts(announcementData, finalParsedParts);
-        finalParsedParts.push(...renderableParts);
-      }
-
-      // Clean character name or NPC names from playerAction if present in header
-      let cleanPlayerAction = item.playerAction || '';
-      const charName = camp.sidebar?.character?.name;
-      if (cleanPlayerAction && charName) {
-        const escaped = charName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        cleanPlayerAction = cleanPlayerAction.replace(new RegExp(`^\\s*\\[?${escaped}\\]?\\s*[:\\-–—]?\\s*`, 'i'), '');
-      }
-      if (cleanPlayerAction && Array.isArray(camp.npcs)) {
-        camp.npcs.forEach((npc: any) => {
-          if (npc?.npcName) {
-            const escaped = npc.npcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            cleanPlayerAction = cleanPlayerAction.replace(new RegExp(`^\\s*\\[?${escaped}\\]?\\s*[:\\-–—]?\\s*`, 'i'), '');
-          }
-        });
-      }
-
-      return { 
-        ...item, 
-        playerAction: cleanPlayerAction,
-        parsedText: finalParsedParts,
-        conciseSummary: null
-      };
-    });
+    return NarrativeCacheUtil.parseNarrativesList(
+      camp.narratives,
+      sortedAliases,
+      regex,
+      charName,
+      npcs
+    );
   });
+
+  // Narrative Paging & Performance Optimization Signals
+  readonly currentPage = signal<number>(1);
+  readonly pageSize = computed(() => this.prefs.narrativePageSize());
+  readonly totalTurns = computed(() => this.parsedNarratives().length);
+  readonly totalPages = computed(() => {
+    const total = this.totalTurns();
+    return Math.max(1, Math.ceil(total / this.pageSize()));
+  });
+
+  readonly pagedNarratives = computed(() => {
+    const all = this.parsedNarratives();
+    const size = this.pageSize();
+    const page = Math.min(this.currentPage(), this.totalPages());
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  readonly pageStartTurn = computed(() => {
+    const total = this.totalTurns();
+    if (total === 0) return 0;
+    const size = this.pageSize();
+    const page = Math.min(this.currentPage(), this.totalPages());
+    return (page - 1) * size + 1;
+  });
+
+  readonly pageEndTurn = computed(() => {
+    const total = this.totalTurns();
+    if (total === 0) return 0;
+    const size = this.pageSize();
+    const page = Math.min(this.currentPage(), this.totalPages());
+    return Math.min(total, page * size);
+  });
+
+  onNarrativePageChange(page: number) {
+    this.currentPage.set(Math.max(1, Math.min(this.totalPages(), page)));
+  }
 
   readonly activeMissions = computed(() => {
     const missions = this.campaign()?.missions || [];
@@ -1270,6 +1142,7 @@ export class PlayComponent implements OnInit {
         if (found) {
           this.campaignNotFound.set(false);
           this.campaign.set(found);
+          setTimeout(() => this.currentPage.set(this.totalPages()), 10);
         } else {
           this.campaignNotFound.set(true);
         }
@@ -1347,6 +1220,7 @@ export class PlayComponent implements OnInit {
         this.campaign.set(res.campaign);
         this.actionText = '';
         this.statusMessage.set(null);
+        setTimeout(() => this.currentPage.set(this.totalPages()), 10);
 
         // Background memory summarization if threshold met
         if (this.storyMemory.shouldSummarize(res.campaign)) {
@@ -1514,7 +1388,78 @@ export class PlayComponent implements OnInit {
   }
 
   closeDialog() {
+    if (this.isRestructuring()) return;
     this.activeDialog.set('none');
+  }
+
+  async restructureSkillsWithAI() {
+    const skills = this.actualSkills();
+    const camp = this.campaign();
+    if (!camp || this.isSubmitting() || this.isRestructuring() || skills.length === 0) return;
+
+    this.isRestructuring.set(true);
+    this.isRestructuringSkills.set(true);
+    this.statusMessage.set('✨ Chủ Thần đang tái cấu trúc và tối ưu hóa hệ thống kỹ năng...');
+
+    const profile = this.prefs.getActiveProfile();
+
+    try {
+      const res = await this.api.refineSkills(camp, skills, profile);
+
+      if (res.kind === 'success' && res.campaign) {
+        this.storyMemory.saveCampaign(res.campaign);
+        this.campaign.set(res.campaign);
+        this.showPopup('✨ [THÔNG BÁO CHỦ THẦN: TÁI CẤU TRÚC KỸ NĂNG HOÀN TẤT]\n\nHệ thống đã rà soát, gom nhóm phân cấp và đồng bộ cây Kỹ năng mới mà không làm ảnh hưởng diễn biến cốt truyện!');
+      } else {
+        throw new Error(res.publicMessage || 'Không thể tái cấu trúc kỹ năng.');
+      }
+    } catch (err: any) {
+      console.error('Lỗi kỹ thuật khi tái cấu trúc kỹ năng:', err);
+      let errorMsg = 'Lỗi kết nối máy chủ hoặc AI provider khi tái cấu trúc kỹ năng.';
+      if (err?.message) {
+        errorMsg = err.message;
+      }
+      this.showPopup(`❌ Lỗi tái cấu trúc kỹ năng:\n\n${errorMsg}`);
+    } finally {
+      this.isRestructuring.set(false);
+      this.isRestructuringSkills.set(false);
+      this.statusMessage.set(null);
+    }
+  }
+
+  async restructureStatusesWithAI() {
+    const statuses = this.actualStatuses();
+    const camp = this.campaign();
+    if (!camp || this.isSubmitting() || this.isRestructuring()) return;
+
+    this.isRestructuring.set(true);
+    this.isRestructuringStatuses.set(true);
+    this.statusMessage.set('✨ Chủ Thần đang rà soát thời lượng và chuẩn hóa các trạng thái...');
+
+    const profile = this.prefs.getActiveProfile();
+
+    try {
+      const res = await this.api.refineStatuses(camp, statuses, profile);
+
+      if (res.kind === 'success' && res.campaign) {
+        this.storyMemory.saveCampaign(res.campaign);
+        this.campaign.set(res.campaign);
+        this.showPopup('✨ [THÔNG BÁO CHỦ THẦN: CHUẨN HÓA TRẠNG THÁI HOÀN TẤT]\n\nHệ thống đã rà soát, loại bỏ hiệu ứng hết hạn và đồng bộ cây Trạng thái mới mà không làm ảnh hưởng diễn biến cốt truyện!');
+      } else {
+        throw new Error(res.publicMessage || 'Không thể chuẩn hóa trạng thái.');
+      }
+    } catch (err: any) {
+      console.error('Lỗi kỹ thuật khi chuẩn hóa trạng thái:', err);
+      let errorMsg = 'Lỗi kết nối máy chủ hoặc AI provider khi chuẩn hóa trạng thái.';
+      if (err?.message) {
+        errorMsg = err.message;
+      }
+      this.showPopup(`❌ Lỗi chuẩn hóa trạng thái:\n\n${errorMsg}`);
+    } finally {
+      this.isRestructuring.set(false);
+      this.isRestructuringStatuses.set(false);
+      this.statusMessage.set(null);
+    }
   }
 
   exportAndExit() {

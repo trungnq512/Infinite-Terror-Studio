@@ -1,6 +1,7 @@
 <div #scrollContainer class="narrative-reader custom-scrollbar">
+  <!-- Narrative Items List -->
   <div
-    *ngFor="let item of parsedNarratives(); let i = index"
+    *ngFor="let item of parsedNarratives(); let i = index; trackBy: trackByEventSeq"
     class="narrative-reader__item"
   >
     <!-- Player Action Header -->
@@ -41,8 +42,8 @@
 
         <button
           type="button"
-          (click)="startEditNarrative.emit(i)"
-          *ngIf="isDevMode() && editingNarrativeIndex() !== i"
+          (click)="startEditNarrative.emit(item.eventSeq)"
+          *ngIf="isDevMode() && editingNarrativeEventSeq() !== item.eventSeq"
           class="narrative-reader__edit-btn"
           title="Chỉnh sửa đoạn văn tự sự này"
         >
@@ -53,7 +54,7 @@
     </div>
 
     <!-- Inline Editor Form / Raw JSON -->
-    <div *ngIf="isDevMode() && editingNarrativeIndex() === i" class="narrative-reader__editor animate-fade-in">
+    <div *ngIf="isDevMode() && editingNarrativeEventSeq() === item.eventSeq" class="narrative-reader__editor animate-fade-in">
       <div class="flex items-center justify-between text-xs font-mono text-emerald-400 font-bold border-b border-emerald-500/20 pb-2">
         <span class="flex items-center gap-2">
           <span>✏️</span> CHỈNH SỬA TỰ SỰ - LƯỢT #{{ item.eventSeq }}
@@ -155,7 +156,7 @@
     </div>
 
     <!-- Standard Narrative Content Display when NOT editing -->
-    <ng-container *ngIf="editingNarrativeIndex() !== i">
+    <ng-container *ngIf="editingNarrativeEventSeq() !== item.eventSeq">
       <!-- Narrative Beats (Chips) -->
       <div *ngIf="item.narrativeBeats && item.narrativeBeats.length > 0" class="flex flex-wrap gap-2 mb-2">
         <span 
@@ -168,14 +169,17 @@
 
       <!-- Narrative Text Body -->
       <div class="text-[var(--foreground)] font-serif story-narrative-text text-sm sm:text-base leading-relaxed space-y-2">
-        <ng-container *ngFor="let part of item.parsedText">
-          <span *ngIf="part.type === 'text'" [innerHTML]="formatMarkdown()(part.content)"></span><span *ngIf="part.type === 'dialog'" class="text-sky-300/95 italic font-medium drop-shadow-[0_0_2px_rgba(125,211,252,0.2)]" [innerHTML]="formatMarkdown()(part.content)"></span><span *ngIf="part.type === 'codex'" class="codex-highlight transition-all cursor-pointer font-semibold" (click)="openCodexEntry.emit(part.entry)" [innerHTML]="formatMarkdown()(part.content)"></span>
+        <ng-container *ngFor="let part of item.parsedText; trackBy: trackByTokenIndex">
+          <span *ngIf="part.type === 'text'" [innerHTML]="part.formattedHtml || formatMarkdown()(part.content)"></span>
+          <span *ngIf="part.type === 'dialog'" class="text-sky-300/95 italic font-medium drop-shadow-[0_0_2px_rgba(125,211,252,0.2)]" [innerHTML]="part.formattedHtml || formatMarkdown()(part.content)"></span>
+          <span *ngIf="part.type === 'codex'" class="codex-highlight transition-all cursor-pointer font-semibold" (click)="openCodexEntry.emit(part.entry)" [innerHTML]="part.formattedHtml || formatMarkdown()(part.content)"></span>
+          
           <!-- Standard inline notification/readout -->
           <div *ngIf="part.type === 'notification'" 
                class="my-3 p-3 bg-zinc-950/60 border border-zinc-800/60 rounded-lg font-mono text-xs text-zinc-300 leading-relaxed">
             <div class="flex items-start gap-1.5">
               <span class="text-zinc-500 select-none">▪</span>
-              <div class="flex-1" [innerHTML]="formatMarkdown()(part.content)"></div>
+              <div class="flex-1" [innerHTML]="part.formattedHtml || formatMarkdown()(part.content)"></div>
             </div>
           </div>
 
@@ -187,11 +191,17 @@
             </div>
             <div class="flex items-start gap-2">
               <span class="text-emerald-500 animate-pulse select-none">▶</span>
-              <div class="flex-1" [innerHTML]="formatMarkdown()(part.content)"></div>
+              <div class="flex-1" [innerHTML]="part.formattedHtml || formatMarkdown()(part.content)"></div>
             </div>
           </div>
         </ng-container>
       </div>
     </ng-container>
   </div>
+
+  <!-- Submitting/Processing Skeleton Loader -->
+  <div *ngIf="isSubmitting()" class="mt-4 pb-2">
+    <app-skeleton-loader type="timeline"></app-skeleton-loader>
+  </div>
 </div>
+

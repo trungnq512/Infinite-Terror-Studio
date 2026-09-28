@@ -1,4 +1,4 @@
-<div class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 animate-fade-in space-y-6">
+<div class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 animate-fade-in space-y-6 font-sans text-base">
   <!-- Top Navigation Header -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
     <div class="flex items-center gap-3">
@@ -26,7 +26,7 @@
         [value]="searchQuery()"
         (input)="onSearch($event)"
         placeholder="Tìm kiếm điều luật, từ khóa..."
-        class="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+        class="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--accent)] transition-colors font-sans"
       />
       @if (searchQuery()) {
         <button
@@ -49,16 +49,8 @@
       <button
         [id]="'tab-btn-' + tab.id"
         (click)="setTab(tab.id)"
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer border"
-        [class.bg-[var(--accent)]]="activeTab() === tab.id"
-        [class.text-white]="activeTab() === tab.id"
-        [class.border-[var(--accent)]]="activeTab() === tab.id"
-        [class.shadow-sm]="activeTab() === tab.id"
-        [class.bg-[var(--surface)]]="activeTab() !== tab.id"
-        [class.text-[var(--muted)]]="activeTab() !== tab.id"
-        [class.border-[var(--border)]]="activeTab() !== tab.id"
-        [class.hover:text-[var(--foreground)]]="activeTab() !== tab.id"
-        [class.hover:bg-[var(--surface-hover)]]="activeTab() !== tab.id"
+        class="chip-button whitespace-nowrap text-xs font-medium"
+        [class.chip-active]="activeTab() === tab.id"
       >
         <span class="font-mono opacity-80">{{ tab.number }}</span>
         <span>{{ tab.shortLabel }}</span>
@@ -77,7 +69,7 @@
     </div>
     <a
       routerLink="/user-guide"
-      class="px-4 py-2 rounded-xl bg-emerald-500 text-black font-semibold text-xs whitespace-nowrap hover:bg-emerald-400 transition-all flex items-center justify-center gap-1.5 self-start sm:self-auto cursor-pointer shrink-0"
+      class="primary-button px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 self-start sm:self-auto"
     >
       <span>Mở trang Hướng dẫn sử dụng</span>
       <span>➜</span>

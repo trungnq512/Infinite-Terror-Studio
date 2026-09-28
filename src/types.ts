@@ -5,7 +5,7 @@ export type WritingStyle = 'creative_free' | 'canon_strict';
 export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';
 export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
-export type ProviderId = 'google' | 'agnes-ai' | 'openrouter';
+export type ProviderId = 'google' | 'cerebras' | 'openrouter';
 export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
 
 export interface CharacterSetupFormValue {
@@ -80,6 +80,7 @@ export interface SidebarSnapshot {
 }
 
 export interface NarrativeEntry {
+  id?: string; // Canonical Event ID (e.g. `narrative_turn_${eventSeq}`)
   eventSeq: number;
   playerAction: string;
   narrative: string;
@@ -155,6 +156,15 @@ export interface MovieWorldPacingBudget {
   isBudgetExhausted?: boolean;
 }
 
+export interface EpisodicSummaryChunk {
+  chapterIndex: number;
+  title: string;
+  startEventSeq: number;
+  endEventSeq: number;
+  summary: string;
+  keyMilestones: string[];
+}
+
 export interface CampaignSnapshot {
   id: string;
   name: string;
@@ -170,6 +180,7 @@ export interface CampaignSnapshot {
   codexEntries: CodexEntry[];
   npcs?: NPCModel[];
   narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
+  episodicSummaries?: EpisodicSummaryChunk[]; // Chapter milestone summaries for Tier-2 memory
   movieWorldBudget?: MovieWorldPacingBudget;
   tacticalMap?: TacticalMapData;
 }

@@ -108,6 +108,7 @@ export interface SemanticDimensionStage {
 }
 
 export interface NPCModel {
+  id?: string; // Canonical Entity ID (alias for npcId)
   npcId: string;
   npcName: string;
   npcType: NpcType;

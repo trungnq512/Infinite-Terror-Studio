@@ -1,9 +1,10 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TooltipDirective } from '../../../../../../core/directives/tooltip.directive';
 
 @Component({
   selector: 'app-time-place-box',
-  imports: [CommonModule],
+  imports: [CommonModule, TooltipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './time-place-box.component.html',
   styleUrl: './time-place-box.component.scss'

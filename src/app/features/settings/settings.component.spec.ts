@@ -9,7 +9,7 @@ import { SettingsComponent } from './settings.component';
 describe('SettingsComponent', () => {
   const profiles = [
     makeProfile('google-default', 'Google Gemini Flash'),
-    makeProfile('agnes-ai-default', 'Agnes AI 2.5', 'agnes-ai', 'agnes-1'),
+    makeProfile('cerebras-default', 'Cerebras Llama 3.3 70B', 'cerebras', 'llama-3.3-70b'),
   ];
   let mockPrefs: any;
   let mockApi: any;

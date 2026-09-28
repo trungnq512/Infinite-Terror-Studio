@@ -6,6 +6,7 @@ import { StoryMemoryService } from '../services/story-memory.service';
 import { EntityRegistryService } from '../services/entity-registry.service';
 import { GeminiContextCacheAdapter } from './gemini-context-cache.adapter';
 import { ValidationEngineService } from './validation-engine.service';
+import { LocalVectorMemoryIndexService } from './local-vector-memory-index.service';
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import {
   AssembledContext,
@@ -29,6 +30,7 @@ export class ContextEngineService {
   private entityRegistryService = inject(EntityRegistryService);
   private cacheAdapter = inject(GeminiContextCacheAdapter);
   private validationEngine = inject(ValidationEngineService);
+  private vectorMemoryIndex = inject(LocalVectorMemoryIndexService);
 
   /**
    * Layer 1: Compact, versioned system prompt.
@@ -217,7 +219,7 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
       : '(Không có tri thức bổ sung cho cảnh này)';
     const loreTokens = loreTrimResult.usedTokens;
 
-    // Layer 4: Memory Summaries & Recent Conversation Window
+    // Layer 4: Memory Summaries, Supplementary Vector Lookups & Recent Conversation Window
     const retrievedMemories = this.storyMemoryService.queryMemories({
       actionText: trimmedAction,
       entities: entityList,
@@ -235,7 +237,22 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
           .map((m, idx) => `[Ký ức #${idx + 1} (${m.type} - Độ xác thực: ${m.certainty})]: ${m.title} - ${m.content}`)
           .join('\n')
       : '(Chưa có ký ức hoặc tóm tắt trước đó)';
-    const memoryTokens = memoryTrimResult.usedTokens;
+    let memoryTokens = memoryTrimResult.usedTokens;
+
+    // Retrieve supplementary vector memories outside active sliding window (turns older than last 3 turns)
+    const activeWindowMinSeq = Math.max(1, (campaign.eventSeq || 1) - 3);
+    const supplementaryVectorMemories = this.vectorMemoryIndex.queryCachedMemoriesSync({
+      campaignId: campaign.id,
+      queryText: trimmedAction,
+      entities: entityList,
+      activeWindowMinSeq,
+      topK: 3,
+      minSimilarity: 0.22,
+      tokenBudget: 350,
+    });
+
+    const supplementaryVectorContext = this.vectorMemoryIndex.formatSupplementaryContext(supplementaryVectorMemories);
+    const vectorMemoryTokens = this.tokenBudgetService.estimateTokens(supplementaryVectorContext);
 
     const recentTurnsTrim = this.tokenBudgetService.trimRecentTurns(
       campaign.narratives || [],
@@ -270,7 +287,7 @@ ${retrievedLoreText}
 === [LAYER 4: MEMORY SUMMARIES & RECENT TURNS] ===
 --- KÝ ỨC & SỰ KIỆN QUÁ KHỨ ---
 ${memorySummariesText}
-
+${supplementaryVectorContext ? `\n${supplementaryVectorContext}\n` : ''}
 --- DIỄN BIẾN GẦN NHẤT ---
 ${recentTurnWindowText}
 
@@ -278,7 +295,7 @@ ${recentTurnWindowText}
 ${layer5Text}`;
 
     const totalEstimatedTokens =
-      systemTokens + stateTokens + loreTokens + memoryTokens + recentTurnsTokens + actionTokens;
+      systemTokens + stateTokens + loreTokens + memoryTokens + vectorMemoryTokens + recentTurnsTokens + actionTokens;
 
     // Sections token breakdown
     const sections: SectionTokenCount[] = [
@@ -286,6 +303,7 @@ ${layer5Text}`;
       { name: 'state', estimatedTokens: stateTokens, budgetTokens: allocations.stateBudget },
       { name: 'lore', estimatedTokens: loreTokens, budgetTokens: allocations.loreBudget },
       { name: 'memory', estimatedTokens: memoryTokens, budgetTokens: allocations.memoryBudget },
+      { name: 'vector_memory', estimatedTokens: vectorMemoryTokens, budgetTokens: 350 },
       { name: 'recent_turns', estimatedTokens: recentTurnsTokens, budgetTokens: allocations.recentTurnsBudget },
       { name: 'player_action', estimatedTokens: actionTokens, budgetTokens: 200 },
     ];
@@ -331,6 +349,14 @@ ${layer5Text}`;
         certainty: m.certainty,
         tokens: m.tokenEstimate,
       })),
+      supplementaryVectorMemories: supplementaryVectorMemories.map((v) => ({
+        id: v.chunk.id,
+        title: v.chunk.title,
+        eventSeq: v.chunk.eventSeq,
+        similarity: v.similarity,
+        combinedScore: v.combinedScore,
+        isOutsideSlidingWindow: v.isOutsideSlidingWindow,
+      })),
       trimmedSections: trimmedItems,
       assembledAt: new Date().toISOString(),
     };
@@ -355,6 +381,8 @@ ${layer5Text}`;
       retrievedLoreText,
       memorySummariesText,
       recentTurnWindowText,
+      supplementaryVectorContext,
+      supplementaryVectorMemories,
       currentPlayerAction: trimmedAction,
       fullAssembledText,
       tokenReport,

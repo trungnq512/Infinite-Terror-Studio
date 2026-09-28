@@ -1,4 +1,5 @@
 import { CampaignSnapshot } from '../../types.js';
+import { BoundedLruCache } from '../utils/lru-cache.util.js';
 
 interface CampaignRecord {
   snapshot: CampaignSnapshot;
@@ -9,11 +10,10 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /**
  * Process-local canonical repository for the migration boundary.
- * The interface deliberately centralizes state ownership so it can be backed by
- * IndexedDB, SQLite, or a remote store without changing the coordinator.
+ * Uses a BoundedLruCache to keep server process memory strictly bounded.
  */
 export class CampaignStateRepository {
-  private readonly records = new Map<string, CampaignRecord>();
+  private readonly records = new BoundedLruCache<string, CampaignRecord>(50, 2 * 60 * 60 * 1000);
 
   loadOrHydrate(snapshot: CampaignSnapshot): CampaignSnapshot {
     const existing = this.records.get(snapshot.id);
@@ -29,12 +29,25 @@ export class CampaignStateRepository {
   }
 
   commit(snapshot: CampaignSnapshot, idempotencyKey: string): void {
-    const record = this.records.get(snapshot.id) || {
-      snapshot: clone(snapshot),
-      completedIdempotencyKeys: new Set<string>(),
-    };
-    record.snapshot = clone(snapshot);
+    let record = this.records.get(snapshot.id);
+    if (!record) {
+      record = {
+        snapshot: clone(snapshot),
+        completedIdempotencyKeys: new Set<string>(),
+      };
+    } else {
+      record.snapshot = clone(snapshot);
+    }
+
     record.completedIdempotencyKeys.add(idempotencyKey);
+    // Keep idempotency keys bounded to 100 recent keys
+    if (record.completedIdempotencyKeys.size > 100) {
+      const oldestKey = record.completedIdempotencyKeys.values().next().value;
+      if (oldestKey !== undefined) {
+        record.completedIdempotencyKeys.delete(oldestKey);
+      }
+    }
+
     this.records.set(snapshot.id, record);
   }
 

@@ -1,4 +1,4 @@
-<div [formGroup]="form" class="space-y-6">
+<div [formGroup]="form" class="space-y-6 font-sans text-base">
   <!-- Section Title -->
   <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
     <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)] font-serif flex items-center gap-2">
@@ -172,7 +172,7 @@
           type="button"
           (click)="toggleAddInput()"
           [disabled]="isSubmitting || isGenerating || isValidatingItem()"
-          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-dashed border-[var(--border)] text-xs font-medium text-[var(--accent)] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          class="chip-button px-3 py-1.5 rounded-full border-dashed text-[var(--accent)] hover:border-[var(--accent)]"
         >
           <span>+ Thêm vật dụng</span>
         </button>
@@ -194,7 +194,7 @@
             type="button"
             (click)="confirmAddItem()"
             [disabled]="isValidatingItem() || !newItemName().trim()"
-            class="px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+            class="primary-button px-3 py-1.5 text-xs rounded-lg flex items-center gap-1 cursor-pointer"
           >
             <span *ngIf="!isValidatingItem()">Xác nhận</span>
             <span *ngIf="isValidatingItem()">Kiểm tra...</span>
@@ -203,7 +203,7 @@
             type="button"
             (click)="toggleAddInput()"
             [disabled]="isValidatingItem()"
-            class="px-3 py-2 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)] text-xs font-medium transition-colors cursor-pointer"
+            class="secondary-button px-3 py-1.5 text-xs rounded-lg cursor-pointer"
           >
             Hủy
           </button>

@@ -367,7 +367,7 @@ export class TacticalMapComponent {
       case 'loot':
         return { bg: 'rgba(30, 58, 138, 0.85)', border: '#3b82f6', text: '#93c5fd' };
       case 'medical':
-        return { bg: 'rgba(6, 78, 59, 0.85)', border: '#10b981', text: '#6ee7b7' };
+        return { bg: 'rgba(6, 78, 59, 0.85)', border: 'var(--accent)', text: '#6ee7b7' };
       case 'hazard_device':
         return { bg: 'rgba(136, 19, 55, 0.85)', border: '#ef4444', text: '#fca5a5' };
       case 'mechanism':

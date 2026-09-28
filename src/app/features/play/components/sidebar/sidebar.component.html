@@ -7,8 +7,15 @@
     (openMap)="openDialog.emit('map')"
   ></app-time-place-box>
 
-  <!-- 2. Thông tin nhân vật & Sáu tố chất -->
+  <!-- 2. Thông tin nhân vật & Sáu tố chất / Skeleton Loading when calculating -->
+  <app-skeleton-loader
+    *ngIf="isSubmitting()"
+    type="metadata"
+    class="block animate-fade-in"
+  ></app-skeleton-loader>
+
   <app-stats
+    *ngIf="!isSubmitting()"
     [characterName]="campaign()?.sidebar?.character?.name || campaign()?.name"
     [publicIdentity]="campaign()?.sidebar?.character?.publicIdentity"
     [staminaState]="staminaState()"

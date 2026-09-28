@@ -269,19 +269,20 @@ ${existingSummary}`;
       const rawEntities = Array.isArray(parsed?.entities) ? parsed.entities : [];
       const rawRelationships = Array.isArray(parsed?.relationships) ? parsed.relationships : [];
 
-      // Convert existing to Canonical format
+      // Convert existing to Canonical format while preserving custom skill/status properties
       const canonicalLedger: CanonicalEntity[] = (existingEntities || [])
         .filter(e => e && typeof e.name === 'string' && e.name.trim().length > 0)
         .map(e => ({
+          ...e,
           id: e.id || `entity-${e.name.toLowerCase().replace(/\s+/g, '-')}`,
           name: e.name,
           aliases: e.aliases || [],
           kind: e.kind || 'lore',
           description: e.description || '',
           confidence: 1.0,
-          tags: [e.kind || 'lore'],
-          weight: 3,
-          sourceEventSeq: currentEventSeq,
+          tags: (e as any).tags || [e.kind || 'lore'],
+          weight: (e as any).weight || 3,
+          sourceEventSeq: (e as any).sourceEventSeq || currentEventSeq,
         }));
 
       // Apply Canonical Deduplication & Confidence Filtering (threshold >= 0.85)
@@ -292,13 +293,14 @@ ${existingSummary}`;
         currentEventSeq
       );
 
-      // Convert ledger items to standard CodexEntry format
-      const codexEntries = mergeResult.updatedLedger.map((c, idx) => ({
+      // Convert ledger items to standard CodexEntry format while preserving custom properties
+      const codexEntries = mergeResult.updatedLedger.map((c: any, idx) => ({
+        ...c,
         id: c.id,
         name: c.name,
         aliases: c.aliases,
         shortName: c.aliases?.[0] || c.name,
-        title: c.name,
+        title: c.title || c.name,
         description: c.description,
         kind: c.kind,
         status: c.status,

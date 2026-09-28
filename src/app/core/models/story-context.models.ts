@@ -1,7 +1,8 @@
 import { RagChunk, ScoredRagChunk } from './rag.models.js';
 import { StructuredMemoryRecord } from './story-memory.models.js';
+import { ScoredVectorMemory } from './narrative-vector.models.js';
 
-export const CORE_SYSTEM_PROMPT_VERSION = 'v2.0.1-multidimensional-narrative';
+export const CORE_SYSTEM_PROMPT_VERSION = 'v2.1.0-vector-supplemented-narrative';
 
 export interface AuthoritativeStateSnapshot {
   player: {
@@ -40,7 +41,7 @@ export interface AuthoritativeStateSnapshot {
 }
 
 export interface SectionTokenCount {
-  name: 'system' | 'state' | 'lore' | 'memory' | 'recent_turns' | 'player_action';
+  name: 'system' | 'state' | 'lore' | 'memory' | 'recent_turns' | 'player_action' | 'vector_memory';
   estimatedTokens: number;
   budgetTokens: number;
   trimmedCount?: number;
@@ -78,6 +79,14 @@ export interface ContextDebugMetadata {
     certainty: string;
     tokens: number;
   }>;
+  supplementaryVectorMemories?: Array<{
+    id: string;
+    title: string;
+    eventSeq: number;
+    similarity: number;
+    combinedScore: number;
+    isOutsideSlidingWindow: boolean;
+  }>;
   trimmedSections: string[];
   assembledAt: string;
 }
@@ -88,6 +97,8 @@ export interface AssembledContext {
   retrievedLoreText: string;
   memorySummariesText: string;
   recentTurnWindowText: string;
+  supplementaryVectorContext?: string;
+  supplementaryVectorMemories?: ScoredVectorMemory[];
   currentPlayerAction: string;
   fullAssembledText: string;
   tokenReport: TokenReport;

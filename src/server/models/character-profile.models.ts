@@ -16,6 +16,7 @@ export interface NewbiePrivateProfileModel {
 }
 
 export interface NewbieEntityModel {
+  id?: string; // Canonical Entity ID (alias for entityId / npcId)
   entityId: string;
   npcId: string;
   name: string;
@@ -153,6 +154,7 @@ export class CharacterProfileUtil {
       : undefined;
 
     return {
+      id: cleanEntityId,
       entityId: cleanEntityId,
       npcId: cleanEntityId,
       name: resolvedName,

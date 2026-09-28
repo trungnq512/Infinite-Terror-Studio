@@ -1,4 +1,4 @@
-<div class="max-w-3xl mx-auto p-4 sm:p-6">
+<div class="max-w-3xl mx-auto p-4 sm:p-6 font-sans text-base">
   <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
     <app-back-button to="/" label="Về trang chủ"></app-back-button>
     <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
@@ -7,19 +7,19 @@
   </div>
 
   <!-- Top Action Toolbar -->
-  <div class="flex flex-wrap items-center justify-center gap-3 mb-6">
+  <div class="flex flex-wrap items-center justify-center gap-2.5 mb-6">
     <button
       type="button"
       (click)="generateByAi()"
       [disabled]="isGenerating() || isSubmitting()"
-      class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
     >
       <span *ngIf="!isGenerating()">✨ Khởi tạo bằng AI</span>
       <span *ngIf="isGenerating()">⏳ Đang tạo...</span>
     </button>
 
     <label
-      class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] text-sm font-medium transition-all cursor-pointer"
+      class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
       [class.pointer-events-none]="isGenerating() || isSubmitting()"
       [class.opacity-50]="isGenerating() || isSubmitting()"
     >
@@ -31,7 +31,7 @@
       type="button"
       (click)="exportSetupJson()"
       [disabled]="isGenerating() || isSubmitting()"
-      class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)] text-sm font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
     >
       <span>📤 Xuất JSON</span>
     </button>
@@ -76,7 +76,7 @@
         <button
           type="button"
           (click)="closePopup()"
-          class="primary-button px-5 py-2.5 rounded-xl font-medium text-sm transition-all shadow-md cursor-pointer"
+          class="primary-button px-5 py-2 text-sm shadow-sm"
           id="btn-close-popup"
         >
           Ok
@@ -165,7 +165,7 @@
       <button
         type="submit"
         [disabled]="form.invalid || isSubmitting()"
-        class="primary-button px-8 py-3.5 rounded-xl font-medium text-base transition-all shadow-md cursor-pointer disabled:opacity-50"
+        class="primary-button px-6 py-3 font-semibold text-sm shadow-md"
       >
         <span *ngIf="!isSubmitting()">Khởi tạo thế giới ➜</span>
         <span *ngIf="isSubmitting()">⏳ Đang kết nối Chủ Thần...</span>

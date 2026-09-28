@@ -11,7 +11,7 @@
       </div>
       <button
         (click)="closeRewindModal.emit()"
-        class="rewind-modal__close-btn"
+        class="icon-button rewind-modal__close-btn"
         type="button"
       >
         &times;
@@ -28,7 +28,7 @@
         type="button"
         (click)="rewindOneTurn.emit()"
         [disabled]="(eventSeq() || 1) <= 1"
-        class="rewind-modal__opt-rewind group"
+        class="rewind-modal__opt-rewind group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-[0.98] transition-all duration-150"
       >
         <div class="flex items-center justify-between font-bold text-sm text-amber-300 font-mono mb-1">
           <span class="flex items-center gap-2">
@@ -46,7 +46,7 @@
       <button
         type="button"
         (click)="resetStateToGenesis.emit()"
-        class="rewind-modal__opt-reset group"
+        class="rewind-modal__opt-reset group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:scale-[0.98] transition-all duration-150"
       >
         <div class="flex items-center justify-between font-bold text-sm text-red-300 font-mono mb-1">
           <span class="flex items-center gap-2">
@@ -64,7 +64,7 @@
     <div class="rewind-modal__footer">
       <button
         (click)="closeRewindModal.emit()"
-        class="rewind-modal__cancel-btn"
+        class="secondary-button px-4 py-1.5 text-xs font-semibold"
         type="button"
       >
         Hủy bỏ

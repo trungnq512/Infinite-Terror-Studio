@@ -48,7 +48,7 @@
       </div>
       <button
         (click)="close.emit()"
-        class="text-[var(--muted)] hover:text-rose-400 p-2 cursor-pointer transition-all duration-300 hover:rotate-90"
+        class="icon-button text-[var(--muted)] hover:text-rose-400 hover:rotate-90"
         type="button"
         aria-label="Đóng"
       >
@@ -114,6 +114,113 @@
         </div>
       }
 
+      <!-- Progression / Upgradation History Section -->
+      <div *ngIf="entry()?.progressionHistory && entry()?.progressionHistory.length > 0" class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <lucide-icon [name]="Sparkles" class="w-3.5 h-3.5 text-amber-400"></lucide-icon>
+          <span class="text-[10px] font-mono uppercase text-amber-400 font-bold tracking-widest block">🌟 Lộ Trình Đột Phá &amp; Thăng Cấp</span>
+        </div>
+        <div class="bg-black/30 border border-amber-500/20 rounded-xl p-3.5 space-y-3">
+          <div class="flex flex-col gap-2.5">
+            <div 
+              *ngFor="let step of entry()?.progressionHistory; let idx = index; let last = last"
+              class="flex items-start gap-2.5 text-xs relative"
+            >
+              <div class="flex flex-col items-center shrink-0 mt-0.5">
+                <span 
+                  class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono font-bold"
+                  [ngClass]="{
+                    'bg-amber-500 text-black shadow-sm shadow-amber-500/50': step.isCurrent || last,
+                    'bg-zinc-800 text-zinc-400 border border-zinc-700': !step.isCurrent && !last
+                  }"
+                >
+                  {{ idx + 1 }}
+                </span>
+                <div *ngIf="!last" class="w-0.5 h-6 bg-zinc-700 my-0.5"></div>
+              </div>
+              <div class="flex-1 pb-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span 
+                    class="font-bold font-sans"
+                    [ngClass]="{
+                      'text-amber-300': step.isCurrent || last,
+                      'text-zinc-400': !step.isCurrent && !last
+                    }"
+                  >
+                    {{ step.name }}
+                  </span>
+                  <span *ngIf="step.level" class="px-1.5 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/30 text-[9px] font-mono text-cyan-300">
+                    Cấp {{ step.level }}
+                  </span>
+                  <span *ngIf="step.stage" class="px-1.5 py-0.2 rounded bg-purple-950/60 border border-purple-500/30 text-[9px] font-mono text-purple-300">
+                    Giai đoạn {{ step.stage }}
+                  </span>
+                  <span *ngIf="step.isCurrent || last" class="px-1.5 py-0.2 rounded bg-emerald-950/60 border border-emerald-500/40 text-[9px] font-mono text-emerald-300 font-bold uppercase">
+                    Hiện tại
+                  </span>
+                </div>
+                <p *ngIf="step.description" class="text-[11px] text-[var(--muted)] mt-1 leading-relaxed">
+                  {{ step.description }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Child Skills / Branch Abilities Section -->
+      <div *ngIf="type() === 'skill' && entry()?.children && entry()?.children.length > 0" class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <lucide-icon [name]="GitFork" class="w-3.5 h-3.5 text-cyan-400"></lucide-icon>
+            <span class="text-[10px] font-mono uppercase text-cyan-400 font-bold tracking-widest block">⚡ Chiêu Thức Nhánh &amp; Kỹ Năng Kèm Theo ({{ entry()?.children.length }})</span>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div 
+            *ngFor="let child of entry()?.children"
+            class="p-3 bg-[var(--surface-hover)] border border-cyan-500/20 hover:border-cyan-500/40 rounded-xl transition-all duration-200"
+          >
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="text-cyan-400 font-bold text-xs">▸ {{ child.title || child.name }}</span>
+                <span *ngIf="child.level" class="px-1.5 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/30 text-[9px] font-mono text-cyan-300">
+                  Cấp {{ child.level }}
+                </span>
+              </div>
+              <span class="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-black/40 border border-white/10 text-cyan-400">
+                {{ child.activationType === 'active' ? 'Chủ động' : 'Nội tại' }}
+              </span>
+            </div>
+            <p class="text-[11px] text-[var(--muted)] leading-relaxed">
+              {{ child.description || 'Chiêu thức mở rộng thuộc cây kỹ năng này.' }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-statuses Section -->
+      <div *ngIf="type() === 'status' && entry()?.subStatuses && entry()?.subStatuses.length > 0" class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <lucide-icon [name]="Layers" class="w-3.5 h-3.5 text-rose-400"></lucide-icon>
+          <span class="text-[10px] font-mono uppercase text-rose-400 font-bold tracking-widest block">⚠️ Hiệu Ứng Phụ Kèm Theo ({{ entry()?.subStatuses.length }})</span>
+        </div>
+        <div class="space-y-2">
+          <div 
+            *ngFor="let sub of entry()?.subStatuses"
+            class="p-3 bg-black/20 border border-[var(--border)] rounded-xl"
+          >
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-bold text-xs text-[var(--foreground)]">▸ {{ sub.name }}</span>
+              <span *ngIf="sub.duration" class="text-[9px] font-mono text-amber-400">{{ sub.duration }}</span>
+            </div>
+            <p class="text-[11px] text-[var(--muted)] leading-relaxed">
+              {{ sub.description }}
+            </p>
+          </div>
+        </div>
+      </div>
+
       <!-- Status Specific Fields -->
       @if (type() === 'status') {
         <div class="space-y-3">
@@ -143,6 +250,17 @@
               >
                 {{ entry()?.severity === 'positive' ? 'Tích cực (Buff)' : (entry()?.severity === 'negative' ? 'Tiêu cực (Debuff / Tổn thương)' : (entry()?.severity === 'foundation' ? 'Cường hóa vĩnh viễn' : 'Ổn định')) }}
               </span>
+            </div>
+
+            <!-- Stacking count display -->
+            <div *ngIf="entry()?.stackCount && entry()?.stackCount > 1" class="flex justify-between items-center py-2">
+              <span class="text-[var(--muted)]">📊 Tầng tích lũy:</span>
+              <span class="text-amber-400 font-bold">x{{ entry()?.stackCount }} Tầng hiệu ứng</span>
+            </div>
+
+            <div *ngIf="entry()?.stage" class="flex justify-between items-center py-2">
+              <span class="text-[var(--muted)]">🧬 Tiến trình phát triển:</span>
+              <span class="text-rose-400 font-bold">Giai đoạn {{ entry()?.stage }}</span>
             </div>
 
             <div *ngIf="entry()?.duration" class="flex justify-between items-center py-2">
@@ -203,13 +321,13 @@
       <button
         type="button"
         (click)="close.emit()"
-        class="px-8 py-2.5 rounded-xl text-xs font-bold text-white transition-all cursor-pointer shadow-lg hover:brightness-110 active:scale-95 uppercase tracking-widest"
+        class="px-6 py-2 rounded-xl text-xs font-bold text-white cursor-pointer shadow-md uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150"
         [ngClass]="{
-          'bg-cyan-600 shadow-cyan-950/20': type() === 'skill',
-          'bg-emerald-600 shadow-emerald-950/20': type() === 'item',
-          'bg-rose-600 shadow-rose-950/20': type() === 'status' && entry()?.severity === 'negative',
-          'bg-purple-600 shadow-purple-950/20': type() === 'status' && (entry()?.severity === 'foundation' || entry()?.category === 'foundation'),
-          'bg-sky-600 shadow-sky-950/20': (type() === 'status' && entry()?.severity !== 'negative' && entry()?.severity !== 'foundation' && entry()?.category !== 'foundation') || type() === 'specialty'
+          'bg-cyan-600 hover:bg-cyan-500 shadow-cyan-950/20': type() === 'skill',
+          'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/20': type() === 'item',
+          'bg-rose-600 hover:bg-rose-500 shadow-rose-950/20': type() === 'status' && entry()?.severity === 'negative',
+          'bg-purple-600 hover:bg-purple-500 shadow-purple-950/20': type() === 'status' && (entry()?.severity === 'foundation' || entry()?.category === 'foundation'),
+          'bg-sky-600 hover:bg-sky-500 shadow-sky-950/20': (type() === 'status' && entry()?.severity !== 'negative' && entry()?.severity !== 'foundation' && entry()?.category !== 'foundation') || type() === 'specialty'
         }"
         id="detail-popup-close-btn"
       >

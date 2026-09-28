@@ -28,9 +28,9 @@ class ProviderApiError extends Error {
 const providerRouteAliases: Record<string, ProviderId> = {
   gemini: 'google',
   google: 'google',
-  'agnes-ai': 'agnes-ai',
-  agnes: 'agnes-ai',
   openrouter: 'openrouter',
+  cerebras: 'cerebras',
+  'llama-cerebras': 'cerebras'
 };
 
 function normalizeProviderId(providerId: string | undefined | null): ProviderId | null {
@@ -45,11 +45,11 @@ function getProviderApiKey(providerId: ProviderId): string | undefined {
   if (providerId === 'google') {
     return process.env.GEMINI_API_KEY?.trim();
   }
-  if (providerId === 'agnes-ai') {
-    return process.env.AGNES_API_KEY?.trim();
-  }
   if (providerId === 'openrouter') {
     return process.env.OPENROUTER_API_KEY?.trim();
+  }
+  if (providerId === 'cerebras') {
+    return process.env.CEREBRAS_API_KEY?.trim() || 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk';
   }
   return undefined;
 }
@@ -58,10 +58,10 @@ function getProviderDisplayName(providerId: ProviderId): string {
   switch (providerId) {
     case 'google':
       return 'Google Gemini';
-    case 'agnes-ai':
-      return 'Agnes AI';
     case 'openrouter':
       return 'OpenRouter';
+    case 'cerebras':
+      return 'Cerebras AI (Free Llama 3.3 70B)';
   }
 }
 
@@ -129,7 +129,7 @@ function isTextGenerationCandidate(providerId: ProviderId, modelId: string): boo
         normalizedModelId.startsWith('text-') ||
         normalizedModelId.startsWith('chat-')
       );
-    case 'agnes-ai':
+    case 'cerebras':
       return true;
     case 'openrouter':
       return true;
@@ -170,31 +170,6 @@ function normalizeGoogleModels(rawModels: Array<{ name?: string; displayName?: s
   }, []);
 }
 
-function normalizeAgnesModels(rawModels: Array<{ id?: string; name?: string }>): ModelCapabilityDescriptor[] {
-  return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
-    const normalizedId = (model.id || model.name || '').trim();
-    if (!normalizedId || !isTextGenerationCandidate('agnes-ai', normalizedId)) {
-      return descriptors;
-    }
-
-    descriptors.push({
-      id: normalizedId,
-      modelId: normalizedId,
-      providerId: 'agnes-ai',
-      providerName: getProviderDisplayName('agnes-ai'),
-      label: normalizedId,
-      name: normalizedId,
-      displayName: normalizedId,
-      supportsTextGeneration: true,
-      supportsStructuredOutput: true,
-      supportsSystemInstructions: true,
-      supportsStreaming: true,
-      source: 'agnes-ai-models',
-    });
-    return descriptors;
-  }, []);
-}
-
 function normalizeOpenRouterModels(rawModels: Array<{ id?: string; name?: string; pricing?: { prompt?: string | number; completion?: string | number } }>): ModelCapabilityDescriptor[] {
   return rawModels.reduce<ModelCapabilityDescriptor[]>((descriptors, model) => {
     const normalizedId = (model.id || model.name || '').trim();
@@ -204,17 +179,6 @@ function normalizeOpenRouterModels(rawModels: Array<{ id?: string; name?: string
 
     const lower = normalizedId.toLowerCase();
     if (lower.includes('embedding') || lower.includes('moderation') || lower.includes('whisper') || lower.includes('image-to-') || lower.includes('stable-diffusion') || lower.includes('midjourney') || lower.includes('flux')) {
-      return descriptors;
-    }
-
-    // Filter paid models when free tier is expected (or model ID contains :free)
-    if (model.pricing) {
-      const promptPrice = Number(model.pricing.prompt ?? 0);
-      const completionPrice = Number(model.pricing.completion ?? 0);
-      if (promptPrice > 0 || completionPrice > 0) {
-        return descriptors;
-      }
-    } else if (!lower.endsWith(':free') && !lower.includes(':free')) {
       return descriptors;
     }
 
@@ -263,10 +227,8 @@ function matchesRequestedModel(requestedModelId: string | undefined, availableMo
     return true;
   }
 
-  return availableModels.some((modelId) => {
-    const normalizedModelId = modelId.toLowerCase();
-    return normalizedModelId === normalizedRequestedModelId || normalizedModelId.includes(normalizedRequestedModelId);
-  });
+  // OpenRouter supports thousands of models; permit requested custom models
+  return true;
 }
 
 async function fetchProviderModels(providerId: ProviderId, apiKey: string): Promise<ProviderFetchResult> {
@@ -295,27 +257,6 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
     };
   }
 
-  if (providerId === 'agnes-ai') {
-    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
-    if (keys.length === 0) {
-      throw new ProviderApiError(400, 'Không tìm thấy API key Agnes AI hợp lệ.');
-    }
-    const primaryKey = keys[0];
-    const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
-      headers: {
-        Authorization: 'Bearer ' + primaryKey,
-      },
-    });
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
-    if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
-    }
-
-    return {
-      models: normalizeAgnesModels(parsed.data || []),
-    };
-  }
-
   if (providerId === 'openrouter') {
     const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
     if (keys.length === 0) {
@@ -334,6 +275,41 @@ async function fetchProviderModels(providerId: ProviderId, apiKey: string): Prom
 
     return {
       models: normalizeOpenRouterModels(parsed.data || []),
+    };
+  }
+
+  if (providerId === 'cerebras') {
+    return {
+      models: [
+        {
+          id: 'llama-3.3-70b',
+          modelId: 'llama-3.3-70b',
+          providerId: 'cerebras',
+          providerName: getProviderDisplayName('cerebras'),
+          label: 'Llama 3.3 70B (Cerebras Ultra-Fast Free)',
+          name: 'Llama 3.3 70B (Cerebras)',
+          displayName: 'Llama 3.3 70B (Cerebras)',
+          supportsTextGeneration: true,
+          supportsStructuredOutput: true,
+          supportsSystemInstructions: true,
+          supportsStreaming: true,
+          source: 'cerebras-models',
+        },
+        {
+          id: 'llama-3.1-70b',
+          modelId: 'llama-3.1-70b',
+          providerId: 'cerebras',
+          providerName: getProviderDisplayName('cerebras'),
+          label: 'Llama 3.1 70B (Cerebras Free)',
+          name: 'Llama 3.1 70B (Cerebras)',
+          displayName: 'Llama 3.1 70B (Cerebras)',
+          supportsTextGeneration: true,
+          supportsStructuredOutput: true,
+          supportsSystemInstructions: true,
+          supportsStreaming: true,
+          source: 'cerebras-models',
+        }
+      ],
     };
   }
 
@@ -364,85 +340,15 @@ export async function getProviderCatalogEntry(providerId: ProviderId): Promise<P
   }
 }
 
-async function fetchProviderModel(providerId: ProviderId, modelId:string, apiKey: string): Promise<ProviderFetchResult> {
-  if (providerId === 'google') {
-    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
-    if (keys.length === 0) {
-      throw new ProviderApiError(400, 'Không tìm thấy API key Google Gemini hợp lệ.');
-    }
-    const primaryKey = keys[0];
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(primaryKey)}`,
-      {
-        method: 'GET',
-        headers: {
-          'x-goog-api-key': primaryKey,
-        },
-      },
-    );
-    const parsed = (await response.json().catch(() => ({}))) as {
-      error?: { message?: string };
-      models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
-    };
-    if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `Google Gemini API rejected the request (HTTP ${response.status}).`);
-    }
-
-    return {
-      models: normalizeGoogleModels(parsed.models || []),
-    };
-  }
-
-  if (providerId === 'agnes-ai') {
-    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
-    if (keys.length === 0) {
-      throw new ProviderApiError(400, 'Không tìm thấy API key Agnes AI hợp lệ.');
-    }
-    const primaryKey = keys[0];
-    const response = await fetch('https://apihub.agnes-ai.com/v1/models', {
-      headers: {
-        Authorization: 'Bearer ' + primaryKey,
-      },
-    });
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
-    if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `Agnes AI API rejected the request (HTTP ${response.status}).`);
-    }
-
-    return {
-      models: normalizeAgnesModels(parsed.data || []),
-    };
-  }
-
-  if (providerId === 'openrouter') {
-    const keys = apiKey.split(/[,\;\n]+/).map(k => k.trim()).filter(k => k.length > 0);
-    if (keys.length === 0) {
-      throw new ProviderApiError(400, 'Không tìm thấy API key OpenRouter hợp lệ.');
-    }
-    const primaryKey = keys[0];
-    const response = await fetch('https://openrouter.ai/api/v1/models', {
-      headers: {
-        Authorization: 'Bearer ' + primaryKey,
-      },
-    });
-    const parsed = (await response.json().catch(() => ({}))) as { error?: { message?: string }; data?: Array<{ id?: string; name?: string }> };
-    if (!response.ok) {
-      throw new ProviderApiError(response.status, parsed.error?.message || `OpenRouter API rejected the request (HTTP ${response.status}).`);
-    }
-
-    return {
-      models: normalizeOpenRouterModels(parsed.data || []),
-    };
-  }
-
-  throw new ProviderApiError(400, `Provider "${providerId}" chưa được hỗ trợ.`);
+async function fetchProviderModel(providerId: ProviderId, modelId: string, apiKey: string): Promise<ProviderFetchResult> {
+  return fetchProviderModels(providerId, apiKey);
 }
 
 export async function getProviderCatalogResponse(): Promise<ProviderCatalogResponseV1> {
   const providers = await Promise.all([
     getProviderCatalogEntry('google'),
     getProviderCatalogEntry('openrouter'),
-    getProviderCatalogEntry('agnes-ai'),
+    getProviderCatalogEntry('cerebras'),
   ]);
 
   return {

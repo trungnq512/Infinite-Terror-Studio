@@ -1,4 +1,4 @@
-<div *ngIf="campaignStatus() !== 'dead'" class="action-composer">
+<div *ngIf="campaignStatus() !== 'dead'" class="action-composer font-sans text-base">
   <div class="action-composer__header">
     <span>Hành động / Lời thoại / Quan sát:</span>
     <span>{{ actionText().length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
@@ -11,7 +11,7 @@
     (keydown)="onKeyDown.emit($event)"
     [disabled]="isSubmitting()"
     placeholder="Viết nhân vật của bạn làm, nói, nghĩ hoặc quan sát điều gì..."
-    class="action-composer__textarea"
+    class="action-composer__textarea font-sans"
   ></textarea>
 
   <div class="action-composer__footer">
@@ -24,6 +24,7 @@
       (click)="sendAction.emit()"
       [disabled]="!actionText().trim() || isSubmitting()"
       class="action-composer__submit-btn"
+      appTooltip="Gửi hành động này để tiếp tục diễn tiến câu chuyện và nhận phản hồi từ Chủ Thần"
     >
       <span *ngIf="!isSubmitting()">Gửi hành động ➜</span>
       <span *ngIf="isSubmitting()">⏳ Đang xử lý...</span>

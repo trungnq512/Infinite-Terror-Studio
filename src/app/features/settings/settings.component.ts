@@ -16,10 +16,23 @@ import { ProviderId, ProviderProfile } from '../../../types';
   styleUrl: './settings.component.scss'
 })
 export class SettingsComponent implements OnInit {
-  private prefs = inject(HostPreferencesService);
+  readonly prefs = inject(HostPreferencesService);
   private api = inject(HostApiService);
   readonly themeService = inject(ThemeService);
   readonly voiceService = inject(VoiceNarrationService);
+
+  readonly paginationOptions = [
+    { label: '5 lượt / trang', value: 5 },
+    { label: '10 lượt / trang (Khuyên dùng)', value: 10 },
+    { label: '15 lượt / trang', value: 15 },
+    { label: '25 lượt / trang', value: 25 },
+    { label: '50 lượt / trang', value: 50 },
+    { label: 'Tất cả lượt (Không phân trang)', value: 9999 },
+  ];
+
+  setPageSize(size: number) {
+    this.prefs.setNarrativePageSize(size);
+  }
 
   readonly profiles = signal<ProviderProfile[]>([]);
   readonly selectedProfileId = signal<string | null>(null);
@@ -67,13 +80,17 @@ export class SettingsComponent implements OnInit {
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro'],
-    'agnes-ai': ['agnes-1', 'agnes-pro'],
+    cerebras: ['llama-3.3-70b', 'llama3.3-70b', 'llama-3.1-70b', 'llama3.1-70b'],
     openrouter: [
+      'space-bunny/space-bunny-alpha',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'cerebras/llama-3.3-70b:free',
       'google/gemini-2.5-flash',
       'google/gemini-2.5-pro',
       'deepseek/deepseek-chat',
       'meta-llama/llama-3.3-70b-instruct',
       'anthropic/claude-3.5-sonnet',
+      'qwen/qwen-2.5-72b-instruct',
     ],
   };
 
@@ -291,7 +308,9 @@ export class SettingsComponent implements OnInit {
       this.availableModels.set(nextModels);
 
       if (nextModels.length > 0) {
-        const nextModelId = nextModels.includes(profile.modelId) ? profile.modelId : nextModels[0];
+        const nextModelId = profile.modelId && profile.modelId.trim().length > 0
+          ? profile.modelId
+          : (nextModels[0] || 'space-bunny/space-bunny-alpha');
         const updatedProfile = { ...profile, modelId: nextModelId };
         this.selectedProfile.set(updatedProfile);
       }
@@ -344,7 +363,7 @@ export class SettingsComponent implements OnInit {
           lower.startsWith('text-') ||
           lower.startsWith('chat-')
         );
-      case 'agnes-ai':
+      case 'cerebras':
         return true;
       case 'openrouter':
         return true;

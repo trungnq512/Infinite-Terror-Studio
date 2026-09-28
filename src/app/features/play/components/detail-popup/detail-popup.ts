@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Sword, Brain, Eye, Activity, Users, Shield, Zap, Settings, BookOpen, Heart, MessageSquare, Target, X } from 'lucide-angular';
+import { LucideAngularModule, Sword, Brain, Eye, Activity, Users, Shield, Zap, Settings, BookOpen, Heart, MessageSquare, Target, X, Layers, GitFork, Sparkles, ChevronRight } from 'lucide-angular';
 
 export interface SkillBadge {
   label: string;
@@ -36,6 +36,10 @@ export class DetailPopupComponent {
   readonly MessageSquare = MessageSquare;
   readonly Target = Target;
   readonly X = X;
+  readonly Layers = Layers;
+  readonly GitFork = GitFork;
+  readonly Sparkles = Sparkles;
+  readonly ChevronRight = ChevronRight;
 
   badges = computed<SkillBadge[]>(() => {
     const s = this.entry();

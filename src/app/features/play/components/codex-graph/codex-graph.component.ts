@@ -175,7 +175,7 @@ export class CodexGraphComponent implements OnChanges, OnDestroy {
     const getColor = (kind: string) => {
       switch (kind) {
         case 'npc': return '#a855f7'; // purple
-        case 'item': return '#10b981'; // emerald
+        case 'item': return 'var(--accent)'; // emerald
         case 'quest': return '#f59e0b'; // amber
         case 'location': return '#3b82f6'; // blue
         case 'lore': return '#06b6d4'; // cyan

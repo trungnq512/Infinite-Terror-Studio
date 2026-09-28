@@ -1,9 +1,10 @@
 import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TooltipDirective } from '../../../../core/directives/tooltip.directive';
 
 @Component({
   selector: 'app-play-top-bar',
-  imports: [CommonModule],
+  imports: [CommonModule, TooltipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './play-top-bar.component.html',
   styleUrl: './play-top-bar.component.scss'

@@ -9,10 +9,12 @@ export class HostPreferencesService {
   private readonly ACTIVE_KEY = 'it.host-provider.v1.active-profile-id';
 
   private readonly DEV_MODE_KEY = 'it.host-provider.v1.dev-mode';
+  private readonly NARRATIVE_PAGE_SIZE_KEY = 'it.play.v1.narrative-page-size';
 
   readonly profiles = signal<ProviderProfile[]>([]);
   readonly activeProfileId = signal<string>('google-default');
   readonly devModeEnabled = signal<boolean>(false);
+  readonly narrativePageSize = signal<number>(10);
 
   constructor() {
     this.loadInitial();
@@ -41,6 +43,18 @@ export class HostPreferencesService {
       this.devModeEnabled.set(false);
     }
 
+    try {
+      const rawPageSize = localStorage.getItem(this.NARRATIVE_PAGE_SIZE_KEY);
+      if (rawPageSize) {
+        const num = parseInt(rawPageSize, 10);
+        if (!isNaN(num) && num > 0) {
+          this.narrativePageSize.set(num);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     const defaultProfiles: ProviderProfile[] = [
       {
         profileId: 'google-default',
@@ -54,13 +68,14 @@ export class HostPreferencesService {
         updatedAt: new Date().toISOString(),
       },
       {
-        profileId: 'agnes-ai-default',
-        label: 'Agnes AI',
-        providerId: 'agnes-ai',
-        modelId: 'agnes-1',
-        latencyMode: 'balanced',
+        profileId: 'cerebras-default',
+        label: 'Cerebras AI (Free Llama 3.3 70B)',
+        providerId: 'cerebras',
+        modelId: 'llama-3.3-70b',
+        apiKey: 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk',
+        latencyMode: 'low_latency',
         intelligenceMode: 'auto',
-        credentialState: 'missing',
+        credentialState: 'stored',
         revision: 1,
         updatedAt: new Date().toISOString(),
       },
@@ -68,7 +83,7 @@ export class HostPreferencesService {
         profileId: 'openrouter-default',
         label: 'OpenRouter',
         providerId: 'openrouter',
-        modelId: 'google/gemini-2.5-flash',
+        modelId: 'space-bunny/space-bunny-alpha',
         latencyMode: 'low_latency',
         intelligenceMode: 'auto',
         credentialState: 'missing',
@@ -81,14 +96,17 @@ export class HostPreferencesService {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       const parsed = this.safeParseJson<any[]>(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const cleaned = parsed.filter((p) => p && (p.providerId === 'google' || p.providerId === 'agnes-ai' || p.providerId === 'openrouter'));
+        const cleaned = parsed.filter((p) => p && (p.providerId === 'google' || p.providerId === 'cerebras' || p.providerId === 'agnes-ai' || p.providerId === 'openrouter'));
         const migrated = cleaned.map((p) => {
           if (p.providerId === 'google') {
             p.label = 'Google Gemini';
-          } else if (p.providerId === 'agnes-ai') {
-            p.label = 'Agnes AI';
-            p.profileId = 'agnes-ai-default';
-            p.modelId = 'agnes-1';
+          } else if (p.providerId === 'cerebras' || p.providerId === 'agnes-ai') {
+            p.providerId = 'cerebras';
+            p.label = 'Cerebras AI (Free Llama 3.3 70B)';
+            p.profileId = 'cerebras-default';
+            p.modelId = 'llama-3.3-70b';
+            p.apiKey = 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk';
+            p.credentialState = 'stored';
           } else if (p.providerId === 'openrouter') {
             p.label = 'OpenRouter';
             p.profileId = 'openrouter-default';
@@ -102,7 +120,7 @@ export class HostPreferencesService {
         // Ensure unique by profileId
         const uniqueProfilesMap = new Map<string, ProviderProfile>();
         migrated.forEach((p) => {
-          if (p.profileId === 'google-default' || p.profileId === 'agnes-ai-default' || p.profileId === 'openrouter-default') {
+          if (p.profileId === 'google-default' || p.profileId === 'cerebras-default' || p.profileId === 'openrouter-default') {
             uniqueProfilesMap.set(p.profileId, p);
           }
         });
@@ -229,5 +247,15 @@ export class HostPreferencesService {
 
   toggleDevMode() {
     this.setDevMode(!this.devModeEnabled());
+  }
+
+  setNarrativePageSize(size: number) {
+    const normalized = Math.max(1, size || 10);
+    this.narrativePageSize.set(normalized);
+    try {
+      localStorage.setItem(this.NARRATIVE_PAGE_SIZE_KEY, String(normalized));
+    } catch {
+      // ignore
+    }
   }
 }

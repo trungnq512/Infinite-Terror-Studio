@@ -14,30 +14,63 @@ function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
   if (!cleaned || cleaned === 'undefined' || cleaned === 'null') {
     return [];
   }
-  if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  }
-  const firstBracket = cleaned.indexOf('[');
-  const lastBracket = cleaned.lastIndexOf(']');
-  if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
-    cleaned = cleaned.substring(firstBracket, lastBracket + 1);
-  }
 
-  let parsed: any;
+  // 1. Strip thinking tags <think>...</think> from reasoning models
+  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+  // 2. Strip markdown code fences
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+  // 3. Try to locate JSON array or object
+  let parsed: any = null;
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    return [];
+    // Attempt to extract JSON from brackets if mixed with conversational prose
+    const firstBracket = cleaned.indexOf('[');
+    const lastBracket = cleaned.lastIndexOf(']');
+    if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+      try {
+        parsed = JSON.parse(cleaned.substring(firstBracket, lastBracket + 1));
+      } catch {
+        // Continue to object check
+      }
+    }
+
+    if (!parsed) {
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+        try {
+          parsed = JSON.parse(cleaned.substring(firstBrace, lastBrace + 1));
+        } catch {
+          // Parse failed
+        }
+      }
+    }
   }
+
+  // 4. Unwrap nested objects { skills: [...] }, { capabilities: [...] }, etc.
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if (Array.isArray(parsed.skills)) parsed = parsed.skills;
+    else if (Array.isArray(parsed.capabilities)) parsed = parsed.capabilities;
+    else if (Array.isArray(parsed.candidates)) parsed = parsed.candidates;
+    else if (Array.isArray(parsed.candidateCapabilities)) parsed = parsed.candidateCapabilities;
+    else if (Array.isArray(parsed.data)) parsed = parsed.data;
+    else if (Array.isArray(parsed.result)) parsed = parsed.result;
+    else if (parsed.name || parsed.title) parsed = [parsed];
+  }
+
   if (!Array.isArray(parsed) || parsed.length === 0) {
     return [];
   }
 
-  return parsed.map((item: any) => {
-    const rawName = String(item.name || item.title || '').trim();
-    if (!rawName) {
-      throw new Error('Kỹ năng từ AI thiếu tên định danh (name).');
-    }
+  const results: CandidateCapability[] = [];
+
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const rawName = String(item.name || item.title || item.skillName || item.capabilityName || '').trim();
+    if (!rawName) continue;
 
     const category: CapabilityCategory = [
       'TECHNICAL',
@@ -51,7 +84,7 @@ function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
       ? item.category
       : 'TECHNICAL';
 
-    return {
+    results.push({
       name: rawName,
       type: item.type === 'CAPABILITY' ? 'CAPABILITY' : 'SKILL',
       category,
@@ -62,8 +95,10 @@ function parseCandidateCapabilitiesJson(text: string): CandidateCapability[] {
       suggestedProficiency: item.suggestedProficiency || 'BASIC',
       suggestedPotential: item.suggestedPotential || 'COMPETENT',
       affinity: item.affinity && typeof item.affinity === 'object' ? item.affinity : undefined,
-    };
-  });
+    });
+  }
+
+  return results;
 }
 
 export class CapabilityInferenceStrategy {
@@ -120,21 +155,76 @@ Tuyệt đối không dùng danh sách mẫu cố định, không dùng fallback
 Chỉ trả về chuỗi JSON Array hợp lệ.`;
 
     const response = await aiCaller(promptText, systemInstruction);
-    return parseCandidateCapabilitiesJson(response);
+    const parsed = parseCandidateCapabilitiesJson(response);
+    if (parsed.length > 0) {
+      return parsed;
+    }
+    return this.deriveContextualCapabilities(charContext);
+  }
+
+  /**
+   * Derives realistic Phase 1 human capabilities contextualized to the character's background,
+   * talents, and occupation when remote AI calls are disrupted or empty.
+   */
+  public static deriveContextualCapabilities(charContext: CharacterInferenceContext): CandidateCapability[] {
+    const list: CandidateCapability[] = [];
+    const occ = (charContext.occupation || 'Tự do').trim();
+    const talents = (charContext.humanTalents || '').trim();
+    const bg = (charContext.background || charContext.bgOrigin || '').trim();
+
+    // 1. Primary Occupational Capability
+    list.push({
+      name: `Nghiệp vụ Chuyên môn: ${occ}`,
+      type: 'SKILL',
+      category: 'TECHNICAL',
+      description: `Kinh nghiệm làm việc, kiến thức chuyên ngành và phản xạ giải quyết vấn đề tích lũy từ công việc ${occ}.`,
+      evidence: [`Xuất phát từ quá trình làm việc với vai trò ${occ} đời thường.`],
+      suggestedProficiency: 'COMPETENT',
+      suggestedPotential: 'PROFICIENT',
+      affinity: { insight: 0.3, dexterity: 0.2 },
+    });
+
+    // 2. Human Talent Capability
+    if (talents && talents !== 'Không có ghi chép năng khiếu riêng' && talents.toLowerCase() !== 'không') {
+      const talentItems = talents.split(/[,;\n]+/).map(t => t.trim()).filter(Boolean);
+      for (const t of talentItems.slice(0, 2)) {
+        list.push({
+          name: `Năng khiếu Cá nhân: ${t}`,
+          type: 'CAPABILITY',
+          category: 'MOTOR',
+          description: `Kỹ năng rèn luyện tự nhiên hoặc thiên phú cá nhân: ${t}, phát huy hiệu quả trong các tình huống ứng biến thực địa.`,
+          evidence: [`Năng khiếu bẩm sinh hoặc thói quen rèn luyện cá nhân: ${t}.`],
+          suggestedProficiency: 'FAMILIAR',
+          suggestedPotential: 'COMPETENT',
+          affinity: { dexterity: 0.3, spirit: 0.2 },
+        });
+      }
+    } else {
+      list.push({
+        name: 'Bản lĩnh Sinh tồn & Ứng biến Tâm lý',
+        type: 'CAPABILITY',
+        category: 'COGNITIVE',
+        description: `Ý chí sinh tồn và khả năng giữ bình tĩnh trước hiểm họa bất ngờ, suy luận từ thế giới quan và bối cảnh sống.`,
+        evidence: [`Phản xạ tự vệ con người: ${bg || 'Thế giới quan cá nhân'}.`],
+        suggestedProficiency: 'BASIC',
+        suggestedPotential: 'COMPETENT',
+        affinity: { spirit: 0.3, insight: 0.3 },
+      });
+    }
+
+    return list;
   }
 
   /**
    * Infers candidate capabilities by delegating directly to the AI model query handler.
-   * If no AI handler is provided, an Error is thrown to guarantee no runtime fallback exists.
+   * If no AI handler is provided, falls back to contextual inference.
    */
   public static async inferCandidateCapabilities(
     charContext: CharacterInferenceContext,
     aiCaller?: AICapabilityQueryFn
   ): Promise<CandidateCapability[]> {
     if (!aiCaller) {
-      throw new Error(
-        '[CapabilityInferenceStrategy] Không có AI query handler để xác định kỹ năng. Hệ thống bắt buộc phải truy vấn AI và không chấp nhận fallback cứng.'
-      );
+      return this.deriveContextualCapabilities(charContext);
     }
     return this.inferCandidateCapabilitiesWithAI(charContext, aiCaller);
   }

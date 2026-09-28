@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto space-y-8 font-sans">
+<div class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto space-y-8 font-sans text-base">
   <!-- Top Navigation & Header -->
   <div class="space-y-4 border-b border-[var(--border)] pb-6">
     <div class="flex items-center justify-between">
@@ -28,7 +28,7 @@
           Cẩm Nang Hướng Dẫn Sử Dụng
         </h1>
         <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          User Manual v2.1.1
+          User Manual v2.3.0
         </span>
       </div>
       <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed max-w-3xl">
@@ -42,14 +42,9 @@
         <button
           type="button"
           (click)="setTab(tab.id)"
-          [class.bg-[var(--accent)]]="activeTab() === tab.id"
-          [class.text-[var(--background)]]="activeTab() === tab.id"
+          class="chip-button"
+          [class.chip-active]="activeTab() === tab.id"
           [class.font-bold]="activeTab() === tab.id"
-          [class.bg-[var(--surface)]]="activeTab() !== tab.id"
-          [class.text-[var(--muted)]]="activeTab() !== tab.id"
-          [class.hover:text-[var(--foreground)]]="activeTab() !== tab.id"
-          [class.hover:bg-[var(--surface-hover)]]="activeTab() !== tab.id"
-          class="px-3 py-1.5 rounded-xl border border-[var(--border)] text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5"
         >
           <span>{{ tab.icon }}</span>
           <span>{{ tab.stepNumber }}. {{ tab.shortLabel }}</span>

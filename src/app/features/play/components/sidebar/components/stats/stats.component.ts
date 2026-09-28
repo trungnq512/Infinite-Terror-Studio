@@ -1,9 +1,10 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TooltipDirective } from '../../../../../../core/directives/tooltip.directive';
 
 @Component({
   selector: 'app-stats',
-  imports: [CommonModule],
+  imports: [CommonModule, TooltipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stats.component.html',
   styleUrl: './stats.component.scss'

@@ -27,14 +27,14 @@
       <button 
         (click)="createNewCampaign()" 
         type="button"
-        class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-sm font-medium transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+        class="primary-button px-4 py-2 text-sm shadow-md"
       >
         <span>⚔️</span> Tạo chiến dịch mới
       </button>
       <button 
         (click)="goHome()" 
         type="button"
-        class="px-4 py-2.5 bg-[var(--surface-hover)] hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer"
+        class="secondary-button px-4 py-2 text-sm"
       >
         <span>🏠</span> Về trang chủ
       </button>
@@ -63,7 +63,7 @@
   </div>
 </div>
 
-<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
+<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative font-sans text-base">
   <!-- LEFT COLUMN: Narrative Reader & Action Composer -->
   <main class="lg:col-span-8 flex flex-col space-y-3 relative">
     <div class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
@@ -91,8 +91,12 @@
     <!-- Narrative Reader Timeline -->
     <app-narrative-reader
       class="flex-1 min-h-0 flex flex-col"
-      [parsedNarratives]="parsedNarratives()"
+      [parsedNarratives]="pagedNarratives()"
+      [currentPage]="currentPage()"
+      [totalPages]="totalPages()"
+      [isSubmitting]="isSubmitting()"
       [editingNarrativeIndex]="editingNarrativeIndex()"
+      [editingNarrativeEventSeq]="editingNarrativeEventSeq()"
       [editingNarrativeMode]="editingNarrativeMode()"
       [editingPlayerAction]="editingPlayerAction"
       [editingNarrativeText]="editingNarrativeText"
@@ -112,6 +116,63 @@
       (editingNarrativeTextChange)="editingNarrativeText = $event"
       (editingNarrativeJsonChange)="editingNarrativeJson = $event"
     ></app-narrative-reader>
+
+    <!-- Fixed Narrative Pagination Ribbon (Outside narrative scroll viewport) -->
+    <div
+      *ngIf="totalPages() > 1"
+      class="shrink-0 mb-2 px-3 py-1.5 bg-[var(--surface)]/95 backdrop-blur-md border border-emerald-500/20 rounded-xl flex items-center justify-between gap-2 shadow-sm"
+    >
+      <!-- Left Controls -->
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          (click)="onNarrativePageChange(1)"
+          [disabled]="currentPage() <= 1"
+          class="chip-button px-2 py-1 font-mono text-xs text-[var(--muted)] hover:text-emerald-400"
+          title="Trang đầu tiên (Lượt mở đầu chiến dịch)"
+        >
+          ⏮
+        </button>
+        <button
+          type="button"
+          (click)="onNarrativePageChange(currentPage() - 1)"
+          [disabled]="currentPage() <= 1"
+          class="chip-button px-2.5 py-1 font-mono text-xs text-[var(--foreground)] hover:text-emerald-400"
+          title="Trang trước"
+        >
+          ◀
+        </button>
+      </div>
+
+      <!-- Center Info -->
+      <div class="flex items-center gap-2 font-mono text-xs text-center">
+        <span class="px-2.5 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 font-bold">
+          Trang {{ currentPage() }} / {{ totalPages() }}
+        </span>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          (click)="onNarrativePageChange(currentPage() + 1)"
+          [disabled]="currentPage() >= totalPages()"
+          class="chip-button px-2.5 py-1 font-mono text-xs text-[var(--foreground)] hover:text-emerald-400"
+          title="Trang tiếp theo"
+        >
+          ▶
+        </button>
+        <button
+          type="button"
+          (click)="onNarrativePageChange(totalPages())"
+          [disabled]="currentPage() >= totalPages()"
+          class="chip-button px-2 py-1 font-mono text-xs text-[var(--muted)] hover:text-emerald-400"
+          title="Trang mới nhất (Lượt hiện tại)"
+        >
+          ⏭
+        </button>
+      </div>
+    </div>
 
     <!-- Processing Progress Bar -->
     <div *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] shrink-0">
@@ -135,7 +196,7 @@
         <h3 class="text-xl font-bold text-red-100 font-serif mb-1">TRÒ CHƠI KẾT THÚC</h3>
         <p class="text-red-300/80 text-sm max-w-md">Nhân vật của bạn đã không thể vượt qua những thử thách khắc nghiệt của Vô Hạn Khủng Bố. Thể lực đã cạn kiệt, và sự tồn tại của bạn đã bị xóa sổ khỏi không gian này.</p>
       </div>
-      <button (click)="openDialog('save_exit')" class="px-6 py-2 bg-red-800 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all">
+      <button (click)="openDialog('save_exit')" class="danger-button px-6 py-2.5 text-sm font-semibold">
         Quay lại sảnh chờ
       </button>
     </div>
@@ -151,6 +212,7 @@
     [activeMissionsCount]="activeMissions().length"
     [squadNpcCount]="squadTeammates().length"
     [nativeNpcCount]="nativeNpcs().length"
+    [isSubmitting]="isSubmitting()"
     (openStaminaDetailsModal)="openStaminaDetailsModal()"
     (openDialog)="openDialog($any($event))"
   ></app-sidebar>
@@ -173,11 +235,17 @@
   [getAffectionInfo]="getAffectionInfo.bind(this)"
   (activeNpcTabChange)="activeNpcTab.set($event)"
   (selectedNpcIdChange)="selectedNpcId.set($event)"
+  [isRestructuring]="isRestructuring()"
+  [isRestructuringSkills]="isRestructuringSkills()"
+  [isRestructuringStatuses]="isRestructuringStatuses()"
   [actualSkills]="actualSkills()"
   [skillPlaceholders]="skillPlaceholders()"
+  (requestRestructureSkills)="restructureSkillsWithAI()"
   [statusSummary]="campaign()?.sidebar?.statusSummary || {}"
   [actualStatuses]="actualStatuses()"
   [actualFoundations]="actualFoundations()"
+  [statusPlaceholders]="statusPlaceholders()"
+  (requestRestructureStatuses)="restructureStatusesWithAI()"
   [inventoryItems]="inventoryItems()"
   [modalInventoryList]="modalInventoryList()"
   [inventoryPlaceholders]="inventoryPlaceholders()"

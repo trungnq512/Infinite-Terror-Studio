@@ -1,4 +1,11 @@
 import { NarrativeEntry, CodexEntry, MissionCard } from '../../types.js';
+import {
+  SlidingWindowContextBuffer,
+  SlidingWindowConfig,
+  SlidingWindowContextResult,
+  ActiveWindowTurn,
+  CompactArcSummary,
+} from './sliding-window-buffer.js';
 
 export interface ArcSummaryRecord {
   arcId: string;
@@ -24,14 +31,21 @@ export interface HierarchicalContext {
   archivedArcs: ArcSummaryRecord[];
   recentTurns: RecentTurnDetail[];
   uncompressedTurnCount: number;
+  slidingWindowResult?: SlidingWindowContextResult;
 }
 
 export class HierarchicalArcCompressor {
+  private readonly buffer: SlidingWindowContextBuffer;
+
+  constructor(config?: SlidingWindowConfig) {
+    this.buffer = new SlidingWindowContextBuffer(config);
+  }
+
   /**
-   * Compresses narrative history into 3 hierarchical layers:
+   * Compresses narrative history into hierarchical sliding window layers:
    * 1. Campaign / Macro layer
    * 2. Arc / Chapter milestones layer (older turns compressed)
-   * 3. Turn layer (recent 3-4 turns in full tactical detail)
+   * 3. Turn layer (recent 3-4 turns in full tactical detail within sliding window)
    */
   compress(
     narratives: NarrativeEntry[],
@@ -39,72 +53,44 @@ export class HierarchicalArcCompressor {
     missions: MissionCard[] = [],
     codexEntries: CodexEntry[] = []
   ): HierarchicalContext {
-    const sorted = [...(narratives || [])].sort((a, b) => (a.eventSeq || 0) - (b.eventSeq || 0));
-    
-    // Campaign Macro level summary
-    const completedMissions = missions.filter((m) => m.status === 'completed');
-    const deadNpcs = codexEntries.filter((c) => c.kind === 'npc' && c.tags?.includes('deceased'));
-    const macroSummary = `Tiến trình thế giới: Lượt #${currentEventSeq}. Đã hoàn thành ${completedMissions.length}/${missions.length} nhiệm vụ. Số thương vong ghi nhận: ${deadNpcs.length}.`;
+    const windowResult = this.buffer.process(narratives, currentEventSeq, missions, codexEntries);
 
-    // Slit into recent turns (last 3 turns) vs historical turns to be compressed
-    const RECENT_TURN_WINDOW = 3;
-    const historicalEntries = sorted.slice(0, Math.max(0, sorted.length - RECENT_TURN_WINDOW));
-    const recentEntries = sorted.slice(Math.max(0, sorted.length - RECENT_TURN_WINDOW));
+    const archivedArcs: ArcSummaryRecord[] = windowResult.compressedHistoricalArcs.map((arc) => ({
+      arcId: arc.arcId,
+      actLabel: arc.label,
+      startEventSeq: arc.startSeq,
+      endEventSeq: arc.endSeq,
+      summaryText: arc.salientFacts,
+      majorCasualties: arc.casualties,
+      keyItemsExpended: arc.expendedAssets,
+      canonEventsTriggered: arc.canonDeviations,
+    }));
 
-    // Compress historical turns into Arc Summaries
-    const archivedArcs: ArcSummaryRecord[] = [];
-    if (historicalEntries.length > 0) {
-      // Chunk historical entries into 4-turn arc blocks
-      const CHUNK_SIZE = 4;
-      for (let i = 0; i < historicalEntries.length; i += CHUNK_SIZE) {
-        const chunk = historicalEntries.slice(i, i + CHUNK_SIZE);
-        const startSeq = chunk[0].eventSeq || 1;
-        const endSeq = chunk[chunk.length - 1].eventSeq || startSeq;
-        const arcIndex = Math.floor(i / CHUNK_SIZE) + 1;
-
-        const summaryText = chunk
-          .map((c) => `[#${c.eventSeq}] ${c.playerAction ? `Hành động: ${c.playerAction} -> ` : ''}${this.extractSalientFact(c.narrative)}`)
-          .join('; ');
-
-        const casualties = this.extractCasualties(chunk);
-        const keyItems = this.extractExpendedItems(chunk);
-        const canonEvents = this.extractCanonEvents(chunk);
-
-        archivedArcs.push({
-          arcId: `arc-${arcIndex}`,
-          actLabel: `Phân đoạn lịch sử ${arcIndex} (Lượt #${startSeq} - #${endSeq})`,
-          startEventSeq: startSeq,
-          endEventSeq: endSeq,
-          summaryText,
-          majorCasualties: casualties,
-          keyItemsExpended: keyItems,
-          canonEventsTriggered: canonEvents,
-        });
-      }
-    }
-
-    // Detail format for recent turns
-    const recentTurns: RecentTurnDetail[] = recentEntries.map((entry) => ({
-      eventSeq: entry.eventSeq,
-      playerAction: entry.playerAction || 'Quan sát và thăm dò tình hình',
-      narrativeExcerpt: entry.narrative.length > 280 ? `${entry.narrative.slice(0, 280)}...` : entry.narrative,
-      openSceneHook: entry.openSceneRef,
+    const recentTurns: RecentTurnDetail[] = windowResult.activeWindowTurns.map((turn) => ({
+      eventSeq: turn.eventSeq,
+      playerAction: turn.playerAction,
+      narrativeExcerpt: turn.narrativeExcerpt,
+      openSceneHook: turn.openSceneRef,
     }));
 
     return {
-      campaignMacro: macroSummary,
+      campaignMacro: windowResult.macroSummary,
       archivedArcs,
       recentTurns,
-      uncompressedTurnCount: recentEntries.length,
+      uncompressedTurnCount: windowResult.activeWindowCount,
+      slidingWindowResult: windowResult,
     };
   }
 
   /**
-   * Formats the 3-layer compressed context into a concise markdown section for the prompt.
+   * Formats the compressed sliding window context into a concise markdown section for the prompt.
    */
   formatForPrompt(compressed: HierarchicalContext): string {
-    const lines: string[] = [];
+    if (compressed.slidingWindowResult) {
+      return compressed.slidingWindowResult.formattedPromptSection;
+    }
 
+    const lines: string[] = [];
     lines.push(`### [BỐI CẢNH TỔNG QUAN CHIẾN DỊCH]`);
     lines.push(compressed.campaignMacro);
 
@@ -129,32 +115,5 @@ export class HierarchicalArcCompressor {
     }
 
     return lines.join('\n');
-  }
-
-  private extractSalientFact(narrative: string): string {
-    if (!narrative) return 'Diễn biến trôi qua bình thường';
-    const sentences = narrative.split(/[.\n]+/).map((s) => s.trim()).filter((s) => s.length > 10);
-    return sentences.slice(0, 2).join('. ');
-  }
-
-  private extractCasualties(entries: NarrativeEntry[]): string[] {
-    const casualties: string[] = [];
-    for (const e of entries) {
-      if (e.narrative) {
-        const match = e.narrative.match(/([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+)*)\s+(?:đã\s+)?(?:tử vong|hy sinh|thi thể)/i);
-        if (match && match[1] && !casualties.includes(match[1])) {
-          casualties.push(match[1]);
-        }
-      }
-    }
-    return casualties;
-  }
-
-  private extractExpendedItems(entries: NarrativeEntry[]): string[] {
-    return [];
-  }
-
-  private extractCanonEvents(entries: NarrativeEntry[]): string[] {
-    return [];
   }
 }

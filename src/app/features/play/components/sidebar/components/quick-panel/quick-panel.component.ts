@@ -1,9 +1,10 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TooltipDirective } from '../../../../../../core/directives/tooltip.directive';
 
 @Component({
   selector: 'app-quick-panel',
-  imports: [CommonModule],
+  imports: [CommonModule, TooltipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './quick-panel.component.html',
   styleUrl: './quick-panel.component.scss'

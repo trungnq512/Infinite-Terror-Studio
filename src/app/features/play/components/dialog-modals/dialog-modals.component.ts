@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CodexGraphComponent } from '../codex-graph/codex-graph.component';
@@ -8,6 +8,7 @@ import { SkillCardComponent } from '../skill-card/skill-card';
 import { DetailPopupComponent } from '../detail-popup/detail-popup';
 import { TacticalMapComponent } from '../tactical-map/tactical-map.component';
 import { TacticalMapData } from '../../../../core/models/tactical-map';
+import { TooltipDirective } from '../../../../core/directives/tooltip.directive';
 
 @Component({
   selector: 'app-dialog-modals',
@@ -19,7 +20,8 @@ import { TacticalMapData } from '../../../../core/models/tactical-map';
     ItemCardComponent,
     SkillCardComponent,
     DetailPopupComponent,
-    TacticalMapComponent
+    TacticalMapComponent,
+    TooltipDirective
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dialog-modals.component.html',
@@ -34,6 +36,28 @@ export class DialogModalsComponent {
   // Local state for detail popup
   selectedDetailEntry = signal<any>(null);
   selectedDetailType = signal<'item' | 'skill' | 'status' | 'specialty'>('item');
+
+  // Local state for nested expandable status cards
+  expandedStatusIds = signal<Set<string>>(new Set<string>());
+
+  toggleStatusExpanded(statusId: string, event?: Event) {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.expandedStatusIds.update(set => {
+      const next = new Set(set);
+      if (next.has(statusId)) {
+        next.delete(statusId);
+      } else {
+        next.add(statusId);
+      }
+      return next;
+    });
+  }
+
+  isStatusExpanded(statusId: string): boolean {
+    return this.expandedStatusIds().has(statusId);
+  }
 
   openDetailPopup(entry: any, type: 'item' | 'skill' | 'status' | 'specialty') {
     this.selectedDetailEntry.set(entry);
@@ -74,15 +98,21 @@ export class DialogModalsComponent {
 
   statusToDetail(status: any) {
     return {
+      ...status,
       name: status.name || 'Hiệu ứng',
-      title: status.name || 'Hiệu ứng',
-      icon: status.severity === 'negative' ? '⚠️' : (status.severity === 'positive' ? '✨' : '🌀'),
-      category: 'buff_debuff',
-      typeLabel: 'Hiệu ứng đang tác động',
+      title: status.title || status.name || 'Hiệu ứng',
+      icon: status.icon || (status.severity === 'negative' ? '⚠️' : (status.severity === 'positive' ? '✨' : (status.severity === 'foundation' ? '🧬' : '🌀'))),
+      category: status.category || 'buff_debuff',
+      typeLabel: status.severity === 'foundation' ? 'Cường hóa & Nền tảng' : 'Hiệu ứng đang tác động',
       severity: status.severity || 'neutral',
       duration: status.duration || 'Đang diễn ra',
+      level: status.level,
+      stage: status.stage,
+      stackCount: status.stackCount || 1,
+      subStatuses: status.subStatuses || [],
+      progressionHistory: status.progressionHistory || [],
       description: status.description || 'Hiệu ứng tác động lên nhân vật trong quá trình sinh tồn.',
-      tags: ['Hiệu ứng', status.severity === 'positive' ? 'Buff' : (status.severity === 'negative' ? 'Debuff' : 'Trạng thái')]
+      tags: status.tags && status.tags.length > 0 ? status.tags : ['Hiệu ứng', status.severity === 'positive' ? 'Buff' : (status.severity === 'negative' ? 'Debuff' : 'Trạng thái')]
     };
   }
 
@@ -144,14 +174,22 @@ export class DialogModalsComponent {
   activeNpcTabChange = output<'squad_teammate' | 'native_npc'>();
   selectedNpcIdChange = output<string>();
 
+  // Restructuring status
+  isRestructuring = input<boolean>(false);
+  isRestructuringSkills = input<boolean>(false);
+  isRestructuringStatuses = input<boolean>(false);
+
   // Skills
   actualSkills = input<any[]>([]);
   skillPlaceholders = input<any[]>([]);
+  requestRestructureSkills = output<void>();
 
   // Status
   statusSummary = input<any>({});
   actualStatuses = input<any[]>([]);
   actualFoundations = input<any[]>([]);
+  statusPlaceholders = input<any[]>([]);
+  requestRestructureStatuses = output<void>();
 
   // Inventory
   inventoryItems = input<any[]>([]);
@@ -206,5 +244,88 @@ export class DialogModalsComponent {
   rescanMap = output<string | undefined>();
 
   closeDialog = output<void>();
+
+  onCloseModal() {
+    if (this.isRestructuring()) {
+      return;
+    }
+    this.closeDialog.emit();
+  }
+
+  getProgressionTimeline(entry: any): Array<{
+    turnSeq?: number;
+    timestamp?: string;
+    dateTag?: string;
+    milestoneTitle?: string;
+    note: string;
+  }> {
+    if (!entry) return [];
+
+    const milestones: Array<{
+      turnSeq?: number;
+      timestamp?: string;
+      dateTag?: string;
+      milestoneTitle?: string;
+      note: string;
+    }> = [];
+
+    // 1. Process entry.progressionHistory or entry.updates if available
+    const history = Array.isArray(entry.progressionHistory) ? entry.progressionHistory : (Array.isArray(entry.updates) ? entry.updates : []);
+    if (history.length > 0) {
+      for (const item of history) {
+        if (!item) continue;
+        if (typeof item === 'string') {
+          const dateMatch = item.match(/(Ngày\s+\d+(?:\s*[-:]\s*\d{1,2}:\d{2})?|\d{1,2}:\d{2}|20\d{2}[-/\.]\d{1,2}[-/\.]\d{1,2})/i);
+          milestones.push({
+            dateTag: dateMatch ? dateMatch[1] : undefined,
+            note: item
+          });
+        } else {
+          const rawNote = item.note || item.content || item.description || '';
+          const rawTime = item.timestamp || item.time || item.dateTag || item.date;
+          const dateMatch = rawTime || (rawNote ? rawNote.match(/(Ngày\s+\d+(?:\s*[-:]\s*\d{1,2}:\d{2})?|\d{1,2}:\d{2}|20\d{2}[-/\.]\d{1,2}[-/\.]\d{1,2})/i)?.[1] : undefined);
+          milestones.push({
+            turnSeq: item.turnSeq || item.turn,
+            timestamp: item.timestamp,
+            dateTag: dateMatch,
+            milestoneTitle: item.milestoneTitle || item.title || (item.turnSeq ? `Cột mốc Turn #${item.turnSeq}` : undefined),
+            note: rawNote
+          });
+        }
+      }
+    }
+
+    // 2. Extract date tags from entry.dateTags or entry.tags
+    const dateTags = Array.isArray(entry.dateTags) ? entry.dateTags : [];
+    const tags = Array.isArray(entry.tags) ? entry.tags : [];
+    const extractedDateTags = tags.filter(t => typeof t === 'string' && /(ngày|ngay|turn|\d{1,2}:\d{2}|20\d{2})/i.test(t));
+    const allDateTags = [...new Set([...dateTags, ...extractedDateTags])];
+
+    // 3. If no progression history items exist, construct timeline milestones from entry description & date tags
+    if (milestones.length === 0) {
+      milestones.push({
+        dateTag: allDateTags[0] || 'Khởi đầu',
+        milestoneTitle: 'Ghi nhận thông tin ban đầu',
+        note: entry.description || 'Thông tin thực thể được khám phá.'
+      });
+
+      if (entry.updatedDescription) {
+        milestones.push({
+          dateTag: allDateTags[1] || allDateTags[0] || 'Cập nhật',
+          milestoneTitle: 'Diễn tiến cập nhật mới nhất',
+          note: entry.updatedDescription
+        });
+      }
+    } else {
+      // Attach derived date tags to milestones if missing
+      milestones.forEach((m, idx) => {
+        if (!m.dateTag && allDateTags[idx]) {
+          m.dateTag = allDateTags[idx];
+        }
+      });
+    }
+
+    return milestones;
+  }
 }
 

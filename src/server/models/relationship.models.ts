@@ -66,6 +66,7 @@ export interface ActionRelationshipInterpretation {
 }
 
 export interface RelationshipSnapshot {
+  id?: string; // Canonical ID (alias for relationshipId)
   relationshipId: string;
   actorId: string;
   targetId: string;

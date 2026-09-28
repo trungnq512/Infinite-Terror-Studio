@@ -26,6 +26,7 @@ import { NarrativeDirectorService, ContextSelectorService } from './narrative-ru
 import { NarrativeValidatorService } from './narrative-runtime/narrative-validator.service.js';
 import { StateDeltaExtractorService } from './narrative-runtime/state-delta-extractor.service.js';
 import { projectStoryState } from './narrative-runtime/story-state.schemas.js';
+import { SlidingWindowContextBuffer } from './narrative-runtime/sliding-window-buffer.js';
 import { SimulationModelParser, NarrativeModelParser, SimulationTurnResultModel, RelationshipEngineService, ActionRelationshipInterpretation, ScenarioJsonProcessorService, DecomposedPipelineService, CharacterInformationBoundaryService, AuditorLightService, PersonalityEngineService, PersonalityProfile, PersonalityShiftEvent } from './models/index.js';
 import { GodSystemNotificationService } from '../app/core/services/god-system-notification.service.js';
 import { MovieMissionEngineService } from './services/movie-mission-engine.service.js';
@@ -33,6 +34,7 @@ import { MovieWorldPacingBudget } from '../types.js';
 import { CharacterConstantPoolService } from './services/character-constant-pool.service.js';
 import { NpcRegistryService } from './services/npc-registry.service.js';
 import { RelationshipManagerService, ImpactfulNarrativeEvent, ProposedRelationshipDeltas } from './services/relationship-manager.service.js';
+import { BoundedLruCache } from './utils/lru-cache.util.js';
 
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
   const targetModel = modelId?.trim();
@@ -82,6 +84,7 @@ const narrativeDirector = new NarrativeDirectorService();
 const contextSelector = new ContextSelectorService();
 const narrativeValidator = new NarrativeValidatorService();
 const stateDeltaExtractor = new StateDeltaExtractorService();
+export const serverCampaignCache = new BoundedLruCache<string, any>(50);
 
 app.get('/api/settings/providers/catalog', async (_req, res) => {
   const payload = await getProviderCatalogResponse();
@@ -405,7 +408,6 @@ app.post('/api/validate-item-ai', async (req, res) => {
 
 // Validate occupation AI
 // In-memory durable server campaign cache for session recovery and fallback
-const serverCampaignCache = new Map<string, any>();
 
 app.get('/api/campaign/:id', (req, res) => {
   const id = req.params.id;
@@ -823,9 +825,22 @@ app.post('/api/submit-turn', async (req, res) => {
     const nextEventSeq = (campaign.eventSeq || 1) + 1;
     const now = new Date().toISOString();
     const cleanKey = resolvedApiKey;
-    const historyContext = retrievalBundle.episodicEvidence
-      .map((entry) => `[Sự kiện #${entry.eventSeq}]\nDiễn biến đã commit: ${entry.summary}`)
-      .join('\n\n');
+    
+    // Process full narrative history through sliding window context buffer
+    const slidingWindowBuffer = new SlidingWindowContextBuffer({
+      maxRecentTurns: 4,
+      maxTokenBudget: 2200,
+      arcChunkSize: 5,
+      maxTurnExcerptChars: 400,
+    });
+    const slidingWindowResult = slidingWindowBuffer.process(
+      campaign.narratives || [],
+      campaign.eventSeq || 1,
+      campaign.missions || [],
+      campaign.codexEntries || []
+    );
+
+    const historyContext = slidingWindowResult.formattedPromptSection;
 
     // Extract current inventory, skills, statuses and missions to inject into prompt context
     const inventoryItems = (campaign.codexEntries || []).filter((e: any) => e.kind === 'item');
@@ -904,6 +919,16 @@ QUY TẮC BẮT BUỘC TÌNH HUỐNG CỰC HẠN (EXTREME HAZARD ENHANCEMENT):
    * TUYỆT ĐỐI CẤM: Không tự ý đưa quái vật, công nghệ, thế lực ngoại lai không thuộc thế giới phim vào (ví dụ: ở Resident Evil 1 tuyệt đối cấm Alien, ma quỷ, hay quái vật vũ trụ khác). Không đốt cháy giai đoạn kịch bản (không được làm sụp đổ toàn bộ cơ sở hoặc cho nổ trước thời hạn). Không được tự ý cho NPC canon chủ chốt chết sớm trước phân cảnh của họ nếu người chơi không trực tiếp gây ra. Mọi hiểm họa 70% phải là HIỂM HỌA HỢP LOGIC NỘI TẠI của bối cảnh đó.
    * CẤM TUYỆT ĐỐI CÁC TỪ NGỮ META-GAME & META-SETTING: Cấm tiệt mọi từ 'hell mode', 'chế độ địa ngục', 'sub-boss', 'boss', 'creep', 'minion', 'mob', 'cơ chế game' hay bất kỳ thuật ngữ game nào trong eventSummary, actionConsequences lẫn lordGodAnnouncement.
 ` : ''}
+QUY TẮC ĐỊNH DANH ID VÀ BẢO TOÀN DỮ LIỆU KHÔNG THẤT THOÁT (LOSSLESS ENTITY ID & CLIENT MAPPER PROTOCOL):
+- Mọi thực thể trong hệ thống (Vật phẩm/Item, Kỹ năng/Skill, Nền tảng/Foundation, Trạng thái/Status, Nhiệm vụ/Mission, NPC, Địa điểm/Location) BẮT BUỘC ĐƯỢC GÁN ID DUY NHẤT VÀ XÁC ĐỊNH (Canonical Unique ID).
+- AI TẠO TẤT CẢ THỰC THỂ KÈM ID XÁC ĐỊNH (AI GENERATES EVERYTHING BY ID):
+  + Đối với Codex (Item/Skill/Foundation/Lore): Cung cấp trường "id" chuẩn hóa (ví dụ: 'item_dao_gam_m9', 'skill_ban_sung_chuan_xac', 'foundation_vampire_so_cap', 'lore_the_hive_protocol').
+  + Đối với Nhiệm vụ (Mission): Cung cấp "id" dạng 'mission_[slug_ten_nhiem_vu]' (ví dụ: 'mission_song_sot_qua_24_gio', 'mission_ho_tong_kaplan'). Khi cập nhật (missionDelta.update), BẮT BUỘC dùng chính xác ID này.
+  + Đối với NPC Tiểu đội: 'squad_[x]' (ví dụ: 'squad_1', 'squad_2').
+  + Đối với NPC Bản địa: 'world_[x]_[y]' (ví dụ: 'world_1_1', 'world_1_2').
+  + Đối với Trạng thái (Status): 'status_[slug_ten_trang_thai]' (ví dụ: 'status_xuat_huyet', 'status_nhiem_doc').
+- PHÍA CLIENT CÓ BỘ ÁNH XẠ MAPPER ĐỒNG BỘ KHÔNG THẤT THOÁT (LOSSLESS MAPPER): Phía client sử dụng bộ ánh xạ LosslessEntityMapper để đối chiếu chính xác theo ID, cập nhật trạng thái thực thể mà không làm mất mát thông tin lịch sử, chỉ số hay thuộc tính giữa Server và Client.
+
 QUY TẮC NHỊP ĐỘ CHUYỂN CẢNH VÀ TIẾN TRÌNH LƯỢT (DYNAMIC PACING & PROGRESSION):
 - Tuyệt đối KHÔNG dẫm chân tại chỗ, KHÔNG lặp đi lặp lại mô tả cùng một căn phòng, hành lang hay chuỗi thao tác đơn điệu qua nhiều lượt chơi.
 - Mỗi lượt di chuyển, do thám, mở cửa hay giao tranh BẮT BUỘC phải giải quyết dứt điểm kết quả hành động và ngay lập tức dịch chuyển không gian / chuyển tiếp nhân vật sang địa điểm mới hoặc giai đoạn tình tiết mới. Đẩy nhanh nhịp phim sinh động và kịch tính.
@@ -912,26 +937,30 @@ QUY TẮC NPC CANON CÓ TÊN VÀ TƯƠNG TÁC THÔNG TIN (NAMED CANON NPCS & INF
 - TOÀN BỘ NPC CÓ TÊN TRONG PHIM (như Alice, Rain, Matt, Kaplan, One, J.D., Jill, Leon, v.v.) BẮT BUỘC PHẢI XUẤT HIỆN đúng tiến trình kịch bản. Trường hợp chưa xuất hiện hoặc đang vắng mặt ở phân cảnh hiện tại, BẮT BUỘC phải có lý do cụ thể được truyền tải rõ ràng qua lời thoại của các NPC khác, đài liên lạc, nhật ký hay tài liệu môi trường (ví dụ: 'Kaplan đang xuống tầng hầm sửa cầu chì', 'Jill đang cố thủ đồn cảnh sát', 'Alice vẫn đang bất tỉnh trên biệt thự'). Tuyệt đối không để một NPC canon biến mất bí ẩn mà không có giải thích.
 - KHI NGƯỜI CHƠI HỎI VỀ NPC KHÁC: Các NPC hiện diện BẮT BUỘC trả lời rõ ràng, tự nhiên, đi thẳng vào vấn đề và cung cấp thông tin hữu ích theo lượng kiến thức họ nắm giữ. CẤM trả lời vòng vèo, mù mờ vô lý trừ khi có lý do âm mưu/phản bội chính đáng hoặc họ thực sự chưa biết.
 
-QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM:
+QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM (AI STORY PARSER PROTOCOL FOR ITEMS):
 - Người chơi ĐANG THỰC SỰ MANG THEO các vật phẩm trong danh sách Túi đồ (như Dao đa năng Thụy Sĩ, Bật lửa điện, Điện thoại, Ví tiền...).
 - Khi người chơi sử dụng hoặc kiểm tra các vật phẩm này, bạn BẮT BUỘC PHẢI THỪA NHẬN và mô phỏng tương tác thành công/thực tế với chúng. TUYỆT ĐỐI KHÔNG ĐƯỢC phủ nhận hay nói rằng người chơi không có vật phẩm.
 - QUY TẮC BẢO MẬT TÀI SẢN (STRICT ASSET SECRECY): Điểm thưởng và Chi tiết phụ tuyến là tài sản CÁ NHÂN. Các NPC đồng đội và NPC bản địa KHÔNG THỂ BIẾT số dư tài sản của người chơi trừ khi người chơi chủ động thông báo hoặc thực hiện giao dịch công khai trước mặt họ. Tuyệt đối không để NPC nói về số điểm của người chơi một cách tự nhiên.
-- Nếu người chơi nhặt được đồ mới: thêm vào codexDelta.add với kind: "item" và quy định rõ "quantity" (số dương).
+- NGUYÊN TẮC PARSER ĐỒ MỚI (AI ITEM EXTRACTION): Khi người chơi tìm thấy, nhặt được, chế tạo hoặc nhận được vật phẩm mới trong diễn biến tự sự:
+  + Thêm vào codexDelta.add với kind: "item", "quantity" > 0.
+  + ĐỊNH DẠNG ĐẦY ĐỦ 3 PHẦN CHO MÔ TẢ (description): (1) Chi tiết vật phẩm (vật liệu, hình dáng, công năng), (2) Nguồn gốc (source - đến từ đâu, hoàn cảnh nhặt được), (3) Hướng dẫn sử dụng (usageInstructions - cách dùng thực tế khi sinh tồn/chiến đấu).
+  + Thuộc tính condition: "Hoàn hảo (100%)" hoặc độ bền tương ứng.
+  + BỘ LỌC CHẶN RÁC & CÂU CHỮ TRỪU TƯỢNG (STRICT ITEM NOISE FILTER): Tuyệt đối KHÔNG trích xuất các từ miêu tả môi trường, không gian, âm thanh hay danh từ trừu tượng ("Ánh", "Bóng", "Tiếng", "Bước", "Sự", "Khói", "Bụi", "Đất", "Đá", "Máu", "Thịt", "Hành lang", "Bóng tối", "Lối đi", "Bí mật") thành item.
+  + PHÂN LẬP CHỦ SỞ HỮU (OWNERSHIP ISOLATION): Tuyệt đối KHÔNG trích xuất súng đạn, trang bị hay đồ dùng của NPC (Trương Kiệt, Chiêm Lam, Sở Hiên, lính đánh thuê, kẻ địch) vào túi đồ người chơi. Nếu là trang bị của NPC, xếp vào kind: "lore".
 - Nếu người chơi nhận được nâng cấp Huyết thống, Nghề nghiệp hoặc Cải tạo từ Chủ Thần: thêm vào codexDelta.add với kind: "foundation" (để xuất hiện trong mục Cường hóa & Nền tảng).
 - QUY TẮC NÂNG CẤP NỀN TẢNG & CƯỜNG HOÁ (TIERED UPGRADES): Nếu một Nền tảng hoặc Kỹ năng mới là cấp bậc cao hơn của cái cũ (ví dụ: 'Vampire Sơ cấp' -> 'Vampire Trung cấp', 'Lục mạch thần kiếm - Tầng 1' -> 'Tầng 2'), bạn BẮT BUỘC phải thực hiện một trong hai cách:
   1. Thêm thuộc tính "replacesName": "Tên bản cũ" vào vật phẩm mới trong codexDelta.add.
   2. Hoặc ghi tên bản cũ vào mảng codexDelta.remove để hệ thống xóa bỏ bản cũ.
 - Điều này giúp tránh việc hiển thị nhiều cấp bậc của cùng một loại cường hóa đồng thời. Nếu là hai nhánh khác nhau hoặc kỹ năng độc lập, hãy giữ cả hai.
-  + QUY TẮC MÔ TẢ VẬT PHẨM: "description" phải bao gồm 3 phần rõ ràng: Mô tả chi tiết vật phẩm (vật liệu, hình dáng, công năng), nguồn gốc của vật phẩm (đến từ đâu, làm thế nào để có nó), và hướng dẫn sử dụng (cách dùng, tác dụng khi kích hoạt/sử dụng).
 - Nếu người chơi làm mất, vứt bỏ toàn bộ, hoặc hỏng đồ: ghi tên vào sidebarDelta.removedItems.
 - Nếu vật phẩm có số lượng (ví dụ tiêu hao đạn dược, thuốc men) và chỉ bị giảm một phần: KHÔNG dùng removedItems, mà HÃY thêm vào codexDelta.add với kind: "item" cùng tên vật phẩm đó và "quantity" là số ÂM (ví dụ: -1, -5) để trừ đi số lượng tương ứng.
 
-QUY TẮC KỸ NĂNG (SKILL SYSTEM CONSTRAINTS):
+QUY TẮC KỸ NĂNG (AI STORY PARSER PROTOCOL FOR SKILLS):
 - HỆ THỐNG KỸ NĂNG CỐ ĐỊNH: Tuyệt đối KHÔNG tự động thêm kỹ năng mới (kind: 'skill') cho người chơi trong suốt quá trình chơi game thông qua phân tích hành động (tài lẻ, năng khiếu đời thường chỉ được phân tích duy nhất một lần tại màn hình khởi tạo - Genesis).
 - CÁCH THÊM KỸ NĂNG DUY NHẤT: Kỹ năng mới CHỈ được thêm vào codexDelta.add khi:
   1. Người chơi THỰC HIỆN GIAO DỊCH MUA SẮM (Purchase) thành công tại Cửa hàng Chủ Thần (Shop catalog) bằng Điểm thưởng và Chi tiết cốt truyện phụ.
   2. Người chơi đạt được bước ngoặt cực lớn (Ví dụ: Khai mở Khóa Gen / Genetic Lock) do diễn biến truyện đặc biệt quan trọng quyết định.
-- QUY TẮC MÔ TẢ KỸ NĂNG: Khi thêm kỹ năng mới, bạn BẮT BUỘC phải xác định rõ đó là "Chủ động" (Active) hay "Bị động" (Passive) bằng cách thêm tiền tố vào đầu description (Ví dụ: "[Chủ động] Bắn súng chuẩn xác" hoặc "[Bị động] Sức chịu đựng phi thường"). "name" và cấp độ danh xưng BẮT BUỘC dựa vào trình độ thực tế. "description" phải chi tiết, thực tế, phản ánh đúng giá trị sinh tồn.
+- QUY TẮC MÔ TẢ KỸ NĂNG: Khi thêm kỹ năng mới, bạn BẮT BUỘC phải xác định rõ đó là "Chủ động" (Active) hay "Bị động" (Passive) bằng cách thêm tiền tố vào đầu description (Ví dụ: "[Chủ động] Bắn súng chuẩn xác" hoặc "[Bị động] Sức chịu đựng phi thường"). "name" và cấp độ danh xưng BẮT BUỘC dựa vào trình độ thực tế (Sơ cấp, Trung cấp, Bậc thầy). Thuộc tính activationType: 'active' | 'passive'.
 - LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân. Đừng nhầm với Buff/Debuff (newStatuses) là các trạng thái tạm thời tác động lên cơ thể/tinh thần (trúng độc, chảy máu, adrenaline...). Nâng cấp nền tảng (Huyết thống, Nghề nghiệp) dùng kind: 'foundation'.
 
 QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / SHOP LOOKUP TURN):
@@ -1008,11 +1037,23 @@ QUY TẮC SINH LÝ HỌC & TÍNH TOÁN THỂ LỰC (AI PHYSIOLOGICAL STAMINA ENG
     }
   }
 
-QUY TẮC TRẠNG THÁI & TINH THẦN (STATUSES, MENTAL & BODY):
+QUY TẮC TRẠNG THÁI & GIẢI QUYẾT XUNG ĐỘT (AI STATUS RESOLVER & CONFLICT ARBITRATION PROTOCOL):
 - sidebarDelta.mentalState: Trạng thái tinh thần & ý thức (Tùy chọn cập nhật khi có biến chuyển, vd: "Tỉnh táo", "Choáng váng", "Bình tĩnh", "Căng thẳng", "Hoảng loạn", "Tập trung cao độ").
 - sidebarDelta.bodyState: Trạng thái thể chất & cảm giác cơ thể (Tùy chọn cập nhật khi có biến chuyển, vd: "Khỏe mạnh", "Đau nhức", "Mệt mỏi", "Chảy máu", "Trầy xước nhẹ", "Bầm tím", "Kiệt sức").
-- sidebarDelta.newStatuses: CHỈ chứa các trạng thái/hiệu ứng tạm thời tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, gãy xương, xuất huyết, nhiễm virus, tăng lực Adrenaline). TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường chung (như Màn sáng bảo vệ Chủ Thần, Thời tiết) hay hiệu ứng của NPC/kẻ địch.
-- sidebarDelta.removedStatusNames: tên các hiệu ứng hết hạn hoặc được chữa lành.
+- sidebarDelta.newStatuses: CHỈ chứa các trạng thái/hiệu ứng tạm thời tác động TRỰC TIẾP LÊN BẢN THÂN NGƯỜI CHƠI (như trúng độc, gãy xương, xuất huyết, nhiễm virus, tăng lực Adrenaline). Mỗi status BẮT BUỘC có durationTurns (hoặc duration) phản ánh số lượt tồn tại. TUYỆT ĐỐI KHÔNG chứa buff/debuff môi trường chung (như Màn sáng bảo vệ Chủ Thần, Thời tiết) hay hiệu ứng của NPC/kẻ địch.
+- MA TRẬN GIẢI QUYẾT XUNG ĐỘT TRẠNG THÁI (STATUS CONFLICT MATRIX):
+  + Thuốc giải độc / Antidote giải trừ trực tiếp 'poisoned' (Trúng độc).
+  + Băng gạc cầm máu / Hemostasis giải trừ trực tiếp 'bleeding' (Chảy máu / Xuất huyết).
+  + Bão Adrenaline / 'adrenaline_rush' tạm thời ức chế và triệt tiêu cảm giác 'exhaustion' (Kiệt sức) trong suốt thời gian hiệu lực.
+  + Sợ hãi kinh hoàng / 'fear' triệt tiêu trạng thái tập trung / 'focus' trừ phi chỉ số Sức mạnh Tinh thần (MentalForce) >= 25.
+  + Cuồng nộ / 'rage' áp chế hỗn loạn / 'confusion' nếu Sức mạnh Cơ bắp (MuscleStrength) >= 30.
+  + Thanh tẩy / 'purified' quét sạch toàn bộ trạng thái ô nhiễm, nguyền rủa, nhiễm trùng và phản phệ.
+- QUY TẮC NÂNG BẬC & XẾP CHỒNG TRẠNG THÁI / KỸ NĂNG (PROGRESSION UPGRADE & STACKING):
+  + Khi một trạng thái, kỹ năng hoặc nền tảng mới là cấp bậc nâng cao của cái cũ (ví dụ: Cấp 1 -> Cấp 2 -> Cấp 3; Tầng I -> Tầng II; Sơ cấp -> Trung cấp -> Cao cấp; Thường -> Cường hóa -> Cực hạn -> Thức tỉnh -> Tiến hóa):
+  + BẮT BUỘC tự động thay thế bản cũ, không để tồn tại 2 thẻ trùng lặp cấp bậc thấp và cao cùng lúc.
+- GIẢM THỜI HẠN & HẾT HIỆU LỰC (STATUS TICKING & EXPIRATION):
+  + Mọi trạng thái tạm thời giảm 1 lượt mỗi lượt chơi. Khi hết thời hạn, tự động đưa tên vào sidebarDelta.removedStatusNames để hệ thống dọn dẹp sạch sẽ.
+- sidebarDelta.removedStatusNames: danh sách tên các hiệu ứng hết hạn hoặc được chữa lành.
 
 QUY TẮC CƠ CHẾ CHỮA TRỊ CỦA CHỦ THẦN (GOD SPACE HEALING PROTOCOL):
 - PHẠM VI: Dịch vụ chữa trị của Chủ Thần CHỈ THỰC HIỆN TẠI KHÔNG GIAN CHỦ THẦN. Trong thế giới phim, Chủ Thần TUYỆT ĐỐI KHÔNG chữa trị, không can thiệp từ xa, không hồi máu tự động hay dừng thời gian.
@@ -1036,7 +1077,11 @@ QUY TẮC NHIỆM VỤ & BỔ SUNG TÂN BINH MỚI (MISSION & NEWBIE RECRUITMENT
 - QUY TẮC ĐỊNH DANH ID CỦA NPC (NPC ID FORMAT):
   + ID của NPC thuộc tiểu đội (Squad Teammates): LUÔN LUÔN LÀ 'squad_[x]' với [x] là số index (ví dụ: 'squad_1', 'squad_2', 'squad_3'...).
   + ID của NPC bản địa (Native World NPCs): LUÔN LUÔN LÀ 'world_[x]_[y]' với [x] là số index của thế giới phim hiện tại và [y] là số index của NPC trong thế giới đó (ví dụ: 'world_1_1', 'world_1_2', 'world_2_1'...).
-- Cập nhật tiến độ nhiệm vụ cũ: missionDelta.update = [{ "id": "id-nhiem-vu", "status": "active"|"completed"|"failed" }].
+- LIÊN KẾT HÀNH ĐỘNG VÀ CẬP NHẬT TIẾN ĐỘ NHIỆM VỤ CHI TIẾT (STRICT MISSION LINKING & PROGRESS UPDATE):
+  + Game Master phải liên tục đối chiếu hành động của người chơi với danh sách các nhiệm vụ đang có (active).
+  + Khi người chơi thực hiện hành động đóng góp hoặc cản trở tiến độ nhiệm vụ (ví dụ: tìm thấy một tài liệu mật, kích hoạt thành công bảng điều khiển, tiêu diệt một quái vật mục tiêu, đi sâu vào phòng thí nghiệm), Game Master BẮT BUỘC phải tăng/giảm tiến độ của nhiệm vụ đó một cách hợp lý và chính xác.
+  + Cập nhật tiến độ nhiệm vụ cũ thông qua mảng 'missionDelta.update'. Định dạng: 'missionDelta.update = [{ "id": "id-nhiem-vu-can-cap-nhat", "status": "active"|"completed"|"failed", "progressPercentage": [giá trị từ 0 đến 100] }]'.
+  + Phải nhận diện chính xác ID hoặc tiêu đề (title) của nhiệm vụ để cập nhật, TUYỆT ĐỐI không tạo mới trùng lặp hoặc phớt lờ tiến độ của nhiệm vụ đã giao.
 - TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
 - KHI HOÀN THÀNH NHIỆM VỤ CHÍNH HOẶC KẾT THÚC THỜI HẠN: Toàn bộ thành viên sống sót của tiểu đội sẽ bị cột sáng kéo về Không Gian Chủ Thần. Cập nhật 'sceneContext.place' thành "Không Gian Chủ Thần" và 'sceneContext.deadline' thành "Không có". NGAY TRONG LƯỢT NÀY, BẮT BUỘC TỔNG KẾT VÀ TRAO THƯỞNG: Cập nhật missionDelta.update cho Nhiệm vụ chính và tất cả nhiệm vụ phụ chưa hoàn thành; ĐỒNG THỜI BẮT BUỘC phải cộng toàn bộ điểm thưởng và chi tiết phụ tuyến tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange ngay lập tức (Không được chờ lượt sau).
 - Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ tuyến (Side Mission).
@@ -1099,7 +1144,7 @@ QUY TẮC ĐỒNG ĐỘI, CỰU BINH & NPC BẢN ĐỊA (SQUAD PROACTIVE & DYNAM
     * npcName: Tên đầy đủ hoặc chức danh của nhân vật (ví dụ: 'Sĩ quan Rain Ocampo', 'Trần Vũ', 'Tiến sĩ Charles Ashford')
     * npcType: Phân loại chính xác: "native_npc" cho cư dân bản địa trong phim, "squad_teammate" cho thành viên tiểu đội luân hồi.
     * description: Mô tả diện mạo, vai trò, lai lịch tóm tắt của nhân vật.
-    * skills: Mảng kỹ năng đặc trưng của họ (ví dụ: ['Bắn súng quân dụng', 'Mở khóa máy tính', 'Hiểu biết virus'])
+    * skills: Mảng kỹ năng đặc trưng của họ (ví dụ: ['Bắn súng quân dụng', 'Mở khóa máy tính']). TUYỆT ĐỐI GIỮ NGUYÊN mảng kỹ năng này nếu đã khởi tạo ở các lượt trước (bạn có thể xem mảng kỹ năng hiện tại của họ trong danh sách bối cảnh phía trên). Chỉ bổ sung thêm kỹ năng mới khi và chỉ khi NPC thực sự học được năng lực mới, tuyệt đối không tạo thêm kỹ năng đồng nghĩa làm phình mảng (ví dụ: không thêm 'Bắn súng' nếu đã có 'Bắn súng quân dụng').
     * archetype: Hình mẫu (ví dụ: 'Chiến binh quả cảm', 'Kỹ sư điện', 'Người sinh tồn')
     * psychologicalState: Trạng thái tâm lý hiện tại (ví dụ: 'Bình tĩnh', 'Cảnh giác', 'Hoảng loạn nhẹ')
     * status: Trạng thái sinh mệnh hiện tại ('active', 'injured', 'dead')
@@ -1269,7 +1314,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
           const relInfo = n.relationship 
             ? ` | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100 | Oán hận: ${Math.round(n.relationship.resentment)}/100`
             : ` | Độ tin cậy: ${n.trust ?? 50}/100`;
-          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
+          const skillsList = Array.isArray(n.skills) && n.skills.length > 0 ? n.skills.join(', ') : 'Không có';
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Kỹ năng: [${skillsList}] | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
         })
         .join('\n') || '- Không còn đồng đội tiểu đội nào khác còn sống.';
 
@@ -1279,7 +1325,8 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
           const relInfo = n.relationship 
             ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100 | Oán hận: ${Math.round(n.relationship.resentment)}/100`
             : ` | Thiện cảm: ${n.affection ?? 50}/100`;
-          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
+          const skillsList = Array.isArray(n.skills) && n.skills.length > 0 ? n.skills.join(', ') : 'Không có';
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Kỹ năng: [${skillsList}] | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
         })
         .join('\n') || '- Chưa có NPC bản địa nào trực tiếp xuất hiện trong phân cảnh hiện tại.';
 
@@ -1357,7 +1404,7 @@ NHIỆM VỤ HIỆN TẠI:
 ${missionsListStr}
 
 LỊCH SỬ GẦN ĐÂY:
-${historyContext}
+${historyContext}${req.body?.assembledContext?.supplementaryVectorContext ? `\n\n${req.body.assembledContext.supplementaryVectorContext}` : ''}
 
 HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 "${trimmedAction}"`;
@@ -1599,6 +1646,8 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         hierarchicalSummary: contextPack.hierarchicalSummary,
         modularRulesDirective: contextPack.modularRulesPrompt,
         characterConstantPool: campaignConstantPool,
+        slidingWindowSection: slidingWindowResult.formattedPromptSection,
+        supplementaryVectorMemoriesSection: req.body?.assembledContext?.supplementaryVectorContext || '',
       };
 
       const narrativePrompt = PromptBuilderService.buildTurnWriterPrompt(packet);
@@ -1814,11 +1863,88 @@ ${narrativeText}`;
       return true;
     });
 
-    // Add resolved statuses and non-items
+    // Separate statuses, skills/foundations, and other entries from new non-items
+    const newStatuses = newNonItems.filter((e: any) => e.kind === 'status');
+    const skillsAndFoundations = newNonItems.filter((e: any) => e.kind === 'skill' || e.kind === 'foundation');
+    const otherNewNonItems = newNonItems.filter((e: any) => e.kind !== 'skill' && e.kind !== 'foundation' && e.kind !== 'status');
+
+    // Add resolved statuses and handle status updates
+    const resolvedStatuses = statusResolution.finalStatuses.filter(
+      s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))
+    );
     updatedCodexEntries = [
       ...updatedCodexEntries,
-      ...statusResolution.finalStatuses.filter(s => !updatedCodexEntries.some(e => (e.statusId || e.id) === (s.statusId || s.id))),
-      ...newNonItems
+      ...resolvedStatuses
+    ];
+
+    // Merge new statuses (e.g. from restructuring or new turn updates)
+    newStatuses.forEach((newStatus: any) => {
+      let matched = false;
+      const targetNameLower = (newStatus.name || newStatus.title || '').toLowerCase().trim();
+      updatedCodexEntries = updatedCodexEntries.map((existing: any) => {
+        if (existing.kind === 'status') {
+          const existingNameLower = (existing.name || existing.title || '').toLowerCase().trim();
+          const isSame = (existing.id && newStatus.id && existing.id === newStatus.id) ||
+            (targetNameLower && existingNameLower && targetNameLower === existingNameLower);
+          if (isSame) {
+            matched = true;
+            return {
+              ...existing,
+              ...newStatus,
+              id: existing.id || newStatus.id
+            };
+          }
+        }
+        return existing;
+      });
+
+      if (!matched && newStatus.name) {
+        updatedCodexEntries.push(newStatus);
+      }
+    });
+
+    // Stacking & progression matching for skills/foundations
+    skillsAndFoundations.forEach((newSkill: any) => {
+      let replaced = false;
+      const targetNameLower = (newSkill.name || newSkill.title || '').toLowerCase().trim();
+
+      updatedCodexEntries = updatedCodexEntries.map((existing: any) => {
+        if (existing.kind === 'skill' || existing.kind === 'foundation') {
+          const existingNameLower = (existing.name || existing.title || '').toLowerCase().trim();
+          const isSame = (existing.id && newSkill.id && existing.id === newSkill.id) ||
+            (targetNameLower && existingNameLower && targetNameLower === existingNameLower);
+
+          if (isSame) {
+            replaced = true;
+            return {
+              ...existing,
+              ...newSkill,
+              id: existing.id || newSkill.id
+            };
+          }
+
+          if (StatusResolverUtil.isProgressionUpgrade(existing.name || '', newSkill.name || '')) {
+            const { keep } = StatusResolverUtil.resolveProgression(existing, newSkill);
+            replaced = true;
+            return {
+              ...existing,
+              ...keep,
+              id: existing.id // Keep existing ID for client consistency
+            };
+          }
+        }
+        return existing;
+      });
+
+      if (!replaced && newSkill.name) {
+        updatedCodexEntries.push(newSkill);
+      }
+    });
+
+    // Merge other non-items (like lore)
+    updatedCodexEntries = [
+      ...updatedCodexEntries,
+      ...otherNewNonItems
     ].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     // Append resolution notifications to narrative if any
@@ -2074,6 +2200,37 @@ ${narrativeText}`;
     })();
 
     const inferredActivity = sidebarDelta.activity || StaminaEngineService.inferActivityFromAction(trimmedAction, narrativeText);
+
+    // Build dynamic EnvironmentContext from environmentalPressing and narrative text to ground stamina calculations
+    const lowerPressing = (environmentalPressing || '').toLowerCase();
+    const lowerNarrative = (narrativeText || '').toLowerCase();
+    
+    let temp = 20; // Default temperature
+    if (lowerPressing.includes('bão lửa') || lowerPressing.includes('lửa') || lowerPressing.includes('phóng hỏa') || lowerPressing.includes('nắng nóng') || lowerNarrative.includes('lửa nóng') || lowerNarrative.includes('ngọn lửa') || lowerNarrative.includes('bão lửa') || lowerNarrative.includes('rực cháy')) {
+      temp = 42; // Extreme heat
+    } else if (lowerPressing.includes('băng giá') || lowerPressing.includes('đông lạnh') || lowerPressing.includes('tuyết') || lowerPressing.includes('rét lạnh') || lowerNarrative.includes('rét lạnh') || lowerNarrative.includes('tuyết rơi') || lowerNarrative.includes('băng tuyết') || lowerNarrative.includes('cực lạnh')) {
+      temp = -15; // Extreme cold
+    }
+
+    let airQual: 'NORMAL' | 'POOR' | 'TOXIC' | 'VACUUM' = 'NORMAL';
+    if (lowerPressing.includes('khí độc') || lowerPressing.includes('độc tính') || lowerNarrative.includes('khí độc') || lowerNarrative.includes('nhiễm độc') || lowerNarrative.includes('mùi gas')) {
+      airQual = 'TOXIC';
+    } else if (lowerPressing.includes('sương mù') || lowerPressing.includes('ngột ngạt') || lowerNarrative.includes('khói bụi') || lowerNarrative.includes('sương mù') || lowerNarrative.includes('ngột ngạt')) {
+      airQual = 'POOR';
+    }
+
+    let supernaturalPress = 0;
+    if (lowerPressing.includes('dị năng') || lowerPressing.includes('áp lực thần bí') || lowerPressing.includes('áp lực siêu nhiên') || lowerPressing.includes('linh áp') || lowerNarrative.includes('áp lực tinh thần cực hạn') || lowerNarrative.includes('uy áp') || lowerNarrative.includes('ma quái')) {
+      supernaturalPress = 7;
+    }
+
+    const dynamicEnvironment = {
+      isDangerZone: lowerPressing.includes('nguy hiểm') || lowerPressing.includes('tử địa') || lowerPressing.includes('săn đuổi') || lowerNarrative.includes('quái vật'),
+      temperatureCelsius: temp,
+      airQuality: airQual,
+      supernaturalPressure: supernaturalPress,
+    };
+
     const newStaminaState = StaminaEngineService.updateStamina({
       previousState: prevSidebar.character?.staminaState,
       previousStaminaValue: { current: nextStaminaClamped, max: finalMaxStamina },
@@ -2082,10 +2239,12 @@ ${narrativeText}`;
       componentsOverride: staminaDeltaObj.components,
       elapsedTimeMinutes: 3,
       activity: inferredActivity,
+      environment: dynamicEnvironment,
       character: {
         ...(prevSidebar.character || { name: campaign.name }),
         attributes: nextAttributes,
         badStatuses: effectiveBadStatuses,
+        skills: finalSkills,
       },
     });
 
@@ -2571,7 +2730,7 @@ ${narrativeText}`;
           relationshipMemories: updatedMemories,
           psychologicalState: willBeDeceased ? 'Tử vong' : (up.psychologicalState || currentNpc.psychologicalState),
           status: finalStatus,
-          skills: up.skills && up.skills.length > 0 ? Array.from(new Set([...(currentNpc.skills || []), ...up.skills])) : currentNpc.skills,
+          skills: up.skills && up.skills.length > 0 ? Array.from(new Set(up.skills)) : currentNpc.skills,
           lastActionSummary: finalActionSummary || undefined,
         };
 
@@ -2795,6 +2954,243 @@ ${narrativeText}`;
   }
 });
 
+app.post('/api/refine-skills', async (req, res) => {
+  try {
+    const { campaign, skills, providerId, modelId, apiKey } = req.body || {};
+    if (!campaign || !Array.isArray(skills)) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu dữ liệu chiến dịch hoặc kỹ năng.' });
+    }
+
+    if (!providerId || !String(providerId).trim()) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu cấu hình AI Provider. Vui lòng chọn Provider trong Cài đặt chung.' });
+    }
+    if (!modelId || !String(modelId).trim()) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu Model ID từ Provider Profile được chọn. Vui lòng chọn Model trong Cài đặt chung.' });
+    }
+
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
+    if (!resolvedApiKey) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: `Thiếu API Key cho Provider "${providerId}". Vui lòng kiểm tra lại cấu hình API Key trong Cài đặt chung.` });
+    }
+
+    const systemInstruction = `Bạn là AI Game Master chuyên sâu về hệ thống kỹ năng RPG.
+Nhiệm vụ của bạn: Rà soát, gom nhóm và tái cấu trúc danh sách kỹ năng được cung cấp thành cấu trúc phân cấp (hierarchy) chuẩn hóa.
+
+Quy tắc phân cấp kỹ năng:
+1. Chiêu thức/kỹ năng con thuộc cùng môn phái hoặc năng lực gốc: gán parentSkillId trỏ về ID của kỹ năng cha (kỹ năng gốc).
+2. Kỹ năng có tiến hóa/đột phá cấp bậc: gán upgradesFrom trỏ về ID của kỹ năng cấp trước đó.
+3. Đảm bảo đầy đủ các thuộc tính: id, name, category, level, stage, rarity, activationType ('active' | 'passive'), description, subSkills (mảng các chiêu thức con nếu có), parentSkillId (nếu có).
+4. Giữ nguyên ID của các kỹ năng gốc đã có.
+5. CHỈ trả về JSON object bọc danh sách kỹ năng theo định dạng:
+{
+  "skills": [
+    {
+      "id": "...",
+      "name": "...",
+      "category": "...",
+      "level": 1,
+      "stage": 1,
+      "rarity": "Thường",
+      "activationType": "active",
+      "description": "...",
+      "parentSkillId": "...",
+      "subSkills": []
+    }
+  ]
+}`;
+
+    const userPrompt = `Danh sách kỹ năng hiện tại cần rà soát và tái cấu trúc phân cấp:
+${JSON.stringify(skills, null, 2)}`;
+
+    const rawResponse = await callAIProvider({
+      providerId: String(providerId).trim(),
+      modelId: String(modelId).trim(),
+      apiKey: resolvedApiKey,
+      systemInstruction,
+      prompt: userPrompt,
+      isJsonMode: true,
+      temperature: 0.3,
+    });
+
+    const parsed = AIJsonParser.parse(rawResponse);
+    const refinedSkills = Array.isArray(parsed?.skills) ? parsed.skills : (Array.isArray(parsed) ? parsed : skills);
+
+    const existingEntries = Array.isArray(campaign.codexEntries) ? campaign.codexEntries : [];
+    const nonSkills = existingEntries.filter((e: any) => e.kind !== 'skill');
+
+    const formattedSkills = refinedSkills.map((s: any, idx: number) => ({
+      ...s,
+      kind: 'skill',
+      id: s.id || `skill-${s.name ? s.name.toLowerCase().replace(/\s+/g, '-') : idx}`,
+      name: s.name || s.title || `Kỹ năng ${idx + 1}`,
+      title: s.name || s.title || `Kỹ năng ${idx + 1}`,
+      description: s.description || '',
+    }));
+
+    const updatedCodexEntries = [...nonSkills, ...formattedSkills];
+
+    const updatedCampaign = {
+      ...campaign,
+      codexEntries: updatedCodexEntries,
+      sidebar: {
+        ...(campaign.sidebar || {}),
+        skillsSummary: {
+          knownCount: formattedSkills.length,
+          lastRefreshedEventSeq: campaign.eventSeq || 1,
+        },
+        codexSummary: {
+          entryCount: updatedCodexEntries.length,
+        }
+      }
+    };
+
+    if (campaign.id) {
+      serverCampaignCache.set(campaign.id, updatedCampaign);
+    }
+
+    return res.status(200).json({
+      kind: 'success',
+      campaign: updatedCampaign,
+    });
+  } catch (err: any) {
+    console.error('Lỗi API refine-skills:', err);
+    return res.status(500).json({
+      kind: 'technical_failure',
+      publicMessage: `Lỗi tái cấu trúc kỹ năng: ${err?.message || 'Lỗi máy chủ'}`,
+    });
+  }
+});
+
+app.post('/api/refine-statuses', async (req, res) => {
+  try {
+    const { campaign, statuses, providerId, modelId, apiKey } = req.body || {};
+    if (!campaign || !Array.isArray(statuses)) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu dữ liệu chiến dịch hoặc trạng thái.' });
+    }
+
+    if (!providerId || !String(providerId).trim()) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu cấu hình AI Provider. Vui lòng chọn Provider trong Cài đặt chung.' });
+    }
+    if (!modelId || !String(modelId).trim()) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: 'Thiếu Model ID từ Provider Profile được chọn. Vui lòng chọn Model trong Cài đặt chung.' });
+    }
+
+    const resolvedApiKey = resolveApiKeyRobustly(apiKey, providerId);
+    if (!resolvedApiKey) {
+      return res.status(400).json({ kind: 'technical_failure', publicMessage: `Thiếu API Key cho Provider "${providerId}". Vui lòng kiểm tra lại cấu hình API Key trong Cài đặt chung.` });
+    }
+
+    const systemInstruction = `Bạn là AI Game Master chuyên sâu về hệ thống trạng thái, hiệu ứng Buff/Debuff và thể trạng nhân vật.
+Nhiệm vụ của bạn: Rà soát, loại bỏ hiệu ứng đã hết hạn, gom nhóm triệu chứng phụ và chuẩn hóa cấu trúc trạng thái phân cấp.
+
+Quy tắc chuẩn hóa trạng thái:
+1. Loại bỏ hoàn toàn các hiệu ứng tạm thời đã hết lượt hiệu lực hoặc hết tác dụng.
+2. Gom nhóm triệu chứng phụ/hiệu ứng thứ cấp về trạng thái gốc bằng cách gán parentStatusId trỏ về ID trạng thái chính.
+3. Cài đặt chuẩn hóa các trường: id, name, severity ('positive' | 'negative' | 'foundation' | 'neutral'), durationKind ('temporary' | 'continuous' | 'permanent'), duration, stackCount, stage, level, description, subStatuses (nếu có), parentStatusId (nếu có).
+4. Giữ nguyên ID của các trạng thái chính còn hiệu lực.
+5. CHỈ trả về JSON object bọc danh sách trạng thái theo định dạng:
+{
+  "statuses": [
+    {
+      "id": "...",
+      "name": "...",
+      "severity": "positive",
+      "durationKind": "temporary",
+      "duration": "3 lượt",
+      "stackCount": 1,
+      "stage": 1,
+      "level": 1,
+      "description": "...",
+      "parentStatusId": "...",
+      "subStatuses": []
+    }
+  ]
+}`;
+
+    const userPrompt = `Danh sách trạng thái hiện tại cần rà soát và chuẩn hóa:
+${JSON.stringify(statuses, null, 2)}`;
+
+    const rawResponse = await callAIProvider({
+      providerId: String(providerId).trim(),
+      modelId: String(modelId).trim(),
+      apiKey: resolvedApiKey,
+      systemInstruction,
+      prompt: userPrompt,
+      isJsonMode: true,
+      temperature: 0.3,
+    });
+
+    const parsed = AIJsonParser.parse(rawResponse);
+    const refinedStatuses = Array.isArray(parsed?.statuses) ? parsed.statuses : (Array.isArray(parsed) ? parsed : statuses);
+
+    const existingEntries = Array.isArray(campaign.codexEntries) ? campaign.codexEntries : [];
+    const nonStatuses = existingEntries.filter((e: any) => e.kind !== 'status');
+
+    const formattedStatuses = refinedStatuses.map((st: any, idx: number) => ({
+      ...st,
+      kind: 'status',
+      id: st.id || `status-${st.name ? st.name.toLowerCase().replace(/\s+/g, '-') : idx}`,
+      name: st.name || st.title || `Trạng thái ${idx + 1}`,
+      title: st.name || st.title || `Trạng thái ${idx + 1}`,
+      description: st.description || '',
+    }));
+
+    const updatedCodexEntries = [...nonStatuses, ...formattedStatuses];
+    const activeIssueCount = formattedStatuses.filter((s: any) => s.severity === 'negative').length;
+
+    const updatedCampaign = {
+      ...campaign,
+      codexEntries: updatedCodexEntries,
+      sidebar: {
+        ...(campaign.sidebar || {}),
+        statusSummary: {
+          ...(campaign.sidebar?.statusSummary || {}),
+          activeIssueCount,
+          lastRefreshedEventSeq: campaign.eventSeq || 1,
+        },
+        codexSummary: {
+          entryCount: updatedCodexEntries.length,
+        }
+      }
+    };
+
+    if (campaign.id) {
+      serverCampaignCache.set(campaign.id, updatedCampaign);
+    }
+
+    return res.status(200).json({
+      kind: 'success',
+      campaign: updatedCampaign,
+    });
+  } catch (err: any) {
+    console.error('Lỗi API refine-statuses:', err);
+    return res.status(500).json({
+      kind: 'technical_failure',
+      publicMessage: `Lỗi chuẩn hóa trạng thái: ${err?.message || 'Lỗi máy chủ'}`,
+    });
+  }
+});
+
+// Explicit API 404 handler: Never allow unmatched /api routes to fall through to Vite SPA / HTML!
+app.all('/api/*', (req, res) => {
+  return res.status(404).json({
+    kind: 'error',
+    error: `Không tìm thấy endpoint API: ${req.method} ${req.path}`,
+    publicMessage: `Endpoint API không tồn tại: ${req.method} ${req.path}`,
+  });
+});
+
+// Explicit API error-handling middleware: Catch any unhandled errors on /api and return JSON
+app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[API Middleware Error Handler]:', err);
+  const status = typeof err?.status === 'number' ? err.status : 500;
+  return res.status(status).json({
+    kind: 'technical_failure',
+    error: err?.message || 'Lỗi xử lý API nội bộ',
+    publicMessage: `Lỗi máy chủ khi xử lý API: ${err?.message || 'Lỗi không xác định'}`,
+  });
+});
+
 export async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
   
@@ -2814,7 +3210,12 @@ export async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
+
+  // Ensure Node HTTP server doesn't terminate long-running AI requests prematurely
+  server.keepAliveTimeout = 120000;
+  server.headersTimeout = 125000;
+  server.timeout = 300000;
 }

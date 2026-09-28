@@ -24,6 +24,17 @@ export function resolveApiKeyRobustly(apiKey: any, providerId?: string): string 
       return process.env.GEMINI_API_KEY.trim();
     }
   }
+  if (norm === 'cerebras' || norm === 'llama-cerebras') {
+    if (process.env.CEREBRAS_API_KEY && process.env.CEREBRAS_API_KEY.trim()) {
+      return process.env.CEREBRAS_API_KEY.trim();
+    }
+    return 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk';
+  }
+  if (norm === 'openrouter') {
+    if (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim()) {
+      return process.env.OPENROUTER_API_KEY.trim();
+    }
+  }
   return undefined;
 }
 
@@ -40,7 +51,7 @@ function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: stri
 
 export async function callAIProvider(options: AICallOptions): Promise<string> {
   const { providerId, apiKey, systemInstruction, prompt, isJsonMode, temperature, maxOutputTokens } = options;
-  if (!providerId) {
+  if (!providerId || !String(providerId).trim()) {
     throw new Error('Thiếu providerId cho AI provider. Vui lòng cấu hình Provider trong Cài đặt.');
   }
   const cleanKey = (apiKey || '').trim();
@@ -52,7 +63,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
   const temp = temperature ?? (isJsonMode ? 0.7 : 0.85);
   const effectiveMaxTokens = maxOutputTokens ?? (isJsonMode ? 8192 : undefined);
 
-  let activeModelId = options.modelId?.trim() || 'gemini-2.5-flash';
+  const activeModelId = options.modelId?.trim();
+  if (!activeModelId) {
+    throw new Error('Thiếu Model ID từ Provider Profile được chọn. Vui lòng chọn Model trong Cài đặt.');
+  }
 
   const jsonSystemDirective = 'YÊU CẦU BẮT BUỘC KHÔNG THỂ VI PHẠM: Phản hồi BẮT BUỘC BẮT ĐẦU bằng dấu "{" và KẾT THÚC bằng dấu "}". BẮT BUỘC chỉ trả về duy nhất một JSON object hợp lệ, tuyệt đối không xuất văn bản tự do, không xuất vai trò roleplay, không xuất bullet points và không bọc markdown.';
   const effectiveSystemInstruction = isJsonMode
@@ -68,14 +82,8 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       throw new Error('Không tìm thấy API key Google Gemini hợp lệ.');
     }
 
-    // Model fallback sequence if primary model is overloaded or quota exhausted
+    // Strictly use ONLY the model selected by the user without fallback to default models
     const candidateModels = [activeModelId];
-    const fallbackList = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-pro', 'gemini-3.7-flash'];
-    for (const fb of fallbackList) {
-      if (!candidateModels.includes(fb)) {
-        candidateModels.push(fb);
-      }
-    }
 
     let lastError: Error | null = null;
 
@@ -101,7 +109,7 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
         }
 
         let modelAttempts = 0;
-        const maxModelAttempts = 3;
+        const maxModelAttempts = 6;
 
         while (modelAttempts < maxModelAttempts) {
           modelAttempts++;
@@ -118,22 +126,28 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             if (!response.ok) {
               const errData = (await response.json().catch(() => ({}))) as any;
               const errMsg = errData?.error?.message || `HTTP ${response.status}`;
-              const isOverloadedOrRateLimit =
+              const lowerMsg = errMsg.toLowerCase();
+              const isHighDemandOrOverloaded =
                 response.status === 429 ||
                 response.status === 503 ||
                 response.status === 500 ||
-                errMsg.toLowerCase().includes('overloaded') ||
-                errMsg.toLowerCase().includes('quota') ||
-                errMsg.toLowerCase().includes('resource_exhausted');
+                lowerMsg.includes('overloaded') ||
+                lowerMsg.includes('quota') ||
+                lowerMsg.includes('resource_exhausted') ||
+                lowerMsg.includes('experiencing high demand') ||
+                lowerMsg.includes('high demand') ||
+                lowerMsg.includes('spikes in demand');
 
-              if (isOverloadedOrRateLimit && modelAttempts < maxModelAttempts) {
-                const backoffMs = modelAttempts * 1200 + Math.floor(Math.random() * 600);
-                console.warn(`[callAIProvider] Model ${modelToTry} đang bận/quá tải (${errMsg}). Thử lại sau ${backoffMs}ms...`);
+              if (isHighDemandOrOverloaded && modelAttempts < maxModelAttempts) {
+                const backoffMs = modelAttempts * 1500 + Math.floor(Math.random() * 800);
+                console.warn(`[callAIProvider] Model ${modelToTry} gặp tình trạng quá tải/high demand (${errMsg}). Tự động thử lại lần ${modelAttempts}/${maxModelAttempts} sau ${backoffMs}ms...`);
                 await new Promise((r) => setTimeout(r, backoffMs));
                 continue;
               }
 
-              throw new Error(`Google Gemini (${modelToTry}) lỗi: ${errMsg}`);
+              const err: any = new Error(`Google Gemini (${modelToTry}) lỗi: ${errMsg}`);
+              err.publicMessage = errMsg;
+              throw err;
             }
 
             const data = (await response.json()) as any;
@@ -142,7 +156,9 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
             if (resText) {
               return resText;
             }
-            throw new Error(`Google Gemini (${modelToTry}) trả về phản hồi rỗng.`);
+            const emptyErr: any = new Error(`Google Gemini (${modelToTry}) trả về phản hồi rỗng.`);
+            emptyErr.publicMessage = `Phản hồi từ mô hình ${modelToTry} bị rỗng. Vui lòng thử lại.`;
+            throw emptyErr;
           } catch (err: any) {
             lastError = err;
             const msg = (err?.message || '').toLowerCase();
@@ -150,11 +166,15 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
               msg.includes('overloaded') ||
               msg.includes('quota') ||
               msg.includes('resource_exhausted') ||
+              msg.includes('experiencing high demand') ||
+              msg.includes('high demand') ||
+              msg.includes('spikes in demand') ||
               msg.includes('503') ||
               msg.includes('429');
 
-            if (isFatalOrOverloaded) {
-              console.warn(`[callAIProvider] Model ${modelToTry} gặp sự cố quá tải/hạn ngạch, chuyển sang model/key tiếp theo...`);
+            if (isFatalOrOverloaded && modelAttempts < maxModelAttempts) {
+              console.warn(`[callAIProvider] Model ${modelToTry} gặp sự cố high demand (${err?.message}), tự động thử lại...`);
+            } else {
               break;
             }
           }
@@ -162,14 +182,14 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       }
     }
 
-    throw lastError || new Error('Không thể kết nối đến máy chủ Google Gemini. Vui lòng kiểm tra lại API Key trong Cài đặt.');
-  } else if (normProvider === 'agnes-ai' || normProvider === 'agnes') {
-    const agnesKeys = cleanKey
+    throw lastError || new Error(`Không thể kết nối đến Google Gemini với model "${activeModelId}". Vui lòng kiểm tra lại cấu hình Model & API Key trong Cài đặt.`);
+  } else if (normProvider === 'groq') {
+    const groqKeys = cleanKey
       .split(/[,\;\n\r]+/)
       .map((k) => k.replace(/[\r\n\t]/g, '').trim())
       .filter((k) => k.length > 0);
-    if (agnesKeys.length === 0) {
-      throw new Error('Không tìm thấy API key Agnes AI hợp lệ.');
+    if (groqKeys.length === 0) {
+      throw new Error('Không tìm thấy API key Groq hợp lệ.');
     }
 
     const targetModel = activeModelId;
@@ -180,10 +200,10 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
     messages.push({ role: 'user', content: prompt });
 
     let lastError: Error | null = null;
-    for (let keyIdx = 0; keyIdx < agnesKeys.length; keyIdx++) {
-      const currentKey = agnesKeys[keyIdx];
+    for (let keyIdx = 0; keyIdx < groqKeys.length; keyIdx++) {
+      const currentKey = groqKeys[keyIdx];
       try {
-        const response = await fetch('https://apihub.agnes-ai.com/v1/chat/completions', {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -200,21 +220,21 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
         if (!response.ok) {
           const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`Agnes AI lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+          throw new Error(`Groq (${targetModel}) lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
         }
 
         const data = (await response.json()) as any;
         const resText = data?.choices?.[0]?.message?.content || '';
         return resText;
       } catch (err: any) {
-        console.error(`[callAIProvider] Lỗi Agnes AI khi sử dụng key thứ ${keyIdx + 1}/${agnesKeys.length}:`, err?.message || err);
+        console.error(`[callAIProvider] Lỗi Groq khi sử dụng key thứ ${keyIdx + 1}/${groqKeys.length}:`, err?.message || err);
         lastError = err;
-        if (keyIdx === agnesKeys.length - 1) {
+        if (keyIdx === groqKeys.length - 1) {
           throw err;
         }
       }
     }
-    throw lastError || new Error('Không thể kết nối đến máy chủ Agnes AI. Vui lòng kiểm tra lại API Key trong Cài đặt.');
+    throw lastError || new Error(`Không thể kết nối đến Groq với model "${activeModelId}".`);
   } else if (normProvider === 'openrouter') {
     const openrouterKeys = cleanKey
       .split(/[,\;\n\r]+/)
@@ -224,7 +244,220 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       throw new Error('Không tìm thấy API key OpenRouter hợp lệ.');
     }
 
-    const targetModel = activeModelId;
+    let targetModel = activeModelId.trim();
+    const targetModelLower = targetModel.toLowerCase();
+    if (
+      targetModelLower === 'space-bunny-alpha' ||
+      targetModelLower === 'spacebunny-alpha' ||
+      targetModelLower === 'space-bunny/space-bunny-alpha'
+    ) {
+      targetModel = 'stealth/space-bunny-alpha';
+    }
+
+    const isSpaceBunny =
+      targetModelLower.includes('space-bunny') ||
+      targetModelLower.includes('bunny') ||
+      targetModelLower.includes('stealth');
+
+    const isReasoningOrStealthModel =
+      isSpaceBunny ||
+      targetModel.includes('r1') ||
+      targetModel.includes('deepseek-r1') ||
+      targetModel.includes('thinking') ||
+      targetModel.includes('reasoning') ||
+      targetModel.includes('qwq');
+
+    // For Space Bunny, set max_token to 1M (1,000,000 tokens) as explicitly requested!
+    // For other reasoning models: 32,768 tokens; for standard models: 8,192 tokens.
+    let openRouterMaxTokens =
+      maxOutputTokens ?? (isSpaceBunny ? 1000000 : (isReasoningOrStealthModel ? 32768 : (effectiveMaxTokens ?? 8192)));
+
+    const messages: any[] = [];
+    if (effectiveSystemInstruction) {
+      messages.push({ role: 'system', content: effectiveSystemInstruction });
+    }
+    messages.push({ role: 'user', content: prompt });
+
+    const extractChoiceContent = (choice: any): string => {
+      if (!choice) return '';
+      const msg = choice.message;
+      if (!msg) {
+        if (typeof choice.text === 'string') return choice.text.trim();
+        return '';
+      }
+
+      // 1. Standard text content
+      if (typeof msg.content === 'string' && msg.content.trim()) {
+        return msg.content.trim();
+      }
+
+      // 2. Multi-part content (array of text objects)
+      if (Array.isArray(msg.content)) {
+        const textParts = msg.content
+          .map((part: any) => (typeof part === 'string' ? part : part?.text || ''))
+          .filter(Boolean);
+        if (textParts.length > 0) {
+          return textParts.join('\n').trim();
+        }
+      }
+
+      // 3. Fallback text field
+      if (typeof choice.text === 'string' && choice.text.trim()) {
+        return choice.text.trim();
+      }
+
+      // 4. Reasoning / Thinking models fallback (stealth/space-bunny-alpha, deepseek-r1, etc.)
+      const reasoning = msg.reasoning || msg.reasoning_content || msg.thought || '';
+      if (typeof reasoning === 'string' && reasoning.trim()) {
+        // If reasoning contains a JSON block or object, extract the JSON object
+        const jsonMatch = reasoning.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+        if (jsonMatch && jsonMatch[1]) {
+          return jsonMatch[1].trim();
+        }
+        const braceMatch = reasoning.match(/(\{[\s\S]*\})/);
+        if (braceMatch && braceMatch[1]) {
+          return braceMatch[1].trim();
+        }
+        return reasoning.trim();
+      }
+
+      return '';
+    };
+
+    let lastError: Error | null = null;
+    for (let keyIdx = 0; keyIdx < openrouterKeys.length; keyIdx++) {
+      const currentKey = openrouterKeys[keyIdx];
+      try {
+        const buildPayload = (includeResponseFormat: boolean, maxTokens: number) => ({
+          model: targetModel,
+          messages,
+          ...(isJsonMode && includeResponseFormat && !isReasoningOrStealthModel ? { response_format: { type: 'json_object' } } : {}),
+          temperature: temp,
+          max_tokens: maxTokens,
+          max_completion_tokens: maxTokens,
+        });
+
+        // First attempt: Call OpenRouter API
+        let response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${currentKey}`,
+            'HTTP-Referer': 'https://infinite-terror-studio.app',
+            'X-Title': 'Infinite Terror Studio',
+          },
+          body: JSON.stringify(buildPayload(isJsonMode && !isReasoningOrStealthModel, openRouterMaxTokens)),
+        });
+
+        if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as any;
+          const errMsg = errData?.error?.message || `HTTP ${response.status}`;
+
+          // If rejected due to response_format or max_tokens limit, handle gracefully
+          const errMsgLower = errMsg.toLowerCase();
+          const isMaxTokenLimitErr =
+            errMsgLower.includes('max_tokens') ||
+            errMsgLower.includes('max_completion_tokens') ||
+            errMsgLower.includes('context length') ||
+            errMsgLower.includes('token limit');
+
+          if (isMaxTokenLimitErr) {
+            // If the provider specifies a lower max token ceiling (e.g., 131072 or 65536)
+            const numMatch = errMsg.match(/(?:<=|<|maximum|max(?:imum)? of|at most)\s*([\d,]+)/i);
+            const fallbackTokens = numMatch ? parseInt(numMatch[1].replace(/,/g, ''), 10) : 65536;
+            console.warn(`[callAIProvider] OpenRouter (${targetModel}) giới hạn token (${errMsg}). Tự động điều chỉnh xuống ${fallbackTokens} tokens...`);
+            openRouterMaxTokens = fallbackTokens;
+            response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${currentKey}`,
+                'HTTP-Referer': 'https://infinite-terror-studio.app',
+                'X-Title': 'Infinite Terror Studio',
+              },
+              body: JSON.stringify(buildPayload(false, openRouterMaxTokens)),
+            });
+          } else if (isJsonMode || response.status === 400) {
+            console.warn(`[callAIProvider] OpenRouter (${targetModel}) gặp lỗi (${errMsg}). Tự động thử lại không dùng response_format...`);
+            response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${currentKey}`,
+                'HTTP-Referer': 'https://infinite-terror-studio.app',
+                'X-Title': 'Infinite Terror Studio',
+              },
+              body: JSON.stringify(buildPayload(false, openRouterMaxTokens)),
+            });
+          }
+
+          if (!response.ok) {
+            const retryErrData = (await response.json().catch(() => ({}))) as any;
+            throw new Error(`OpenRouter (${targetModel}) lỗi: ${retryErrData?.error?.message || errMsg || `HTTP ${response.status}`}`);
+          }
+        }
+
+        const data = (await response.json()) as any;
+        let resText = extractChoiceContent(data?.choices?.[0]);
+        const finishReason = data?.choices?.[0]?.finish_reason;
+        const isTruncated = finishReason === 'length' || (isJsonMode && resText && !resText.trim().endsWith('}'));
+
+        // If returned content is empty or truncated mid-sentence due to token length limit, retry once with expanded max_tokens
+        if ((!resText || isTruncated) && (isJsonMode || isReasoningOrStealthModel)) {
+          const retryMaxTokens = isSpaceBunny ? 1000000 : 40960;
+          console.warn(`[callAIProvider] OpenRouter (${targetModel}) phản hồi bị dở dang hoặc rỗng (finish_reason: ${finishReason || 'unknown'}). Tự động gọi lại với ${retryMaxTokens} tokens...`);
+          const retryResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${currentKey}`,
+              'HTTP-Referer': 'https://infinite-terror-studio.app',
+              'X-Title': 'Infinite Terror Studio',
+            },
+            body: JSON.stringify(buildPayload(false, retryMaxTokens)),
+          });
+
+          if (retryResponse.ok) {
+            const retryData = (await retryResponse.json()) as any;
+            const retryRes = extractChoiceContent(retryData?.choices?.[0]);
+            if (retryRes) {
+              resText = retryRes;
+            }
+          }
+        }
+
+        if (resText) {
+          return resText;
+        }
+
+        const finalFinishReason = data?.choices?.[0]?.finish_reason || finishReason;
+        throw new Error(`OpenRouter (${targetModel}) trả về phản hồi rỗng (finish_reason: ${finalFinishReason || 'unknown'}).`);
+      } catch (err: any) {
+        console.error(`[callAIProvider] Lỗi OpenRouter (${targetModel}) khi sử dụng key thứ ${keyIdx + 1}/${openrouterKeys.length}:`, err?.message || err);
+        lastError = err;
+        if (keyIdx === openrouterKeys.length - 1) {
+          throw err;
+        }
+      }
+    }
+    throw lastError || new Error(`Không thể kết nối OpenRouter với model "${targetModel}".`);
+  } else if (normProvider === 'cerebras' || normProvider === 'llama-cerebras') {
+    const cerebrasKeys = cleanKey
+      .split(/[,\;\n\r]+/)
+      .map((k) => k.replace(/[\r\n\t]/g, '').trim())
+      .filter((k) => k.length > 0);
+    if (cerebrasKeys.length === 0) {
+      throw new Error('Không tìm thấy API key Cerebras (Llama 3.3 70B) hợp lệ.');
+    }
+
+    let targetModel = (activeModelId || 'llama-3.3-70b').trim();
+    if (targetModel === 'llama3.3-70b' || targetModel.includes('3.3')) {
+      targetModel = 'llama-3.3-70b';
+    } else if (targetModel === 'llama3.1-70b' || targetModel.includes('3.1-70b')) {
+      targetModel = 'llama-3.1-70b';
+    } else if (targetModel === 'llama3.1-8b' || targetModel.includes('8b')) {
+      targetModel = 'llama3.1-8b';
+    }
     const messages: any[] = [];
     if (effectiveSystemInstruction) {
       messages.push({ role: 'system', content: effectiveSystemInstruction });
@@ -232,16 +465,14 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
     messages.push({ role: 'user', content: prompt });
 
     let lastError: Error | null = null;
-    for (let keyIdx = 0; keyIdx < openrouterKeys.length; keyIdx++) {
-      const currentKey = openrouterKeys[keyIdx];
+    for (let keyIdx = 0; keyIdx < cerebrasKeys.length; keyIdx++) {
+      const currentKey = cerebrasKeys[keyIdx];
       try {
-        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        const response = await fetch('https://api.cerebras.ai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${currentKey}`,
-            'HTTP-Referer': 'http://localhost:3000',
-            'X-Title': 'Infinite World',
           },
           body: JSON.stringify({
             model: targetModel,
@@ -254,21 +485,18 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
 
         if (!response.ok) {
           const errData = (await response.json().catch(() => ({}))) as any;
-          throw new Error(`OpenRouter lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
+          throw new Error(`Cerebras Llama 3.3 70B (${targetModel}) lỗi: ${errData?.error?.message || `HTTP ${response.status}`}`);
         }
 
         const data = (await response.json()) as any;
         const resText = data?.choices?.[0]?.message?.content || '';
         return resText;
       } catch (err: any) {
-        console.error(`[callAIProvider] Lỗi OpenRouter khi sử dụng key thứ ${keyIdx + 1}/${openrouterKeys.length}:`, err?.message || err);
+        console.error(`[callAIProvider] Lỗi Cerebras Llama 3.3 70B key thứ ${keyIdx + 1}/${cerebrasKeys.length}:`, err?.message || err);
         lastError = err;
-        if (keyIdx === openrouterKeys.length - 1) {
-          throw err;
-        }
       }
     }
-    throw lastError || new Error('Không thể gọi OpenRouter với bất kỳ key nào.');
+    throw lastError || new Error(`Không thể kết nối Cerebras với model "${targetModel}".`);
   } else {
     throw new Error(`Provider "${normProvider}" chưa được hỗ trợ.`);
   }
