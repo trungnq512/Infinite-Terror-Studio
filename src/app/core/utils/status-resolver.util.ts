@@ -1,8 +1,4 @@
-import { 
-  StatusRegistryEntity, 
-  ActiveStatusInstance, 
-  BaseRegistryEntity 
-} from '../domain/entity-registry.models.js';
+import { StatusRegistryEntity } from '../domain/entity-registry.models.js';
 
 export interface StatusResolutionResult {
   finalStatuses: any[];

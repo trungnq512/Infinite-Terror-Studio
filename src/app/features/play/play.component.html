@@ -53,7 +53,7 @@
           class="w-full text-left p-2.5 bg-[var(--surface-hover)]/60 hover:bg-[var(--surface-hover)] border border-[var(--border)]/70 hover:border-emerald-500/40 rounded-xl text-xs transition-all flex items-center justify-between group cursor-pointer"
         >
           <div class="truncate mr-2">
-            <span class="font-semibold text-[var(--foreground)] block truncate">{{ c.name || c.movieWorldPacingBudget?.worldName || 'Chiến dịch' }}</span>
+            <span class="font-semibold text-[var(--foreground)] block truncate">{{ c.movieWorldBudget?.worldName || c.movieWorldPacingBudget?.worldName || c.name || 'Chiến dịch' }}</span>
             <span class="text-[var(--muted)] text-[11px]">Lượt #{{ c.eventSeq || 1 }} &bull; {{ c.sidebar?.character?.name || 'Nhân vật' }}</span>
           </div>
           <span class="text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity font-bold">Vào &rarr;</span>
@@ -69,7 +69,7 @@
     <div class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
       <!-- Top bar -->
     <app-play-top-bar
-      [campaignName]="campaign()?.name || campaign()?.movieWorldPacingBudget?.worldName || ''"
+      [campaignName]="campaign()?.movieWorldBudget?.worldName || campaign()?.movieWorldPacingBudget?.worldName || campaign()?.name || ''"
       [characterName]="campaign()?.sidebar?.character?.name || ''"
       [eventSeq]="campaign()?.eventSeq || 1"
       [isHellMode]="campaign()?.isHellMode || false"

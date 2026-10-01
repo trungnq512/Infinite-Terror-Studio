@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output, signal, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CodexGraphComponent } from '../codex-graph/codex-graph.component';
@@ -32,6 +32,44 @@ export class DialogModalsComponent {
 
   activeDialog = input<string>('none');
   campaignName = input<string>('');
+
+  // Local state for NPC view mode (list vs map)
+  npcViewMode = signal<'list' | 'map'>('list');
+
+  getSocialStatus(npc: any): { label: string; colorClass: string } {
+    if (!npc) return { label: 'Chưa rõ', colorClass: 'text-zinc-400' };
+    const isSquad = npc.npcType === 'squad_teammate';
+    const score = isSquad ? (npc.trust ?? 50) : (npc.affection ?? 50);
+
+    if (isSquad) {
+      if (score >= 80) return { label: 'Sinh Tử Đồng Minh', colorClass: 'text-emerald-400 font-bold' };
+      if (score >= 60) return { label: 'Đồng Đội Tin Cậy', colorClass: 'text-teal-300 font-medium' };
+      if (score >= 40) return { label: 'Cộng Sự Trung Lập', colorClass: 'text-zinc-300' };
+      return { label: 'Cảnh Giác / Độc Lập', colorClass: 'text-amber-400' };
+    } else {
+      if (score >= 80) return { label: 'Đặc Biệt Thân Thiết', colorClass: 'text-rose-400 font-bold' };
+      if (score >= 60) return { label: 'Hữu Nghị / Đồng Minh', colorClass: 'text-sky-300 font-medium' };
+      if (score >= 40) return { label: 'Kính Trọng / Khách Sáo', colorClass: 'text-zinc-300' };
+      return { label: 'Nghi Ngờ / Tránh Né', colorClass: 'text-orange-400' };
+    }
+  }
+
+  getInfluenceLevel(npc: any): { label: string; colorClass: string; barWidth: number } {
+    if (!npc) return { label: 'Bình thường', colorClass: 'bg-zinc-500/20 text-zinc-300 border-zinc-700/50', barWidth: 50 };
+    const isSquad = npc.npcType === 'squad_teammate';
+    const score = isSquad ? (npc.trust ?? 50) : (npc.affection ?? 50);
+
+    if (score >= 75) {
+      return { label: 'Mật thiết / Core', colorClass: 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30', barWidth: 90 };
+    }
+    if (score >= 50) {
+      return { label: 'Đáng kể / Significant', colorClass: 'bg-teal-950/40 text-teal-300 border-teal-500/30', barWidth: 70 };
+    }
+    if (score >= 35) {
+      return { label: 'Hạn chế / Minimal', colorClass: 'bg-zinc-900 text-zinc-400 border-zinc-800', barWidth: 40 };
+    }
+    return { label: 'Cảnh báo / Backlash', colorClass: 'bg-red-950/40 text-red-400 border-red-500/30', barWidth: 20 };
+  }
 
   // Local state for detail popup
   selectedDetailEntry = signal<any>(null);

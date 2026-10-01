@@ -1,4 +1,4 @@
-import { MissionUtil, MissionModel } from '../models/mission.js';
+import { MissionUtil } from '../models/mission.js';
 
 export interface ParsedMission {
   id?: string;

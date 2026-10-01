@@ -1,5 +1,4 @@
 import { NPCModel, RelationshipState, RelationshipEvent, CharacterPersonality } from '../../app/core/models/NPC.js';
-import { AuditorLightService } from './auditor-light.service.js';
 
 export interface ImpactfulNarrativeEvent {
   eventSeq: number;

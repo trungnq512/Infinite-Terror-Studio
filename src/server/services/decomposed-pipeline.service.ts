@@ -3,7 +3,6 @@ import { ResolvedTurnPacket } from './prompt-builder.service.js';
 import { ScenarioJsonProcessorService, ProcessedScenarioTurnResult } from './scenario-json-processor.service.js';
 import { CharacterInformationBoundaryService, CharacterMatrix } from './character-information-boundary.service.js';
 import { AuditorLightService, AuditReportV1 } from './auditor-light.service.js';
-import { RelationshipEngineService } from './relationship-engine.service.js';
 import { NpcRegistryService } from './npc-registry.service.js';
 import { CharacterConstantPoolService, CharacterConstantPoolEntry } from './character-constant-pool.service.js';
 

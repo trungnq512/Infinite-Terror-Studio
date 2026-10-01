@@ -1,8 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { CampaignSnapshot, NarrativeEntry, EpisodicSummaryChunk } from '../../../types';
+import { CampaignSnapshot } from '../../../types';
 import {
   CampaignMemoryStore,
-  MemoryFactCertainty,
   MemoryQuery,
   StructuredMemoryRecord,
 } from '../models/story-memory.models';

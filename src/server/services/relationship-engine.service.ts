@@ -3,7 +3,6 @@ import {
   CharacterPersonality,
   RelationshipEvent,
   ActionRelationshipInterpretation,
-  RelationshipSnapshot,
   RelationshipUtil,
 } from '../models/relationship.models.js';
 
@@ -49,7 +48,6 @@ export class RelationshipEngineService {
       context,
       targetPersonality,
       currentRelationship,
-      baselineAffection = 50.0,
       currentEmotionalState = 'Tỉnh táo',
       recentHistory = [],
       interpretation,
@@ -435,7 +433,6 @@ export class RelationshipEngineService {
     hasTangibleAction: boolean;
   } {
     const act = String(action || '').toLowerCase();
-    const ctx = String(context || '').toLowerCase();
     const cat = interp.actionCategory;
 
     const isLifeSaving = cat === 'life_saving' ||

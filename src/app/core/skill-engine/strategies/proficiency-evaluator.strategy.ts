@@ -2,7 +2,6 @@ import {
   AttributeAffinityVector,
   CharacterInferenceContext,
   ProficiencyLevel,
-  SixAttributesVector,
 } from '../models/skill-engine.models.js';
 
 export interface ProficiencyEvaluationOutput {

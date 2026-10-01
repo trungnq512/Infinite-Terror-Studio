@@ -251,11 +251,15 @@ export class HostApiService {
     existingEntities: any[],
     apiKeyOrProfile?: string | ProviderProfile | null,
     modelId?: string,
-    currentEventSeq?: number
+    currentEventSeq?: number,
+    npcs?: any[],
+    newbies?: any[],
+    playerCharacterName?: string
   ): Promise<{
     kind: string;
     codexEntries: any[];
     entities: any[];
+    npcs?: any[];
     relationships: any[];
     mergedCount: number;
     newCount: number;
@@ -286,6 +290,9 @@ export class HostApiService {
           providerId,
           modelId: selectedModel,
           currentEventSeq: currentEventSeq || 1,
+          npcs,
+          newbies,
+          playerCharacterName,
         },
         {
           responseType: 'text',

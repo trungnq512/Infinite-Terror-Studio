@@ -1,5 +1,3 @@
-import { SidePlotRankEnum } from '../enums/story.enums.js';
-
 export function isAssetOrCurrencyItem(name: string): boolean {
   if (!name || typeof name !== 'string') return false;
   const lower = name.toLowerCase().trim();

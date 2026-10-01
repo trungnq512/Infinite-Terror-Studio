@@ -26,12 +26,9 @@ export class WorldCapabilityValidatorStrategy {
    */
   public static validate(
     event: AcquisitionEvent,
-    rules: WorldCapabilityRules = this.DEFAULT_LORD_GOD_RULES,
-    existingSkills: SkillCapabilityModel[] = []
+    _rules: WorldCapabilityRules = this.DEFAULT_LORD_GOD_RULES,
+    _existingSkills: SkillCapabilityModel[] = []
   ): ValidationResult {
-    const name = (event.intendedCapabilityName || '').trim();
-    const desc = (event.description || '').trim();
-
     return {
       status: 'VALID',
       classification: 'UNCOMMON',

@@ -111,16 +111,17 @@ TÌNH HUỐNG HIỂM HỌA: ${isHellMode ? 'Cực hạn. BẮT BUỘC NÂNG CẤ
 ${ragSimulationPromptBlock ? `${ragSimulationPromptBlock}\n\n` : ''}QUY TẮC KHỞI TẠO CHI TIẾT
 
 1. Tân binh và Cựu binh dẫn đường (Người dẫn nhập)
-- Tạo số tân binh phù hợp với độ khó thế giới phim và trạng thái tiểu đội. Qua mỗi bộ phim mới (world transition), Chủ Thần kéo các tân binh (người mới hoàn toàn từ thế giới thực) gia nhập đội. Số lượng tân binh phụ thuộc trực tiếp vào độ khó/mức độ nguy hiểm của phim kế tiếp: phim độ khó cao (thảm họa/cực mạnh) thêm nhiều tân binh (5-15+ người), phim độ khó trung bình thêm ít (1-4 người), phim độ khó thấp hoặc đặc biệt có thể không thêm (0 người).
+- QUY MÔ TIỂU ĐỘI BẮT BUỘC (MANDATORY REALISTIC SQUAD SIZE — CẤM CHỈ CÓ 2 NGƯỜI):
+  + Một tiểu đội Luân Hồi nhập cảnh vào thế giới phim KHÔNG BAO GIỜ chỉ có 2 người!
+  + Ngoài Người chơi và 1 Cựu binh dẫn đường (squad_1), bạn BẮT BUỘC phải khởi tạo tối thiểu từ **4 đến 6 Tân binh** (squad_2, squad_3, squad_4, squad_5, squad_6) ở chế độ Tiêu chuẩn, hoặc **5 đến 8 Tân binh** ở chế độ Cực hạn (Hell Mode), nâng tổng quân số tiểu đội lên **6 đến 10 người**.
+- QUY TẮC HỌ TÊN NGƯỜI THẬT BẮT BUỘC (REAL HUMAN NAMES ONLY — CẤM TÊN "CỰU BINH" / "TÂN BINH"):
+  + "Cựu binh" và "Tân binh" là VAI TRÒ/THÂN PHẬN, TUYỆT ĐỐI KHÔNG PHẢI LÀ TÊN NGƯỜI! Làm gì có ai tên là "Cựu binh"!
+  + Trường 'guidePrivateProfile.name' của Cựu binh dẫn đường và 'newbies[].privateProfile.name' của toàn bộ Tân binh BẮT BUỘC phải là HỌ TÊN TIẾNG VIỆT ĐẦY ĐỦ, TỰ NHIÊN, ĐA DẠNG (ví dụ: "Trần Mạnh Hùng", "Lê Minh Thư", "Nguyễn Hoàng Nam", "Phạm Gia Huy", "Võ Thanh Trúc", "Đỗ Tuấn Kiệt"). Tuyệt đối CẤM điền "Cựu binh", "Người dẫn đường", "Tân binh #1" hay "Người lạ" vào trường 'name'.
 - Tất cả tân binh và cựu binh đều là người đến từ thế giới thực hiện đại, mang theo tri thức văn hóa đại chúng và hoàn toàn có thể từng xem qua hoặc nhận ra bộ phim này khi quan sát thấy các dấu hiệu đặc trưng (logo tổ chức, địa danh, quái vật), ý thức được bản thân đang ở trong thế giới phim.
 - Cựu binh dẫn đường là cựu thành viên đã trải qua khoảng 2-3 thế giới phim, nhớ vết thương chí mạng của trận đoàn diệt đội cũ và HOÀN TOÀN KHÔNG BIẾT mình là bản phục chế hay người dẫn nhập do Chủ Thần chọn. Anh ta tin chắc mình là NGƯỜI DUY NHẤT CÒN SỐNG SÓT và nhận thức sâu sắc rằng muốn sống sót, tích đủ 500.000 điểm thưởng để về thế giới thực, anh ta bắt buộc phải dẫn dắt, gắn kết và bảo vệ đám tân binh này thành một đội ngũ sinh tồn.
 - BÍ MẬT PHỤC CHẾ CỦA CỰU BINH DẪN ĐƯỜNG: Thân phận phục chế là BÍ MẬT TUYỆT ĐỐI của hệ thống, người chơi và các tân binh KHÔNG ĐƯỢC BIẾT khi cựu binh còn sống. Thông tin này chỉ có thể khám phá ra sau khi cựu binh này tử vong. Tuyệt đối không dùng từ 'phục chế' hay 'bản sao' trong tên gọi hay publicProfile.
 - Cựu binh dẫn đường có kinh nghiệm nhưng không được thiết lập là cực mạnh, không phải người gánh đội, không có plot armor và không được bảo đảm sống sót.
 - Không tự đào thải, giết hoặc tách tân binh ngay khi nhập cảnh chỉ để tạo drama.
-- QUY TẮC BẢO MẬT THÔNG TIN NGƯỜI LẠ (STRICT STRANGER SECRECY):
-  + Mỗi tân binh và cựu binh có publicProfile CHỈ CHỨA MÔ TẢ DIỆN MẠO BÊN NGOÀI QUAN SÁT ĐƯỢC (ví dụ: 'thanh niên đeo kính', 'cô gái áo khoác xanh', 'người đàn ông có sẹo trên má').
-  + Người chơi KHÔNG THỂ BIẾT bất kỳ thông tin nào về họ (tên, tuổi, nghề nghiệp, quá khứ) nếu không tự mình tiếp xúc, hỏi thăm hoặc nghe họ tự nói ra.
-  + Private profile (tên thật, nghề nghiệp, bối cảnh) chỉ lưu nội bộ, và sẽ được hé lộ/liên kết khi người chơi tương tác làm quen hoặc khi họ tự giới thiệu (ví dụ: cựu binh chủ động xưng tên để hướng dẫn đội lúc mở đầu, hoặc một tân binh ngây thơ/hoảng sợ tự nói tên mình).
 
 2. Thế giới phim
 - Chỉ chọn một bộ phim có thật, đã phát hành, thuộc thể loại phù hợp với sinh tồn/kinh dị/giật gân. Không tạo phim giả, phim AI-generated hoặc lore giả để thay thế nguồn phim.
@@ -197,10 +198,31 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
     "guideDisplayDescriptor": "Mô tả diện mạo bên ngoài thấy được của cựu binh đồng đội (ví dụ: người đàn ông trung niên mặc áo khoác sờn)",
     "guideVisibleDescription": "Hành động, cử chỉ, trang bị quan sát được lúc mở đầu",
     "guidePrivateProfile": {
-      "name": "Tên thật của cựu binh",
+      "name": "Họ tên tiếng Việt thật của cựu binh (TUYỆT ĐỐI CẤM ghi là 'Cựu binh')",
+      "age": 32,
       "occupation": "Nghề nghiệp trước đây",
       "background": "Bối cảnh quá khứ và động lực sinh tồn",
-      "talent": "Sở trường cá nhân"
+      "talent": "Sở trường cá nhân",
+      "personality": "Tính cách đặc trưng",
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "EVALUATING_ROOKIES",
+      "status": "active",
+      "trust": 60,
+      "affection": 50,
+      "respect": 65,
+      "skills": ["Kỹ năng 1", "Kỹ năng 2"],
+      "equipment": ["Trang bị 1", "Trang bị 2"],
+      "shopSentimentAnalysis": {
+        "observedShopActivity": "NONE",
+        "equippedItemsCount": 0,
+        "dominantEquippedItem": "",
+        "perceivedThreatTier": "MUNDANE",
+        "perceivedThreatScore": 0,
+        "npcSentimentStance": "SKEPTICAL_GUARDED",
+        "sentimentLabel": "Thận trọng quan sát",
+        "specificDialogueReaction": "Lời thoại/thái độ cụ thể của cựu binh khi quan sát trang bị khởi đầu của người chơi",
+        "tacticalAdjustment": "Điều chỉnh chiến thuật tương ứng"
+      }
     },
     "guideSkills": ["Tên kỹ năng 1", "Tên kỹ năng 2"],
     "guideEquipment": ["Tên trang bị 1", "Tên trang bị 2"]
@@ -220,16 +242,106 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ, KHÔNG BỌC MARKDOWN:
   "newbies": [
     {
       "entityId": "squad_2",
-      "publicProfile": {
-        "appearance": "Mô tả ngoại hình bên ngoài quan sát được",
-        "status": "active"
-      },
-      "privateProfile": {
-        "name": "Tên tân binh",
-        "occupation": "Nghề nghiệp đời thường",
-        "background": "Xuất thân từ thế giới thực",
-        "talent": "Tài năng/chuyên môn"
+      "privateProfile": { "name": "Họ tên thật tân binh 1", "occupation": "Nghề nghiệp", "background": "Xuất thân từ thế giới thực", "talent": "Sở trường", "personality": "Tính cách" },
+      "publicProfile": { "appearance": "Mô tả ngoại hình tân binh 1", "status": "active" },
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50,
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "IDLE_OBSERVING",
+      "skills": ["Kỹ năng chuyên môn 1"],
+      "equipment": ["Vật dụng mang theo 1", "Vật dụng mang theo 2"],
+      "shopSentimentAnalysis": {
+        "observedShopActivity": "NONE",
+        "equippedItemsCount": 0,
+        "dominantEquippedItem": "",
+        "perceivedThreatTier": "MUNDANE",
+        "perceivedThreatScore": 0,
+        "npcSentimentStance": "SKEPTICAL_GUARDED",
+        "sentimentLabel": "Nhãn thái độ",
+        "specificDialogueReaction": "Lời thoại phản ứng cụ thể",
+        "tacticalAdjustment": "Chiến thuật tương ứng"
       }
+    },
+    {
+      "entityId": "squad_3",
+      "privateProfile": { "name": "Họ tên thật tân binh 2", "occupation": "Nghề nghiệp", "background": "Xuất thân từ thế giới thực", "talent": "Sở trường", "personality": "Tính cách" },
+      "publicProfile": { "appearance": "Mô tả ngoại hình tân binh 2", "status": "active" },
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50,
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "IDLE_OBSERVING",
+      "skills": ["Kỹ năng chuyên môn 2"],
+      "equipment": ["Vật dụng mang theo 1", "Vật dụng mang theo 2"]
+    },
+    {
+      "entityId": "squad_4",
+      "privateProfile": { "name": "Họ tên thật tân binh 3", "occupation": "Nghề nghiệp", "background": "Xuất thân từ thế giới thực", "talent": "Sở trường", "personality": "Tính cách" },
+      "publicProfile": { "appearance": "Mô tả ngoại hình tân binh 3", "status": "active" },
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50,
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "IDLE_OBSERVING",
+      "skills": ["Kỹ năng chuyên môn 3"],
+      "equipment": ["Vật dụng mang theo 1", "Vật dụng mang theo 2"]
+    },
+    {
+      "entityId": "squad_5",
+      "privateProfile": { "name": "Họ tên thật tân binh 4", "occupation": "Nghề nghiệp", "background": "Xuất thân từ thế giới thực", "talent": "Sở trường", "personality": "Tính cách" },
+      "publicProfile": { "appearance": "Mô tả ngoại hình tân binh 4", "status": "active" },
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50,
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "IDLE_OBSERVING",
+      "skills": ["Kỹ năng chuyên môn 4"],
+      "equipment": ["Vật dụng mang theo 1", "Vật dụng mang theo 2"]
+    },
+    {
+      "entityId": "squad_6",
+      "privateProfile": { "name": "Họ tên thật tân binh 5", "occupation": "Nghề nghiệp", "background": "Xuất thân từ thế giới thực", "talent": "Sở trường", "personality": "Tính cách" },
+      "publicProfile": { "appearance": "Mô tả ngoại hình tân binh 5", "status": "active" },
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50,
+      "psychologicalState": "Trạng thái tâm lý hiện tại",
+      "behaviorState": "IDLE_OBSERVING",
+      "skills": ["Kỹ năng chuyên môn 5"],
+      "equipment": ["Vật dụng mang theo 1", "Vật dụng mang theo 2"]
+    }
+  ],
+  "nativeNpcs": [
+    {
+      "npcId": "world_1_1",
+      "npcName": "Tên nhân vật bản địa có tên trong phim đang hiện diện tại bối cảnh mở đầu (nếu có)",
+      "npcType": "native_npc",
+      "archetype": "Vai trò / Chức danh",
+      "description": "Mô tả diện mạo và hành động độc lập hiện tại trong bối cảnh",
+      "skills": ["Kỹ năng đặc trưng"],
+      "equipment": ["Trang bị hiện có"],
+      "psychologicalState": "Trạng thái tâm lý",
+      "behaviorState": "IDLE_OBSERVING",
+      "status": "active",
+      "trust": 50,
+      "affection": 50,
+      "respect": 50
+    }
+  ],
+  "codexEntries": [
+    {
+      "id": "codex_movie_world",
+      "name": "Tên thế giới phim",
+      "title": "Tên thế giới phim",
+      "description": "Mô tả tổng quan về bối cảnh thế giới phim và địa điểm nhập cảnh",
+      "kind": "location",
+      "tags": ["Thế Giới Phim"]
     }
   ],
   "openingFacts": ["Sự thật 1", "Sự thật 2"],
@@ -316,14 +428,14 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
     );
     const guideDescriptor = this.asText(
       scenario.guideDisplayDescriptor ?? scenario.guideName,
-      'người đàn ông trung niên',
+      '',
     );
     const guideDescription = this.asText(
       scenario.guideVisibleDescription ?? scenario.guideDesc,
-      'đứng tách khỏi đám đông',
+      '',
     );
 
-    const worldName = this.asText(scenario.worldName, 'Chưa xác định');
+    const worldName = this.asText(scenario.worldName, '');
     const releaseYear = scenario.releaseYear ? String(scenario.releaseYear) : null;
     const worldDisplayTitle = releaseYear ? `${worldName} (${releaseYear})` : worldName;
 
@@ -342,8 +454,8 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
         entityId: 'squad_1',
         descriptor: guideDescriptor,
         visibleDescription: guideDescription,
-        npcName: guideName || undefined,
-        relation: 'unknown_person',
+        npcName: guideName,
+        relation: 'squad_veteran_guide',
       },
       ...visibleNewbies,
       ...visibleNativeNpcs,
@@ -354,32 +466,40 @@ Trả về DUY NHẤT một JSON hợp lệ.`;
       visibleNewbies,
     );
 
-    const totalTeamCount = Math.max(visibleEntities.length + 1, officialRoster.length);
+    const hasGuide = Boolean(guideName || guideDescriptor || guideDescription);
+    const totalTeamCount = officialRoster.length > 0
+      ? 1 + officialRoster.length
+      : 1 + (hasGuide ? 1 : 0) + visibleNewbies.length;
 
     const initialConstantPool = CharacterConstantPoolService.buildPool({ npcs: [] }, [
       {
         npcId: 'squad_1',
-        npcName: guideName || 'Cựu binh',
+        npcName: guideName,
         category: 'SamsaraTeamNPC',
         npcType: 'squad_teammate',
         description: guideDescription,
-        archetype: 'Người dẫn nhập / Cựu binh',
+        archetype: String(guidePrivateProfile['occupation'] || ''),
       },
-      ...this.asArray(genesisData.newbies).map((nb: any, idx: number) => ({
-        npcId: nb.id || nb.npcId || `squad_${idx + 2}`,
-        npcName: nb.name || nb.npcName || `Tân binh #${idx + 1}`,
-        category: 'SamsaraTeamNPC',
-        npcType: 'squad_teammate',
-        description: nb.appearance || nb.description || 'Tân binh luân hồi',
-        archetype: nb.archetype || nb.occupation || 'Tân binh',
-      })),
+      ...this.asArray(genesisData.newbies).map((nb: any, idx: number) => {
+        const nbPriv = this.asRecord(nb?.privateProfile);
+        const nbPub = this.asRecord(nb?.publicProfile);
+        const nbRealName = String(nbPriv['name'] || nb?.name || nb?.npcName || '').trim();
+        return {
+          npcId: nb.entityId || nb.id || nb.npcId || `squad_${idx + 2}`,
+          npcName: nbRealName,
+          category: 'SamsaraTeamNPC',
+          npcType: 'squad_teammate',
+          description: String(nbPub['appearance'] || nb.appearance || nb.description || ''),
+          archetype: String(nbPriv['occupation'] || nb.archetype || nb.occupation || ''),
+        };
+      }),
       ...this.asArray(genesisData.scenarioNpcs || genesisData.nativeNpcs || []).map((sc: any, idx: number) => ({
         npcId: sc.id || sc.npcId || `scenario_${idx + 1}`,
-        npcName: sc.name || sc.npcName || `Nhân vật kịch bản #${idx + 1}`,
+        npcName: String(sc.name || sc.npcName || '').trim(),
         category: 'ScenarioNPC',
         npcType: 'native_npc',
-        description: sc.appearance || sc.description || 'Nhân vật kịch bản',
-        archetype: sc.archetype || sc.role || 'Bản địa',
+        description: String(sc.appearance || sc.description || ''),
+        archetype: String(sc.archetype || sc.role || ''),
       })),
     ]);
 
@@ -923,19 +1043,20 @@ Trả về DUY NHẤT một JSON hợp lệ:
       const newbie = this.asRecord(entry);
       const publicProfile = this.asRecord(newbie.publicProfile);
       const privateProfile = this.asRecord(newbie.privateProfile);
-      
-      const isKnown = newbie.isNameKnown === true || (typeof newbie.name === 'string' && !newbie.name.startsWith('Tân binh #') && newbie.name !== 'Người lạ');
-      
-      let descriptor = this.asText(
-        publicProfile.appearance ?? newbie.appearance,
-        'một người lạ đang đứng gần đó',
-      );
 
-      const knownName = this.asText(newbie.name ?? privateProfile.name, '');
+      const isKnown = Boolean(newbie.isNameKnown === true || newbie.name || privateProfile.name);
+      const knownName = this.asText(newbie.name ?? privateProfile.name ?? newbie.npcName, '');
+
+      let descriptor = this.asText(
+        publicProfile.appearance ?? newbie.appearance ?? newbie.description ?? knownName,
+        '',
+      );
 
       if (isKnown && knownName) {
         const occupation = this.asText(newbie.occupation ?? privateProfile.occupation, '');
-        descriptor = occupation ? `${knownName} (${occupation})` : knownName;
+        if (!descriptor) {
+          descriptor = occupation ? `${knownName} (${occupation})` : knownName;
+        }
       }
 
       const rawEid = this.asText(newbie.entityId ?? newbie.id ?? newbie.npcId, '');
@@ -951,7 +1072,7 @@ Trả về DUY NHẤT một JSON hợp lệ:
         ),
         relation: isKnown ? 'teammate' : 'unknown_person',
       };
-    });
+    }).filter((item) => Boolean(item['descriptor'] || item['npcName']));
   }
 
   private static projectVisibleNativeNpcs(value: unknown): JsonRecord[] {
@@ -959,9 +1080,12 @@ Trả về DUY NHẤT một JSON hợp lệ:
       const npc = this.asRecord(entry);
       const rawId = this.asText(npc.npcId ?? npc.id ?? npc.entityId, '');
       const npcId = rawId || `world_1_${index + 1}`;
-      const npcName = this.asText(npc.npcName ?? npc.name, `Nhân vật bản địa #${index + 1}`);
-      const archetype = this.asText(npc.archetype ?? npc.role, 'Bản địa');
-      const descriptor = this.asText(npc.appearance ?? npc.description, `${npcName} (${archetype})`);
+      const npcName = this.asText(npc.npcName ?? npc.name, '');
+      const archetype = this.asText(npc.archetype ?? npc.role, '');
+      const descriptor = this.asText(
+        npc.appearance ?? npc.description,
+        archetype ? `${npcName} (${archetype})` : npcName,
+      );
 
       return {
         entityId: npcId,
@@ -971,7 +1095,7 @@ Trả về DUY NHẤT một JSON hợp lệ:
         visibleStatus: this.asText(npc.status, 'active'),
         relation: 'scenario_native',
       };
-    });
+    }).filter((item) => Boolean(item['npcName'] || item['descriptor']));
   }
 
   private static projectVisibleRoster(

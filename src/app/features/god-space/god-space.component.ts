@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormBuilder, Validators, AbstractControl } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BackButtonComponent } from '../../components/back-button/back-button.component';
 import { CharacterSetupFormComponent } from '../../components/character-setup-form/character-setup-form.component';
@@ -8,8 +8,7 @@ import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { HostApiService } from '../../core/services/host-api.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { CharacterSetupFormValue } from '../../../types';
-import { NPCModel, NPCUtil, NpcStatus } from '../../core/models/NPC';
-import { validateOccupation, validateHumanTalents } from '../../core/utils/character-validation.util';
+import { NpcStatus } from '../../core/models/NPC';
 
 export interface TeammateSetupItem {
   npcName: string;

@@ -1,5 +1,3 @@
-import { RagChunk, ScoredRagChunk } from './rag.models.js';
-import { StructuredMemoryRecord } from './story-memory.models.js';
 import { ScoredVectorMemory } from './narrative-vector.models.js';
 
 export const CORE_SYSTEM_PROMPT_VERSION = 'v2.1.0-vector-supplemented-narrative';

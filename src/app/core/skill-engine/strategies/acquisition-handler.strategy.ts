@@ -3,10 +3,8 @@ import {
   AcquisitionResult,
   CapabilityOrigin,
   SkillCapabilityModel,
-  ValidationResult,
   WorldCapabilityRules,
 } from '../models/skill-engine.models.js';
-import { ProficiencyEvaluatorStrategy } from './proficiency-evaluator.strategy.js';
 import { WorldCapabilityValidatorStrategy } from './world-validation-handler.strategy.js';
 
 export class SkillAcquisitionStrategy {

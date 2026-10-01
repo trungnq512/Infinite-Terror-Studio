@@ -37,23 +37,6 @@ export class NarrativeSanitizerUtil {
     /\b(game|trò chơi|chế độ game|hệ thống UI|UI|Game Master|Người chơi|giao diện|thanh chỉ số)\b/gi,
   ];
 
-  // Regex patterns that signal an internal AI memory or metadata leak
-  private static readonly MEMORY_LEAK_KEYWORDS = [
-    'npcIntent',
-    'newElements',
-    'majorChanges',
-    'ideas',
-    'AI_MEMORY',
-    'STAT_CHANGE',
-    'INVENTORY_ADD',
-    'INVENTORY_REMOVE',
-    'CURRENCY_CHANGE',
-    'CODEX_NEW',
-    'CODEX_UPDATE',
-    'LORD_GOD',
-    'CHỦ THẦN',
-  ];
-
   /**
    * Detects whether the given text contains any leaked AI internal metadata,
    * JSON structures, or system bracketed tags.

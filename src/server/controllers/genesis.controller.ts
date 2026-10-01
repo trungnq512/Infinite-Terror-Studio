@@ -1,6 +1,8 @@
 import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
 import { NPCUtil, isScenarioNPC, isNpcDeceased } from '../../app/core/models/NPC.js';
+import { NpcRegistryService } from '../services/npc-registry.service.js';
+import { CodexController } from './codex.controller.js';
 import { SkillEngineService } from '../../app/core/skill-engine/skill-engine.service.js';
 import { StoryParserUtil } from '../../app/core/utils/story-parser.util.js';
 import { StaminaEngineService } from '../../app/core/fatigue-engine/fatigue-engine.service.js';
@@ -9,14 +11,11 @@ import { PromptBuilderService } from '../services/prompt-builder.service.js';
 import {
   WORLD_GENESIS_SIMULATION_SYSTEM_PROMPT,
   WORLD_GENESIS_WRITER_SYSTEM_PROMPT,
-  GOD_SPACE_SIMULATION_SYSTEM_PROMPT,
   GOD_SPACE_WRITER_SYSTEM_PROMPT,
-  NARRATIVE_WRITER_SYSTEM_PROMPT,
 } from '../prompts/prompt-templates.js';
 import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
 import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
 import { loadInitializedDocsData } from '../docs-loader.js';
-import { MovieWorldPoolService } from '../services/movie-world-pool.service.js';
 
 export class GenesisController {
   /**
@@ -72,7 +71,7 @@ export class GenesisController {
         prompt: simulationPrompt,
         isJsonMode: true,
         temperature: 0.7,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 8192,
       });
 
       parsedSimData = CommonJsonParser.parse(simResponse, { contextName: 'Genesis Simulation AI' });
@@ -117,18 +116,10 @@ export class GenesisController {
       ''
     ).trim();
 
-    // If worldName is missing or invalid, gracefully fallback to canon movie pool
-    if (!worldName || worldName.toLowerCase() === 'undefined' || worldName.toLowerCase() === 'null') {
-      const fallbackMovie = MovieWorldPoolService.rollRandomMovieWorld({ character, isHellMode });
-      worldName = fallbackMovie.vietnameseTitle || fallbackMovie.title;
-      if (!scenarioObj.entryLocation) scenarioObj.entryLocation = fallbackMovie.entryLocation;
-      if (!scenarioObj.timelinePosition) scenarioObj.timelinePosition = fallbackMovie.timelinePosition;
-    }
-
-    const releaseYear = Number(scenarioObj.releaseYear) || 2000;
-    const entryLocation = scenarioObj.entryLocation || 'Bên trong khu vực màng bảo hộ 1 phút';
-    const timelinePosition = scenarioObj.timelinePosition || 'Ngày 1 - 08:00';
-    const teamRole = scenarioObj.teamRole || 'Tiểu đội sinh tồn nhập cảnh';
+    const releaseYear = Number(scenarioObj.releaseYear) || 0;
+    const entryLocation = scenarioObj.entryLocation || '';
+    const timelinePosition = scenarioObj.timelinePosition || '';
+    const teamRole = scenarioObj.teamRole || '';
 
     const starterItems: any[] = [];
     if (character.basicItems) {
@@ -150,7 +141,6 @@ export class GenesisController {
     }
 
     const starterSkillsPromise = (async () => {
-      // 1. If simulation already provided starter skills, use them directly (saves 20-30s and prevents timeouts)
       const candidateSimSkills = Array.isArray(simDataObj?.skills) && simDataObj.skills.length > 0
         ? simDataObj.skills
         : (Array.isArray(simDataObj?.character?.skills) && simDataObj.character.skills.length > 0
@@ -162,208 +152,172 @@ export class GenesisController {
       if (candidateSimSkills.length > 0) {
         return candidateSimSkills.map((s: any, idx: number) => ({
           id: `skill-start-${idx}`,
-          name: s.name || s.title || `Kỹ năng ${idx + 1}`,
-          title: s.name || s.title || `Kỹ năng ${idx + 1}`,
-          description: s.description || 'Kỹ năng khởi đầu',
+          name: s.name || s.title || '',
+          title: s.name || s.title || '',
+          description: s.description || '',
           category: s.category || 'active',
           kind: 'skill',
           tags: ['starter-skill', s.category || 'active'],
         }));
       }
 
-      try {
-        const inferredCapabilities = await SkillEngineService.inferStartingSkills({
-          name: character.name || 'Người chơi',
-          age: Number(character.age) || 25,
-          occupation: character.occupation || 'Tự do',
-          background: character.background || '',
-          bgOrigin: character.bgOrigin,
-          bgPersonality: character.bgPersonality,
-          bgTurningPoint: character.bgTurningPoint,
-          humanTalents: character.humanTalents,
-          basicItems: Array.isArray(character.basicItems) ? character.basicItems.join(', ') : character.basicItems,
-          attributes: parsedSimData?.attributes || {
-            intelligence: 20,
-            mentalForce: 20,
-            neuralReflex: 20,
-            muscleStrength: 20,
-            cellVitality: 20,
-            immunity: 20,
-            conditioning: 1.0,
-          },
-        }, async (context) => {
-          return CapabilityInferenceStrategy.inferCandidateCapabilitiesWithAI(context, async (promptText, systemPrompt) => {
-            const response = await callAIProvider({
-              providerId,
-              modelId,
-              apiKey,
-              systemInstruction: systemPrompt,
-              prompt: promptText,
-              isJsonMode: true,
-              maxOutputTokens: 2048,
-            });
-            return response;
+      const inferredCapabilities = await SkillEngineService.inferStartingSkills({
+        name: character.name || '',
+        age: Number(character.age) || 0,
+        occupation: character.occupation || '',
+        background: character.background || '',
+        bgOrigin: character.bgOrigin,
+        bgPersonality: character.bgPersonality,
+        bgTurningPoint: character.bgTurningPoint,
+        humanTalents: character.humanTalents,
+        basicItems: Array.isArray(character.basicItems) ? character.basicItems.join(', ') : character.basicItems,
+        attributes: parsedSimData?.attributes || character.attributes || {},
+      }, async (context) => {
+        return CapabilityInferenceStrategy.inferCandidateCapabilitiesWithAI(context, async (promptText, systemPrompt) => {
+          const response = await callAIProvider({
+            providerId,
+            modelId,
+            apiKey,
+            systemInstruction: systemPrompt,
+            prompt: promptText,
+            isJsonMode: true,
+            maxOutputTokens: 2048,
           });
+          return response;
         });
+      });
 
-        return SkillEngineService.toUiSkillModelList(inferredCapabilities).map((s, idx) => ({
-          id: `skill-start-${idx}`,
-          name: s.name,
-          title: s.name,
-          description: s.description,
-          category: s.category,
-          kind: 'skill',
-          tags: ['starter-skill', s.category],
-        }));
-      } catch (skillErr) {
-        console.warn('[GenesisController] Skill inference AI warning:', skillErr);
-        return [
-          {
-            id: 'skill-start-0',
-            name: `Chuyên môn: ${character.occupation || 'Kỹ năng đời thường'}`,
-            title: `Chuyên môn: ${character.occupation || 'Kỹ năng đời thường'}`,
-            description: `Kiến thức và kinh nghiệm tích lũy từ công việc ${character.occupation || 'đời thường'}.`,
-            category: 'passive',
-            kind: 'skill',
-            tags: ['starter-skill', 'occupation'],
-          }
-        ];
-      }
+      return SkillEngineService.toUiSkillModelList(inferredCapabilities).map((s, idx) => ({
+        id: `skill-start-${idx}`,
+        name: s.name,
+        title: s.name,
+        description: s.description,
+        category: s.category,
+        kind: 'skill',
+        tags: ['starter-skill', s.category],
+      }));
     })();
 
-    const rawNewbies = Array.isArray(simDataObj?.newbies)
+    const rawNewbiesList = Array.isArray(simDataObj?.newbies)
       ? simDataObj.newbies
       : (Array.isArray(simDataObj?.rookieNpcs) ? simDataObj.rookieNpcs : (Array.isArray(simDataObj?.rookies) ? simDataObj.rookies : []));
 
-    const guidePublicDesc = scenarioObj.guideDisplayDescriptor || 'người cựu binh có vẻ ngoài trầm lặng và sắc bén';
-    const guideVisibleContext = scenarioObj.guideVisibleDescription || 'đang đứng quan sát xung quanh với ánh mắt cảnh giác';
-    const guidePriv = scenarioObj.guidePrivateProfile || {};
-    const guideResolvedName = String(guidePriv.name || scenarioObj.guideName || 'Cựu binh').trim();
+    const guidePriv = scenarioObj.guidePrivateProfile || simDataObj?.guidePrivateProfile || {};
+    const guideResolvedName = String(
+      guidePriv.name || scenarioObj.guideName || simDataObj?.guideName || ''
+    ).trim();
+    const guidePublicDesc = String(
+      scenarioObj.guideDisplayDescriptor || simDataObj?.guideDisplayDescriptor || simDataObj?.guidePublicDescription || guidePriv.appearance || ''
+    ).trim();
+    const guideVisibleContext = String(scenarioObj.guideVisibleDescription || simDataObj?.guideVisibleDescription || '').trim();
 
+    const rawNewbies = rawNewbiesList.filter((newbie: any) => {
+      if (!newbie || typeof newbie !== 'object') return false;
+      const nbId = String(newbie.entityId || newbie.npcId || newbie.id || '').trim().toLowerCase();
+      if (nbId === 'squad_1' || newbie.isGuide === true) return false;
+      const nbName = String(newbie.privateProfile?.name || newbie.name || newbie.npcName || '').trim().toLowerCase();
+      if (guideResolvedName && nbName && nbName === guideResolvedName.toLowerCase()) return false;
+      return true;
+    });
+
+    const guideEffectiveName = guideResolvedName || guidePublicDesc;
     const guideNpc = NPCUtil.normalizeNPC({
       npcId: 'squad_1',
-      npcName: guideResolvedName !== 'Cựu binh' ? guideResolvedName : guidePublicDesc,
+      npcName: guideEffectiveName,
       npcType: 'squad_teammate',
-      trust: 50,
-      affection: 50,
-      respect: 60,
-      relationship: { affection: 50, trust: 50, respect: 60, attraction: 10, familiarity: 30, resentment: 0 },
-      description: `${guideResolvedName} (${guidePublicDesc}): ${guideVisibleContext}. Đây là cựu binh đã sống sót qua các thế giới trước.`,
-      skills: Array.isArray(scenarioObj.guideSkills) && scenarioObj.guideSkills.length > 0 ? scenarioObj.guideSkills : ['Kỹ năng sinh tồn cựu binh'],
-      equipment: Array.isArray(scenarioObj.guideEquipment) && scenarioObj.guideEquipment.length > 0 ? scenarioObj.guideEquipment : ['Trang bị dã chiến cá nhân'],
-      archetype: 'Thành viên tiểu đội giàu kinh nghiệm',
-      status: 'active',
+      trust: guidePriv.trust,
+      affection: guidePriv.affection,
+      respect: guidePriv.respect,
+      relationship: guidePriv.relationship,
+      description: guideVisibleContext ? `${guideEffectiveName} (${guidePublicDesc}): ${guideVisibleContext}` : guidePublicDesc,
+      skills: Array.isArray(scenarioObj.guideSkills) && scenarioObj.guideSkills.length > 0
+        ? scenarioObj.guideSkills
+        : (Array.isArray(guidePriv.skills) ? guidePriv.skills : (guidePriv.talent ? [guidePriv.talent] : [])),
+      equipment: Array.isArray(scenarioObj.guideEquipment) && scenarioObj.guideEquipment.length > 0
+        ? scenarioObj.guideEquipment
+        : (Array.isArray(guidePriv.equipment) ? guidePriv.equipment : []),
+      archetype: guidePriv.occupation || '',
+      status: guidePriv.status || '',
+      psychologicalState: guidePriv.psychologicalState || guidePriv.personality || '',
+      behaviorState: guidePriv.behaviorState,
+      shopSentimentAnalysis: guidePriv.shopSentimentAnalysis,
       publicProfile: {
         appearance: guidePublicDesc,
-        status: 'active'
+        status: guidePriv.status || ''
       },
       privateProfile: {
         name: guideResolvedName,
-        occupation: guidePriv.occupation || 'Người sống sót',
-        background: guidePriv.background || 'Đã sống sót qua thế giới trước',
-        talent: guidePriv.talent || 'Kinh nghiệm sinh tồn'
+        occupation: guidePriv.occupation || '',
+        background: guidePriv.background || '',
+        talent: guidePriv.talent || ''
       }
     }, 'squad_teammate');
-
-    const inferRookieEquipment = (occupation: string, background: string, rawEq?: any): string[] => {
-      if (Array.isArray(rawEq) && rawEq.length > 0 && !(rawEq.length === 1 && rawEq[0] === 'Vật dụng cá nhân')) {
-        return rawEq.map((e: any) => String(e?.name || e).trim()).filter(Boolean);
-      }
-      const occ = `${occupation || ''} ${background || ''}`.toLowerCase();
-      if (occ.includes('bác sĩ') || occ.includes('y tế') || occ.includes('y tá') || occ.includes('dược sĩ')) {
-        return ['Túi sơ cứu y tế', 'Cồn sát khuẩn & Băng gạc', 'Kéo y tế'];
-      }
-      if (occ.includes('công an') || occ.includes('cảnh sát') || occ.includes('bảo vệ')) {
-        return ['Gậy baton kim loại', 'Đèn pin chiến thuật', 'Điện thoại & Ví da'];
-      }
-      if (occ.includes('lính') || occ.includes('bộ đội') || occ.includes('đặc nhiệm') || occ.includes('sát thủ') || occ.includes('đánh thuê')) {
-        return ['Dao găm dã chiến', 'Áo khoác rằn ri', 'Bật lửa & Dây thừng'];
-      }
-      if (occ.includes('sinh viên') || occ.includes('học sinh')) {
-        return ['Ba lô đi học', 'Bình nước giữ nhiệt', 'Điện thoại thông minh'];
-      }
-      if (occ.includes('lập trình') || occ.includes('it') || occ.includes('kỹ sư')) {
-        return ['Laptop dã chiến', 'Pin sạc dự phòng', 'Bộ phụ kiện & Cáp sạc'];
-      }
-      if (occ.includes('thợ máy') || occ.includes('cơ khí') || occ.includes('sửa chữa')) {
-        return ['Bộ kìm & Cờ lê đa năng', 'Găng tay làm việc', 'Đèn pin mini'];
-      }
-      if (occ.includes('đầu bếp') || occ.includes('nấu ăn')) {
-        return ['Dao bếp gấp gọn', 'Bật lửa gas', 'Gói gia vị cá nhân'];
-      }
-      if (occ.includes('huấn luyện viên') || occ.includes('thể thao') || occ.includes('vận động viên')) {
-        return ['Bình nước thể thao', 'Thanh năng lượng', 'Băng quấn cổ tay'];
-      }
-      if (occ.includes('giáo viên') || occ.includes('nhà báo') || occ.includes('văn phòng')) {
-        return ['Sổ tay ghi chép', 'Bút bi kim loại', 'Bình giữ nhiệt & Ví tiền'];
-      }
-      return ['Điện thoại di động', 'Bật lửa & Chìa khóa', 'Bình nước cá nhân'];
-    };
 
     const rookieNpcs = rawNewbies.map((newbie: any, idx: number) => {
       const pub = newbie.publicProfile || {};
       const priv = newbie.privateProfile || {};
-      const rookieName = String(priv.name || newbie.name || newbie.npcName || `Tân binh #${idx + 1}`).trim();
-      const rookieApp = String(pub.appearance || newbie.description || `Thanh niên #${idx + 1}`).trim();
-      const rookieOcc = priv.occupation || newbie.occupation || 'Người thường';
-      const rookieBg = priv.background || newbie.background || 'Đến từ thế giới thực';
-      const rookieEq = inferRookieEquipment(rookieOcc, rookieBg, newbie.equipment || priv.equipment);
+      const rookieName = String(priv.name || newbie.name || newbie.npcName || '').trim();
+      const rookieApp = String(pub.appearance || newbie.appearance || newbie.description || '').trim();
+      const rookieOcc = String(priv.occupation || newbie.occupation || '').trim();
+      const rookieBg = String(priv.background || newbie.background || '').trim();
+      const rawEq = newbie.equipment || priv.equipment;
+      const rookieEq = Array.isArray(rawEq)
+        ? rawEq.map((e: any) => String(e?.name || e).trim()).filter(Boolean)
+        : [];
+      const rookieSkills = Array.isArray(newbie.skills) && newbie.skills.length > 0
+        ? newbie.skills
+        : (priv.talent ? [priv.talent] : []);
 
       return NPCUtil.normalizeNPC({
         npcId: newbie.entityId || `squad_${idx + 2}`,
-        npcName: rookieName,
+        npcName: rookieName || rookieApp,
         npcType: 'squad_teammate',
-        trust: 45,
-        affection: 45,
-        respect: 45,
-        relationship: { affection: 45, trust: 45, respect: 45, attraction: 10, familiarity: 20, resentment: 0 },
-        description: `${rookieName} (${rookieApp}): Tân binh đến từ thế giới thực. Nghề nghiệp: ${rookieOcc}.`,
-        skills: priv.talent ? [priv.talent] : [`Chuyên môn: ${rookieOcc}`],
+        trust: newbie.trust,
+        affection: newbie.affection,
+        respect: newbie.respect,
+        relationship: newbie.relationship,
+        description: rookieApp,
+        skills: rookieSkills,
         equipment: rookieEq,
-        archetype: rookieOcc || 'Tân binh đời thường',
-        status: pub.status || 'active',
+        archetype: rookieOcc,
+        status: pub.status || newbie.status || '',
+        psychologicalState: newbie.psychologicalState || priv.personality || '',
+        behaviorState: newbie.behaviorState,
+        shopSentimentAnalysis: newbie.shopSentimentAnalysis,
         publicProfile: {
           appearance: rookieApp,
-          status: pub.status || 'active'
+          status: pub.status || newbie.status || ''
         },
         privateProfile: {
           name: rookieName,
           occupation: rookieOcc,
           background: rookieBg,
-          talent: priv.talent || `Chuyên môn: ${rookieOcc}`
+          talent: priv.talent || ''
         }
       }, 'squad_teammate');
-    });
+    }).filter((r: any) => Boolean(r.npcName || r.description));
 
-    const squadRoster = [guideNpc, ...rookieNpcs];
+    const squadRoster = [
+      ...(guideNpc.npcName || guideNpc.description ? [guideNpc] : []),
+      ...rookieNpcs,
+    ];
     const totalSquadCount = 1 + squadRoster.length; // 1 Player + Guide + Rookies
 
-    const rawMissions = Array.isArray(simDataObj?.missions) && simDataObj.missions.length > 0
+    const rawMissions = Array.isArray(simDataObj?.missions)
       ? simDataObj.missions
-      : [
-          {
-            id: 'mission_main_1',
-            title: `Nhiệm vụ chính: Sinh tồn tại ${worldName}`,
-            description: `Sống sót tại ${worldName} cùng tiểu đội và hoàn tất mục tiêu sinh tồn theo quy định của Chủ Thần.`,
-            goal: `Sinh tồn tại ${worldName}`,
-            reward: '1.000 điểm thưởng',
-            failurePenalty: 'Tử vong / Khấu trừ 1.000 điểm thưởng',
-            deadline: 'Hoàn thành thời hạn kịch bản',
-            isMainMission: true,
-          }
-        ];
+      : (Array.isArray(scenarioObj?.missions) ? scenarioObj.missions : []);
 
     const normalizedMissions = rawMissions.map((m: any, idx: number) => ({
       id: m.id || `mission_main_${idx + 1}`,
-      title: m.title || `Nhiệm vụ chính: Sinh tồn tại ${worldName}`,
-      description: m.description || 'Hoàn thành yêu cầu sinh tồn của Chủ Thần.',
-      goal: m.goal || `Sinh tồn tại ${worldName}`,
-      reward: m.reward || '1.000 điểm thưởng',
-      failurePenalty: m.failurePenalty || 'Tử vong / Khấu trừ 1.000 điểm thưởng',
+      title: m.title || '',
+      description: m.description || '',
+      goal: m.goal || '',
+      reward: m.reward || '',
+      failurePenalty: m.failurePenalty || m.penalty || '',
       type: m.isMainMission !== false ? 'main' : 'side',
-      status: 'in_progress',
+      status: m.status || 'in_progress',
       isMainMission: m.isMainMission !== false,
-      progress: 0,
+      progress: Number(m.progress) || 0,
       discoveredAtEventSeq: 1,
     }));
 
@@ -371,7 +325,7 @@ export class GenesisController {
       worldName,
       teamRole,
       totalSquadCount,
-      normalizedMissions[0]?.goal || 'Sinh tồn'
+      normalizedMissions[0]?.goal || ''
     );
 
     let openingNarrative = '';
@@ -393,7 +347,7 @@ export class GenesisController {
           teamRole,
         },
         normalizedMissions,
-        timelinePosition || 'Ngày 1 - 08:00',
+        timelinePosition,
         {
           newbies: rawNewbies,
           officialRosterProjection: squadRoster.map(s => ({
@@ -408,9 +362,8 @@ export class GenesisController {
             `Cả đội tỉnh dậy tại ${entryLocation}.`,
             'Màng bảo hộ bán trong suốt 1 phút của Chủ Thần đang bao bọc toàn bộ khu vực của tiểu đội.',
             `${guidePublicDesc} đang quan sát tình hình xung quanh và chuẩn bị nhắc nhở đám đông.`,
-            `[QUY TẮC TÊN GỌI & NHẤT QUÁN DANH TÍNH CỰU BINH / TÂN BINH]:`,
-            `- Cựu binh dẫn đường (ID: squad_1, diện mạo: "${guidePublicDesc}") có tên thật là "${guideResolvedName}". Khi anh ta mở lời tự xưng tên/giới thiệu trong 1 phút màng bảo hộ, BẮT BUỘC xưng đúng tên "${guideResolvedName}". TUYỆT ĐỐI KHÔNG được bịa bất kỳ tên nào khác.`,
-            rookieDirectives ? `- Danh sách tên thật các tân binh trong hồ sơ:\n${rookieDirectives}\nNếu bất kỳ tân binh nào tự xưng tên, BẮT BUỘC dùng đúng tên thật trong hồ sơ của họ, TUYỆT ĐỐI KHÔNG được tự ý sáng tác tên khác.` : '',
+            `- Cựu binh dẫn đường (ID: squad_1, diện mạo: "${guidePublicDesc}") có tên thật là "${guideResolvedName}". Khi anh ta mở lời tự xưng tên/giới thiệu trong 1 phút màng bảo hộ, BẮT BUỘC xưng đúng tên "${guideResolvedName}".`,
+            rookieDirectives ? `- Danh sách tên thật các tân binh trong hồ sơ:\n${rookieDirectives}` : '',
           ].filter(Boolean),
         },
         writingStyle,
@@ -464,7 +417,6 @@ export class GenesisController {
       }
 
       if (!extractedProse) {
-        // Fallback: extract string from narrativeResponse matching narrative/prose/story
         const match = narrativeResponse.match(/"(?:narrative|story|prose|content|openingNarrative|text)"\s*:\s*"((?:[^"\\]|\\.)*)"/s);
         if (match && match[1]) {
           try {
@@ -479,7 +431,6 @@ export class GenesisController {
         extractedProse = narrativeResponse;
       }
 
-      // If extractedProse still contains raw JSON or markdown wrapping, cleanly extract the narrative string
       if (extractedProse && typeof extractedProse === 'string' && (extractedProse.trim().startsWith('{') || extractedProse.includes('```'))) {
         try {
           const cleaned = CommonJsonParser.cleanMarkdownJson(extractedProse);
@@ -499,12 +450,9 @@ export class GenesisController {
         }
       }
 
-      // TRUNCATION DETECTION & SEAMLESS CONTINUATION
-      // If prose was cut off abruptly (e.g. ends with "Đây" or letters without punctuation), complete it via continuation.
       const trimmedRawProse = extractedProse.trim();
       const endsWithTerminalPunctuation = /[.!?…"”’']\s*$/.test(trimmedRawProse);
       if (!endsWithTerminalPunctuation && trimmedRawProse.length > 100) {
-        console.warn('[GenesisController] Phát hiện văn bản mở đầu bị ngắt câu giữa chừng (thiếu dấu kết thúc câu). Đang gọi AI tiếp nối câu chuyện...');
         try {
           const tailSnippet = trimmedRawProse.slice(-150);
           const continuationPrompt = `Đoạn văn mở đầu sau đây đang viết dở thì bị gián đoạn ở những từ cuối:
@@ -530,93 +478,67 @@ LƯU Ý QUAN TRỌNG:
           if (continuationResponse && typeof continuationResponse === 'string' && continuationResponse.trim().length > 10) {
             const cleanContinuation = NarrativeSanitizerUtil.sanitizeProse(continuationResponse.trim());
             extractedProse = trimmedRawProse + ' ' + cleanContinuation;
-            console.log('[GenesisController] Đã nối đoạn văn tiếp nối thành công.');
           }
         } catch (contErr) {
           console.error('[GenesisController] Lỗi khi gọi AI nối tiếp văn bản:', contErr);
-          // Fallback: If continuation fails, cleanly close the cut-off dangling words
-          // e.g. "năm rồi. Đây" -> "năm rồi."
-          extractedProse = trimmedRawProse.replace(/[,;\s]+[^\s.!?…"”’']+\s*$/, '.');
         }
       }
 
       openingNarrative = NarrativeSanitizerUtil.sanitizeProse(extractedProse);
-
-      // CANONICAL NAME PRESERVATION & SYNC:
-      // squad_1 is strictly the guide (Trần Mạnh Hùng). It must NEVER be overwritten by rookie names (e.g. Lê Minh Thư).
-      const knownRookieNames = new Set<string>();
-      rookieNpcs.forEach((r: any) => {
-        if (r.privateProfile?.name) knownRookieNames.add(r.privateProfile.name.toLowerCase().trim());
-        if (r.npcName && !r.npcName.startsWith('Tân binh')) knownRookieNames.add(r.npcName.toLowerCase().trim());
-      });
-
-      // 1. Establish and lock canonical guide name
-      if (guideResolvedName && guideResolvedName !== 'Cựu binh' && !guideResolvedName.startsWith('Tân binh')) {
-        guideNpc.npcName = guideResolvedName;
-        if ((guideNpc as any).privateProfile) {
-          (guideNpc as any).privateProfile.name = guideResolvedName;
-        }
-      }
-
-      // 2. Only if guide has no known name, attempt safe extraction from narrative
-      if (openingNarrative && (!guideNpc.npcName || guideNpc.npcName === 'Cựu binh')) {
-        const guideIntroMatch = openingNarrative.match(/(?:tôi|tao|anh|tớ|mình)\s+(?:tên\s+là|tự\s+xưng\s+là|là|cứ\s+gọi\s+tôi\s+là)\s+([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3})/);
-        if (guideIntroMatch && guideIntroMatch[1]) {
-          const detectedName = guideIntroMatch[1].trim();
-          const detectedLower = detectedName.toLowerCase();
-          // STRICT RULE: If detected name is one of the rookie names, DO NOT assign to guide!
-          if (detectedName && !['Người Lạ', 'Chủ Thần', 'Không Gian'].includes(detectedName) && !knownRookieNames.has(detectedLower)) {
-            guideNpc.npcName = detectedName;
-            if ((guideNpc as any).privateProfile) (guideNpc as any).privateProfile.name = detectedName;
-          }
-        }
-      }
-
-      // 3. Sync rookie names accurately based on their private profiles and appearances
-      rookieNpcs.forEach((rookie: any) => {
-        const rookiePrivName = rookie.privateProfile?.name;
-        if (rookiePrivName && openingNarrative.includes(rookiePrivName)) {
-          rookie.npcName = rookiePrivName;
-        }
-      });
     } catch (narrativeErr) {
-      console.warn('[GenesisController] AI Opening narrative generation warning, using canon fallback:', narrativeErr);
+      console.warn('[GenesisController] AI Opening narrative generation error:', narrativeErr);
+      throw narrativeErr;
     }
 
-    if (!openingNarrative) {
-      openingNarrative = `Ý thức dần hồi phục giữa cảm giác mất trọng lượng kỳ dị. Khi mở mắt ra, bạn nhận thấy mình và các thành viên khác đang hiện diện tại ${entryLocation} trong thế giới ${worldName}.\n\nBao quanh cả tiểu đội là một màng ánh sáng bảo hộ bán trong suốt của Chủ Thần đang khẽ chớp tắt, báo hiệu 1 phút an toàn tuyệt đối trước khi kịch bản thế giới phim chính thức bắt đầu.\n\n${guidePublicDesc} nhanh chóng quét ánh mắt sắc lạnh quanh toàn đội rồi lên tiếng: "Tất cả tập trung và kiểm tra lại trạng thái. Màng bảo hộ sẽ tan biến trong chưa đầy một phút nữa, sau đó bất kỳ sai lầm nào cũng phải trả giá bằng mạng sống."`;
+    const simNativeNpcs = Array.isArray(simDataObj?.nativeNpcs)
+      ? simDataObj.nativeNpcs
+      : (Array.isArray(simDataObj?.npcs) ? simDataObj.npcs : (Array.isArray(scenarioObj?.nativeNpcs) ? scenarioObj.nativeNpcs : []));
+
+    const aiCodexEntries = Array.isArray(simDataObj?.codexEntries) ? simDataObj.codexEntries : [];
+    let extractedOpeningCodex: any[] = aiCodexEntries;
+    let extractedOpeningEntities: any[] = [];
+
+    if (openingNarrative) {
+      try {
+        const extractionResult = await CodexController.extractStructuredEntities(
+          openingNarrative,
+          [...aiCodexEntries, ...starterItems],
+          apiKey,
+          modelId,
+          1,
+          providerId
+        );
+        if (Array.isArray(extractionResult.codexEntries) && extractionResult.codexEntries.length > 0) {
+          extractedOpeningCodex = extractionResult.codexEntries;
+        }
+        if (Array.isArray(extractionResult.entities)) {
+          extractedOpeningEntities = extractionResult.entities;
+        }
+      } catch (extErr) {
+        console.warn('[GenesisController] Opening narrative entity extraction warning:', extErr);
+      }
     }
 
-    const initialAttributes = simDataObj?.attributes || {
-      intelligence: 20,
-      mentalForce: 20,
-      neuralReflex: 20,
-      muscleStrength: 20,
-      cellVitality: 20,
-      immunity: 20,
-      conditioning: 1.0,
-    };
+    const initialNpcs = NpcRegistryService.registerAndTickSceneCharacters({
+      existingNpcs: squadRoster,
+      narrativeText: openingNarrative,
+      playerCharacterName: character.name || '',
+      npcUpdates: simNativeNpcs,
+      codexEntries: extractedOpeningCodex,
+      extractedEntities: extractedOpeningEntities,
+      newbies: rawNewbies,
+      eventSeq: 1,
+      worldIndex: 1,
+    });
+
+    const initialAttributes = simDataObj?.attributes || character.attributes || {};
 
     const starterSkills = await starterSkillsPromise;
 
+    const existingEntryIds = new Set(extractedOpeningCodex.map((e: any) => e?.id || e?.name));
     const initialCodexEntries = [
-      {
-        id: 'codex_movie_world',
-        name: worldName,
-        title: worldName,
-        description: `Thế giới phim sinh tồn đầu tiên được mở ra sau khi bấm YES. Địa điểm nhập cảnh: ${entryLocation}.`,
-        kind: 'location',
-        tags: ['Thế Giới Phim', 'Phim 1'],
-      },
-      {
-        id: 'codex_protection_barrier',
-        name: 'Màng bảo hộ khởi đầu 1 phút',
-        title: 'Màng bảo hộ khởi đầu 1 phút',
-        description: 'Vòng bảo hộ bán trong suốt tồn tại trong đúng 1 phút đầu tiên khi vừa nhập cảnh vào thế giới phim, bảo vệ tuyệt đối cả đội khỏi mọi nguy hiểm và cách ly họ với thế giới bên ngoài.',
-        kind: 'concept',
-        tags: ['Chủ Thần', 'Cơ chế'],
-      },
-      ...starterItems,
+      ...extractedOpeningCodex,
+      ...starterItems.filter((it: any) => !existingEntryIds.has(it.id) && !existingEntryIds.has(it.name)),
       ...starterSkills,
     ];
 
@@ -691,7 +613,11 @@ LƯU Ý QUAN TRỌNG:
         statusSummary: { mentalState: { label: 'Tỉnh táo' }, bodyState: { label: 'Khỏe mạnh' }, activeIssueCount: 0 },
         inventorySummary: { carriedCount: starterItems.length, lastUpdatedEventSeq: 1 },
         codexSummary: { entryCount: initialCodexEntries.length, lastOptimizedAt: now },
-        npcSummary: { squadCount: totalSquadCount, nativeCount: 0, lastUpdatedEventSeq: 1 },
+        npcSummary: {
+          squadCount: initialNpcs.filter(n => n.npcType === 'squad_teammate').length,
+          nativeCount: initialNpcs.filter(n => n.npcType === 'native_npc').length,
+          lastUpdatedEventSeq: 1,
+        },
       },
       narratives: [
         GodSystemNotificationService.attachToPayload({
@@ -702,7 +628,8 @@ LƯU Ý QUAN TRỌNG:
       ],
       missions: normalizedMissions,
       codexEntries: initialCodexEntries,
-      npcs: squadRoster,
+      npcs: initialNpcs,
+      newbies: rawNewbies,
     };
   }
 

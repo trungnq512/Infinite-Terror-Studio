@@ -1,4 +1,4 @@
-import { NPCModel, NpcCategory, isSamsaraTeamNPC, normalizeNpcCategory, isNpcDeceased } from '../../app/core/models/NPC.js';
+import { NpcCategory, isSamsaraTeamNPC, normalizeNpcCategory } from '../../app/core/models/NPC.js';
 
 export interface CharacterConstantPoolEntry {
   entityId: string;
@@ -38,29 +38,15 @@ export class CharacterConstantPoolService {
       const category = normalizeNpcCategory(npc.category || npc.npcType);
       const isSquad = isSamsaraTeamNPC(npc);
 
-      // Determine canonical name
       const priv = npc.privateProfile || {};
       const pub = npc.publicProfile || {};
-      const rawName = String(priv.name || npc.npcName || npc.name || '').trim();
-      const appearance = String(pub.appearance || npc.description || npc.appearance || 'Người sống sót').trim();
+      const candidatePrivName = String(priv.name || '').trim();
+      const candidateNpcName = String(npc.npcName || npc.name || '').trim();
+      const canonicalName = candidatePrivName || candidateNpcName;
+      if (!canonicalName) continue;
 
-      // Determine if name has been revealed to the player
-      let knownByPlayer = false;
-      let canonicalName = rawName;
-
-      if (isSquad) {
-        if (rawId === 'squad_1') {
-          // Guide is known or will be known during the 1-minute barrier
-          knownByPlayer = rawName !== 'Cựu binh' && !rawName.startsWith('Tân binh #');
-          canonicalName = rawName || 'Cựu binh';
-        } else {
-          knownByPlayer = !rawName.startsWith('Tân binh #') && rawName !== 'Người lạ';
-          canonicalName = rawName || `Tân binh #${rawId.replace(/\D/g, '') || '1'}`;
-        }
-      } else {
-        knownByPlayer = Boolean(npc.nameRevealed || rawName.length > 2);
-        canonicalName = rawName || `NPC Bản địa [${rawId}]`;
-      }
+      const appearance = String(pub.appearance || npc.description || npc.appearance || '').trim();
+      const knownByPlayer = isSquad ? true : Boolean(npc.nameRevealed || canonicalName.length > 2);
 
       const aliases: string[] = [canonicalName];
       if (appearance) aliases.push(appearance);
@@ -88,9 +74,8 @@ export class CharacterConstantPoolService {
 
     const lines: string[] = [
       '### BẢNG HẰNG SỐ ĐỊNH DANH THỰC THỂ & TÊN NHÂN VẬT (SHARED CONSTANT POOL):',
-      '- NGUYÊN TẮC BẤT BIẾN: Toàn bộ NPC phải tuân thủ đúng định danh cố định (entityId), phân loại và tên gọi chuẩn (canonicalName) dưới đây.',
-      '- TUYỆT ĐỐI CẤM tự ý sáng tác tên mới, đổi tên hoặc thay đổi định danh giữa các lượt narrative.',
-      '- Nếu nhân vật chưa tự giới thiệu danh tính, chỉ dùng ĐẶC ĐIỂM DIỆN MẠO. Khi đã xưng tên, BẮT BUỘC dùng đúng CANONICAL NAME trong bảng.',
+      '- NGUYÊN TẮC BẤT BIẾN: Toàn bộ NPC phải tuân thủ đúng định danh cố định (entityId), phân loại và họ tên thật chuẩn (canonicalName) dưới đây.',
+      '- TUYỆT ĐỐI CẤM dùng các danh xưng vai trò như "Cựu binh", "Người dẫn đường", "Tân binh" làm tên riêng khi nhân vật tự giới thiệu (ví dụ: CẤM viết "Tôi tên là Cựu binh"). Khi xưng danh, BẮT BUỘC dùng đúng HỌ TÊN THẬT trong bảng.',
     ];
 
     const squadPool = pool.filter(p => p.entityCategory === 'SamsaraTeamNPC');
@@ -100,7 +85,7 @@ export class CharacterConstantPoolService {
       lines.push('\n[THÀNH VIÊN TIỂU ĐỘI LUÂN HỒI (SamsaraTeamNPC)]:');
       for (const entry of squadPool) {
         lines.push(
-          `- [${entry.entityId}] Tên chuẩn: "${entry.canonicalName}" | Nhận dạng: "${entry.appearanceDescriptor}" | Đã biết tên: ${entry.knownByPlayer ? 'RỒI' : 'CHƯA'}`
+          `- [${entry.entityId}] Họ tên thật chuẩn: "${entry.canonicalName}" | Vai trò: "${entry.roleOrArchetype || ''}" | Nhận dạng: "${entry.appearanceDescriptor}"`
         );
       }
     }
@@ -109,7 +94,7 @@ export class CharacterConstantPoolService {
       lines.push('\n[NHÂN VẬT KỊCH BẢN THẾ GIỚI PHIM (ScenarioNPC)]:');
       for (const entry of scenarioPool) {
         lines.push(
-          `- [${entry.entityId}] Tên canon: "${entry.canonicalName}" | Vai trò: "${entry.roleOrArchetype || 'Bản địa'}" | Nhận dạng: "${entry.appearanceDescriptor}"`
+          `- [${entry.entityId}] Tên canon: "${entry.canonicalName}" | Vai trò: "${entry.roleOrArchetype || ''}" | Nhận dạng: "${entry.appearanceDescriptor}"`
         );
       }
     }
@@ -126,13 +111,9 @@ export class CharacterConstantPoolService {
     pool: CharacterConstantPoolEntry[]
   ): string {
     const entry = pool.find(p => p.entityId === entityId);
-    if (!entry) return proposedName;
-
-    // If already established canonical name, do not allow arbitrary shift
-    if (entry.canonicalName && !entry.canonicalName.startsWith('Tân binh #') && entry.canonicalName !== 'Người lạ') {
+    if (entry && entry.canonicalName) {
       return entry.canonicalName;
     }
-
     return proposedName;
   }
 }

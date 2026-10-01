@@ -19,7 +19,8 @@
         "./*"
       ]
     },
-    "noEmit": false
+    "noEmit": false,
+    "noUnusedLocals": true
   },
   "include": [
     "src/**/*.ts",

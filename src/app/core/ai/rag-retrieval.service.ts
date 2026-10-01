@@ -37,7 +37,7 @@ export class RagRetrievalService {
   }
 
   async initializeFromDocs(): Promise<number> {
-    if (this.docsLoaded) return 0;
+    if (this.docsLoaded || this.isLoadingDocs) return 0;
     this.isLoadingDocs = true;
     try {
       const baseUrl = typeof window !== 'undefined' && window.location?.origin

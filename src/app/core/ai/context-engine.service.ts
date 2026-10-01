@@ -7,7 +7,6 @@ import { EntityRegistryService } from '../services/entity-registry.service';
 import { GeminiContextCacheAdapter } from './gemini-context-cache.adapter';
 import { ValidationEngineService } from './validation-engine.service';
 import { LocalVectorMemoryIndexService } from './local-vector-memory-index.service';
-import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util';
 import {
   AssembledContext,
   AuthoritativeStateSnapshot,
@@ -17,7 +16,6 @@ import {
   TokenReport,
 } from '../models/story-context.models';
 import { ScoredRagChunk } from '../models/rag.models';
-import { StructuredMemoryRecord } from '../models/story-memory.models';
 import { WorldRegistryEntity } from '../domain/entity-registry.models';
 
 @Injectable({

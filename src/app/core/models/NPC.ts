@@ -1,4 +1,4 @@
-import { PersonalityProfile, PersonalityTraits } from './personality.models.js';
+import { PersonalityProfile } from './personality.models.js';
 
 export type NpcCategory = 'SamsaraTeamNPC' | 'ScenarioNPC';
 export type NpcType = NpcCategory | 'squad_teammate' | 'native_npc';
@@ -107,6 +107,59 @@ export interface SemanticDimensionStage {
   barClass: string;
 }
 
+export type NpcBehaviorState =
+  | 'IDLE_OBSERVING'
+  | 'EXPLORING_SCAVENGING'
+  | 'TACTICAL_COMBAT'
+  | 'SUPPORTING_COVERING'
+  | 'EVADING_DEFENSIVE'
+  | 'AUTONOMOUS_AGENDA'
+  | 'PANICKED_BREAKDOWN'
+  | 'INCAPACITATED';
+
+export interface NpcBehaviorStateMetadata {
+  state: NpcBehaviorState;
+  label: string;
+  defaultActionSummary: string;
+  defaultPsychologicalState: string;
+}
+
+export type EquippedItemThreatTier =
+  | 'MUNDANE'
+  | 'TACTICAL'
+  | 'SUPERNATURAL_HIGH'
+  | 'APEX_ANOMALY';
+
+export type NpcShopSentimentStance =
+  | 'NEUTRAL_PRAGMATIC'
+  | 'TACTICAL_REASSURANCE'
+  | 'AWE_AND_RELIANCE'
+  | 'GUARDED_SUSPICION'
+  | 'ALARMED_FEAR'
+  | 'ENVY_CONTENTION';
+
+export interface GodShopSentimentAnalysis {
+  observedShopActivity: 'NONE' | 'CATALOG_INQUIRY' | 'RECENT_EXCHANGE' | 'ACTIVE_DEPLOYMENT';
+  perceivedThreatTier: EquippedItemThreatTier;
+  perceivedThreatScore: number; // 0 - 100
+  dominantEquippedItem: string;
+  sentimentStance: NpcShopSentimentStance;
+  sentimentLabel: string;
+  dialogueToneShift: string;
+  specificDialogueReaction: string;
+}
+
+export interface NpcStateMachineSnapshot {
+  currentState: NpcBehaviorState;
+  previousState?: NpcBehaviorState;
+  stateLabel: string;
+  autonomousGoal: string;
+  combatStance: 'vanguard' | 'support' | 'decoy' | 'defensive' | 'autonomous';
+  presentInScene: boolean;
+  lastTransitionSeq: number;
+  transitionReason: string;
+}
+
 export interface NPCModel {
   id?: string; // Canonical Entity ID (alias for npcId)
   npcId: string;
@@ -130,6 +183,21 @@ export interface NPCModel {
   role?: string; // Role or occupation
   age?: number;
   lastActionSummary?: string;
+  actionSummary?: string;
+  behaviorState?: NpcBehaviorState;
+  behaviorStateMachine?: NpcStateMachineSnapshot;
+  shopSentimentAnalysis?: GodShopSentimentAnalysis;
+  presentInScene?: boolean;
+  publicProfile?: {
+    appearance?: string;
+    status?: string;
+  };
+  privateProfile?: {
+    name?: string;
+    occupation?: string;
+    background?: string;
+    talent?: string;
+  };
 }
 
 export class NPCUtil {
@@ -235,98 +303,157 @@ export class NPCUtil {
     },
   ];
 
-  public static normalizeNPC(raw: any, defaultType: NpcType = 'squad_teammate'): NPCModel {
-    if (!raw || typeof raw !== 'object') {
+  public static readonly BEHAVIOR_STATES: Record<NpcBehaviorState, NpcBehaviorStateMetadata> = {
+    IDLE_OBSERVING: {
+      state: 'IDLE_OBSERVING',
+      label: 'Cảnh Giới & Quan Sát',
+      defaultActionSummary: 'Chủ động quan sát bối cảnh xung quanh và giữ vị trí cảnh giới độc lập.',
+      defaultPsychologicalState: 'Cảnh giác / Quan sát',
+    },
+    EXPLORING_SCAVENGING: {
+      state: 'EXPLORING_SCAVENGING',
+      label: 'Do Thám & Tìm Vật Tư',
+      defaultActionSummary: 'Độc lập rà soát khu vực, kiểm tra thiết bị và tìm kiếm manh mối hoặc nhu yếu phẩm.',
+      defaultPsychologicalState: 'Tập trung do thám',
+    },
+    TACTICAL_COMBAT: {
+      state: 'TACTICAL_COMBAT',
+      label: 'Tác Chiến Chủ Động',
+      defaultActionSummary: 'Chủ động khóa mục tiêu, khai hỏa hoặc giao chiến trực diện theo phán đoán chiến thuật riêng.',
+      defaultPsychologicalState: 'Quyết liệt / Tác chiến',
+    },
+    SUPPORTING_COVERING: {
+      state: 'SUPPORTING_COVERING',
+      label: 'Yểm Trợ & Bọc Lót',
+      defaultActionSummary: 'Bọc lót điểm mù, nạp đạn yểm trợ sườn hoặc sơ cứu thương tích cho đồng đội.',
+      defaultPsychologicalState: 'Phối hợp / Yểm trợ',
+    },
+    EVADING_DEFENSIVE: {
+      state: 'EVADING_DEFENSIVE',
+      label: 'Phòng Ngự & Bảo Toàn',
+      defaultActionSummary: 'Tìm góc ẩn nấp an toàn, giữ khoảng cách phòng thủ và ưu tiên bảo toàn sinh mạng.',
+      defaultPsychologicalState: 'Thận trọng / Phòng thủ',
+    },
+    AUTONOMOUS_AGENDA: {
+      state: 'AUTONOMOUS_AGENDA',
+      label: 'Hành Động Tự Chủ Riêng',
+      defaultActionSummary: 'Thực hiện kế hoạch cá nhân độc lập theo mục tiêu sinh tồn và nhận định riêng.',
+      defaultPsychologicalState: 'Độc lập / Tự chủ',
+    },
+    PANICKED_BREAKDOWN: {
+      state: 'PANICKED_BREAKDOWN',
+      label: 'Hoảng Loạn Tâm Lý',
+      defaultActionSummary: 'Căng thẳng tột độ trước hiểm họa, phản xạ co cụm và tìm chỗ nấp theo bản năng.',
+      defaultPsychologicalState: 'Hoảng loạn / Căng thẳng',
+    },
+    INCAPACITATED: {
+      state: 'INCAPACITATED',
+      label: 'Mất Khả Năng Hành Động',
+      defaultActionSummary: 'Không còn khả năng tham gia tác chiến trong phân cảnh hiện tại.',
+      defaultPsychologicalState: 'Mất sức chiến đấu',
+    },
+  };
+
+  public static resolveBehaviorStateMachine(
+    rawNpc: any,
+    context?: {
+      narrativeText?: string;
+      chosenAction?: string;
+      motivation?: string;
+      combatStrategy?: string;
+      eventSeq?: number;
+      presentInScene?: boolean;
+    }
+  ): NpcStateMachineSnapshot {
+    const status = normalizeNpcStatus(rawNpc?.status);
+    const prevSnapshot: NpcStateMachineSnapshot | undefined = rawNpc?.behaviorStateMachine;
+    const aiState: NpcBehaviorState | undefined = rawNpc?.behaviorState || prevSnapshot?.currentState;
+    const seq = context?.eventSeq ?? prevSnapshot?.lastTransitionSeq ?? 1;
+
+    if (status === 'deceased' || status === 'inactive') {
       return {
-        npcId: `npc_${Math.random().toString(36).substring(2, 9)}`,
-        npcName: 'Người lạ',
-        npcType: defaultType,
-        trust: 50,
-        affection: 50,
-        relationship: {
-          affection: 50,
-          trust: 50,
-          respect: 50,
-          attraction: 20,
-          familiarity: 20,
-          resentment: 0,
-        },
-        personality: NPCUtil.createDefaultPersonality(),
-        relationshipHistory: [],
-        relationshipMemories: [],
-        baselineAffection: 50,
-        description: 'Chưa có thông tin chi tiết.',
-        skills: [],
-        archetype: defaultType === 'squad_teammate' ? 'Tân binh' : 'Người địa phương',
-        psychologicalState: 'Tỉnh táo',
-        status: 'active',
-        equipment: [],
+        currentState: 'INCAPACITATED',
+        previousState: prevSnapshot?.currentState,
+        stateLabel: NPCUtil.BEHAVIOR_STATES.INCAPACITATED.label,
+        autonomousGoal: context?.motivation || prevSnapshot?.autonomousGoal || '',
+        combatStance: 'defensive',
+        presentInScene: false,
+        lastTransitionSeq: seq,
+        transitionReason: prevSnapshot?.transitionReason || '',
       };
     }
 
-    const nameVal = String(raw.npcName || raw.name || raw.appearance || 'Người lạ');
-    const roleVal = String(raw.role || raw.occupation || '');
-    const archVal = String(raw.archetype || '');
-    const nameLower = nameVal.toLowerCase();
-    const roleLower = roleVal.toLowerCase();
-    const archLower = archVal.toLowerCase();
+    const nextState: NpcBehaviorState = (aiState && NPCUtil.BEHAVIOR_STATES[aiState])
+      ? aiState
+      : 'IDLE_OBSERVING';
+    const meta = NPCUtil.BEHAVIOR_STATES[nextState];
 
-    let type: NpcType = (raw.npcType === 'native_npc' || raw.type === 'native' || raw.kind === 'native_npc')
-      ? 'native_npc'
-      : (raw.npcType === 'squad_teammate' || raw.type === 'teammate' || defaultType === 'squad_teammate')
-        ? 'squad_teammate'
-        : defaultType;
+    return {
+      currentState: nextState,
+      previousState: prevSnapshot?.currentState,
+      stateLabel: prevSnapshot?.stateLabel || meta.label,
+      autonomousGoal: context?.motivation || rawNpc?.autonomousGoal || prevSnapshot?.autonomousGoal || '',
+      combatStance: (rawNpc?.combatStance || prevSnapshot?.combatStance || 'autonomous') as NpcStateMachineSnapshot['combatStance'],
+      presentInScene: context?.presentInScene ?? rawNpc?.presentInScene ?? prevSnapshot?.presentInScene ?? true,
+      lastTransitionSeq: seq,
+      transitionReason: rawNpc?.transitionReason || prevSnapshot?.transitionReason || '',
+    };
+  }
 
-    // Force "Người dẫn nhập" or "Guide" as a squad teammate (official teammate)
-    if (
-      nameLower.includes('dẫn nhập') ||
-      nameLower.includes('guide') ||
-      roleLower.includes('dẫn nhập') ||
-      roleLower.includes('guide') ||
-      archLower.includes('dẫn nhập') ||
-      archLower.includes('guide')
-    ) {
-      type = 'squad_teammate';
+  public static normalizeNPC(raw: any, defaultType?: NpcType): NPCModel {
+    if (!raw || typeof raw !== 'object') {
+      return {} as NPCModel;
     }
 
-    const parseNum = (val: any, fallback: number): number => {
+    const privateName = raw.privateProfile?.name ? String(raw.privateProfile.name).trim() : '';
+    const publicAppearance = raw.publicProfile?.appearance ? String(raw.publicProfile.appearance).trim() : '';
+    const rawNpcName = String(raw.npcName || raw.name || privateName || publicAppearance || raw.appearance || raw.description || '').trim();
+    const roleVal = String(raw.role || raw.occupation || raw.privateProfile?.occupation || '').trim();
+
+    const type: NpcType = (raw.npcType === 'native_npc' || raw.type === 'native' || raw.kind === 'native_npc' || raw.category === 'ScenarioNPC')
+      ? 'native_npc'
+      : (raw.npcType === 'squad_teammate' || raw.type === 'teammate' || raw.category === 'SamsaraTeamNPC')
+        ? 'squad_teammate'
+        : (defaultType || 'squad_teammate');
+
+    const parseNum = (val: any): number => {
       const n = Number(val);
-      if (isNaN(n)) return fallback;
+      if (isNaN(n)) return 0;
       return Math.round(Math.max(0, Math.min(100, n)) * 100) / 100;
     };
 
-    const parsedTrust = parseNum(raw.relationship?.trust ?? raw.trust ?? raw.NPC_Trust, 50);
-    const parsedAffection = parseNum(raw.relationship?.affection ?? raw.affection ?? raw.NPC_Affection, 50);
+    const parsedTrust = parseNum(raw.relationship?.trust ?? raw.trust ?? raw.NPC_Trust);
+    const parsedAffection = parseNum(raw.relationship?.affection ?? raw.affection ?? raw.NPC_Affection);
 
     const fullRelationship: RelationshipState = {
       affection: parsedAffection,
       trust: parsedTrust,
-      respect: parseNum(raw.relationship?.respect ?? raw.respect, 50),
-      attraction: parseNum(raw.relationship?.attraction ?? raw.attraction, 20),
-      familiarity: parseNum(raw.relationship?.familiarity ?? raw.familiarity, 20),
-      resentment: parseNum(raw.relationship?.resentment ?? raw.resentment, 0),
+      respect: parseNum(raw.relationship?.respect ?? raw.respect),
+      attraction: parseNum(raw.relationship?.attraction ?? raw.attraction),
+      familiarity: parseNum(raw.relationship?.familiarity ?? raw.familiarity),
+      resentment: parseNum(raw.relationship?.resentment ?? raw.resentment),
     };
 
     let parsedSkills: string[] = [];
     if (Array.isArray(raw.skills)) {
-      parsedSkills = raw.skills.map((s: any) => typeof s === 'string' ? s : s?.name || JSON.stringify(s));
+      parsedSkills = raw.skills.map((s: any) => typeof s === 'string' ? s : s?.name || '').filter(Boolean);
     } else if (typeof raw.skills === 'string') {
-      parsedSkills = raw.skills.split(',').map(s => s.trim()).filter(Boolean);
-    } else if (raw.talent) {
-      parsedSkills = [String(raw.talent)];
+      parsedSkills = raw.skills.split(',').map((s: string) => s.trim()).filter(Boolean);
+    } else if (raw.talent || raw.privateProfile?.talent) {
+      parsedSkills = [String(raw.talent || raw.privateProfile?.talent)];
     }
 
     let parsedEquipment: string[] = [];
     if (Array.isArray(raw.equipment)) {
-      parsedEquipment = raw.equipment.map((e: any) => typeof e === 'string' ? e : e?.name || String(e));
+      parsedEquipment = raw.equipment.map((e: any) => typeof e === 'string' ? e : e?.name || '').filter(Boolean);
     } else if (typeof raw.equipment === 'string') {
-      parsedEquipment = raw.equipment.split(',').map(e => e.trim()).filter(Boolean);
+      parsedEquipment = raw.equipment.split(',').map((e: string) => e.trim()).filter(Boolean);
     }
 
-    const rawId = String(raw.npcId || raw.id || raw.entityId || '');
-    const personality = raw.personality && typeof raw.personality === 'object'
-      ? { ...NPCUtil.createDefaultPersonality(raw.archetype, type, nameVal, rawId), ...raw.personality }
-      : NPCUtil.createDefaultPersonality(raw.archetype, type, nameVal, rawId);
+    const rawId = String(raw.npcId || raw.id || raw.entityId || '').trim();
+    const personality: CharacterPersonality = raw.personality && typeof raw.personality === 'object'
+      ? raw.personality
+      : NPCUtil.createDefaultPersonality(raw.archetype, type, rawNpcName, rawId);
 
     const relationshipHistory: RelationshipEvent[] = Array.isArray(raw.relationshipHistory)
       ? raw.relationshipHistory
@@ -337,35 +464,54 @@ export class NPCUtil {
       : (Array.isArray(raw.importantMemories) ? raw.importantMemories : []);
 
     const normalizedCategory = normalizeNpcCategory(raw.category || type);
+    const normalizedStatus = normalizeNpcStatus(raw.status);
+    const normalizedId = rawId || NPCUtil.normalizeNpcId(rawId, type, 1, rawNpcName);
+
+    const stateMachine = NPCUtil.resolveBehaviorStateMachine({
+      ...raw,
+      status: normalizedStatus,
+      personality,
+      relationship: fullRelationship,
+    });
+
+    const resolvedActionSummary = String(raw.lastActionSummary || raw.actionSummary || '').trim();
+    const resolvedPsychState = String(raw.psychologicalState || '').trim();
 
     return {
-      npcId: NPCUtil.normalizeNpcId(rawId, type),
-      npcName: nameVal,
+      id: normalizedId,
+      npcId: normalizedId,
+      npcName: rawNpcName,
       npcType: type,
       category: normalizedCategory,
       trust: parsedTrust,
       affection: parsedAffection,
       relationship: fullRelationship,
       personality,
+      personalityProfile: raw.personalityProfile,
       relationshipHistory,
       relationshipMemories,
-      baselineAffection: typeof raw.baselineAffection === 'number' ? raw.baselineAffection : 50,
-      description: String(raw.description || raw.background || raw.appearance || 'Đồng đội sinh tồn.'),
+      baselineAffection: typeof raw.baselineAffection === 'number' ? raw.baselineAffection : parsedAffection,
+      description: String(raw.description || raw.background || raw.privateProfile?.background || raw.publicProfile?.appearance || raw.appearance || '').trim(),
       skills: parsedSkills,
-      archetype: String(raw.archetype || raw.occupation || (type === 'squad_teammate' ? 'Tân binh sinh tồn' : 'Cư dân bản địa')),
-      psychologicalState: String(raw.psychologicalState || 'Tỉnh táo'),
-      status: normalizeNpcStatus(raw.status),
+      archetype: String(raw.archetype || raw.occupation || raw.privateProfile?.occupation || roleVal || '').trim(),
+      psychologicalState: resolvedPsychState,
+      status: normalizedStatus,
       equipment: parsedEquipment,
-      role: roleVal,
-      age: typeof raw.age === 'number' ? raw.age : undefined,
-      lastActionSummary: raw.lastActionSummary ? String(raw.lastActionSummary) : undefined,
+      role: roleVal || undefined,
+      age: typeof raw.age === 'number' ? raw.age : (typeof raw.privateProfile?.age === 'number' ? raw.privateProfile.age : undefined),
+      lastActionSummary: resolvedActionSummary,
+      actionSummary: resolvedActionSummary,
+      behaviorState: stateMachine.currentState,
+      behaviorStateMachine: stateMachine,
+      shopSentimentAnalysis: raw.shopSentimentAnalysis,
+      presentInScene: stateMachine.presentInScene,
+      publicProfile: raw.publicProfile,
+      privateProfile: raw.privateProfile,
     };
   }
 
   public static createDefaultPersonality(archetype?: string, npcType?: string, name?: string, seedStr?: string): CharacterPersonality {
     const text = `${archetype || ''} ${npcType || ''} ${name || ''} ${seedStr || ''}`.toLowerCase();
-    
-    // Deterministic hash to generate consistent yet unique trait distribution per NPC
     let hash = 0;
     for (let i = 0; i < text.length; i++) {
       hash = (hash * 31 + text.charCodeAt(i)) | 0;
@@ -374,93 +520,44 @@ export class NPCUtil {
       const x = Math.sin(hash + offset * 13.37) * 10000;
       return x - Math.floor(x);
     };
-
-    const isVeteran = text.includes('cựu binh') || text.includes('veteran') || text.includes('kinh nghiệm') || text.includes('squad_1') || text.includes('dẫn nhập');
-    const isDoctor = text.includes('bác sĩ') || text.includes('y tế') || text.includes('doctor') || text.includes('nurse') || text.includes('y sĩ');
-    const isPoliceOrSoldier = text.includes('công an') || text.includes('cảnh sát') || text.includes('lính') || text.includes('soldier') || text.includes('đặc nhiệm') || text.includes('bảo vệ');
-    const isStudent = text.includes('học sinh') || text.includes('sinh viên') || text.includes('student') || text.includes('trẻ');
-    const isTech = text.includes('lập trình') || text.includes('kỹ sư') || text.includes('hacker') || text.includes('it') || text.includes('công nghệ');
-    const isRebelOrMerc = text.includes('sát thủ') || text.includes('tội phạm') || text.includes('xã hội đen') || text.includes('nổi loạn') || text.includes('lính đánh thuê');
-
-    let baseKindness = 50, basePatience = 50, basePride = 50, baseTrustfulness = 50, baseSuspicion = 50;
-    let baseEmpathy = 50, baseSociability = 50, baseRomanticism = 40, baseJealousy = 30, baseIndependence = 50;
-    let baseGenerosity = 50, baseHonesty = 60, baseForgiveness = 50;
-
-    if (isVeteran) {
-      baseKindness = 42; basePatience = 68; basePride = 65; baseTrustfulness = 32; baseSuspicion = 75;
-      baseEmpathy = 45; baseSociability = 38; baseIndependence = 80; baseHonesty = 70; baseForgiveness = 40;
-    } else if (isDoctor) {
-      baseKindness = 75; basePatience = 72; basePride = 48; baseTrustfulness = 58; baseSuspicion = 42;
-      baseEmpathy = 82; baseSociability = 62; baseGenerosity = 70; baseHonesty = 75; baseForgiveness = 68;
-    } else if (isPoliceOrSoldier) {
-      baseKindness = 52; basePatience = 60; basePride = 62; baseTrustfulness = 45; baseSuspicion = 65;
-      baseEmpathy = 50; baseSociability = 55; baseIndependence = 70; baseHonesty = 80; baseForgiveness = 45;
-    } else if (isStudent) {
-      baseKindness = 65; basePatience = 38; basePride = 42; baseTrustfulness = 68; baseSuspicion = 35;
-      baseEmpathy = 65; baseSociability = 68; baseRomanticism = 60; baseIndependence = 38; baseForgiveness = 60;
-    } else if (isTech) {
-      baseKindness = 48; basePatience = 65; basePride = 55; baseTrustfulness = 42; baseSuspicion = 58;
-      baseEmpathy = 45; baseSociability = 35; baseIndependence = 72; baseHonesty = 68; baseForgiveness = 52;
-    } else if (isRebelOrMerc) {
-      baseKindness = 30; basePatience = 45; basePride = 75; baseTrustfulness = 25; baseSuspicion = 85;
-      baseEmpathy = 32; baseSociability = 40; baseJealousy = 55; baseIndependence = 85; baseHonesty = 40;
-    }
-
     const clamp = (val: number) => Math.max(15, Math.min(90, Math.round(val)));
-
     return {
-      kindness: clamp(baseKindness + (pseudoRand(1) * 24 - 12)),
-      patience: clamp(basePatience + (pseudoRand(2) * 24 - 12)),
-      pride: clamp(basePride + (pseudoRand(3) * 24 - 12)),
-      trustfulness: clamp(baseTrustfulness + (pseudoRand(4) * 24 - 12)),
-      suspicion: clamp(baseSuspicion + (pseudoRand(5) * 24 - 12)),
-      empathy: clamp(baseEmpathy + (pseudoRand(6) * 24 - 12)),
-      sociability: clamp(baseSociability + (pseudoRand(7) * 24 - 12)),
-      romanticism: clamp(baseRomanticism + (pseudoRand(8) * 24 - 12)),
-      jealousy: clamp(baseJealousy + (pseudoRand(9) * 24 - 12)),
-      independence: clamp(baseIndependence + (pseudoRand(10) * 24 - 12)),
-      generosity: clamp(baseGenerosity + (pseudoRand(11) * 24 - 12)),
-      honesty: clamp(baseHonesty + (pseudoRand(12) * 24 - 12)),
-      forgiveness: clamp(baseForgiveness + (pseudoRand(13) * 24 - 12)),
+      kindness: clamp(50 + (pseudoRand(1) * 24 - 12)),
+      patience: clamp(50 + (pseudoRand(2) * 24 - 12)),
+      pride: clamp(50 + (pseudoRand(3) * 24 - 12)),
+      trustfulness: clamp(50 + (pseudoRand(4) * 24 - 12)),
+      suspicion: clamp(50 + (pseudoRand(5) * 24 - 12)),
+      empathy: clamp(50 + (pseudoRand(6) * 24 - 12)),
+      sociability: clamp(50 + (pseudoRand(7) * 24 - 12)),
+      romanticism: clamp(40 + (pseudoRand(8) * 24 - 12)),
+      jealousy: clamp(30 + (pseudoRand(9) * 24 - 12)),
+      independence: clamp(50 + (pseudoRand(10) * 24 - 12)),
+      generosity: clamp(50 + (pseudoRand(11) * 24 - 12)),
+      honesty: clamp(60 + (pseudoRand(12) * 24 - 12)),
+      forgiveness: clamp(50 + (pseudoRand(13) * 24 - 12)),
     };
   }
 
-  public static normalizeNpcId(rawId: string, type: NpcType, worldIndex: number = 1): string {
-    if (!rawId) {
-      return type === 'squad_teammate' ? 'squad_1' : `world_${worldIndex}_1`;
-    }
-    const idStr = String(rawId).trim();
+  public static normalizeNpcId(rawId: string, type: NpcType, worldIndex: number = 1, fallbackName?: string): string {
+    const slugify = (str: string): string =>
+      str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
 
-    if (type === 'squad_teammate') {
-      if (idStr === 'guide' || idStr === 'guide_1' || idStr === 'squad_1') return 'squad_1';
-      if (/^squad_\d+$/.test(idStr)) return idStr;
-      
-      const newbieMatch = idStr.match(/^newbie[_-]?(\d+)$/i);
-      if (newbieMatch) {
-        return `squad_${Number(newbieMatch[1]) + 1}`;
-      }
-      const sqMatch = idStr.match(/^sq[_-]?(\d+)$/i);
-      if (sqMatch) {
-        return `squad_${Number(sqMatch[1]) + 1}`;
-      }
-      const numMatch = idStr.match(/(\d+)/);
-      if (numMatch) {
-        const num = Number(numMatch[1]);
-        return `squad_${num === 1 ? 2 : num}`;
-      }
-      return `squad_${Math.floor(Math.random() * 100) + 10}`;
-    } else {
-      if (/^world_\d+_\d+$/.test(idStr)) return idStr;
-      const nativeMatch = idStr.match(/^(?:nat|native|world|npc)[_-]?(\d+)$/i);
-      if (nativeMatch) {
-        return `world_${worldIndex}_${nativeMatch[1]}`;
-      }
-      const numMatch = idStr.match(/(\d+)/);
-      if (numMatch) {
-        return `world_${worldIndex}_${numMatch[1]}`;
-      }
-      return `world_${worldIndex}_1`;
+    if (rawId && String(rawId).trim()) {
+      return String(rawId).trim();
     }
+    if (fallbackName) {
+      const nameSlug = slugify(fallbackName);
+      if (nameSlug) {
+        return type === 'squad_teammate' ? `squad_${nameSlug}` : `world_${worldIndex}_${nameSlug}`;
+      }
+    }
+    return '';
   }
 
   public static isGenericCrowd(name: any): boolean {

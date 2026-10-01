@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SlidingWindowContextBuffer } from './sliding-window-buffer.js';
-import { NarrativeEntry, CodexEntry, MissionCard } from '../../types.js';
+import { NarrativeEntry, CodexEntry } from '../../types.js';
 
 describe('SlidingWindowContextBuffer', () => {
   const createMockNarratives = (count: number): NarrativeEntry[] => {

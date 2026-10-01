@@ -38,7 +38,6 @@ export class CodexGraphComponent implements OnChanges, OnDestroy {
   private simulation: any = null;
   private zoom: any = null;
   private svg: any = null;
-  private g: any = null;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['entries'] || changes['selectedEntry'] || changes['graphData'] || changes['height'] || changes['compact']) {
@@ -87,7 +86,6 @@ export class CodexGraphComponent implements OnChanges, OnDestroy {
       .attr('fill', 'var(--border)');
 
     const g = svg.append('g');
-    this.g = g;
 
     // Setup zoom
     const zoom = d3.zoom()
@@ -136,7 +134,6 @@ export class CodexGraphComponent implements OnChanges, OnDestroy {
         y: height / 2 + (Math.random() - 0.5) * 100
       }));
 
-      const nodeMap = new Map(nodes.map(n => [n.id, n]));
       const linkSet = new Set<string>();
 
       for (let i = 0; i < nodes.length; i++) {

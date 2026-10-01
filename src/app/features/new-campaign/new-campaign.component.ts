@@ -9,7 +9,7 @@ import { HostPreferencesService } from '../../core/services/host-preferences.ser
 import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { CharacterSetupFormValue } from '../../../types';
 import { RagRetrievalService } from '../../core/ai/rag-retrieval.service';
-import { validateOccupation, validateHumanTalents, validateItem } from '../../core/utils/character-validation.util';
+import { validateOccupation, validateHumanTalents } from '../../core/utils/character-validation.util';
 
 @Component({
   selector: 'app-new-campaign',

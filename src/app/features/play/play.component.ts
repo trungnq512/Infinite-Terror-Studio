@@ -9,20 +9,15 @@ import { HostApiService } from '../../core/services/host-api.service';
 import { ContextEngineService } from '../../core/ai/context-engine.service';
 import { EntityRecognitionLinkingService } from '../../core/services/entity-recognition-linking.service';
 import { ValidationEngineService } from '../../core/ai/validation-engine.service';
-import { WorldEventBusService } from '../../core/services/world-event-bus.service';
 import { EntityRegistryService } from '../../core/services/entity-registry.service';
 import { AssembledContext } from '../../core/models/story-context.models';
 import { CampaignSnapshot, NarrativeEntry } from '../../../types';
 import { NPCModel, NPCUtil } from '../../core/models/NPC';
-import { CodexGraphComponent } from './components/codex-graph/codex-graph.component';
-import { CharacterProfile } from './components/character-profile/character-profile';
 import { isAssetOrCurrencyItem } from '../../core/utils/side-plot-consolidator.util';
-import { MissionUtil } from '../../core/models/mission';
 import { VoiceNarrationService } from '../../core/services/voice-narration.service';
 import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
 import { ConditionEvaluatorStrategy } from '../../core/fatigue-engine/strategies/condition-evaluator.strategy';
 import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
-import { GodSystemNotificationService } from '../../core/services/god-system-notification.service';
 import { TacticalMapService } from '../../core/services/tactical-map.service';
 import { TacticalMapData } from '../../core/models/tactical-map';
 import { NarrativeCacheUtil } from '../../core/utils/narrative-cache.util';
@@ -68,7 +63,6 @@ export class PlayComponent implements OnInit {
   readonly contextEngine = inject(ContextEngineService);
   private entityLinking = inject(EntityRecognitionLinkingService);
   private validationEngine = inject(ValidationEngineService);
-  private worldEventBus = inject(WorldEventBusService);
   private entityRegistry = inject(EntityRegistryService);
   private sanitizer = inject(DomSanitizer);
   readonly voiceService = inject(VoiceNarrationService);
@@ -279,11 +273,6 @@ export class PlayComponent implements OnInit {
     const issues = camp.sidebar?.statusSummary?.activeIssueCount || 0;
     score += Math.min(15, issues * 5);
 
-    // Latest narrative sentiment & keyword analysis
-    const latestNarrative = camp.narratives && camp.narratives.length > 0 
-      ? camp.narratives[camp.narratives.length - 1].narrative 
-      : '';
-
     // Dynamic stress load from fatigue and mental engine
     const stressVal = this.staminaState().components?.stress || 0;
     score += Math.min(30, stressVal * 0.5);
@@ -405,12 +394,9 @@ export class PlayComponent implements OnInit {
           }
         }
 
-        const narrativesCount = camp.narratives?.length || 0;
-        const currentSeq = camp.eventSeq || 0;
-        
         // Retrieve computed signals to activate reactive dependency and trigger dynamic re-parsing
-        const parsedItemsCount = this.inventoryItems().length;
-        const parsedSkillsCount = this.actualSkills().length;
+        void this.inventoryItems().length;
+        void this.actualSkills().length;
       }
     });
   }
@@ -924,7 +910,6 @@ export class PlayComponent implements OnInit {
     if (!selected || !graph || !graph.edges) return [];
 
     const selectedId = selected.id || selected.name;
-    const selectedName = (selected.name || '').toLowerCase();
 
     return graph.edges
       .filter(edge => edge.source === selectedId || edge.target === selectedId)
@@ -1044,8 +1029,192 @@ export class PlayComponent implements OnInit {
 
   readonly npcs = computed<NPCModel[]>(() => {
     const camp = this.campaign();
-    if (!camp || !Array.isArray(camp.npcs)) return [];
-    return camp.npcs.map(n => NPCUtil.normalizeNPC(n, n.npcType));
+    if (!camp) return [];
+    const rawNpcs = Array.isArray(camp.npcs) ? camp.npcs : [];
+    const newbies = Array.isArray((camp as any).newbies) ? (camp as any).newbies : [];
+    const playerName = String(camp.sidebar?.character?.name || '').trim();
+    const playerNameLower = playerName.toLowerCase();
+    const codexNpcs = Array.isArray(camp.codexEntries)
+      ? camp.codexEntries.filter((e: any) => e && e.kind === 'npc')
+      : [];
+    const narrativesList = Array.isArray(camp.narratives) ? camp.narratives : [];
+    const lastNarrativeText = narrativesList.length > 0
+      ? String(narrativesList[narrativesList.length - 1]?.narrative || '')
+      : '';
+
+    const squadKeywordRegex = /(tân binh|cựu binh|đồng đội luân hồi|người dẫn đường|người dẫn nhập|thành viên tiểu đội|luân hồi giả)/i;
+    const squadTagSet = new Set(['squad', 'đồng-đội', 'tân-binh', 'cựu-binh', 'guide', 'veteran', 'rookie', 'teammate', 'reincarnator', 'samsara']);
+
+    const isSquadEntity = (id?: string, type?: string, category?: string, contextText?: string, tags?: any[]): boolean => {
+      if (type === 'squad_teammate' || category === 'SamsaraTeamNPC') return true;
+      if (id && /^squad_/i.test(String(id).trim())) return true;
+      if (Array.isArray(tags) && tags.some(t => squadTagSet.has(String(t || '').toLowerCase()))) return true;
+      if (contextText && squadKeywordRegex.test(contextText)) return true;
+      return false;
+    };
+
+    const byId = new Map<string, NPCModel>();
+    const nameToId = new Map<string, string>();
+
+    for (const n of rawNpcs) {
+      if (!n) continue;
+      const matchedNb = newbies.find((nb: any) =>
+        nb && (nb.entityId === n.npcId || nb.npcId === n.npcId || nb.id === n.npcId)
+      );
+      const realNbName = matchedNb?.privateProfile?.name || matchedNb?.name;
+      const resolvedName = String(
+        n.npcName ||
+        realNbName ||
+        n.privateProfile?.name ||
+        n.publicProfile?.appearance ||
+        matchedNb?.publicProfile?.appearance ||
+        n.description ||
+        ''
+      ).trim();
+      if (!resolvedName || resolvedName.toLowerCase() === playerNameLower) continue;
+
+      const resolvedType = isSquadEntity(
+        n.npcId,
+        n.npcType,
+        n.category,
+        `${n.archetype || ''} ${n.role || ''} ${n.description || ''}`
+      ) ? 'squad_teammate' : n.npcType;
+
+      const normalized = NPCUtil.normalizeNPC(
+        {
+          ...n,
+          npcName: resolvedName,
+          npcType: resolvedType,
+          privateProfile: n.privateProfile || matchedNb?.privateProfile,
+          publicProfile: n.publicProfile || matchedNb?.publicProfile,
+        },
+        resolvedType
+      );
+      if (!NPCUtil.isGenericCrowd(normalized.npcName)) {
+        byId.set(normalized.npcId, normalized);
+        nameToId.set(normalized.npcName.toLowerCase(), normalized.npcId);
+      }
+    }
+
+    newbies.forEach((nb: any, idx: number) => {
+      if (!nb) return;
+      const nbName = String(
+        nb.privateProfile?.name ||
+        nb.name ||
+        nb.npcName ||
+        nb.publicProfile?.appearance ||
+        nb.appearance ||
+        nb.description ||
+        ''
+      ).trim();
+      if (!nbName || NPCUtil.isGenericCrowd(nbName) || nbName.toLowerCase() === playerNameLower) return;
+      const nbId = nb.entityId || nb.npcId || `squad_${idx + 2}`;
+      const existingId = nameToId.get(nbName.toLowerCase());
+      if (existingId && byId.has(existingId)) {
+        const existingNpc = byId.get(existingId)!;
+        if (existingNpc.npcType !== 'squad_teammate') {
+          byId.set(existingId, { ...existingNpc, npcType: 'squad_teammate', category: 'SamsaraTeamNPC' });
+        }
+        return;
+      }
+      if (!byId.has(nbId)) {
+        const normalized = NPCUtil.normalizeNPC(
+          {
+            npcId: nbId,
+            npcName: nbName,
+            npcType: 'squad_teammate',
+            archetype: nb.privateProfile?.occupation || nb.occupation || nb.archetype || '',
+            description: nb.description || nb.publicProfile?.appearance || nb.appearance || '',
+            skills: nb.privateProfile?.talent ? [nb.privateProfile.talent] : (nb.skills || []),
+            equipment: Array.isArray(nb.equipment) ? nb.equipment : [],
+            status: nb.status || '',
+            privateProfile: nb.privateProfile,
+            publicProfile: nb.publicProfile,
+            shopSentimentAnalysis: nb.shopSentimentAnalysis,
+          },
+          'squad_teammate'
+        );
+        byId.set(normalized.npcId, normalized);
+        nameToId.set(normalized.npcName.toLowerCase(), normalized.npcId);
+      }
+    });
+
+    for (const entry of codexNpcs) {
+      const entryAny = entry as any;
+      const entryName = String(entry.name || entry.title || '').trim();
+      if (!entryName || entryName.length < 2 || NPCUtil.isGenericCrowd(entryName)) continue;
+      if (entryName.toLowerCase() === playerNameLower) continue;
+      const tagsLower = Array.isArray(entry.tags) ? entry.tags.map((t: any) => String(t).toLowerCase()) : [];
+      if (tagsLower.includes('protagonist') || tagsLower.includes('nhân-vật-chính') || tagsLower.includes('monster') || tagsLower.includes('quái-vật')) continue;
+
+      const isSquad = isSquadEntity(
+        entry.id,
+        undefined,
+        entryAny.category,
+        `${entryAny.category || ''} ${entry.significance || ''} ${entry.description || ''}`,
+        tagsLower
+      );
+
+      const existingId = nameToId.get(entryName.toLowerCase());
+      if (existingId && byId.has(existingId)) {
+        const existingNpc = byId.get(existingId)!;
+        if (isSquad && existingNpc.npcType !== 'squad_teammate') {
+          byId.set(existingId, {
+            ...existingNpc,
+            npcType: 'squad_teammate',
+            category: 'SamsaraTeamNPC',
+            description: existingNpc.description || entry.description || '',
+            archetype: existingNpc.archetype || entry.significance || entryAny.category || '',
+          });
+        }
+        continue;
+      }
+
+      const normalized = NPCUtil.normalizeNPC(
+        {
+          npcId: entry.id && !String(entry.id).startsWith('codex-') ? entry.id : undefined,
+          npcName: entryName,
+          npcType: isSquad ? 'squad_teammate' : 'native_npc',
+          description: entry.description || '',
+          archetype: entry.significance || entryAny.category || '',
+          status: entry.status === 'dead' || entry.status === 'deceased' ? 'deceased' : (entry.status || ''),
+          lastActionSummary: lastNarrativeText && lastNarrativeText.toLowerCase().includes(entryName.toLowerCase())
+            ? entry.description
+            : undefined,
+        },
+        isSquad ? 'squad_teammate' : 'native_npc'
+      );
+      byId.set(normalized.npcId, normalized);
+      nameToId.set(normalized.npcName.toLowerCase(), normalized.npcId);
+    }
+
+    for (const nav of narrativesList) {
+      const text = String(nav?.narrative || '');
+      if (!text) continue;
+      const entityTagRegex = /\[([^\]]+)\]\(((?:squad|scenario|world|npc|char)_[a-zA-Z0-9_-]+)\)/gi;
+      let match: RegExpExecArray | null;
+      while ((match = entityTagRegex.exec(text)) !== null) {
+        const label = String(match[1] || '').trim();
+        const taggedId = String(match[2] || '').trim();
+        if (!label || label.length < 2 || NPCUtil.isGenericCrowd(label) || label.toLowerCase() === playerNameLower) continue;
+        if (byId.has(taggedId) || nameToId.has(label.toLowerCase())) continue;
+
+        const isSquadTag = isSquadEntity(taggedId, undefined, undefined, label);
+        const normalized = NPCUtil.normalizeNPC(
+          {
+            npcId: taggedId,
+            npcName: label,
+            npcType: isSquadTag ? 'squad_teammate' : 'native_npc',
+            description: label,
+          },
+          isSquadTag ? 'squad_teammate' : 'native_npc'
+        );
+        byId.set(normalized.npcId, normalized);
+        nameToId.set(normalized.npcName.toLowerCase(), normalized.npcId);
+      }
+    }
+
+    return Array.from(byId.values());
   });
 
   readonly squadTeammates = computed<NPCModel[]>(() => {
@@ -1143,6 +1312,7 @@ export class PlayComponent implements OnInit {
           this.campaignNotFound.set(false);
           this.campaign.set(found);
           setTimeout(() => this.currentPage.set(this.totalPages()), 10);
+          void this.reconcileSceneNpcsFromNarrative(found);
         } else {
           this.campaignNotFound.set(true);
         }
@@ -1150,6 +1320,49 @@ export class PlayComponent implements OnInit {
         this.campaignNotFound.set(true);
       }
     });
+  }
+
+  private async reconcileSceneNpcsFromNarrative(camp: CampaignSnapshot) {
+    if (!camp || !Array.isArray(camp.narratives) || camp.narratives.length === 0) return;
+    const currentSeq = camp.eventSeq || 1;
+    if ((camp as any)._sceneNpcsReconciledSeq === currentSeq) return;
+
+    const combinedNarrative = camp.narratives
+      .slice(-3)
+      .map(n => String(n?.narrative || ''))
+      .filter(Boolean)
+      .join('\n\n');
+    if (!combinedNarrative) return;
+
+    try {
+      const profile = this.prefs.getActiveProfile();
+      const res = await this.api.extractEntities(
+        combinedNarrative,
+        camp.codexEntries || [],
+        profile,
+        profile?.modelId,
+        currentSeq,
+        camp.npcs || [],
+        (camp as any).newbies || [],
+        camp.sidebar?.character?.name || ''
+      );
+
+      const latestCamp = this.campaign();
+      if (!latestCamp || latestCamp.id !== camp.id) return;
+
+      if (res && res.kind === 'success') {
+        const updatedCamp: CampaignSnapshot = {
+          ...latestCamp,
+          codexEntries: Array.isArray(res.codexEntries) && res.codexEntries.length > 0 ? res.codexEntries : latestCamp.codexEntries,
+          npcs: Array.isArray(res.npcs) && res.npcs.length > 0 ? res.npcs : latestCamp.npcs,
+          _sceneNpcsReconciledSeq: currentSeq,
+        } as CampaignSnapshot;
+        this.storyMemory.saveCampaign(updatedCamp);
+        this.campaign.set(updatedCamp);
+      }
+    } catch (err) {
+      console.warn('Scene NPC reconciliation skipped:', err);
+    }
   }
 
   loadCampaignById(id: string) {

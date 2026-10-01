@@ -3,8 +3,6 @@ import {
   SlidingWindowContextBuffer,
   SlidingWindowConfig,
   SlidingWindowContextResult,
-  ActiveWindowTurn,
-  CompactArcSummary,
 } from './sliding-window-buffer.js';
 
 export interface ArcSummaryRecord {

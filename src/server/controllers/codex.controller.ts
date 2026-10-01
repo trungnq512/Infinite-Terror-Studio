@@ -1,5 +1,3 @@
-import { Type } from '@google/genai';
-import { AIJsonParser } from '../utils/ai-json-parser.util.js';
 import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { FuzzyMatcherUtil, CanonicalEntity } from '../utils/fuzzy-matcher.util.js';
 import { callAIProvider } from '../services/ai-provider-runner.service.js';
@@ -60,8 +58,8 @@ NHIỆM VỤ CỦA BẠN:
 Đọc kỹ đoạn văn bản tự sự cốt truyện và trích xuất TẤT CẢ các thực thể mới (Nhân vật NPC, Vật phẩm, Tri thức/Lore, Địa điểm, Nhiệm vụ, Kỹ năng) và các mối quan hệ liên kết.
 
 QUY TẮC PHÂN LOẠI "kind" VÀ TÔN TRỌNG CHỦ SỞ HỮU (ENTITY ISOLATION):
-- "npc" : Nhân vật quan trọng, người dẫn đường, tân binh, quái vật, đối thủ có danh xưng hoặc diện mạo rõ rệt.
-  * LƯU Ý ĐẶC BIỆT CHO NPC BẢN ĐỊA: CHỈ trích xuất các nhân vật NPC bản địa có TÊN TUỔI RÕ RÀNG hoặc có TÁC ĐỘNG TRỰC TIẾP lên diễn biến/cốt truyện chính của kịch bản phim. TUYỆT ĐỐI KHÔNG trích xuất các nhân vật quần chúng, đám đông vô danh không thúc đẩy hành động hay cốt truyện (ví dụ: không trích xuất "đám đông", "quần chúng", "lính vô danh", "người dân qua đường", "người tị nạn", v.v.).
+- "npc" : BẮT BUỘC trích xuất TẤT CẢ các nhân vật cá nhân hiện diện trong phân cảnh (ngoại trừ nhân vật chính/người chơi), bao gồm cả thành viên Tiểu đội Luân Hồi (người dẫn đường/cựu binh, tân binh — gắn tag "squad" hoặc "đồng-đội") và nhân vật bản địa trong phim (gắn tag "native_npc"), kể cả khi nhân vật đó chưa lên tiếng đối thoại hoặc mới chỉ được mô tả qua diện mạo/danh xưng cá nhân trong bối cảnh.
+  * LƯU Ý ĐẶC BIỆT CHO NPC BẢN ĐỊA: CHỈ trích xuất các nhân vật NPC bản địa cá nhân có TÊN TUỔI, DANH XƯNG CÁ NHÂN RÕ RÀNG hoặc có TÁC ĐỘNG TRỰC TIẾP lên diễn biến/cốt truyện chính của kịch bản phim. TUYỆT ĐỐI KHÔNG trích xuất các danh từ tập hợp quần chúng, đám đông vô danh không thúc đẩy hành động hay cốt truyện (ví dụ: không trích xuất "đám đông", "quần chúng", "lính vô danh", "người dân qua đường", "người tị nạn", v.v.).
 - "item" : BẮT BUỘC CHỈ DÀNH CHO vật phẩm, vũ khí, trang bị vật chất mà NHÂN VẬT CHÍNH (NGƯỜI CHƠI) đang thực sự cầm, sở hữu hoặc mang trong túi đồ. Nếu là vật phẩm đang tra cứu trong Shop/Catalog hoặc vật phẩm CỦA NPC / TÂN BINH / KẺ ĐỊCH: BẮT BUỘC phân loại là "lore" (TUYỆT ĐỐI KHÔNG dùng kind: "item" để tránh làm nhầm lẫn Túi đồ của người chơi).
 - "location" : Địa điểm, căn phòng, tầng lầu, bối cảnh thế giới cụ thể.
 - "skill" : BẮT BUỘC CHỈ DÀNH CHO Kỹ năng, pháp thuật, huyết thống, phản xạ hoặc gen khóa CỦA CHÍNH NHÂN VẬT CHÍNH (NGƯỜI CHƠI) ĐÃ CHÍNH THỨC SỞ HỮU HOẶC KHAI MỞ. Nếu là huyết thống, kỹ năng hay năng lực ĐANG TRA CỨU HỎI GIÁ CỦA CỬA HÀNG CHỦ THẦN HOẶC CỦA NPC: BẮT BUỘC phân loại là "lore".
@@ -201,62 +199,10 @@ Kết quả:
 
 ${existingSummary}`;
 
-    const extractionSchema = {
-      type: Type.OBJECT,
-      properties: {
-        entities: {
-          type: Type.ARRAY,
-          description: 'Danh sách các thực thể mới hoặc được đề cập',
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              name: { type: Type.STRING, description: 'Tên định danh chính thức của thực thể' },
-              aliases: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: 'Các tên gọi khác, biệt danh, hoặc cách xưng hô gián tiếp trong văn bản',
-              },
-              kind: {
-                type: Type.STRING,
-                description: 'Loại: npc | item | location | skill | quest | lore | god_system | status',
-              },
-              description: { type: Type.STRING, description: 'Mô tả chi tiết tri thức và thuộc tính' },
-              status: { type: Type.STRING, description: 'Trạng thái: discovered | acquired | active | completed | mentioned' },
-              significance: { type: Type.STRING, description: 'Ý nghĩa hoặc vai trò cốt truyện của thực thể' },
-              isQuestItem: { type: Type.BOOLEAN, description: 'True nếu là đạo cụ quan trọng liên quan đến nhiệm vụ hoặc giải đố' },
-              confidence_score: { type: Type.NUMBER, description: 'Điểm độ tin cậy trích xuất từ 0.0 đến 1.0' },
-              tags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: 'Các nhãn phân loại',
-              },
-            },
-            required: ['name', 'kind', 'description', 'confidence_score'],
-          },
-        },
-        relationships: {
-          type: Type.ARRAY,
-          description: 'Các mối quan hệ liên kết giữa các thực thể vừa phát hiện',
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              sourceName: { type: Type.STRING, description: 'Tên thực thể gốc' },
-              targetName: { type: Type.STRING, description: 'Tên thực thể đích' },
-              relationship: { type: Type.STRING, description: 'Mối quan hệ (ví dụ: sở hữu, phục vụ, đối địch, nằm trong, chế tạo)' },
-              strength: { type: Type.INTEGER, description: 'Độ mạnh liên kết từ 1 đến 10' },
-              confidence_score: { type: Type.NUMBER, description: 'Điểm tin cậy từ 0.0 đến 1.0' },
-            },
-            required: ['sourceName', 'targetName', 'relationship'],
-          },
-        },
-      },
-      required: ['entities'],
-    };
-
     try {
       const text = await callAIProvider({
         providerId,
-        modelId,
+        modelId: resolvedModelId,
         apiKey,
         systemInstruction: systemPrompt,
         prompt: `Đoạn văn tự sự cần phân tích & trích xuất thực thể:\n\n${narrative}`,

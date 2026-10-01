@@ -1,9 +1,6 @@
-import { Component, Input, OnInit, signal, inject, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnInit, signal, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { validateItem } from '../../core/utils/character-validation.util';
-import { HostPreferencesService } from '../../core/services/host-preferences.service';
-import { HostApiService } from '../../core/services/host-api.service';
 
 @Component({
   selector: 'app-character-setup-form',
@@ -21,9 +18,6 @@ export class CharacterSetupFormComponent implements OnInit {
   @Input() sectionBadge = '';
 
   @Output() showPopupMessage = new EventEmitter<string>();
-
-  private prefs = inject(HostPreferencesService);
-  private api = inject(HostApiService);
 
   readonly itemList = signal<string[]>([]);
   readonly showAddInput = signal(false);

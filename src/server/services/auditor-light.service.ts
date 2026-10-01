@@ -66,26 +66,7 @@ export class AuditorLightService {
     }
 
     // 4. Physical & Wound Consistency Check
-    const patch = (packet.approvedStatePatch || {}) as any;
-    const rawBadStatuses: any[] = Array.isArray(patch.badStatuses) ? patch.badStatuses : [];
-    const badStatusLabels = rawBadStatuses.map((s: any) =>
-      typeof s === 'string' ? s : (s?.label || s?.name || '')
-    );
-    const staminaChange = typeof patch.staminaChange === 'number' ? patch.staminaChange : 0;
-    const isHell = Boolean(packet.observableScene?.isHellMode);
-    const staminaAfter = Math.max(0, (isHell ? 80 : 100) + staminaChange);
-
-    const severeWounds = badStatusLabels.filter((s: string) =>
-      /gãy|xuất huyết|trọng thương|bỏng nặng|nhiễm độc|kiệt sức/i.test(s)
-    );
-
     // 5. Inventory & Weapon Hallucination Check
-    const discoveredCodex: any[] = Array.isArray(patch.discoveredCodex) ? patch.discoveredCodex : [];
-    const approvedDiscoveredItems = discoveredCodex.map((c: any) => String(c.name || '').toLowerCase());
-    const ownedItems = (packet.relevantCodexEntries || [])
-      .filter((c: any) => (c as any).kind === 'item')
-      .map((c: any) => String((c as any).name || '').toLowerCase());
-
     // 6. Character Information Boundary Check
     if (matrix) {
       const boundaryViolations = CharacterInformationBoundaryService.validateBoundaryInProse(text, matrix);

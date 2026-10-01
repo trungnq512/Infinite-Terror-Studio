@@ -93,7 +93,6 @@ export class SkillStatusHierarchyUtil {
 
     // Step 2: Handle Upgrades / Progression Replacement
     // If Skill B upgradesFrom Skill A, or Skill B has the same core base identity with higher tier
-    const activeSkillsMap = new Map<string, ConsolidatedSkill>();
     const replacedSkillIds = new Set<string>();
 
     for (const skill of normalized) {
@@ -227,7 +226,6 @@ export class SkillStatusHierarchyUtil {
     });
 
     // Step 1: Check for explicit parentStatusId relations
-    const statusMap = new Map<string, ConsolidatedStatus>();
     const replacedStatusIds = new Set<string>();
 
     for (const status of normalized) {

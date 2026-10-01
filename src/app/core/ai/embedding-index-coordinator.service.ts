@@ -1,6 +1,5 @@
-import { Injectable, signal, inject } from '@angular/core';
-import { RagChunk, ScoredRagChunk } from '../models/rag.models';
-import { IndexedDbStorageService } from '../services/indexed-db-storage.service';
+import { Injectable, signal } from '@angular/core';
+import { RagChunk } from '../models/rag.models';
 
 export interface LocalVectorChunk extends RagChunk {
   embedding: number[];
@@ -10,7 +9,6 @@ export interface LocalVectorChunk extends RagChunk {
   providedIn: 'root',
 })
 export class EmbeddingIndexCoordinatorService {
-  private indexedDbStorage = inject(IndexedDbStorageService);
   private worker: Worker | null = null;
   private pendingRequests = new Map<string, { resolve: (val: any) => void; reject: (err: any) => void }>();
   private requestCounter = 0;

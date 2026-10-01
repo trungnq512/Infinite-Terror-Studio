@@ -1,5 +1,3 @@
-import { TimeFormatterUtil } from '../../app/core/utils/time-formatter.util.js';
-
 export interface AICallOptions {
   providerId?: string;
   modelId?: string;

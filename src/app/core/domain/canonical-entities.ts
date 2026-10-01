@@ -1,11 +1,7 @@
 import { 
   BaseRegistryEntity, 
   ItemRegistryEntity, 
-  StatusRegistryEntity, 
-  NpcRegistryEntity, 
-  TeammateRegistryEntity, 
-  WorldRegistryEntity,
-  SkillRegistryEntity
+  StatusRegistryEntity
 } from './entity-registry.models.js';
 
 /**

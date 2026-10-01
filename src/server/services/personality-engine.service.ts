@@ -11,7 +11,6 @@ import {
   InterNpcReactionResult,
   PersonalityShiftEvent,
   PersonalityShiftResult,
-  PersonalityShiftLog,
 } from '../models/personality.models.js';
 
 export interface EvaluateReactionOptions {
@@ -142,7 +141,6 @@ export class PersonalityEngineService {
     const isReconciliation = /apologize|xin lỗi|tạ lỗi|làm hòa|tha thứ|chuộc lỗi|hối lỗi/i.test(situationText);
     const isRomantic = /tình cảm|tỏ tình|lãng mạn|tán tỉnh|thân mật|romantic|yêu|hôn|nắm tay/i.test(situationText);
     const isResourceRequest = /xin đạn|xin thuốc|mượn|chia sẻ|lương thực|tiếp tế|vật tư|nhường/i.test(situationText);
-    const isCooperationOrCommand = /ra lệnh|yêu cầu|chỉ huy|hợp tác|làm theo|phối hợp/i.test(situationText);
     const isDangerOrThreat = /tấn công|quái vật|chạy trốn|nguy cấp|zombie|đe dọa|sống còn/i.test(situationText);
 
     const tendencies: string[] = [];
@@ -431,7 +429,6 @@ export class PersonalityEngineService {
     const { traits } = observerProfile;
     const emotionalState = context.emotionalState || {};
     const actorRel = context.actorRelationship;
-    const targetRel = context.targetRelationship;
 
     const tendencies: string[] = [];
     let preferredReaction = `Lặng lẽ quan sát tương tác giữa ${actorName} và ${targetName}.`;

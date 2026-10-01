@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { CampaignSnapshot, CodexEntry } from '../../../types';
+import { CampaignSnapshot } from '../../../types';
 import { FuzzyMatcherUtil, CanonicalEntity, ExtractedEntityRaw, EntityExtractionAuditItem, EntityExtractionReport } from '../utils/fuzzy-matcher.util';
 
 export type EntityKind = 'npc' | 'item' | 'location' | 'skill' | 'quest' | 'lore' | 'god_system' | 'status';

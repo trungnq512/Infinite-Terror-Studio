@@ -11,20 +11,6 @@ export class QuotaExceededError extends Error {
   }
 }
 
-function isQuotaExceededError(err: any): boolean {
-  const errMsg = String(err?.message || '').toLowerCase();
-  const errCode = String(err?.status || err?.code || '');
-  return (
-    errMsg.includes('429') ||
-    errMsg.includes('resource_exhausted') ||
-    errMsg.includes('quota') ||
-    errMsg.includes('rate limit') ||
-    errMsg.includes('too many requests') ||
-    errCode.includes('429') ||
-    errCode.toLowerCase().includes('resource_exhausted')
-  );
-}
-
 export interface VectorChunk extends RagChunk {
   embedding: number[];
 }

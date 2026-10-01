@@ -14,8 +14,6 @@ export class VoiceNarrationService {
   readonly speechRate = signal<number>(1.0);
   
   private synth: SpeechSynthesis | null = null;
-  private currentUtterance: SpeechSynthesisUtterance | null = null;
-  private currentText: string | null = null;
   private availableVoices: SpeechSynthesisVoice[] = [];
 
   constructor() {
@@ -129,8 +127,6 @@ export class VoiceNarrationService {
     const cleanText = this.cleanTextForSpeech(text);
     if (!cleanText) return;
 
-    this.currentText = text;
-
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.rate = this.speechRate();
     utterance.pitch = 0.95;
@@ -163,7 +159,6 @@ export class VoiceNarrationService {
       this.isSpeaking.set(false);
       this.isPaused.set(false);
       this.currentNarrativeId.set(null);
-      this.currentUtterance = null;
       if (typeof window !== 'undefined') {
         delete (window as any).__activeUtterance;
       }
@@ -173,13 +168,11 @@ export class VoiceNarrationService {
       this.isSpeaking.set(false);
       this.isPaused.set(false);
       this.currentNarrativeId.set(null);
-      this.currentUtterance = null;
       if (typeof window !== 'undefined') {
         delete (window as any).__activeUtterance;
       }
     };
 
-    this.currentUtterance = utterance;
     if (typeof window !== 'undefined') {
       (window as any).__activeUtterance = utterance;
     }
@@ -196,7 +189,6 @@ export class VoiceNarrationService {
     this.isSpeaking.set(false);
     this.isPaused.set(false);
     this.currentNarrativeId.set(null);
-    this.currentUtterance = null;
     if (typeof window !== 'undefined') {
       delete (window as any).__activeUtterance;
     }

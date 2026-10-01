@@ -3,7 +3,6 @@ import { VectorDbService } from './vector-db.service.js';
 import {
   GenesisRagResult,
   RagChunk,
-  RagGraphEdge,
   RagStrategyType,
   ScoredRagChunk,
 } from '../../app/core/models/rag.models.js';
