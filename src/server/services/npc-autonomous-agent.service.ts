@@ -1,4 +1,5 @@
 import { callAIProvider } from './ai-provider-runner.service.js';
+import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { CampaignSnapshot } from '../../types.js';
 import {
   NpcBehaviorState,
@@ -125,15 +126,25 @@ BẮT BUỘC chỉ trả về duy nhất mảng JSON hợp lệ, không bọc ma
       systemInstruction: autonomousSystemInstruction,
       isJsonMode: true,
       temperature: 0.35,
-      maxOutputTokens: 2500,
+      maxOutputTokens: 6000,
     });
 
-    let cleanJson = responseText.trim();
-    if (cleanJson.startsWith('```')) {
-      cleanJson = cleanJson.replace(/^```json\s*/, '').replace(/```$/, '').trim();
+    try {
+      const parsed = CommonJsonParser.parse<NpcAutonomousDecision[]>(responseText, []);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+      // If parsed was an object with a decisions or results array property:
+      if (parsed && typeof parsed === 'object') {
+        const potentialArray = (parsed as any).decisions || (parsed as any).npcs || (parsed as any).items;
+        if (Array.isArray(potentialArray)) {
+          return potentialArray as NpcAutonomousDecision[];
+        }
+      }
+      return Array.isArray(parsed) ? (parsed as NpcAutonomousDecision[]) : [];
+    } catch (parseError) {
+      console.warn('[NpcAutonomousAgentService] Failed to parse decisions JSON, returning empty decisions list:', parseError);
+      return [];
     }
-
-    const parsed = JSON.parse(cleanJson);
-    return Array.isArray(parsed) ? (parsed as NpcAutonomousDecision[]) : [];
   }
 }
