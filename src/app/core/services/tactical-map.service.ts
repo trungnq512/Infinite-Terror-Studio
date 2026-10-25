@@ -40,7 +40,7 @@ export class TacticalMapService {
 
     const payload = {
       providerId: profile?.providerId || 'google',
-      modelId: profile?.modelId || 'gemini-3.8-flash',
+      modelId: profile?.modelId,
       apiKey: profile?.apiKey,
       userPrompt: userPrompt || '',
       campaignContext: {

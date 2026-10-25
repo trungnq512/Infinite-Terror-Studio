@@ -79,7 +79,16 @@ export class SettingsComponent implements OnInit {
   }
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
-    google: ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro'],
+    google: [
+      'gemini-3.5-flash',
+      'gemini-3.6-flash',
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-pro',
+      'gemini-flash-latest',
+    ],
     cerebras: ['llama-3.3-70b', 'llama3.3-70b', 'llama-3.1-70b', 'llama3.1-70b'],
     openrouter: [
       'space-bunny/space-bunny-alpha',
@@ -245,7 +254,7 @@ export class SettingsComponent implements OnInit {
         const nextModels = this.buildModelOptions(testProfile.providerId, testProfile.modelId, res?.availableModels);
         const validatedProfile = {
           ...testProfile,
-          modelId: nextModels.includes(testProfile.modelId) ? testProfile.modelId : (nextModels[0] ?? testProfile.modelId),
+          modelId: testProfile.modelId?.trim() || (nextModels[0] ?? testProfile.modelId),
           credentialState: 'valid' as const,
           credentialLast4: apiKey.slice(-4),
         };

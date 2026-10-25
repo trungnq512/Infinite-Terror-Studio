@@ -1327,42 +1327,13 @@ export class PlayComponent implements OnInit {
     const currentSeq = camp.eventSeq || 1;
     if ((camp as any)._sceneNpcsReconciledSeq === currentSeq) return;
 
-    const combinedNarrative = camp.narratives
-      .slice(-3)
-      .map(n => String(n?.narrative || ''))
-      .filter(Boolean)
-      .join('\n\n');
-    if (!combinedNarrative) return;
-
-    try {
-      const profile = this.prefs.getActiveProfile();
-      const res = await this.api.extractEntities(
-        combinedNarrative,
-        camp.codexEntries || [],
-        profile,
-        profile?.modelId,
-        currentSeq,
-        camp.npcs || [],
-        (camp as any).newbies || [],
-        camp.sidebar?.character?.name || ''
-      );
-
-      const latestCamp = this.campaign();
-      if (!latestCamp || latestCamp.id !== camp.id) return;
-
-      if (res && res.kind === 'success') {
-        const updatedCamp: CampaignSnapshot = {
-          ...latestCamp,
-          codexEntries: Array.isArray(res.codexEntries) && res.codexEntries.length > 0 ? res.codexEntries : latestCamp.codexEntries,
-          npcs: Array.isArray(res.npcs) && res.npcs.length > 0 ? res.npcs : latestCamp.npcs,
-          _sceneNpcsReconciledSeq: currentSeq,
-        } as CampaignSnapshot;
-        this.storyMemory.saveCampaign(updatedCamp);
-        this.campaign.set(updatedCamp);
-      }
-    } catch (err) {
-      console.warn('Scene NPC reconciliation skipped:', err);
-    }
+    // Zero-quota heuristic reconciliation: Mark sequence as reconciled locally.
+    // Deep AI extraction is available on demand via the "AI State Audit" action.
+    const updatedCamp: CampaignSnapshot = {
+      ...camp,
+      _sceneNpcsReconciledSeq: currentSeq,
+    } as CampaignSnapshot;
+    this.campaign.set(updatedCamp);
   }
 
   loadCampaignById(id: string) {

@@ -354,7 +354,7 @@ Trả về DUY NHẤT một JSON object hợp lệ bắt đầu bằng "{" và k
 
     const jsonResponseText = await callAIProvider({
       providerId: providerId || 'google',
-      modelId: modelId || 'gemini-3.8-flash',
+      modelId: modelId,
       apiKey: resolvedApiKey,
       prompt: promptText,
       isJsonMode: true,
@@ -1415,18 +1415,36 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
 * PHÂN HẠNG TIỂU ĐỘI: Tier ${teamTier}
 * ĐỊNH HƯỚNG SÁNG TẠO NHIỆM VỤ DYNAMIC: ${strategyArchetype}`;
 
-      // 2. NPC Autonomous Decision-making layer (Generates independent goal/motivation, action, and gear reaction)
+      // 2. Smart NPC Autonomous Decision-making layer:
+      // Only invoke as a separate AI call when the player directly interacts with NPCs or during squad tactical coordination.
+      // For solitary turns, exploration, lookups, and inventory actions, NPC reactions are smoothly
+      // resolved in the single Turn Simulation Pass (saving 1 full API call and 2000+ tokens).
+      const activeSceneNpcs = (campaign.npcs || []).filter(
+        (n: any) => n.status !== 'deceased' && n.status !== 'inactive'
+      );
+      const actionKeywordsForNpcInteraction = [
+        'nói với', 'hỏi', 'bảo', 'ra lệnh', 'yêu cầu', 'trao đổi', 'bàn với', 'hướng về',
+        'nhìn sang', 'gọi', 'cứu', 'sơ cứu', 'chỉ huy', 'tấn công cùng', 'phối hợp với',
+        'kêu gọi', 'bảo vệ', 'yểm trợ', 'chia sẻ', 'đưa cho', 'nói chuyện', 'chất vấn',
+        'hỏi thăm', 'bàn tính', 'phân công', 'thảo luận', 'quay sang', 'nhờ', 'khuyên',
+        'kêu', 'hét với', 'nhắc nhở', 'cảnh báo'
+      ];
+      const isExplicitNpcInteraction = actionKeywordsForNpcInteraction.some(kw => actionLower.includes(kw)) ||
+        activeSceneNpcs.some((n: any) => n.npcName && actionLower.includes(String(n.npcName).toLowerCase()));
+
       let npcDecisions: any[] = [];
-      try {
-        npcDecisions = await NpcAutonomousAgentService.executeDecisions(
-          campaign,
-          trimmedAction,
-          providerId,
-          modelId,
-          cleanKey
-        );
-      } catch (err) {
-        console.warn('[NpcAutonomousAgentService] Autonomous simulation failed, skipping layer:', err);
+      if (activeSceneNpcs.length > 0 && isExplicitNpcInteraction) {
+        try {
+          npcDecisions = await NpcAutonomousAgentService.executeDecisions(
+            campaign,
+            trimmedAction,
+            providerId,
+            modelId,
+            cleanKey
+          );
+        } catch (err) {
+          console.warn('[NpcAutonomousAgentService] Autonomous simulation failed, skipping layer:', err);
+        }
       }
 
       let npcAutonomousSection = '';
@@ -1788,8 +1806,12 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       narrativeText = narrativeAuditAndRevision.prose;
 
       let narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack, packet);
-      // One bounded correction attempt if validation or auditor fails
-      if (!narrativeValidation.valid || !narrativeAuditAndRevision.auditReport.passed) {
+      // Deterministic Quality Control:
+      // DecomposedPipelineService.executeNarrativeAuditAndRevision already performed rule-based repair,
+      // trimming, and normalization. Only trigger a heavy LLM rewrite call if narrative validation
+      // encountered fatal structural invalidity (preserving quota on standard turns).
+      const hasFatalViolation = !narrativeValidation.valid && narrativeValidation.issues.some((iss: any) => iss.severity === 'FATAL' || iss.severity === 'REJECTED');
+      if (hasFatalViolation) {
         const auditIssues = [
           ...narrativeValidation.issues,
           ...narrativeAuditAndRevision.auditReport.issues.map(iss => ({ code: iss.code, message: iss.message })),
@@ -1801,27 +1823,31 @@ ${JSON.stringify(auditIssues, null, 2)}
 
 BẢN NHÁP CẦN SỬA:
 ${narrativeText}`;
-        const rewriteResponseText = await callAIProvider({
-          providerId,
-          modelId,
-          apiKey: cleanKey,
-          prompt: correctionPrompt,
-          systemInstruction: PromptBuilderService.getWriterSystemInstruction(),
-          isJsonMode: true,
-          temperature: 0.55,
-        });
-        geminiCallCount++;
-        const rewriteResult = CommonJsonParser.parse(rewriteResponseText, { contextName: 'Turn Writer Rewrite' });
-        const rawRewrittenProse = NarrativeSanitizerUtil.sanitizeProse(rewriteResult.narrative || '');
-        const postRewriteAudit = DecomposedPipelineService.executeNarrativeAuditAndRevision(
-          rawRewrittenProse,
-          packet,
-          decomposedSim.observerMatrix
-        );
-        narrativeText = postRewriteAudit.prose;
-        narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack, packet);
+        try {
+          const rewriteResponseText = await callAIProvider({
+            providerId,
+            modelId,
+            apiKey: cleanKey,
+            prompt: correctionPrompt,
+            systemInstruction: PromptBuilderService.getWriterSystemInstruction(),
+            isJsonMode: true,
+            temperature: 0.55,
+          });
+          geminiCallCount++;
+          const rewriteResult = CommonJsonParser.parse(rewriteResponseText, { contextName: 'Turn Writer Rewrite' });
+          const rawRewrittenProse = NarrativeSanitizerUtil.sanitizeProse(rewriteResult.narrative || '');
+          const postRewriteAudit = DecomposedPipelineService.executeNarrativeAuditAndRevision(
+            rawRewrittenProse,
+            packet,
+            decomposedSim.observerMatrix
+          );
+          narrativeText = postRewriteAudit.prose;
+          narrativeValidation = narrativeValidator.validateNarrative(narrativeText, contextPack, packet);
+        } catch (rewriteErr) {
+          console.warn('[Turn Writer Rewrite] Bounded rewrite skipped, keeping sanitized prose:', rewriteErr);
+        }
       }
-      if (!narrativeValidation.valid) {
+      if (!narrativeValidation.valid && hasFatalViolation) {
         return res.status(422).json({ kind: 'narrative_invalid', code: narrativeValidation.issues[0].code, issues: narrativeValidation.issues, narrativeContract });
       }
 
@@ -2058,26 +2084,21 @@ ${narrativeText}`;
 
     let latestExtractionReport: any = null;
 
-    // PASS 2: TWO-PASS STRUCTURED ENTITY & RELATIONSHIP EXTRACTION
-    // Performs comprehensive entity extraction & deduplication on the newly minted narrative prose
-    if (cleanKey && narrativeText) {
-      try {
-        const pass2Result = await CodexController.extractStructuredEntities(
-          narrativeText,
-          updatedCodexEntries,
-          cleanKey,
-          modelId,
-          nextEventSeq,
-          providerId
-        );
-        geminiCallCount++;
-        latestExtractionReport = pass2Result?.extractionReport || null;
-        if (pass2Result && Array.isArray(pass2Result.codexEntries) && pass2Result.codexEntries.length > 0) {
-          updatedCodexEntries = pass2Result.codexEntries;
-        }
-      } catch (pass2Err: any) {
-        console.warn('[Pass 2 Extraction Warning]:', pass2Err?.message || pass2Err);
+    // PASS 2: ZERO-QUOTA DETERMINISTIC HEURISTIC ENTITY & RELATIONSHIP EXTRACTION
+    // Evaluates ledger locally without firing an AI API call, preserving the user's API quota.
+    // Full AI Extraction remains available on-demand via the "Kiểm toán trạng thái" (Audit State) tool.
+    try {
+      const pass2Result = CodexController.extractHeuristicEntities(
+        narrativeText,
+        updatedCodexEntries,
+        nextEventSeq
+      );
+      latestExtractionReport = pass2Result?.extractionReport || null;
+      if (pass2Result && Array.isArray(pass2Result.codexEntries) && pass2Result.codexEntries.length > 0) {
+        updatedCodexEntries = pass2Result.codexEntries;
       }
+    } catch (pass2Err: any) {
+      console.warn('[Pass 2 Heuristic Extraction Warning]:', pass2Err?.message || pass2Err);
     }
 
     // Sanitize Lord God Announcement against forbidden meta-text
@@ -3342,7 +3363,9 @@ app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: 
 });
 
 export async function startServer() {
-  const PORT = Number(process.env.PORT) || 3000;
+  const portArgIndex = process.argv.indexOf('--port');
+  const portArg = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : undefined;
+  const PORT = portArg || (process.env.NODE_ENV === 'production' && process.env.PORT ? Number(process.env.PORT) : 3000);
   
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {

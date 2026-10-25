@@ -80,101 +80,107 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       throw new Error('Không tìm thấy API key Google Gemini hợp lệ.');
     }
 
-    // Strictly use ONLY the model selected by the user without fallback to default models
-    const candidateModels = [activeModelId];
-
+    // Target model strictly uses the user-configured model from the selected Provider Profile (NO fallback model switching)
+    const targetModel = activeModelId;
     let lastError: Error | null = null;
 
-    for (const modelToTry of candidateModels) {
-      for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
-        const currentKey = geminiKeys[keyIdx];
-        const geminiUrl = buildGoogleGenerateContentUrl(modelToTry, currentKey);
-        const isGemini25 = modelToTry.includes('2.5');
-        const bodyObj: any = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
-            temperature: temp,
-            ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
-            ...(isGemini25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-          },
+    for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
+      const currentKey = geminiKeys[keyIdx];
+      const geminiUrl = buildGoogleGenerateContentUrl(targetModel, currentKey);
+      const isGemini25 = targetModel.includes('2.5');
+      const bodyObj: any = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
+          temperature: temp,
+          ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
+          ...(isGemini25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        },
+      };
+
+      if (effectiveSystemInstruction) {
+        bodyObj.systemInstruction = {
+          parts: [{ text: effectiveSystemInstruction }],
         };
+      }
 
-        if (effectiveSystemInstruction) {
-          bodyObj.systemInstruction = {
-            parts: [{ text: effectiveSystemInstruction }],
-          };
-        }
+      let modelAttempts = 0;
+      const maxTransientAttempts = 2; // Only retry transient network/server errors (500, 503)
 
-        let modelAttempts = 0;
-        const maxModelAttempts = 6;
+      while (modelAttempts < maxTransientAttempts) {
+        modelAttempts++;
+        try {
+          const response = await fetch(geminiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': currentKey,
+            },
+            body: JSON.stringify(bodyObj),
+          });
 
-        while (modelAttempts < maxModelAttempts) {
-          modelAttempts++;
-          try {
-            const response = await fetch(geminiUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': currentKey,
-              },
-              body: JSON.stringify(bodyObj),
-            });
+          if (!response.ok) {
+            const errData = (await response.json().catch(() => ({}))) as any;
+            const errMsg = errData?.error?.message || `HTTP ${response.status}`;
+            const lowerMsg = errMsg.toLowerCase();
 
-            if (!response.ok) {
-              const errData = (await response.json().catch(() => ({}))) as any;
-              const errMsg = errData?.error?.message || `HTTP ${response.status}`;
-              const lowerMsg = errMsg.toLowerCase();
-              const isHighDemandOrOverloaded =
-                response.status === 429 ||
-                response.status === 503 ||
-                response.status === 500 ||
-                lowerMsg.includes('overloaded') ||
-                lowerMsg.includes('quota') ||
-                lowerMsg.includes('resource_exhausted') ||
-                lowerMsg.includes('experiencing high demand') ||
-                lowerMsg.includes('high demand') ||
-                lowerMsg.includes('spikes in demand');
+            // Check if quota/rate-limit error (429 / RESOURCE_EXHAUSTED)
+            const isQuotaExhausted =
+              response.status === 429 ||
+              lowerMsg.includes('quota') ||
+              lowerMsg.includes('resource_exhausted') ||
+              lowerMsg.includes('rate_limit') ||
+              lowerMsg.includes('rate limit');
 
-              if (isHighDemandOrOverloaded && modelAttempts < maxModelAttempts) {
-                const backoffMs = modelAttempts * 1500 + Math.floor(Math.random() * 800);
-                console.warn(`[callAIProvider] Model ${modelToTry} gặp tình trạng quá tải/high demand (${errMsg}). Tự động thử lại lần ${modelAttempts}/${maxModelAttempts} sau ${backoffMs}ms...`);
-                await new Promise((r) => setTimeout(r, backoffMs));
-                continue;
-              }
-
-              const err: any = new Error(`Google Gemini (${modelToTry}) lỗi: ${errMsg}`);
-              err.publicMessage = errMsg;
-              throw err;
-            }
-
-            const data = (await response.json()) as any;
-            const candidate = data?.candidates?.[0];
-            const resText = candidate?.content?.parts?.[0]?.text || '';
-            if (resText) {
-              return resText;
-            }
-            const emptyErr: any = new Error(`Google Gemini (${modelToTry}) trả về phản hồi rỗng.`);
-            emptyErr.publicMessage = `Phản hồi từ mô hình ${modelToTry} bị rỗng. Vui lòng thử lại.`;
-            throw emptyErr;
-          } catch (err: any) {
-            lastError = err;
-            const msg = (err?.message || '').toLowerCase();
-            const isFatalOrOverloaded =
-              msg.includes('overloaded') ||
-              msg.includes('quota') ||
-              msg.includes('resource_exhausted') ||
-              msg.includes('experiencing high demand') ||
-              msg.includes('high demand') ||
-              msg.includes('spikes in demand') ||
-              msg.includes('503') ||
-              msg.includes('429');
-
-            if (isFatalOrOverloaded && modelAttempts < maxModelAttempts) {
-              console.warn(`[callAIProvider] Model ${modelToTry} gặp sự cố high demand (${err?.message}), tự động thử lại...`);
-            } else {
+            if (isQuotaExhausted) {
+              console.warn(`[callAIProvider] Google Gemini key #${keyIdx + 1}/${geminiKeys.length} (model: ${targetModel}) bị cạn kiệt Quota (HTTP 429 / RESOURCE_EXHAUSTED). Lập tức luân chuyển sang Key kế tiếp...`);
+              lastError = new Error(`Google Gemini (${targetModel}) key #${keyIdx + 1} hết quota: ${errMsg}`);
+              // Break out of retry loop immediately to try the next key
               break;
             }
+
+            // Check for transient server overload (503, 500, overloaded, high demand)
+            const isTransient =
+              response.status === 503 ||
+              response.status === 500 ||
+              lowerMsg.includes('overloaded') ||
+              lowerMsg.includes('experiencing high demand') ||
+              lowerMsg.includes('spikes in demand');
+
+            if (isTransient && modelAttempts < maxTransientAttempts) {
+              const backoffMs = modelAttempts * 1000 + Math.floor(Math.random() * 500);
+              console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải tạm thời (${errMsg}). Thử lại lần ${modelAttempts}/${maxTransientAttempts} sau ${backoffMs}ms...`);
+              await new Promise((r) => setTimeout(r, backoffMs));
+              continue;
+            }
+
+            const err: any = new Error(`Google Gemini (${targetModel}) lỗi: ${errMsg}`);
+            err.publicMessage = errMsg;
+            throw err;
+          }
+
+          const data = (await response.json()) as any;
+          const candidate = data?.candidates?.[0];
+          const resText = candidate?.content?.parts?.[0]?.text || '';
+          if (resText) {
+            return resText;
+          }
+          const emptyErr: any = new Error(`Google Gemini (${targetModel}) trả về phản hồi rỗng.`);
+          emptyErr.publicMessage = `Phản hồi từ mô hình ${targetModel} bị rỗng. Vui lòng thử lại.`;
+          throw emptyErr;
+        } catch (err: any) {
+          lastError = err;
+          const msg = (err?.message || '').toLowerCase();
+          const isQuota = msg.includes('quota') || msg.includes('resource_exhausted') || msg.includes('429');
+          if (isQuota) {
+            // Immediately exit retry loop on this key to try next key
+            break;
+          }
+          const isTransient = msg.includes('overloaded') || msg.includes('503') || msg.includes('500');
+          if (isTransient && modelAttempts < maxTransientAttempts) {
+            console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải (${err?.message}), thử lại...`);
+          } else {
+            break;
           }
         }
       }
