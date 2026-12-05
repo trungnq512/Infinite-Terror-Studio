@@ -1,6 +1,7 @@
-<aside class="sidebar-container">
+<aside id="play-sidebar-container" class="sidebar-container">
   <!-- 1. Thời gian & địa điểm -->
   <app-time-place-box
+    id="play-sidebar-time-place-box"
     [locationLabel]="campaign()?.sidebar?.sceneContext?.locationLabel"
     [timeLabel]="campaign()?.sidebar?.sceneContext?.timeLabel"
     [mainMissionDeadline]="mainMissionDeadline()"
@@ -9,28 +10,34 @@
 
   <!-- 2. Thông tin nhân vật & Sáu tố chất / Skeleton Loading when calculating -->
   <app-skeleton-loader
+    id="play-sidebar-stats-skeleton"
     *ngIf="isSubmitting()"
     type="metadata"
     class="block animate-fade-in"
   ></app-skeleton-loader>
 
   <app-stats
+    id="play-sidebar-stats-component"
     *ngIf="!isSubmitting()"
     [characterName]="campaign()?.sidebar?.character?.name || campaign()?.name"
     [publicIdentity]="campaign()?.sidebar?.character?.publicIdentity"
     [staminaState]="staminaState()"
     [attributes]="campaign()?.sidebar?.attributes"
+    [adrenalineGeneState]="adrenalineGeneState()"
     (openStaminaDetailsModal)="openStaminaDetailsModal.emit()"
+    (openSurgeDetailsModal)="openSurgeDetailsModal.emit()"
   ></app-stats>
 
   <!-- 3. Tài sản -->
   <app-assets-box
+    id="play-sidebar-assets-box"
     [rewardPoints]="campaign()?.sidebar?.assets?.rewardPoints || 0"
     [sidePlotDetails]="campaign()?.sidebar?.assets?.sidePlotDetails"
   ></app-assets-box>
 
   <!-- 4. Quick Panel Buttons -->
   <app-quick-panel
+    id="play-sidebar-quick-panel"
     [activeMissionsCount]="activeMissionsCount()"
     [squadNpcCount]="squadNpcCount()"
     [nativeNpcCount]="nativeNpcCount()"
@@ -39,6 +46,7 @@
 
   <!-- 5. Lưu & Thoát Button -->
   <app-save-exit-button
+    id="play-sidebar-save-exit-button"
     (openDialog)="openDialog.emit($event)"
   ></app-save-exit-button>
 </aside>

@@ -23,15 +23,15 @@
   transition: all 0.2s ease;
 
   &--wide {
-    max-width: 56rem;
+    max-width: 64rem; // max-w-5xl (1024px)
   }
 
   &--extra-wide {
-    max-width: 76rem;
+    max-width: 80rem; // max-w-7xl (1280px)
   }
 
   &--narrow {
-    max-width: 36rem;
+    max-width: 64rem; // Standardized to max-w-5xl as requested
   }
 
   &__header {

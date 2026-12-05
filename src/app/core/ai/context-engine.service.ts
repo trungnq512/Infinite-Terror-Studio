@@ -150,6 +150,10 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
         status: m.status,
       }));
 
+    if (Array.isArray(campaign.worldRagChunks) && campaign.worldRagChunks.length > 0) {
+      this.ragRetrievalService.registerCampaignChunks(campaign.worldRagChunks);
+    }
+
     // Dynamic World entity discovery across any movie world
     const worldCodex = (campaign.codexEntries || []).find((e) => e.kind === 'world' || e.kind === 'location');
     const worldEntity: WorldRegistryEntity | undefined = worldCodex
@@ -157,8 +161,8 @@ Tuân thủ nghiêm ngặt các nguyên tắc bất biến:
          this.entityRegistryService.getWorldById(worldCodex.id))
       : undefined;
 
-    const activeWorldId = worldCodex?.id || worldEntity?.id || campaign.id || 'global';
-    const activeWorldName = worldCodex?.name || worldEntity?.name || sidebar.sceneContext?.locationLabel || 'Bối cảnh Phim';
+    const activeWorldId = campaign.worldId || worldCodex?.id || worldEntity?.id || campaign.id || 'global';
+    const activeWorldName = campaign.selectedMovieWorld?.title || worldCodex?.name || worldEntity?.name || sidebar.sceneContext?.locationLabel || 'Bối cảnh Phim';
 
     const rawSnapshot: AuthoritativeStateSnapshot & { worldMode?: string; sequelConsequences?: string[] } = {
       player: {

@@ -1,6 +1,6 @@
-# Infinite Terror Studio (v2.0.1)
+# Infinite Terror Studio (v3.0.0)
 
-An elegant, Angular-based dark-fantasy / cinematic survival novel simulator powered by the latest Gemini AI models and Google GenAI SDK. Adhering strictly to **Canon Integration v6.11**, **Narrative Enhancement v1.4**, and **Lightweight NPC Personality Engine V2** guidelines.
+An elegant, Angular-based dark-fantasy / cinematic survival novel simulator powered by the latest Gemini AI models and Google GenAI SDK. Adhering strictly to **Canon Integration v6.11**, **Narrative Enhancement v1.4**, **Lightweight NPC Personality Engine V2**, and the **v3.0.0 Unified NarrativeTurnEnvelope Architecture**.
 
 ---
 

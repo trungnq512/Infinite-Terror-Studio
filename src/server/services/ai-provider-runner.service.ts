@@ -7,6 +7,7 @@ export interface AICallOptions {
   isJsonMode?: boolean;
   temperature?: number;
   maxOutputTokens?: number;
+  allowModelFallback?: boolean;
 }
 
 export function resolveApiKeyRobustly(apiKey: any, providerId?: string): string | undefined {
@@ -36,14 +37,44 @@ export function resolveApiKeyRobustly(apiKey: any, providerId?: string): string 
   return undefined;
 }
 
+export function normalizeGoogleModelId(rawModelId: string | undefined): string {
+  if (!rawModelId || !rawModelId.trim()) return 'gemini-3.8-flash';
+  let m = rawModelId.trim();
+  if (m.startsWith('google/')) {
+    m = m.replace(/^google\//, '');
+  }
+  if (m.startsWith('models/')) {
+    m = m.replace(/^models\//, '');
+  }
+  const lower = m.toLowerCase();
+  // Only map truly deprecated/unversioned legacy aliases; never hijack valid selected models like gemini-2.5-*, gemini-3.5-*, gemini-3.6-*, etc.
+  if (
+    lower === 'gemini-2.0-flash' ||
+    lower === 'gemini-1.5-flash' ||
+    lower === 'gemini-flash'
+  ) {
+    return 'gemini-3.8-flash';
+  }
+  if (
+    lower === 'gemini-2.0-flash-lite' ||
+    lower === 'gemini-1.5-flash-8b' ||
+    lower === 'gemini-flash-lite'
+  ) {
+    return 'gemini-3.1-flash-lite';
+  }
+  if (
+    lower === 'gemini-2.0-pro' ||
+    lower === 'gemini-1.5-pro' ||
+    lower === 'gemini-pro' ||
+    lower === 'gemini-4'
+  ) {
+    return 'gemini-4-argon';
+  }
+  return m;
+}
+
 function buildGoogleGenerateContentUrl(modelId: string | undefined, apiKey: string): string {
-  let targetModel = modelId?.trim();
-  if (!targetModel) {
-    throw new Error('Thiếu modelId từ Provider Profile');
-  }
-  if (targetModel.startsWith('models/')) {
-    targetModel = targetModel.replace(/^models\//, '');
-  }
+  let targetModel = normalizeGoogleModelId(modelId);
   return `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
 }
 
@@ -80,113 +111,136 @@ export async function callAIProvider(options: AICallOptions): Promise<string> {
       throw new Error('Không tìm thấy API key Google Gemini hợp lệ.');
     }
 
-    // Target model strictly uses the user-configured model from the selected Provider Profile (NO fallback model switching)
-    const targetModel = activeModelId;
+    // Respect the user's selected model strictly unless allowModelFallback is enabled for resilient turn generation
+    const primaryModel = normalizeGoogleModelId(activeModelId);
+    const allowFallback = options.allowModelFallback !== false;
+    const fallbackModel = primaryModel !== 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'gemini-3.8-flash';
+    const modelsToTry = allowFallback ? [primaryModel, fallbackModel] : [primaryModel];
     let lastError: Error | null = null;
 
-    for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
-      const currentKey = geminiKeys[keyIdx];
-      const geminiUrl = buildGoogleGenerateContentUrl(targetModel, currentKey);
-      const isGemini25 = targetModel.includes('2.5');
-      const bodyObj: any = {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
-          temperature: temp,
-          ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
-          ...(isGemini25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-        },
-      };
+    console.log(`[callAIProvider] Google Gemini request -> selected="${activeModelId}", executing="${primaryModel}", fallbackEnabled=${allowFallback}`);
 
-      if (effectiveSystemInstruction) {
-        bodyObj.systemInstruction = {
-          parts: [{ text: effectiveSystemInstruction }],
+    for (let modelIdx = 0; modelIdx < modelsToTry.length; modelIdx++) {
+      const targetModel = modelsToTry[modelIdx];
+      const isGemini4Series = /^gemini-4-(hydrogen|neon|argon|carbon)/i.test(targetModel);
+
+      for (let keyIdx = 0; keyIdx < geminiKeys.length; keyIdx++) {
+        const currentKey = geminiKeys[keyIdx];
+        const geminiUrl = buildGoogleGenerateContentUrl(targetModel, currentKey);
+        const bodyObj: any = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: isJsonMode ? 'application/json' : 'text/plain',
+            ...(!isGemini4Series ? { temperature: temp } : {}),
+            ...(effectiveMaxTokens ? { maxOutputTokens: effectiveMaxTokens } : {}),
+          },
         };
-      }
 
-      let modelAttempts = 0;
-      const maxTransientAttempts = 2; // Only retry transient network/server errors (500, 503)
+        if (effectiveSystemInstruction) {
+          bodyObj.systemInstruction = {
+            parts: [{ text: effectiveSystemInstruction }],
+          };
+        }
 
-      while (modelAttempts < maxTransientAttempts) {
-        modelAttempts++;
-        try {
-          const response = await fetch(geminiUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': currentKey,
-            },
-            body: JSON.stringify(bodyObj),
-          });
+        let modelAttempts = 0;
+        const maxTransientAttempts = 3; // Retry transient network/server errors (500, 503, high demand)
 
-          if (!response.ok) {
-            const errData = (await response.json().catch(() => ({}))) as any;
-            const errMsg = errData?.error?.message || `HTTP ${response.status}`;
-            const lowerMsg = errMsg.toLowerCase();
+        while (modelAttempts < maxTransientAttempts) {
+          modelAttempts++;
+          try {
+            const response = await fetch(geminiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': currentKey,
+              },
+              body: JSON.stringify(bodyObj),
+            });
 
-            // Check if quota/rate-limit error (429 / RESOURCE_EXHAUSTED)
-            const isQuotaExhausted =
-              response.status === 429 ||
-              lowerMsg.includes('quota') ||
-              lowerMsg.includes('resource_exhausted') ||
-              lowerMsg.includes('rate_limit') ||
-              lowerMsg.includes('rate limit');
+            if (!response.ok) {
+              const errData = (await response.json().catch(() => ({}))) as any;
+              const errMsg = errData?.error?.message || `HTTP ${response.status}`;
+              const lowerMsg = errMsg.toLowerCase();
 
-            if (isQuotaExhausted) {
-              console.warn(`[callAIProvider] Google Gemini key #${keyIdx + 1}/${geminiKeys.length} (model: ${targetModel}) bị cạn kiệt Quota (HTTP 429 / RESOURCE_EXHAUSTED). Lập tức luân chuyển sang Key kế tiếp...`);
-              lastError = new Error(`Google Gemini (${targetModel}) key #${keyIdx + 1} hết quota: ${errMsg}`);
-              // Break out of retry loop immediately to try the next key
+              // Check if quota/rate-limit error (429 / RESOURCE_EXHAUSTED)
+              const isQuotaExhausted =
+                response.status === 429 ||
+                lowerMsg.includes('quota') ||
+                lowerMsg.includes('resource_exhausted') ||
+                lowerMsg.includes('rate_limit') ||
+                lowerMsg.includes('rate limit');
+
+              if (isQuotaExhausted) {
+                console.warn(`[callAIProvider] Google Gemini key #${keyIdx + 1}/${geminiKeys.length} (model: ${targetModel}) bị cạn kiệt Quota (HTTP 429 / RESOURCE_EXHAUSTED). Lập tức luân chuyển sang Key kế tiếp...`);
+                lastError = new Error(`Google Gemini (${targetModel}) key #${keyIdx + 1} hết quota: ${errMsg}`);
+                // Break out of retry loop immediately to try the next key
+                break;
+              }
+
+              // Check for transient server overload (503, 500, overloaded, high demand)
+              const isTransient =
+                response.status === 503 ||
+                response.status === 500 ||
+                lowerMsg.includes('overloaded') ||
+                lowerMsg.includes('experiencing high demand') ||
+                lowerMsg.includes('spikes in demand');
+
+              if (isTransient && modelAttempts < maxTransientAttempts) {
+                const backoffMs = modelAttempts * 1200 + Math.floor(Math.random() * 500);
+                console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải tạm thời (${errMsg}). Thử lại lần ${modelAttempts}/${maxTransientAttempts} sau ${backoffMs}ms...`);
+                await new Promise((r) => setTimeout(r, backoffMs));
+                continue;
+              }
+
+              const err: any = new Error(`Google Gemini (${targetModel}) lỗi: ${errMsg}`);
+              err.publicMessage = errMsg;
+              throw err;
+            }
+
+            const data = (await response.json()) as any;
+            const candidate = data?.candidates?.[0];
+            const resText = candidate?.content?.parts?.[0]?.text || '';
+            if (resText) {
+              return resText;
+            }
+            const emptyErr: any = new Error(`Google Gemini (${targetModel}) trả về phản hồi rỗng.`);
+            emptyErr.publicMessage = `Phản hồi từ mô hình ${targetModel} bị rỗng. Vui lòng thử lại.`;
+            throw emptyErr;
+          } catch (err: any) {
+            lastError = err;
+            const msg = (err?.message || '').toLowerCase();
+            const isQuota = msg.includes('quota') || msg.includes('resource_exhausted') || msg.includes('429');
+            if (isQuota) {
+              // Immediately exit retry loop on this key to try next key
               break;
             }
-
-            // Check for transient server overload (503, 500, overloaded, high demand)
-            const isTransient =
-              response.status === 503 ||
-              response.status === 500 ||
-              lowerMsg.includes('overloaded') ||
-              lowerMsg.includes('experiencing high demand') ||
-              lowerMsg.includes('spikes in demand');
-
+            const isTransient = msg.includes('overloaded') || msg.includes('503') || msg.includes('500') || msg.includes('experiencing high demand');
             if (isTransient && modelAttempts < maxTransientAttempts) {
-              const backoffMs = modelAttempts * 1000 + Math.floor(Math.random() * 500);
-              console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải tạm thời (${errMsg}). Thử lại lần ${modelAttempts}/${maxTransientAttempts} sau ${backoffMs}ms...`);
-              await new Promise((r) => setTimeout(r, backoffMs));
-              continue;
+              console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải (${err?.message}), thử lại...`);
+            } else {
+              break;
             }
-
-            const err: any = new Error(`Google Gemini (${targetModel}) lỗi: ${errMsg}`);
-            err.publicMessage = errMsg;
-            throw err;
-          }
-
-          const data = (await response.json()) as any;
-          const candidate = data?.candidates?.[0];
-          const resText = candidate?.content?.parts?.[0]?.text || '';
-          if (resText) {
-            return resText;
-          }
-          const emptyErr: any = new Error(`Google Gemini (${targetModel}) trả về phản hồi rỗng.`);
-          emptyErr.publicMessage = `Phản hồi từ mô hình ${targetModel} bị rỗng. Vui lòng thử lại.`;
-          throw emptyErr;
-        } catch (err: any) {
-          lastError = err;
-          const msg = (err?.message || '').toLowerCase();
-          const isQuota = msg.includes('quota') || msg.includes('resource_exhausted') || msg.includes('429');
-          if (isQuota) {
-            // Immediately exit retry loop on this key to try next key
-            break;
-          }
-          const isTransient = msg.includes('overloaded') || msg.includes('503') || msg.includes('500');
-          if (isTransient && modelAttempts < maxTransientAttempts) {
-            console.warn(`[callAIProvider] Model ${targetModel} gặp sự cố quá tải (${err?.message}), thử lại...`);
-          } else {
-            break;
           }
         }
       }
+
+      // If we failed with transient/overload or model unavailable on the primary model, try fallback model
+      const lastMsg = (lastError?.message || '').toLowerCase();
+      const canTryFallback = modelIdx === 0 && (
+        lastMsg.includes('experiencing high demand') ||
+        lastMsg.includes('overloaded') ||
+        lastMsg.includes('503') ||
+        lastMsg.includes('500') ||
+        lastMsg.includes('not found') ||
+        lastMsg.includes('no longer available')
+      );
+      if (!canTryFallback) {
+        break;
+      }
+      console.warn(`[callAIProvider] Model ${primaryModel} tạm thời không khả dụng (${lastError?.message}). Tự động chuyển tiếp sang mô hình dự phòng ${fallbackModel}...`);
     }
 
-    throw lastError || new Error(`Không thể kết nối đến Google Gemini với model "${activeModelId}". Vui lòng kiểm tra lại cấu hình Model & API Key trong Cài đặt.`);
+    throw lastError || new Error(`Không thể kết nối đến Google Gemini với model "${primaryModel}". Vui lòng kiểm tra lại cấu hình Model & API Key trong Cài đặt.`);
   } else if (normProvider === 'groq') {
     const groqKeys = cleanKey
       .split(/[,\;\n\r]+/)

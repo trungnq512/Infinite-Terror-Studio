@@ -1,31 +1,32 @@
-<div class="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
+<div id="app-root-container" class="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
   <!-- Fixed Top Header -->
-  <header class="h-14 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between">
+  <header id="app-top-header" class="h-14 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between">
     <!-- Left: Wordmark Gunter (display-only, no navigation) -->
-    <div class="flex items-center gap-2 select-none h-10">
+    <div id="app-brand-container" class="flex items-center gap-2 select-none h-10">
       <img
+        id="app-brand-logo-img"
         src="/assets/brand/owner-logo.svg"
         alt="Gunter Logo"
         class="h-9 w-auto object-contain dark:invert transition-all"
         referrerpolicy="no-referrer"
       />
-      <span class="font-serif font-bold text-sm tracking-wide text-[var(--foreground)]">Gunter</span>
-      <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
-        v2.3.0
+      <span id="app-brand-name-text" class="font-serif font-bold text-sm tracking-wide text-[var(--foreground)]">Gunter</span>
+      <span id="app-version-badge" class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
+        v3.0.0
       </span>
     </div>
 
     <!-- Right: Theme toggle & Sci-Fi Status Indicator -->
-    <div class="flex items-center gap-2.5">
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs shadow-xs">
-        <span class="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shadow-[0_0_8px_var(--accent)]"></span>
-        <span class="text-[var(--accent)] font-semibold uppercase tracking-wider text-[10px]">Chủ Thần Online</span>
+    <div id="app-header-right-actions" class="flex items-center gap-2.5">
+      <div id="app-god-system-status-wrapper" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-xs shadow-xs">
+        <span id="app-god-system-status-pulse" class="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shadow-[0_0_8px_var(--accent)]"></span>
+        <span id="app-god-system-status-label" class="text-[var(--accent)] font-semibold uppercase tracking-wider text-[10px]">Chủ Thần Online</span>
       </div>
     </div>
   </header>
 
   <!-- Main Router Outlet Container -->
-  <div class="flex-1 w-full">
-    <router-outlet></router-outlet>
+  <div id="app-main-content-wrapper" class="flex-1 w-full">
+    <router-outlet id="app-router-outlet"></router-outlet>
   </div>
 </div>

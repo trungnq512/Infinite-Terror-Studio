@@ -59,6 +59,11 @@ export class NarrativeSanitizerUtil {
       return true;
     }
 
+    // Check leaked Canon v6 God System Shop spec outlines inside narrative prose
+    if (/^(?:•|\-|\*)\s*(?:Nguồn\s*\/\s*Continuity|Rank\s*Floor|Phụ\s*tuyến\s*yêu\s*cầu|Đánh\s*giá\s*đa\s*dụng|Nguồn\s*năng\s*lượng\s*&\s*Điều\s*kiện\s*vận\s*hành|System-derived\s*\/\s*Derivation\s*Ledger)\s*:/im.test(text)) {
+      return true;
+    }
+
     return false;
   }
 
@@ -129,6 +134,15 @@ export class NarrativeSanitizerUtil {
 
     // 4. Strip any leaked Lord God or System Announcements in prose
     clean = clean.replace(/\[(?:THÔNG BÁO CHỦ THẦN|CHỦ THẦN|LORD_GOD|GOD_SYSTEM)[:\s][\s\S]*?\]/gi, '');
+
+    // 5. Strip any leaked God System Shop Canon v6 specification dumps from narrative prose
+    const shopSpecLineRx = /^\s*(?:•|\-|\*|▪)?\s*(?:Tên|Nguồn\s*\/\s*Continuity|Phân\s*loại|Rank\s*Floor|Rank|Giá|Phụ\s*tuyến\s*yêu\s*cầu|Đánh\s*giá\s*đa\s*dụng|Progression\s*\/\s*Tiền\s*đề|Tố\s*chất\s*tác\s*động|Chức\s*năng\s*công\s*khai|Nguồn\s*năng\s*lượng\s*&\s*Điều\s*kiện\s*vận\s*hành|Tương\s*tác\s*\/\s*Giới\s*hạn|System-derived\s*\/\s*Derivation\s*Ledger)\s*:.*$/gim;
+    if (shopSpecLineRx.test(clean)) {
+      hasLeak = true;
+      clean = clean.replace(shopSpecLineRx, '');
+      clean = clean.replace(/^\s*\[[^\]]+\[(?:CANON|SYSTEM-DERIVED)\]\s*\]\s*$/gim, '');
+      clean = clean.replace(/^\s*\[[^\]]+\s+(?:CANON|SYSTEM-DERIVED)\]\s*$/gim, '');
+    }
 
     // Final cleanup of extra whitespace left by removals
     clean = clean.replace(/\n{3,}/g, '\n\n').trim();

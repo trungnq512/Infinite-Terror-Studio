@@ -98,4 +98,16 @@ describe('HostPreferencesService', () => {
     expect(updated?.apiKey).toBeUndefined();
     expect(updated?.credentialState).toBe('missing');
   });
+
+  it('preserves user-selected active Google and Cerebras models from localStorage without overwriting them', () => {
+    storage['it.host-provider.v1.profiles'] = JSON.stringify([
+      profile({ profileId: 'google-default', providerId: 'google', modelId: 'gemini-2.5-flash', apiKey: 'gk-1', credentialState: 'valid' }),
+      profile({ profileId: 'cerebras-default', providerId: 'cerebras', modelId: 'llama-3.1-70b', apiKey: 'ck-1', credentialState: 'stored' }),
+    ]);
+    storage['it.host-provider.v1.active-profile-id'] = 'google-default';
+
+    const service = createService();
+    expect(service.getActiveProfile()?.modelId).toBe('gemini-2.5-flash');
+    expect(service.profiles().find((p) => p.profileId === 'cerebras-default')?.modelId).toBe('llama-3.1-70b');
+  });
 });

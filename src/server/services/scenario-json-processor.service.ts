@@ -1,5 +1,7 @@
 import { CommonJsonParser } from '../utils/common-json-parser.util.js';
 import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
+import { ResponseVerificationService } from './response-verification.service.js';
+import { CanonCatalogExtractorService } from './canon-catalog-extractor.service.js';
 import {
   SimulationTurnResultModel,
   SimulationActionClassificationModel,
@@ -9,7 +11,7 @@ import {
   SimulationCodexDeltaModel,
 } from '../models/simulation.models.js';
 import { ActionRelationshipInterpretation } from '../models/relationship.models.js';
-import { MovieWorldPacingBudget } from '../../types.js';
+import { CanonV6CatalogEntry, MovieWorldPacingBudget } from '../../types.js';
 
 export interface ScenarioExtractionContext {
   previousBudget?: MovieWorldPacingBudget | null;
@@ -54,6 +56,7 @@ export interface ProcessedScenarioTurnResult {
     sidebarDelta: SimulationSidebarDeltaModel;
     missionDelta: SimulationMissionDeltaModel;
     codexDelta: SimulationCodexDeltaModel;
+    catalogEntries?: CanonV6CatalogEntry[];
     relationshipInterpretations?: ActionRelationshipInterpretation[];
   };
 }
@@ -65,15 +68,15 @@ export interface ProcessedScenarioTurnResult {
  */
 export class ScenarioJsonProcessorService {
   /**
-   * Main entry point to parse raw AI output and dynamically extract story progression,
+   * Main entry point to parse raw AI output, verify JSON schema, and dynamically extract story progression,
    * environmental pressures, and turn budget deltas.
    */
   public static processSimulationScenario(
     raw: unknown,
     context: ScenarioExtractionContext = {}
   ): ProcessedScenarioTurnResult {
-    const parsedData = this.parseRawScenarioJson(raw);
-    const turnResult = this.normalizeSimulationResult(parsedData);
+    const verification = ResponseVerificationService.verifyAndSanitize(raw, context);
+    const turnResult = verification.sanitizedResult;
 
     const progression = this.extractStoryProgression(turnResult, context);
     const environmentalPressure = this.extractEnvironmentalPressure(turnResult, progression, context);
@@ -88,6 +91,7 @@ export class ScenarioJsonProcessorService {
         sidebarDelta: turnResult.sidebarDelta,
         missionDelta: turnResult.missionDelta,
         codexDelta: turnResult.codexDelta,
+        catalogEntries: turnResult.catalogEntries || [],
         relationshipInterpretations: turnResult.relationshipInterpretations,
       },
     };
@@ -125,45 +129,150 @@ export class ScenarioJsonProcessorService {
     const suggestedAction = String(raw.suggestedAction || raw.suggestion || '').trim();
     const cleanAnnouncement = GodSystemNotificationService.normalize(raw);
 
-    const sidebarDelta: SimulationSidebarDeltaModel = (raw.sidebarDelta && typeof raw.sidebarDelta === 'object')
+    const rawSidebar = (raw.sidebarDelta && typeof raw.sidebarDelta === 'object')
       ? raw.sidebarDelta
       : {};
 
+    const isGeneLockRegex = /cơ\s*nhân\s*tỏa|gene\s*lock|tầng\s*tế\s*bào/i;
+
+    let extractedGeneLockTier: number | undefined = typeof rawSidebar.geneLockTier === 'number'
+      ? rawSidebar.geneLockTier
+      : (typeof raw.geneLockTier === 'number' ? raw.geneLockTier : undefined);
+
+    const rawNewStatuses = Array.isArray(rawSidebar.newStatuses) ? rawSidebar.newStatuses : [];
+    const filteredNewStatuses: Array<{ name: string; label?: string; description?: string; severity?: string }> = [];
+    const seenStatusNames = new Set<string>();
+
+    for (const status of rawNewStatuses) {
+      if (!status) continue;
+      const nameStr = typeof status === 'string' ? status : String(status.name || status.label || '');
+      const descStr = typeof status === 'object' && status.description ? String(status.description) : '';
+      const combined = `${nameStr} ${descStr}`;
+
+      if (isGeneLockRegex.test(combined)) {
+        const tierMatch = combined.match(/(?:tầng|tier|cấp)\s*(\d)/i);
+        if (tierMatch && extractedGeneLockTier === undefined) {
+          extractedGeneLockTier = parseInt(tierMatch[1], 10);
+        } else if (extractedGeneLockTier === undefined) {
+          extractedGeneLockTier = 1;
+        }
+        continue;
+      }
+
+      const dedupeKey = nameStr.trim().toLowerCase();
+      if (dedupeKey && !seenStatusNames.has(dedupeKey)) {
+        seenStatusNames.add(dedupeKey);
+        filteredNewStatuses.push(typeof status === 'string' ? { name: status } : status);
+      }
+    }
+
+    const rawBadStatuses = Array.isArray(rawSidebar.badStatuses) ? rawSidebar.badStatuses : [];
+    const filteredBadStatuses: string[] = [];
+    const seenBadStatusNames = new Set<string>();
+
+    for (const bad of rawBadStatuses) {
+      if (!bad) continue;
+      const badStr = String(bad).trim();
+      if (isGeneLockRegex.test(badStr)) {
+        continue;
+      }
+      const key = badStr.toLowerCase();
+      if (!seenBadStatusNames.has(key)) {
+        seenBadStatusNames.add(key);
+        filteredBadStatuses.push(badStr);
+      }
+    }
+
+    const sidebarDelta: SimulationSidebarDeltaModel = {
+      ...rawSidebar,
+      newStatuses: filteredNewStatuses,
+      badStatuses: filteredBadStatuses,
+      geneLockTier: extractedGeneLockTier !== undefined ? extractedGeneLockTier : rawSidebar.geneLockTier,
+    };
+
     const missionDeltaRaw = (raw.missionDelta && typeof raw.missionDelta === 'object') ? raw.missionDelta : {};
+    const seenMissionUpdateKeys = new Set<string>();
+    const missionUpdates = (Array.isArray(missionDeltaRaw.update) ? missionDeltaRaw.update : [])
+      .map((u: any) => {
+        const rawImpactType = String(u.impactType || '').toLowerCase().trim();
+        const impactType: 'positive' | 'negative' | 'neutral' | undefined =
+          rawImpactType === 'positive' || rawImpactType === 'negative' || rawImpactType === 'neutral'
+            ? rawImpactType
+            : undefined;
+        return {
+          id: String(u.id || '').trim(),
+          title: u.title ? String(u.title).trim() : undefined,
+          status: u.status,
+          progressPercentage: typeof u.progressPercentage === 'number'
+            ? Math.max(0, Math.min(100, Math.round(u.progressPercentage)))
+            : (typeof u.progress === 'number' ? Math.max(0, Math.min(100, Math.round(u.progress))) : undefined),
+          progressChange: typeof u.progressChange === 'number' ? Math.round(u.progressChange) : undefined,
+          actionSummary: u.actionSummary ? String(u.actionSummary).trim() : undefined,
+          impactDescription: (u.impactDescription || u.impact || u.reason || u.progressDescription)
+            ? String(u.impactDescription || u.impact || u.reason || u.progressDescription).trim()
+            : undefined,
+          impactType,
+          rewardClaimed: typeof u.rewardClaimed === 'boolean' ? u.rewardClaimed : undefined,
+        };
+      })
+      .filter((u: any) => {
+        if (!u.id && !u.title) return false;
+        const key = (u.id || u.title).toLowerCase();
+        if (seenMissionUpdateKeys.has(key)) return false;
+        seenMissionUpdateKeys.add(key);
+        return true;
+      });
+
+    const seenMissionAddKeys = new Set<string>();
+    const missionAdds = (Array.isArray(missionDeltaRaw.add) ? missionDeltaRaw.add : [])
+      .map((a: any) => ({
+        ...a,
+        progressPercentage: typeof a.progressPercentage === 'number'
+          ? Math.max(0, Math.min(100, Math.round(a.progressPercentage)))
+          : (typeof a.progress === 'number' ? Math.max(0, Math.min(100, Math.round(a.progress))) : 0),
+      }))
+      .filter((a: any) => {
+        const key = String(a.id || a.title || '').trim().toLowerCase();
+        if (!key || seenMissionAddKeys.has(key)) return false;
+        seenMissionAddKeys.add(key);
+        return true;
+      });
+
     const missionDelta: SimulationMissionDeltaModel = {
-      update: Array.isArray(missionDeltaRaw.update)
-        ? missionDeltaRaw.update.map((u: any) => ({
-            id: String(u.id || '').trim(),
-            title: u.title ? String(u.title).trim() : undefined,
-            status: u.status,
-            progressPercentage: typeof u.progressPercentage === 'number'
-              ? Math.max(0, Math.min(100, Math.round(u.progressPercentage)))
-              : (typeof u.progress === 'number' ? Math.max(0, Math.min(100, Math.round(u.progress))) : undefined),
-            rewardClaimed: typeof u.rewardClaimed === 'boolean' ? u.rewardClaimed : undefined,
-          })).filter((u: any) => u.id || u.title)
-        : [],
-      add: Array.isArray(missionDeltaRaw.add)
-        ? missionDeltaRaw.add.map((a: any) => ({
-            ...a,
-            progressPercentage: typeof a.progressPercentage === 'number'
-              ? Math.max(0, Math.min(100, Math.round(a.progressPercentage)))
-              : (typeof a.progress === 'number' ? Math.max(0, Math.min(100, Math.round(a.progress))) : 0),
-          }))
-        : [],
+      update: missionUpdates,
+      add: missionAdds,
     };
 
     const codexDeltaRaw = (raw.codexDelta && typeof raw.codexDelta === 'object') ? raw.codexDelta : {};
+    const rawCodexAdds = [
+      ...(Array.isArray(codexDeltaRaw.add) ? codexDeltaRaw.add : []),
+      ...(Array.isArray(raw.discoveredCodex) ? raw.discoveredCodex : []),
+      ...(Array.isArray(rawSidebar.discoveredCodex) ? rawSidebar.discoveredCodex : []),
+    ];
+
+    const seenCodexKeys = new Set<string>();
+    const codexAdds: any[] = [];
+    for (const entry of rawCodexAdds) {
+      if (!entry) continue;
+      const key = String(entry.id || entry.name || entry.title || '').trim().toLowerCase();
+      if (key && !seenCodexKeys.has(key)) {
+        seenCodexKeys.add(key);
+        codexAdds.push({
+          ...entry,
+          originType: entry.originType || (entry.isSelfCreated ? 'self_created' : undefined),
+          derivedFromAbilityName: entry.derivedFromAbilityName || entry.derivedFromAbility?.name || entry.sourceAbilityName,
+          derivedFromAbilityId: entry.derivedFromAbilityId || entry.derivedFromAbility?.id || entry.sourceAbilityId,
+          isSelfCreated: Boolean(entry.isSelfCreated || entry.originType === 'self_created'),
+        });
+      }
+    }
+
     const codexDelta: SimulationCodexDeltaModel = {
-      add: Array.isArray(codexDeltaRaw.add) ? codexDeltaRaw.add : [],
-      remove: Array.isArray(codexDeltaRaw.remove) ? codexDeltaRaw.remove : [],
+      add: codexAdds,
+      remove: Array.isArray(codexDeltaRaw.remove) ? Array.from(new Set(codexDeltaRaw.remove.map((s: any) => String(s).trim()))) : [],
     };
 
-    if (Array.isArray(raw.discoveredCodex)) {
-      codexDelta.add.push(...raw.discoveredCodex);
-    }
-    if (Array.isArray((sidebarDelta as any).discoveredCodex)) {
-      codexDelta.add.push(...(sidebarDelta as any).discoveredCodex);
-    }
+    const catalogEntries = CanonCatalogExtractorService.extractFromSimulationJson(raw);
 
     const relationshipInterpretations = Array.isArray(raw.relationshipInterpretations)
       ? raw.relationshipInterpretations
@@ -179,6 +288,8 @@ export class ScenarioJsonProcessorService {
       sidebarDelta,
       missionDelta,
       codexDelta,
+      catalogEntries,
+      contradictionOutcome: raw.contradictionOutcome && typeof raw.contradictionOutcome === 'object' ? raw.contradictionOutcome : null,
       relationshipInterpretations,
       actionClassification,
       turnBudgetDelta,

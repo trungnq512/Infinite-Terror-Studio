@@ -1,15 +1,15 @@
-<main class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto font-sans text-base">
+<main id="god-space-page-container" class="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 sm:p-6 md:p-8 max-w-5xl mx-auto font-sans text-base">
   <!-- Top Bar -->
-  <div class="mb-6 pb-4 border-b border-[var(--border)] space-y-4">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <app-back-button />
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-bold font-serif text-emerald-400 flex items-center gap-2">
-            <span>⚡ God Space Setup</span>
-            <span class="text-xs px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 uppercase tracking-widest font-mono">Dev Mode</span>
+  <div id="god-space-top-bar" class="mb-6 pb-4 border-b border-[var(--border)] space-y-4">
+    <div id="god-space-top-bar-header" class="flex items-center justify-between">
+      <div id="god-space-top-bar-left" class="flex items-center gap-3">
+        <app-back-button id="god-space-back-btn" />
+        <div id="god-space-title-group">
+          <h1 id="god-space-title-text" class="text-2xl sm:text-3xl font-bold font-serif text-emerald-400 flex items-center gap-2">
+            <span id="god-space-title-label">⚡ God Space Setup</span>
+            <span id="god-space-dev-badge" class="text-xs px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 uppercase tracking-widest font-mono">Dev Mode</span>
           </h1>
-          <p class="text-xs sm:text-sm text-[var(--muted)] mt-1">
+          <p id="god-space-subtitle-text" class="text-xs sm:text-sm text-[var(--muted)] mt-1">
             Khởi tạo môi trường Không Gian Chủ Thần (1 thế giới đã qua) để kiểm thử giao dịch Cửa Hàng Chủ Thần (God System Shop).
           </p>
         </div>
@@ -17,53 +17,57 @@
     </div>
 
     <!-- God Space Setup Title & Buttons -->
-    <div class="space-y-3 pt-2">
-      <h3 class="text-sm font-bold text-[var(--muted)] text-center uppercase tracking-widest font-mono">God Space Setup</h3>
-      <div class="flex flex-wrap items-center justify-center gap-2.5">
+    <div id="god-space-toolbar-section" class="space-y-3 pt-2">
+      <h3 id="god-space-toolbar-title" class="text-sm font-bold text-[var(--muted)] text-center uppercase tracking-widest font-mono">God Space Setup</h3>
+      <div id="god-space-toolbar-buttons" class="flex flex-wrap items-center justify-center gap-2.5">
         <button
+          id="god-space-randomize-ai-btn"
           type="button"
           (click)="randomizeByAI()"
           [disabled]="isGenerating() || isRandomizing()"
           class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-amber-400 bg-amber-600/20 hover:bg-amber-600/30 border-amber-500/30 cursor-pointer shadow-xs"
         >
-          <svg class="w-4 h-4" [class.animate-spin]="isRandomizing()" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          <svg id="god-space-randomize-svg" class="w-4 h-4" [class.animate-spin]="isRandomizing()" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path id="god-space-randomize-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
           </svg>
-          <span>AI Randomize</span>
+          <span id="god-space-randomize-text">AI Randomize</span>
         </button>
 
-        <div class="h-6 w-px bg-[var(--border)] mx-1 hidden sm:block"></div>
+        <div id="god-space-toolbar-divider" class="h-6 w-px bg-[var(--border)] mx-1 hidden sm:block"></div>
 
         <button
+          id="god-space-export-json-btn"
           type="button"
           (click)="exportJson()"
           class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-sky-400 bg-sky-600/20 hover:bg-sky-600/30 border-sky-500/30 cursor-pointer shadow-xs"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          <svg id="god-space-export-svg" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path id="god-space-export-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
           </svg>
-          <span>Export Setup JSON</span>
+          <span id="god-space-export-text">Export Setup JSON</span>
         </button>
 
         <button
+          id="god-space-import-json-btn"
           type="button"
           (click)="fileInput.click()"
           class="chip-button px-3.5 py-2 font-mono font-bold text-xs text-emerald-400 bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/30 cursor-pointer shadow-xs"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+          <svg id="god-space-import-svg" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path id="god-space-import-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
           </svg>
-          <span>Import Setup JSON</span>
+          <span id="god-space-import-text">Import Setup JSON</span>
         </button>
-        <input #fileInput type="file" (change)="importJson($event)" accept=".json" class="hidden" />
+        <input id="god-space-import-file-input" #fileInput type="file" (change)="importJson($event)" accept=".json" class="hidden" />
       </div>
     </div>
   </div>
 
-  <div class="space-y-8">
+  <div id="god-space-sections-wrapper" class="space-y-8">
     <!-- SECTION 1: MAIN CHARACTER SETUP -->
-    <section class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
+    <section id="god-space-section-character" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
       <app-character-setup-form
+        id="god-space-character-setup-form"
         [form]="form"
         [isGenerating]="isGenerating()"
         [isSubmitting]="isGenerating()"
@@ -73,83 +77,92 @@
     </section>
 
     <!-- SECTION 2: ASSETS & REWARD POINTS -->
-    <section class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
-      <h2 class="text-lg font-bold text-amber-400 mb-4 flex items-center gap-2 font-serif">
-        <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    <section id="god-space-section-assets" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
+      <h2 id="god-space-assets-title" class="text-lg font-bold text-amber-400 mb-4 flex items-center gap-2 font-serif">
+        <svg id="god-space-assets-icon-svg" class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="god-space-assets-icon-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        <span>2. Tài sản & Điểm thưởng Cửa Hàng</span>
+        <span id="god-space-assets-title-text">2. Tài sản & Điểm thưởng Cửa Hàng</span>
       </h2>
 
-      <div class="mb-5">
-        <label class="block text-xs font-semibold text-[var(--muted)] mb-1">Điểm Thưởng (Reward Points - PT)</label>
-        <div class="relative max-w-xs">
+      <div id="god-space-reward-points-group" class="mb-5">
+        <label id="god-space-reward-points-label" class="block text-xs font-semibold text-[var(--muted)] mb-1">Điểm Thưởng (Reward Points - PT)</label>
+        <div id="god-space-reward-points-input-wrapper" class="relative max-w-xs">
           <input
+            id="god-space-reward-points-input"
             type="number"
             min="0"
             [ngModel]="rewardPoints()"
             (ngModelChange)="rewardPoints.set($event)"
             class="w-full pl-3.5 pr-12 py-2.5 rounded-xl border border-amber-500/40 bg-[var(--background)] text-amber-300 font-bold focus:outline-none focus:border-amber-400 text-base"
           />
-          <span class="absolute right-3.5 top-2.5 text-xs font-mono font-semibold text-amber-400/70">PT</span>
+          <span id="god-space-reward-points-unit" class="absolute right-3.5 top-2.5 text-xs font-mono font-semibold text-amber-400/70">PT</span>
         </div>
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-[var(--muted)] mb-2">Chi tiết Cốt truyện Phụ (Side Plots)</label>
-        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2.5">
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-stone-400 mb-1">F-Rank</span>
+      <div id="god-space-sideplots-group">
+        <label id="god-space-sideplots-label" class="block text-xs font-semibold text-[var(--muted)] mb-2">Chi tiết Cốt truyện Phụ (Side Plots)</label>
+        <div id="god-space-sideplots-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2.5">
+          <div id="god-space-sideplot-f" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-f-label" class="block text-xs font-bold text-stone-400 mb-1">F-Rank</span>
             <input
+              id="god-space-sideplot-f-input"
               type="number" min="0" [ngModel]="sidePlotF()" (ngModelChange)="sidePlotF.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-sky-400 mb-1">D-Rank</span>
+          <div id="god-space-sideplot-d" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-d-label" class="block text-xs font-bold text-sky-400 mb-1">D-Rank</span>
             <input
+              id="god-space-sideplot-d-input"
               type="number" min="0" [ngModel]="sidePlotD()" (ngModelChange)="sidePlotD.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-emerald-400 mb-1">C-Rank</span>
+          <div id="god-space-sideplot-c" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-c-label" class="block text-xs font-bold text-emerald-400 mb-1">C-Rank</span>
             <input
+              id="god-space-sideplot-c-input"
               type="number" min="0" [ngModel]="sidePlotC()" (ngModelChange)="sidePlotC.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-indigo-400 mb-1">B-Rank</span>
+          <div id="god-space-sideplot-b" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-b-label" class="block text-xs font-bold text-indigo-400 mb-1">B-Rank</span>
             <input
+              id="god-space-sideplot-b-input"
               type="number" min="0" [ngModel]="sidePlotB()" (ngModelChange)="sidePlotB.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-purple-400 mb-1">A-Rank</span>
+          <div id="god-space-sideplot-a" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-a-label" class="block text-xs font-bold text-purple-400 mb-1">A-Rank</span>
             <input
+              id="god-space-sideplot-a-input"
               type="number" min="0" [ngModel]="sidePlotA()" (ngModelChange)="sidePlotA.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-amber-400 mb-1">S-Rank</span>
+          <div id="god-space-sideplot-s" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-s-label" class="block text-xs font-bold text-amber-400 mb-1">S-Rank</span>
             <input
+              id="god-space-sideplot-s-input"
               type="number" min="0" [ngModel]="sidePlotS()" (ngModelChange)="sidePlotS.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-rose-400 mb-1">SS-Rank</span>
+          <div id="god-space-sideplot-ss" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-ss-label" class="block text-xs font-bold text-rose-400 mb-1">SS-Rank</span>
             <input
+              id="god-space-sideplot-ss-input"
               type="number" min="0" [ngModel]="sidePlotSS()" (ngModelChange)="sidePlotSS.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
           </div>
-          <div class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
-            <span class="block text-xs font-bold text-fuchsia-400 mb-1">SSS-Rank</span>
+          <div id="god-space-sideplot-sss" class="bg-[var(--background)] p-2.5 rounded-xl border border-[var(--border)] text-center">
+            <span id="god-space-sideplot-sss-label" class="block text-xs font-bold text-fuchsia-400 mb-1">SSS-Rank</span>
             <input
+              id="god-space-sideplot-sss-input"
               type="number" min="0" [ngModel]="sidePlotSSS()" (ngModelChange)="sidePlotSSS.set($event)"
               class="w-full text-center py-1 rounded bg-[var(--surface)] text-sm font-semibold border border-[var(--border)] text-[var(--foreground)]"
             />
@@ -159,54 +172,55 @@
     </section>
 
     <!-- SECTION 3: TEAMMATES (SQUAD) SETUP -->
-    <section class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border)]">
-        <div>
-          <h2 class="text-lg font-bold text-sky-400 flex items-center gap-2 font-serif">
-            <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+    <section id="god-space-section-teammates" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm">
+      <div id="god-space-teammates-header" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border)]">
+        <div id="god-space-teammates-title-group">
+          <h2 id="god-space-teammates-title" class="text-lg font-bold text-sky-400 flex items-center gap-2 font-serif">
+            <svg id="god-space-teammates-icon-svg" class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path id="god-space-teammates-icon-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
             </svg>
-            <span>3. Teammate (Đồng đội trong đội hình)</span>
+            <span id="god-space-teammates-title-text">3. Teammate (Đồng đội trong đội hình)</span>
           </h2>
-          <p class="text-xs text-[var(--muted)] mt-0.5">Thêm tối đa 20 đồng đội sống sót cùng trở về Không Gian Chủ Thần.</p>
+          <p id="god-space-teammates-desc" class="text-xs text-[var(--muted)] mt-0.5">Thêm tối đa 20 đồng đội sống sót cùng trở về Không Gian Chủ Thần.</p>
         </div>
 
-        <div class="flex items-center gap-2">
-          <span class="text-xs px-2.5 py-1 rounded-full font-mono font-semibold"
+        <div id="god-space-teammates-controls" class="flex items-center gap-2">
+          <span id="god-space-teammates-count-badge" class="text-xs px-2.5 py-1 rounded-full font-mono font-semibold"
                 [ngClass]="teammates().length >= maxTeammates ? 'bg-red-950 text-red-300 border border-red-500/40' : 'bg-sky-950 text-sky-300 border border-sky-500/30'">
             {{ teammates().length }} / {{ maxTeammates }}
           </span>
           <button
+            id="god-space-add-teammate-btn"
             type="button"
             (click)="addTeammate()"
             [disabled]="teammates().length >= maxTeammates"
             class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-medium text-xs transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            <svg id="god-space-add-teammate-svg" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path id="god-space-add-teammate-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
             </svg>
-            <span>Thêm đồng đội</span>
+            <span id="god-space-add-teammate-text">Thêm đồng đội</span>
           </button>
         </div>
       </div>
 
       <!-- Quick Preset Buttons -->
-      <div class="mb-5 bg-[var(--background)] p-3 rounded-xl border border-[var(--border)]">
-        <span class="block text-xs font-semibold text-[var(--muted)] mb-2">Thêm nhanh từ mẫu đồng đội:</span>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" (click)="addPresetTeammate('doctor')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-emerald-300 font-medium cursor-pointer transition-all">
+      <div id="god-space-presets-box" class="mb-5 bg-[var(--background)] p-3 rounded-xl border border-[var(--border)]">
+        <span id="god-space-presets-label" class="block text-xs font-semibold text-[var(--muted)] mb-2">Thêm nhanh từ mẫu đồng đội:</span>
+        <div id="god-space-presets-buttons" class="flex flex-wrap gap-2">
+          <button id="god-space-preset-doctor" type="button" (click)="addPresetTeammate('doctor')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-emerald-300 font-medium cursor-pointer transition-all">
             + Bác sĩ
           </button>
-          <button type="button" (click)="addPresetTeammate('sniper')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-amber-300 font-medium cursor-pointer transition-all">
+          <button id="god-space-preset-sniper" type="button" (click)="addPresetTeammate('sniper')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-amber-300 font-medium cursor-pointer transition-all">
             + Thiện xạ
           </button>
-          <button type="button" (click)="addPresetTeammate('hacker')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-sky-300 font-medium cursor-pointer transition-all">
+          <button id="god-space-preset-hacker" type="button" (click)="addPresetTeammate('hacker')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-sky-300 font-medium cursor-pointer transition-all">
             + Hacker
           </button>
-          <button type="button" (click)="addPresetTeammate('veteran')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-indigo-300 font-medium cursor-pointer transition-all">
+          <button id="god-space-preset-veteran" type="button" (click)="addPresetTeammate('veteran')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-indigo-300 font-medium cursor-pointer transition-all">
             + Cựu binh
           </button>
-          <button type="button" (click)="addPresetTeammate('scout')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-fuchsia-300 font-medium cursor-pointer transition-all">
+          <button id="god-space-preset-scout" type="button" (click)="addPresetTeammate('scout')" [disabled]="teammates().length >= maxTeammates" class="px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-xs text-fuchsia-300 font-medium cursor-pointer transition-all">
             + Trinh sát
           </button>
         </div>
@@ -214,23 +228,25 @@
 
       <!-- Teammates Card List -->
       @if (teammates().length === 0) {
-        <div class="p-8 text-center border border-dashed border-[var(--border)] rounded-2xl bg-[var(--background)]">
-          <p class="text-sm text-[var(--muted)]">Chưa có đồng đội nào trong đội hình. Bạn có thể thêm đồng đội mới hoặc dùng các mẫu có sẵn ở trên.</p>
+        <div id="god-space-empty-teammates-card" class="p-8 text-center border border-dashed border-[var(--border)] rounded-2xl bg-[var(--background)]">
+          <p id="god-space-empty-teammates-text" class="text-sm text-[var(--muted)]">Chưa có đồng đội nào trong đội hình. Bạn có thể thêm đồng đội mới hoặc dùng các mẫu có sẵn ở trên.</p>
         </div>
       } @else {
-        <div class="space-y-4">
+        <div id="god-space-teammates-cards-container" class="space-y-4">
           @for (tm of teammates(); track $index) {
-            <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 shadow-sm relative group hover:border-sky-500/40 transition-all">
-              <div class="flex items-center justify-between gap-3 mb-3">
-                <div class="flex items-center gap-2 flex-1">
-                  <span class="text-xs font-mono font-bold text-sky-400 bg-sky-950 px-2 py-0.5 rounded border border-sky-500/30">#{{ $index + 1 }}</span>
+            <div id="god-space-teammate-card-{{ $index }}" class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 shadow-sm relative group hover:border-sky-500/40 transition-all">
+              <div id="god-space-teammate-card-header-{{ $index }}" class="flex items-center justify-between gap-3 mb-3">
+                <div id="god-space-teammate-card-meta-{{ $index }}" class="flex items-center gap-2 flex-1">
+                  <span id="god-space-teammate-card-num-{{ $index }}" class="text-xs font-mono font-bold text-sky-400 bg-sky-950 px-2 py-0.5 rounded border border-sky-500/30">#{{ $index + 1 }}</span>
                   <input
+                    id="god-space-teammate-card-name-input-{{ $index }}"
                     type="text"
                     [(ngModel)]="tm.npcName"
                     class="font-bold text-sm bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-[var(--foreground)] focus:outline-none focus:border-sky-500 w-44"
                     placeholder="Tên đồng đội"
                   />
                   <input
+                    id="god-space-teammate-card-archetype-input-{{ $index }}"
                     type="text"
                     [(ngModel)]="tm.archetype"
                     class="text-xs bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-sky-300 focus:outline-none focus:border-sky-500 w-48"
@@ -239,20 +255,22 @@
                 </div>
 
                 <button
+                  id="god-space-teammate-card-remove-btn-{{ $index }}"
                   type="button"
                   (click)="removeTeammate($index)"
                   class="text-red-400 hover:text-red-300 text-xs px-2.5 py-1 rounded-lg bg-red-950/40 border border-red-500/30 transition-all cursor-pointer flex items-center gap-1"
                 >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                  <svg id="god-space-teammate-card-remove-svg-{{ $index }}" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path id="god-space-teammate-card-remove-path-{{ $index }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                   </svg>
-                  <span>Xóa</span>
+                  <span id="god-space-teammate-card-remove-text-{{ $index }}">Xóa</span>
                 </button>
               </div>
 
               <!-- Description -->
-              <div class="mb-3">
+              <div id="god-space-teammate-card-desc-group-{{ $index }}" class="mb-3">
                 <input
+                  id="god-space-teammate-card-desc-input-{{ $index }}"
                   type="text"
                   [(ngModel)]="tm.description"
                   class="w-full text-xs bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1.5 rounded-lg text-[var(--foreground)] focus:outline-none focus:border-sky-500"
@@ -261,44 +279,46 @@
               </div>
 
               <!-- Affection, Trust, Respect -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3 bg-[var(--surface)] p-2.5 rounded-lg border border-[var(--border)]">
-                <div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span class="text-[var(--muted)]">Thiện cảm (Affection)</span>
-                    <span class="font-mono text-pink-400 font-bold">{{ tm.affection }}</span>
+              <div id="god-space-teammate-card-stats-grid-{{ $index }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3 bg-[var(--surface)] p-2.5 rounded-lg border border-[var(--border)]">
+                <div id="god-space-teammate-affection-group-{{ $index }}">
+                  <div id="god-space-teammate-affection-header-{{ $index }}" class="flex justify-between text-xs mb-1">
+                    <span id="god-space-teammate-affection-label-{{ $index }}" class="text-[var(--muted)]">Thiện cảm (Affection)</span>
+                    <span id="god-space-teammate-affection-value-{{ $index }}" class="font-mono text-pink-400 font-bold">{{ tm.affection }}</span>
                   </div>
-                  <input type="range" min="0" max="100" [(ngModel)]="tm.affection" class="w-full accent-pink-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
+                  <input id="god-space-teammate-affection-slider-{{ $index }}" type="range" min="0" max="100" [(ngModel)]="tm.affection" class="w-full accent-pink-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
                 </div>
-                <div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span class="text-[var(--muted)]">Tin cậy (Trust)</span>
-                    <span class="font-mono text-sky-400 font-bold">{{ tm.trust }}</span>
+                <div id="god-space-teammate-trust-group-{{ $index }}">
+                  <div id="god-space-teammate-trust-header-{{ $index }}" class="flex justify-between text-xs mb-1">
+                    <span id="god-space-teammate-trust-label-{{ $index }}" class="text-[var(--muted)]">Tin cậy (Trust)</span>
+                    <span id="god-space-teammate-trust-value-{{ $index }}" class="font-mono text-sky-400 font-bold">{{ tm.trust }}</span>
                   </div>
-                  <input type="range" min="0" max="100" [(ngModel)]="tm.trust" class="w-full accent-sky-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
+                  <input id="god-space-teammate-trust-slider-{{ $index }}" type="range" min="0" max="100" [(ngModel)]="tm.trust" class="w-full accent-sky-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
                 </div>
-                <div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span class="text-[var(--muted)]">Tôn trọng (Respect)</span>
-                    <span class="font-mono text-emerald-400 font-bold">{{ tm.respect }}</span>
+                <div id="god-space-teammate-respect-group-{{ $index }}">
+                  <div id="god-space-teammate-respect-header-{{ $index }}" class="flex justify-between text-xs mb-1">
+                    <span id="god-space-teammate-respect-label-{{ $index }}" class="text-[var(--muted)]">Tôn trọng (Respect)</span>
+                    <span id="god-space-teammate-respect-value-{{ $index }}" class="font-mono text-emerald-400 font-bold">{{ tm.respect }}</span>
                   </div>
-                  <input type="range" min="0" max="100" [(ngModel)]="tm.respect" class="w-full accent-emerald-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
+                  <input id="god-space-teammate-respect-slider-{{ $index }}" type="range" min="0" max="100" [(ngModel)]="tm.respect" class="w-full accent-emerald-500 h-1.5 bg-stone-700 rounded-lg cursor-pointer" />
                 </div>
               </div>
 
               <!-- Skills & Equipment -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label class="block text-[var(--muted)] mb-0.5">Kỹ năng / Năng lực</label>
+              <div id="god-space-teammate-card-details-grid-{{ $index }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div id="god-space-teammate-skills-group-{{ $index }}">
+                  <label id="god-space-teammate-skills-label-{{ $index }}" class="block text-[var(--muted)] mb-0.5">Kỹ năng / Năng lực</label>
                   <input
+                    id="god-space-teammate-skills-input-{{ $index }}"
                     type="text"
                     [(ngModel)]="tm.skills"
                     class="w-full bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-[var(--foreground)] focus:outline-none focus:border-sky-500"
                     placeholder="Kỹ năng (ngăn cách bởi dấu phẩy)"
                   />
                 </div>
-                <div>
-                  <label class="block text-[var(--muted)] mb-0.5">Trang bị / Vật phẩm mang theo</label>
+                <div id="god-space-teammate-equipment-group-{{ $index }}">
+                  <label id="god-space-teammate-equipment-label-{{ $index }}" class="block text-[var(--muted)] mb-0.5">Trang bị / Vật phẩm mang theo</label>
                   <input
+                    id="god-space-teammate-equipment-input-{{ $index }}"
                     type="text"
                     [(ngModel)]="tm.equipment"
                     class="w-full bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 rounded-lg text-[var(--foreground)] focus:outline-none focus:border-sky-500"
@@ -313,24 +333,25 @@
     </section>
 
     <!-- SUBMIT BUTTON -->
-    <div class="pt-2 pb-8">
+    <div id="god-space-submit-wrapper" class="pt-2 pb-8">
       <button
+        id="god-space-enter-campaign-btn"
         type="button"
         (click)="enterGodSpaceCampaign()"
         [disabled]="isGenerating()"
         class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-lg shadow-[0_0_25px_rgba(16,185,129,0.3)] transition-all cursor-pointer flex items-center justify-center gap-3 border border-emerald-400/30"
       >
         @if (isGenerating()) {
-          <svg class="w-6 h-6 animate-spin text-amber-300" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          <svg id="god-space-submit-spinner-svg" class="w-6 h-6 animate-spin text-amber-300" fill="none" viewBox="0 0 24 24">
+            <circle id="god-space-submit-spinner-circle" class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path id="god-space-submit-spinner-path" class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span>Đang truyền tống & AI khởi tạo Không Gian Chủ Thần...</span>
+          <span id="god-space-submit-loading-text">Đang truyền tống & AI khởi tạo Không Gian Chủ Thần...</span>
         } @else {
-          <svg class="w-6 h-6 animate-pulse text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          <svg id="god-space-submit-pulse-svg" class="w-6 h-6 animate-pulse text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path id="god-space-submit-pulse-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
           </svg>
-          <span>Vào Không Gian Chủ Thần & Kiểm Thử Cửa Hàng</span>
+          <span id="god-space-submit-ready-text">Vào Không Gian Chủ Thần & Kiểm Thử Cửa Hàng</span>
         }
       </button>
     </div>
@@ -338,13 +359,14 @@
 
   <!-- POPUP MODAL -->
   @if (popupMessage()) {
-    <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div class="bg-[var(--surface)] border border-emerald-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-        <div class="whitespace-pre-wrap text-sm text-[var(--foreground)] font-mono leading-relaxed">
+    <div id="god-space-popup-modal-overlay" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div id="god-space-popup-modal-card" class="bg-[var(--surface)] border border-emerald-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div id="god-space-popup-modal-text" class="whitespace-pre-wrap text-sm text-[var(--foreground)] font-mono leading-relaxed">
           {{ popupMessage() }}
         </div>
-        <div class="flex justify-end">
+        <div id="god-space-popup-modal-footer" class="flex justify-end">
           <button
+            id="god-space-popup-close-btn"
             type="button"
             (click)="closePopup()"
             class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"

@@ -3,7 +3,8 @@ export type NarrativeVectorChunkType =
   | 'player_action'
   | 'episodic_arc'
   | 'memory_fact'
-  | 'codex_discovery';
+  | 'codex_discovery'
+  | 'world_lore_rag';
 
 export interface NarrativeVectorChunk {
   id: string;

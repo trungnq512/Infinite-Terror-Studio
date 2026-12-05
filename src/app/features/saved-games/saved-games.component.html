@@ -1,44 +1,45 @@
-<div class="max-w-4xl mx-auto p-4 sm:p-6 font-sans text-base">
-  <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
-    <app-back-button to="/" label="Về trang chủ"></app-back-button>
-    <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
+<div id="saved-games-page-container" class="max-w-4xl mx-auto p-4 sm:p-6 font-sans text-base">
+  <div id="saved-games-header-row" class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
+    <app-back-button id="saved-games-back-btn" to="/" label="Về trang chủ"></app-back-button>
+    <h1 id="saved-games-title-text" class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
       Saved Games (Chiến dịch đã lưu)
     </h1>
   </div>
 
   <!-- Action Toolbar -->
-  <div class="flex items-center justify-between gap-4 mb-6 p-4 bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
-    <div>
-      <strong class="block text-sm text-[var(--foreground)]">Nhập / Khôi phục Save File</strong>
-      <span class="text-xs text-[var(--muted)]">Nhập file .json chứa snapshot đầy đủ của thế giới để chơi tiếp</span>
+  <div id="saved-games-toolbar" class="flex items-center justify-between gap-4 mb-6 p-4 bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
+    <div id="saved-games-toolbar-meta">
+      <strong id="saved-games-toolbar-title" class="block text-sm text-[var(--foreground)]">Nhập / Khôi phục Save File</strong>
+      <span id="saved-games-toolbar-desc" class="text-xs text-[var(--muted)]">Nhập file .json chứa snapshot đầy đủ của thế giới để chơi tiếp</span>
     </div>
-    <label class="primary-button px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer shadow-sm">
-      <span>📥 Nhập Saved JSON</span>
-      <input type="file" accept=".json" (change)="onImportSaveJson($event)" class="hidden" />
+    <label id="saved-games-import-label" class="primary-button px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer shadow-sm">
+      <span id="saved-games-import-text">📥 Nhập Saved JSON</span>
+      <input id="saved-games-import-input" type="file" accept=".json" (change)="onImportSaveJson($event)" class="hidden" />
     </label>
   </div>
 
   <!-- Status notification -->
-  <div *ngIf="statusMessage()" class="mb-6 p-4 rounded-xl text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse">
-    <svg class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+  <div id="saved-games-status-banner" *ngIf="statusMessage()" class="mb-6 p-4 rounded-xl text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse">
+    <svg id="saved-games-status-spinner-svg" class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle id="saved-games-status-spinner-circle" class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path id="saved-games-status-spinner-path" class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
     </svg>
-    <span>{{ statusMessage() }}</span>
+    <span id="saved-games-status-text">{{ statusMessage() }}</span>
   </div>
 
   <!-- Floating Popup Notification -->
   <div
+    id="saved-popup-notification-modal"
     *ngIf="popupMessage()"
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm transition-all animate-fade-in"
-    id="saved-popup-notification-modal"
   >
-    <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
-      <div class="flex items-start justify-between">
-        <h3 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+    <div id="saved-popup-card" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
+      <div id="saved-popup-header" class="flex items-start justify-between">
+        <h3 id="saved-popup-title" class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
           🔔 Thông báo từ Chủ Thần
         </h3>
         <button
+          id="saved-popup-close-x-btn"
           (click)="closePopup()"
           class="icon-button text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none cursor-pointer"
           type="button"
@@ -47,15 +48,15 @@
           &times;
         </button>
       </div>
-      <div class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
+      <div id="saved-popup-body-text" class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
         {{ popupMessage() }}
       </div>
-      <div class="flex justify-end pt-2 border-t border-[var(--border)]">
+      <div id="saved-popup-footer" class="flex justify-end pt-2 border-t border-[var(--border)]">
         <button
+          id="saved-btn-close-popup"
           type="button"
           (click)="closePopup()"
           class="primary-button px-5 py-2 text-sm shadow-sm"
-          id="saved-btn-close-popup"
         >
           Ok
         </button>
@@ -65,23 +66,25 @@
 
   <!-- Delete Confirmation Modal -->
   <div
+    id="saved-delete-modal-overlay"
     *ngIf="confirmDeleteId()"
     class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-all animate-fade-in"
   >
-    <div class="bg-[var(--surface)] border border-red-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-5">
-      <div class="flex items-center gap-3 text-red-400">
-        <span class="text-2xl">⚠️</span>
-        <h3 class="text-lg font-bold font-serif">Xác nhận xóa chiến dịch</h3>
+    <div id="saved-delete-modal-card" class="bg-[var(--surface)] border border-red-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-5">
+      <div id="saved-delete-modal-header" class="flex items-center gap-3 text-red-400">
+        <span id="saved-delete-modal-icon" class="text-2xl">⚠️</span>
+        <h3 id="saved-delete-modal-title" class="text-lg font-bold font-serif">Xác nhận xóa chiến dịch</h3>
       </div>
       
-      <p class="text-sm text-[var(--foreground)] leading-relaxed bg-red-950/10 p-4 rounded-xl border border-red-900/20">
+      <p id="saved-delete-modal-desc" class="text-sm text-[var(--foreground)] leading-relaxed bg-red-950/10 p-4 rounded-xl border border-red-900/20">
         Bạn có chắc chắn muốn xóa chiến dịch này không? Hành động này sẽ xóa vĩnh viễn toàn bộ tiến trình, lịch sử và nhân vật. 
         <br><br>
-        <strong class="text-red-400">Hành động này không thể hoàn tác.</strong>
+        <strong id="saved-delete-modal-warning" class="text-red-400">Hành động này không thể hoàn tác.</strong>
       </p>
 
-      <div class="flex items-center justify-end gap-3 pt-2">
+      <div id="saved-delete-modal-actions" class="flex items-center justify-end gap-3 pt-2">
         <button
+          id="saved-delete-cancel-btn"
           type="button"
           (click)="cancelDelete()"
           class="secondary-button px-4 py-2 text-sm"
@@ -89,6 +92,7 @@
           Hủy bỏ
         </button>
         <button
+          id="saved-delete-confirm-btn"
           type="button"
           (click)="executeDelete()"
           class="danger-button px-4 py-2 text-sm"
@@ -100,43 +104,48 @@
   </div>
 
   <!-- Campaign List -->
-  <div *ngIf="campaignList().length === 0" class="p-12 text-center bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
-    <div class="text-4xl mb-3">📜</div>
-    <h3 class="text-lg font-bold mb-1 text-[var(--foreground)] font-serif">Chưa có chiến dịch nào được lưu</h3>
-    <p class="text-sm text-[var(--muted)] mb-6">Hãy khởi tạo một thế giới mới hoặc nhập file Save để tiếp tục cuộc phiêu lưu.</p>
-    <a routerLink="/new-campaign" class="primary-button px-5 py-2.5 rounded-xl font-semibold text-sm">
+  <div id="saved-games-empty-card" *ngIf="campaignList().length === 0" class="p-12 text-center bg-[var(--surface)] border border-[var(--border)] rounded-2xl">
+    <div id="saved-games-empty-icon" class="text-4xl mb-3">📜</div>
+    <h3 id="saved-games-empty-title" class="text-lg font-bold mb-1 text-[var(--foreground)] font-serif">Chưa có chiến dịch nào được lưu</h3>
+    <p id="saved-games-empty-desc" class="text-sm text-[var(--muted)] mb-6">Hãy khởi tạo một thế giới mới hoặc nhập file Save để tiếp tục cuộc phiêu lưu.</p>
+    <a id="saved-games-empty-new-btn" routerLink="/new-campaign" class="primary-button px-5 py-2.5 rounded-xl font-semibold text-sm">
       Khởi tạo thế giới mới
     </a>
   </div>
 
-  <div *ngIf="campaignList().length > 0" class="space-y-4">
+  <div id="saved-games-list-container" *ngIf="campaignList().length > 0" class="space-y-4">
     <div
+      id="saved-game-item-{{ camp.id }}"
       *ngFor="let camp of campaignList()"
       class="p-5 bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all"
     >
-      <div class="space-y-1">
-        <div class="flex items-center gap-2.5">
-          <h3 class="font-bold text-base text-[var(--foreground)] font-serif">{{ camp.name }}</h3>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
+      <div id="saved-game-item-meta-{{ camp.id }}" class="space-y-1">
+        <div id="saved-game-item-header-{{ camp.id }}" class="flex items-center gap-2.5">
+          <h3 id="saved-game-item-title-{{ camp.id }}" class="font-bold text-base text-[var(--foreground)] font-serif">{{ camp.name }}</h3>
+          <span id="saved-game-item-seq-badge-{{ camp.id }}" class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--muted)]">
             Lượt #{{ camp.eventSeq || 1 }}
           </span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
+          <span id="saved-game-item-status-badge-{{ camp.id }}" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
             Đang hoạt động
           </span>
         </div>
-        <p class="text-xs text-[var(--muted)]">
+        <p id="saved-game-item-desc-{{ camp.id }}" class="text-xs text-[var(--muted)]">
           Địa điểm: {{ camp.sidebar?.sceneContext?.locationLabel || 'The Hive' }} · Thời gian: {{ camp.sidebar?.sceneContext?.timeLabel || 'Ngày 1' }}
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div id="saved-game-item-actions-{{ camp.id }}" class="flex items-center gap-2">
         <button
+          id="saved-game-open-btn-{{ camp.id }}"
+          type="button"
           (click)="openCampaign(camp.id)"
           class="primary-button px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer shadow-sm"
         >
           Chơi tiếp ➜
         </button>
         <button
+          id="saved-game-export-btn-{{ camp.id }}"
+          type="button"
           (click)="exportSave(camp)"
           title="Xuất file Save JSON"
           class="icon-button"
@@ -144,6 +153,8 @@
           <span>📥</span>
         </button>
         <button
+          id="saved-game-delete-btn-{{ camp.id }}"
+          type="button"
           (click)="deleteSave(camp.id)"
           title="Xóa chiến dịch này"
           class="icon-button hover:border-red-500/50 hover:bg-red-950/30 text-red-400"

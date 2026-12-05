@@ -3,13 +3,14 @@
   class="rewind-modal animate-fade-in"
   id="dev-rewind-turn-modal"
 >
-  <div class="rewind-modal__card">
-    <div class="rewind-modal__header">
-      <div class="rewind-modal__title">
+  <div class="rewind-modal__card" id="dev-rewind-modal-card">
+    <div class="rewind-modal__header" id="dev-rewind-modal-header">
+      <div class="rewind-modal__title" id="dev-rewind-modal-title">
         <span class="text-xl">⏪</span>
         <span>THU HỒI LƯỢT CHƠI & RESET STATE (DEV MODE)</span>
       </div>
       <button
+        id="dev-rewind-modal-close-btn"
         (click)="closeRewindModal.emit()"
         class="icon-button rewind-modal__close-btn"
         type="button"
@@ -18,13 +19,14 @@
       </button>
     </div>
 
-    <p class="rewind-modal__desc">
+    <p class="rewind-modal__desc" id="dev-rewind-modal-desc">
       Bạn đang sử dụng công cụ Dev Mode. Lựa chọn này cho phép thu hồi lượt chơi vừa thực hiện hoặc reset toàn bộ trạng thái chiến dịch về ban đầu.
     </p>
 
-    <div class="rewind-modal__options">
+    <div class="rewind-modal__options" id="dev-rewind-modal-options">
       <!-- Option 1: Rewind 1 turn -->
       <button
+        id="dev-rewind-one-turn-btn"
         type="button"
         (click)="rewindOneTurn.emit()"
         [disabled]="(eventSeq() || 1) <= 1"
@@ -44,6 +46,7 @@
 
       <!-- Option 2: Reset State to Turn 1 -->
       <button
+        id="dev-rewind-reset-genesis-btn"
         type="button"
         (click)="resetStateToGenesis.emit()"
         class="rewind-modal__opt-reset group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:scale-[0.98] transition-all duration-150"
@@ -61,8 +64,9 @@
       </button>
     </div>
 
-    <div class="rewind-modal__footer">
+    <div class="rewind-modal__footer" id="dev-rewind-modal-footer">
       <button
+        id="dev-rewind-modal-cancel-btn"
         (click)="closeRewindModal.emit()"
         class="secondary-button px-4 py-1.5 text-xs font-semibold"
         type="button"

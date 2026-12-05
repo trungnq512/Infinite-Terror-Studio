@@ -1,33 +1,35 @@
-<div *ngIf="campaignStatus() !== 'dead'" class="action-composer font-sans text-base">
-  <div class="action-composer__header">
-    <span>Hành động / Lời thoại / Quan sát:</span>
-    <span>{{ actionText().length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
+<div id="play-action-composer-container" *ngIf="campaignStatus() !== 'dead'" class="action-composer font-sans text-base">
+  <div id="play-action-composer-header" class="action-composer__header">
+    <span id="play-action-composer-prompt-label">Hành động / Lời thoại / Quan sát:</span>
+    <span id="play-action-composer-char-count">{{ actionText().length }}/1000 ký tự (Ctrl+Enter để gửi)</span>
   </div>
 
   <textarea
+    id="play-action-composer-textarea"
     rows="3"
-    [ngModel]="actionText()"
-    (ngModelChange)="actionTextChange.emit($event)"
+    [value]="actionText()"
+    (input)="actionTextChange.emit($any($event.target).value)"
     (keydown)="onKeyDown.emit($event)"
-    [disabled]="isSubmitting()"
+    [disabled]="isSubmitting() || isLocked()"
     placeholder="Viết nhân vật của bạn làm, nói, nghĩ hoặc quan sát điều gì..."
     class="action-composer__textarea font-sans"
   ></textarea>
 
-  <div class="action-composer__footer">
-    <span class="action-composer__tip">
+  <div id="play-action-composer-footer" class="action-composer__footer">
+    <span id="play-action-composer-tip-text" class="action-composer__tip">
       💡 Nêu ý định và quan sát. Tránh tự khẳng định kết quả trúng đích hoặc sinh đồ bất hợp lệ.
     </span>
 
     <button
+      id="play-action-composer-submit-btn"
       type="button"
       (click)="sendAction.emit()"
-      [disabled]="!actionText().trim() || isSubmitting()"
+      [disabled]="!actionText().trim() || isSubmitting() || isLocked()"
       class="action-composer__submit-btn"
       appTooltip="Gửi hành động này để tiếp tục diễn tiến câu chuyện và nhận phản hồi từ Chủ Thần"
     >
-      <span *ngIf="!isSubmitting()">Gửi hành động ➜</span>
-      <span *ngIf="isSubmitting()">⏳ Đang xử lý...</span>
+      <span id="play-action-composer-submit-ready-text" *ngIf="!isSubmitting()">Gửi hành động ➜</span>
+      <span id="play-action-composer-submit-loading-text" *ngIf="isSubmitting()">⏳ Đang xử lý...</span>
     </button>
   </div>
 </div>

@@ -21,25 +21,7 @@ export class PlayTopBarComponent {
   openRewindModal = output<void>();
 
   displayTitle = computed(() => {
-    let name = this.campaignName() || '';
-    const charName = this.characterName()?.trim();
-    
-    // Strip character name from the beginning if present: "Trần Mạnh Hùng - Resident Evil" -> "Resident Evil"
-    if (charName && name.toLowerCase().startsWith(charName.toLowerCase())) {
-      name = name.slice(charName.length).replace(/^[\s\-–—:]+/, '').trim();
-    }
-    
-    // If it still matches standard "Character - Scenario", extract scenario part
-    if (name.includes(' - ')) {
-      const parts = name.split(' - ');
-      if (parts.length > 1 && parts[1].trim()) {
-        name = parts.slice(1).join(' - ').trim();
-      }
-    }
-    
-    // Clean any leading/trailing dashes or colons
-    name = name.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').trim();
-
-    return name || this.campaignName() || 'Chiến dịch vô hạn';
+    // Leave the main campaign empty in the header to prevent locking to the first world
+    return '';
   });
 }

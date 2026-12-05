@@ -320,6 +320,23 @@ export class CommonJsonParser {
       return JSON.parse(cleaned);
     } catch (e) {}
 
+    // Stage 6: Fix pseudo-JSON with bullets, unquoted keys, missing commas, and auto-closing
+    try {
+      let cleaned = this.stripComments(text);
+      // Remove leading bullet hyphens inside object/array candidates: e.g. "\n  - "foo": " or "\n  - foo: "
+      cleaned = cleaned.replace(/\n\s*-\s*(?=["a-zA-Z0-9_])/g, '\n  ');
+      // Add missing commas between lines: line ending in quote/number/boolean/brace followed by key
+      cleaned = cleaned.replace(/(["0-9]|true|false|null|\}|\])\s*\n\s*(["a-zA-Z0-9_\-]+"\s*:)/g, '$1,\n$2');
+      // Quote unquoted keys: e.g. \n  foo: "bar" -> \n  "foo": "bar"
+      cleaned = cleaned.replace(/([{,]\s*|\n\s*)([a-zA-Z0-9_\-]+)\s*:/g, '$1"$2":');
+      // Add missing commas again in case unquoted keys were converted
+      cleaned = cleaned.replace(/(["0-9]|true|false|null|\}|\])\s*\n\s*("[a-zA-Z0-9_\-]+"\s*:)/g, '$1,\n$2');
+      cleaned = this.fixStringLiterals(cleaned);
+      cleaned = this.autoCloseTruncatedJson(cleaned);
+      cleaned = cleaned.replace(/,\s*([\}\]])/g, '$1').trim();
+      return JSON.parse(cleaned);
+    } catch (e) {}
+
     return null;
   }
 
@@ -445,8 +462,133 @@ export class CommonJsonParser {
       }
     }
 
+    // 10. YAML / Bullet-list fallback recovery
+    // When the model outputs key-values with bullets (- key: value), unquoted keys, or truncated pseudo-YAML
+    const yamlResult = this.parseYamlOrBulletText(raw);
+    if (yamlResult !== null && typeof yamlResult === 'object') {
+      return yamlResult as T;
+    }
+
     // STRICT - NO FALLBACK DUMMY OBJECT: Throw clean error if JSON cannot be parsed
     console.error(`[CommonJsonParser Error${ctx}] Failed to parse valid JSON from AI output:\n${raw}`);
     throw new Error(`[CommonJsonParser${ctx}] Could not parse valid JSON from AI response. Raw output excerpt: "${raw.slice(0, 200)}..."`);
+  }
+
+  /**
+   * Parses YAML or bullet-list formatted key-value pairs into structured JSON object or array.
+   * Resilient against models outputting `- key: "value"`, unquoted keys, markdown lists,
+   * or truncated text mid-stream without valid braces/brackets.
+   */
+  public static parseYamlOrBulletText(text: string): any {
+    if (!text || typeof text !== 'string') return null;
+    const lines = text.split(/\r?\n/);
+
+    const items: Record<string, any>[] = [];
+    let currentItem: Record<string, any> = {};
+    let currentNestedKey: string | null = null;
+    let baseIndent = -1;
+    let hasParsedAnyField = false;
+
+    const coerceValue = (rawVal: string): any => {
+      let val = rawVal.trim();
+      if (!val) return '';
+      // Remove enclosing quotes or single open quote if truncated
+      if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) {
+        val = val.substring(1, val.length - 1);
+      } else if (val.startsWith("'") && val.endsWith("'") && val.length >= 2) {
+        val = val.substring(1, val.length - 1);
+      } else if (val.startsWith('"')) {
+        val = val.substring(1); // unclosed quote at end of string
+      } else if (val.startsWith("'")) {
+        val = val.substring(1);
+      }
+      // Remove trailing comma
+      val = val.replace(/,\s*$/, '');
+      if (val === 'true') return true;
+      if (val === 'false') return false;
+      if (val === 'null') return null;
+      if (/^-?\d+(\.\d+)?$/.test(val)) {
+        return Number(val);
+      }
+      return val;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) continue;
+
+      // Match key-value line: e.g. "- key: value", "key: value", "- "key": "value""
+      const kvMatch = line.match(/^(\s*)(?:-\s+)?(?:["']?([a-zA-Z0-9_\-]+)["']?)\s*:\s*(.*)$/);
+      if (kvMatch) {
+        const indent = kvMatch[1].length;
+        const key = kvMatch[2];
+        const valStr = kvMatch[3];
+        const isBulletItemStart = /^\s*-\s+/.test(line);
+
+        // Check if this signals a new item in an array:
+        // A new item starts if:
+        // 1. The key already exists in currentItem (e.g. repeated property across entities)
+        // 2. The key is an entity identifier like npcId or id and currentItem already has it
+        // 3. An unindented bullet starts when currentItem already has properties and a nested section was closed
+        const isRepeatedKey = currentItem[key] !== undefined;
+        const isNewEntityId = (key === 'npcId' || key === 'id') && Boolean(currentItem.npcId || currentItem.id);
+        const isNewBulletEntity = isBulletItemStart && baseIndent !== -1 && indent <= baseIndent && (isRepeatedKey || isNewEntityId);
+
+        if (isRepeatedKey || isNewEntityId || isNewBulletEntity) {
+          items.push(currentItem);
+          currentItem = {};
+          currentNestedKey = null;
+          baseIndent = indent;
+        }
+
+        if (baseIndent === -1) {
+          baseIndent = indent;
+        }
+
+        if (valStr.trim() === '' || valStr.trim() === '{') {
+          // Nested object candidate (e.g. shopSentimentAnalysis:)
+          currentNestedKey = key;
+          currentItem[key] = currentItem[key] || {};
+        } else {
+          const coerced = coerceValue(valStr);
+          if (currentNestedKey && indent > baseIndent) {
+            currentItem[currentNestedKey][key] = coerced;
+          } else {
+            currentNestedKey = null;
+            currentItem[key] = coerced;
+          }
+          hasParsedAnyField = true;
+        }
+        continue;
+      }
+
+      // If the line didn't match a key-value, but currentItem has a string field that was truncated across lines
+      if (trimmed && Object.keys(currentItem).length > 0) {
+        const targetObj = currentNestedKey && currentItem[currentNestedKey] ? currentItem[currentNestedKey] : currentItem;
+        const keys = Object.keys(targetObj);
+        if (keys.length > 0) {
+          const lastKey = keys[keys.length - 1];
+          if (typeof targetObj[lastKey] === 'string') {
+            targetObj[lastKey] += ' ' + trimmed.replace(/^["']/, '').replace(/["']$/, '');
+          }
+        }
+      }
+    }
+
+    if (Object.keys(currentItem).length > 0) {
+      items.push(currentItem);
+    }
+
+    if (!hasParsedAnyField || items.length === 0) {
+      return null;
+    }
+
+    // If text explicitly had bullet array markers "- " or multiple items, return array; else if 1 item and no "- ", return object
+    const hasArrayMarkers = /^\s*-\s+[a-zA-Z0-9_\-]/m.test(text);
+    if (items.length > 1 || hasArrayMarkers) {
+      return items;
+    }
+    return items[0];
   }
 }

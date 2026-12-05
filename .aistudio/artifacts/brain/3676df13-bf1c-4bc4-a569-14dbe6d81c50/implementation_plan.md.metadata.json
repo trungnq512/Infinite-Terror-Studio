@@ -1,6 +1,0 @@
-{
-  "summary":  "Kế hoạch chi tiết sau khi toàn diện quét mã nguồn (Full Scan) để giải quyết triệt để vấn đề model bị gọi lệch sang gemini-3.6-flash, đảm bảo tuân thủ tuyệt đối nguyên tắc: model được chọn trong Provider Profile là model duy nhất và chính xác được sử dụng cho toàn bộ các lượt gọi API, không có bất kỳ cơ chế tự ý tráo đổi hay fallback sang model khác.",
-  "updatedAt":  "2026-10-25T05:10:11.459903925Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

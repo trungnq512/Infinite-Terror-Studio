@@ -183,6 +183,21 @@ export class RagRetrievalService {
     this.chunkConnectionsCache = null;
   }
 
+  registerCampaignChunks(chunks: RagChunk[] | undefined | null): number {
+    if (!Array.isArray(chunks) || chunks.length === 0) return 0;
+    let count = 0;
+    for (const chunk of chunks) {
+      if (chunk && chunk.id && chunk.text) {
+        this.registerChunk(chunk);
+        count++;
+      }
+    }
+    if (count > 0) {
+      this.coordinator.coordinateIncrementalIndexing(this.canonDatabase).catch(() => {});
+    }
+    return count;
+  }
+
   /**
    * Normalizes text for keyword search (removes diacritics and lowercases).
    */

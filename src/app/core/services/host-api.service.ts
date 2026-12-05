@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { CampaignSnapshot, CharacterSetupFormValue, ModelCapabilityDescriptor, ProviderCatalogEntryV1, ProviderProfile } from '../../../types';
+import { CampaignSnapshot, CharacterSetupFormValue, ModelCapabilityDescriptor, MovieWorldValidationResponse, ProviderCatalogEntryV1, ProviderProfile } from '../../../types';
 
 @Injectable({
   providedIn: 'root',
@@ -139,14 +139,26 @@ export class HostApiService {
     if (trimmed.startsWith('<') || trimmed.includes('<!DOCTYPE') || trimmed.includes('<html')) {
       const lower = trimmed.toLowerCase();
       if (lower.includes('504') || lower.includes('gateway time-out') || lower.includes('gateway timeout')) {
-        throw new Error('Mô hình AI mất nhiều thời gian hơn dự kiến để khởi tạo thế giới (504 Gateway Timeout). Vui lòng thử lại.');
+        throw new Error('Mô hình AI mất nhiều thời gian hơn dự kiến để phản hồi (504 Gateway Timeout). Vui lòng thử lại.');
       }
       if (lower.includes('502') || lower.includes('bad gateway')) {
         throw new Error('Máy chủ đang bận xử lý hoặc kết nối lại (502 Bad Gateway). Vui lòng thử lại sau giây lát.');
       }
+      if (lower.includes('503') || lower.includes('service unavailable') || lower.includes('overloaded') || lower.includes('high demand')) {
+        throw new Error('Hệ thống máy chủ hoặc mô hình AI đang quá tải tạm thời (503 Service Unavailable). Vui lòng thử lại sau vài giây.');
+      }
       if (lower.includes('429') || lower.includes('too many requests')) {
         throw new Error('Hệ thống AI đạt giới hạn tốc độ (429 Rate Limit). Vui lòng thử lại sau vài giây.');
       }
+
+      // Extract title or h1 tag if present for context
+      const titleMatch = trimmed.match(/<title>([^<]+)<\/title>/i);
+      const h1Match = trimmed.match(/<h1>([^<]+)<\/h1>/i);
+      const detail = (titleMatch ? titleMatch[1].trim() : '') || (h1Match ? h1Match[1].trim() : '');
+      if (detail && !detail.toLowerCase().includes('infinite')) {
+        throw new Error(`Dịch vụ gián đoạn tạm thời (${detail}). Vui lòng thử lại.`);
+      }
+
       throw new Error('Phiên kết nối hoặc dịch vụ bị gián đoạn. Vui lòng thử lại.');
     }
 
@@ -335,26 +347,51 @@ export class HostApiService {
       ? crypto.randomUUID()
       : `turn-${campaign.id}-${campaign.eventSeq}-${Date.now()}`;
 
-    const rawText = await firstValueFrom(
-      this.http.post(
-        '/api/submit-turn',
-        {
-          campaign,
-          campaignId: campaign.id,
-          expectedEventSeq: campaign.eventSeq,
-          idempotencyKey,
-          actionText,
-          providerId: profile?.providerId,
-          modelId: profile?.modelId,
-          apiKey: profile?.apiKey,
-          assembledContext,
-        },
-        {
-          responseType: 'text',
-          headers: { Accept: 'application/json' },
+    let rawText: string;
+    try {
+      rawText = await firstValueFrom(
+        this.http.post(
+          '/api/submit-turn',
+          {
+            campaign,
+            campaignId: campaign.id,
+            expectedEventSeq: campaign.eventSeq,
+            idempotencyKey,
+            actionText,
+            providerId: profile?.providerId,
+            modelId: profile?.modelId,
+            apiKey: profile?.apiKey,
+            assembledContext,
+          },
+          {
+            responseType: 'text',
+            headers: { Accept: 'application/json' },
+          }
+        )
+      );
+    } catch (httpErr: any) {
+      if (httpErr?.error && typeof httpErr.error === 'string') {
+        const trimmed = httpErr.error.trim();
+        if (trimmed.startsWith('{')) {
+          try {
+            const parsedError = JSON.parse(trimmed);
+            if (parsedError?.publicMessage) {
+              throw new Error(parsedError.publicMessage);
+            }
+            if (parsedError?.error) {
+              throw new Error(parsedError.error);
+            }
+          } catch (jsonErr: any) {
+            if (jsonErr && jsonErr !== httpErr && jsonErr.message && !jsonErr.message.includes('JSON')) {
+              throw jsonErr;
+            }
+          }
         }
-      )
-    );
+        // If server returned HTML error page during 500/502/504
+        return this.parseResponseSafely(trimmed, 'Lỗi kỹ thuật khi thực thi lượt.');
+      }
+      throw httpErr;
+    }
 
     const parsed = this.parseResponseSafely(rawText, 'Lỗi kỹ thuật khi thực thi lượt.');
     if (parsed?.kind === 'technical_failure') {
@@ -468,6 +505,38 @@ export class HostApiService {
       );
     } catch {
       throw new Error("Lỗi xác thực nghề nghiệp từ AI provider.");
+    }
+  }
+
+  async validateMovieWorldAI(movieName: string, profile: ProviderProfile | null): Promise<MovieWorldValidationResponse> {
+    try {
+      const rawText = await firstValueFrom(
+        this.http.post(
+          '/api/validate-movie-world',
+          {
+            movieName,
+            providerId: profile?.providerId,
+            modelId: profile?.modelId,
+            apiKey: profile?.apiKey,
+          },
+          {
+            responseType: 'text',
+            headers: { Accept: 'application/json' },
+          }
+        )
+      );
+      return this.parseResponseSafely(rawText, 'Không thể xác thực thế giới phim.');
+    } catch (error: any) {
+      if (error instanceof HttpErrorResponse) {
+        return {
+          valid: false,
+          reason: this.extractErrorMessage(error, 'Lỗi kết nối khi kiểm tra thế giới phim.'),
+        };
+      }
+      return {
+        valid: false,
+        reason: error?.message || 'Lỗi xác thực thế giới phim từ AI provider.',
+      };
     }
   }
 

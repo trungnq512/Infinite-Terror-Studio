@@ -1,0 +1,17 @@
+# Nhật Ký Thay Đổi / Changelog v2.10.0 (28/10/2026)
+
+## 🌟 Tính Nâng Cấp Player Status & Khai Mở Cơ Nhân Tỏa (Features & Enhancements)
+
+### 1. 🧬 Bổ Sung Mục 4: Khai Mở Cơ Nhân Tỏa (Player Gene Lock Status)
+- **Vị Trí**: Đặt trực tiếp dưới **3. Cường hóa & Nền tảng** trong bảng **❤️ Tình trạng & Thể trạng (Player Status)**.
+- **Tích Hợp Canon Infinite Terror (Section 9.2)**:
+  - **Tầng 0 (Chưa Khai Mở)**: Thể trạng sinh học bình thường, chưa giải phóng khóa tiềm năng gen.
+  - **Tầng 1 (Cực Hạn Sinh Tồn)**: Tối ưu hóa phản xạ & sức mạnh bộc phát; Phản phệ: Xuất huyết vi mạch nội tạng & kiệt quệ thể lực.
+  - **Tầng 2 (Cường Hóa Cục Bộ)**: Cường hóa sinh lực cục bộ cho tim, phổi, thị giác; Phản phệ: Quá tải cơ quan nội tạng & nguy cơ rạn nứt xương nhẹ.
+  - **Tầng 3 (Mô Phỏng Tư Duy)**: Khai mở não bộ & đọc vị kỹ năng đối thủ; Phản phệ: Nhiễu loạn giác quan & quá tải hệ thần kinh.
+  - **Tầng 4 (Khống Chế Vi Cấp & Ánh Sáng Tâm Linh)**: Khống chế vi mô gen/tế bào & ngưng tụ Spiritual Light; Phản phệ: Mất ổn định cấu trúc gen nếu quá ngưỡng.
+  - **Tầng 5 (Thánh Vị / Thần Cấp)**: Tái thiết lập quy luật sinh mệnh & linh hồn.
+- **Tương Tác Chi Tiết**: Cho phép người chơi nhấp vào thẻ Cơ Nhân Tỏa để mở cửa sổ chi tiết (Detail Modal) xem thông số phân rã, biểu hiện khai phá và phản phệ dã chiến.
+
+### 2. 🔖 Cập Nhật Phiên Bản (System Release)
+- Nâng cấp phiên bản toàn hệ thống lên `v2.10.0`.

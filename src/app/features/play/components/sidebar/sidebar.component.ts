@@ -35,7 +35,15 @@ export class SidebarComponent {
   squadNpcCount = input<number>(0);
   nativeNpcCount = input<number>(0);
   isSubmitting = input<boolean>(false);
+  adrenalineGeneState = input<any>({
+    isSurgeActive: false,
+    geneUnlockTier: 0,
+    geneUnlockProgressPercentage: 0,
+    totalIncidentsCount: 0,
+    incidentHistory: []
+  });
 
   openStaminaDetailsModal = output<void>();
+  openSurgeDetailsModal = output<void>();
   openDialog = output<string>();
 }

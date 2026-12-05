@@ -503,9 +503,12 @@ export class NpcRegistryService {
     const finalNpcs: NPCModel[] = [];
     for (const npc of registryMap.values()) {
       const npcLower = npc.npcName.toLowerCase();
-      const isPresent = combinedLower.includes(npcLower) ||
+      const isArchived = npc.status === 'archived' || npc.status === 'inactive';
+      const isPresent = !isArchived && (
+        combinedLower.includes(npcLower) ||
         npcLower.split(/\s+/).filter(w => w.length > 2).some(part => combinedLower.includes(part)) ||
-        npc.npcType === 'squad_teammate';
+        npc.npcType === 'squad_teammate'
+      );
 
       const decision = autonomousDecisions.find(
         d => (d.npcId && d.npcId === npc.npcId) || (d.npcName && d.npcName.toLowerCase() === npcLower)
@@ -517,11 +520,11 @@ export class NpcRegistryService {
         narrativeText,
         eventSummary,
         playerAction,
-        chosenAction: decision?.chosenAction || npc.lastActionSummary,
-        motivation: decision?.motivation,
-        combatStrategy: decision?.combatStrategyAdjustment,
-        dialogueDelta: decision?.dialogueDelta,
-        explicitBehaviorState: decision?.behaviorState,
+        chosenAction: isArchived ? (npc.lastActionSummary || 'Ở lại thế giới cũ (Đã lưu trữ).') : (decision?.chosenAction || npc.lastActionSummary),
+        motivation: isArchived ? undefined : decision?.motivation,
+        combatStrategy: isArchived ? undefined : decision?.combatStrategyAdjustment,
+        dialogueDelta: isArchived ? undefined : decision?.dialogueDelta,
+        explicitBehaviorState: isArchived ? 'IDLE_OBSERVING' : decision?.behaviorState,
         shopSentimentAnalysis: shopSentiment,
         eventSeq,
         presentInScene: isPresent,

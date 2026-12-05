@@ -32,3 +32,20 @@ This document contains strict instructions for AI agents modifying this project.
     *   Indicator: `▶` (emerald-500, animated pulse)
 
 Do not alter these aesthetic and visual decisions. Focus purely on story progression, game rules, and AI narration features.
+
+## 3. Canon Independence Directive (STRICT REPO LAW)
+
+*   **INDEPENDENT ORIGINAL CANON**: This project is an original conceptual universe and survival LitRPG engine. It is **STRICTLY INDEPENDENT and NOT RELATED to Zhttty's web novel "Vô Hạn Khủng Bố"**.
+*   **DO NOT ASSUME ZHTTTY'S LORE**: Do NOT force plotlines, characters, or novel-specific tropes from Zhttty's work into this project.
+*   **BASELINE STATS ARE 20 - 25**: Normal human baseline across all 6 canonical attributes is calibrated at **20 - 25**, not 100.
+*   **ADRENALINE SURGE VS GENE UNLOCK**:
+    *   **Adrenaline Surge**: Temporary physiological surge in life-or-death mortal crisis, giving momentary burst of physical/mental power, followed immediately by biological collapse and severe physical exhaustion.
+    *   **Gene Unlock**: Permanent evolution breakthrough reached after surviving multiple adrenaline surges under true mortal peril.
+*   **5-PILLAR CONSEQUENCE MATRIX**: Action feasibility, chances, risks, and consequences must ONLY be evaluated based on the 5 pillars:
+    1. 6 Canonical Stats (calibrated to the 20-25 baseline)
+    2. Environments (terrain, visibility, hazards)
+    3. NPCs (presence, assistance, hostility)
+    4. Tools/Items (weapon quality, ammo/durability remaining)
+    5. Inner Abilities (God System upgrades, innate talents, self-created skills, Gene Lock)
+*   **STAMINA PRESERVATION**: Stamina is strictly preserved as a living survival resource and end-goal metric across the system, but is NOT a decider in the 5-pillar consequence matrix.
+

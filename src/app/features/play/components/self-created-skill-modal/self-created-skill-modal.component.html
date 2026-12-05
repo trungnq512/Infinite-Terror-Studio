@@ -1,0 +1,131 @@
+<div
+  *ngIf="skills().length > 0"
+  id="self-created-skill-modal-backdrop"
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+>
+  <div
+    id="self-created-skill-modal-card"
+    class="w-full max-w-xl bg-[var(--surface)] border border-amber-500/40 rounded-2xl shadow-[0_0_32px_rgba(245,158,11,0.2)] flex flex-col overflow-hidden"
+  >
+    <!-- Header -->
+    <div
+      id="self-created-skill-modal-header"
+      class="px-5 py-4 border-b border-[var(--border)] bg-gradient-to-r from-amber-950/40 via-[var(--surface)] to-cyan-950/30 flex items-center justify-between gap-3"
+    >
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+          <lucide-icon [name]="Sparkles" class="w-5 h-5"></lucide-icon>
+        </div>
+        <div class="min-w-0">
+          <h3 id="self-created-skill-modal-title" class="text-base sm:text-lg font-bold text-[var(--foreground)] font-serif truncate">
+            Lĩnh Ngộ Kỹ Năng Tự Sáng Tạo
+          </h3>
+          <p class="text-[11px] font-mono text-amber-300/90 mt-0.5 truncate">
+            {{ skills().length > 1 ? ('Bạn vừa khai phá thành công ' + skills().length + ' kỹ năng mới từ thực chiến!') : 'Quá trình rèn luyện & vận dụng năng lực đã kết tinh thành chiêu thức mới!' }}
+          </p>
+        </div>
+      </div>
+
+      <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-950/60 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider">
+        +{{ skills().length }} Mới
+      </span>
+    </div>
+
+    <!-- Scrollable Skill Cards List -->
+    <div
+      id="self-created-skill-modal-list"
+      class="p-4 sm:p-5 max-h-[54vh] overflow-y-auto custom-scrollbar space-y-3 bg-[var(--background)]/50"
+    >
+      <div
+        *ngFor="let skill of skills(); let i = index"
+        [attr.id]="'self-created-skill-item-' + i"
+        class="p-4 rounded-xl bg-[var(--surface)] border border-cyan-500/35 hover:border-amber-400/50 transition-colors shadow-sm relative overflow-hidden"
+      >
+        <div class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-amber-400 to-cyan-500"></div>
+
+        <!-- Card Top Row -->
+        <div class="flex items-start justify-between gap-3 mb-2.5 pl-1.5">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <div class="w-9 h-9 rounded-lg bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              <lucide-icon [name]="Zap" class="w-4 h-4"></lucide-icon>
+            </div>
+            <div class="min-w-0 flex-1">
+              <h4 class="font-bold text-sm sm:text-base text-[var(--foreground)] font-sans tracking-tight break-words">
+                {{ skill?.title || skill?.name || 'Kỹ năng mới' }}
+              </h4>
+              <div class="flex items-center flex-wrap gap-1.5 mt-1">
+                <span class="text-[10px] text-[var(--muted)] font-mono uppercase tracking-wider">
+                  {{ getActivationLabel(skill) }}
+                </span>
+                <span *ngIf="skill?.level" class="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20 text-[9px] font-mono text-cyan-400 font-bold">
+                  Cấp {{ skill?.level }}
+                </span>
+                <span *ngIf="skill?.stage && !skill?.level" class="px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-[9px] font-mono text-purple-400 font-bold">
+                  GĐ {{ skill?.stage }}
+                </span>
+                <span *ngIf="skill?.rarity" class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-bold font-mono text-cyan-300">
+                  {{ skill?.rarity }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-[9px] font-bold font-mono text-amber-300 uppercase tracking-tight">
+              Tự sáng tạo
+            </span>
+          </div>
+        </div>
+
+        <!-- Skill Description (same detail level as Skill Card modal) -->
+        <p class="pl-1.5 text-xs sm:text-sm text-[var(--foreground)]/90 leading-relaxed whitespace-pre-line">
+          {{ skill?.description || 'Kỹ năng mới được tự sáng tạo thông qua quá trình tu luyện và thực chiến.' }}
+        </p>
+
+        <!-- Source Ability / Origin Tag Footer -->
+        <div class="pl-1.5 mt-3 pt-2.5 border-t border-[var(--border)]/40 flex items-center justify-between flex-wrap gap-2">
+          <span class="text-[10px] font-mono text-cyan-400/80">
+            ⚡ Sẽ hiển thị trong Bảng Kỹ Năng sau khi xác nhận
+          </span>
+          <span
+            *ngIf="getSourceAbilityName(skill)"
+            class="px-2 py-0.5 rounded bg-amber-950/40 border border-amber-500/30 text-[10px] font-mono text-amber-300 font-semibold"
+          >
+            Từ: {{ getSourceAbilityName(skill) }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer with Auto-Confirm Progress Bar & Countdown Button -->
+    <div
+      id="self-created-skill-modal-footer"
+      class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--surface)] flex flex-col gap-2.5"
+    >
+      <!-- Countdown progress bar -->
+      <div class="w-full h-1 bg-black/30 rounded-full overflow-hidden">
+        <div
+          class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-1000 ease-linear"
+          [style.width.%]="(countdown() / 5) * 100"
+        ></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-1.5 text-xs font-mono text-[var(--muted)]">
+          <lucide-icon [name]="Clock" class="w-3.5 h-3.5 text-amber-400 animate-pulse"></lucide-icon>
+          <span>Tự động xác nhận sau <strong class="text-amber-300">{{ countdown() }}s</strong>...</span>
+        </div>
+
+        <button
+          id="self-created-skill-confirm-btn"
+          type="button"
+          (click)="confirmSkills.emit()"
+          class="primary-button px-5 py-2 text-sm font-semibold flex items-center gap-2 shadow-md cursor-pointer"
+        >
+          <lucide-icon [name]="Check" class="w-4 h-4"></lucide-icon>
+          <span>Xác nhận ({{ countdown() }}s)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

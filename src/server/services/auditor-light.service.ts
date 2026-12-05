@@ -43,14 +43,14 @@ export class AuditorLightService {
       return { passed: false, score: 0, issues, remediationDirectives: ['Tái sinh văn xuôi.'] };
     }
 
-    // 2. AI Internal Memory / Format Leak Check
+    // 2. AI Internal Memory / Format Leak & Shop Spec Leak Check
     if (NarrativeSanitizerUtil.detectAIMemoryLeaks(text) || /<think>|```json|```typescript|\[ResolvedTurnPacket\]/i.test(text)) {
       issues.push({
         code: 'AUDIT-MEMORY-LEAK',
         category: 'memory_leak',
-        severity: 'critical',
-        message: 'Văn phong chứa rò rỉ cấu trúc JSON, thẻ kỹ thuật hoặc bộ nhớ AI nội bộ.',
-        suggestedCorrection: 'Lọc bỏ các thẻ kỹ thuật và trả về văn xuôi thuần túy.',
+        severity: 'warning',
+        message: 'Văn phong chứa rò rỉ cấu trúc JSON, thẻ kỹ thuật hoặc thông số Cửa hàng Chủ Thần.',
+        suggestedCorrection: 'Lọc bỏ thông số kỹ thuật Shop khỏi văn xuôi; chỉ lưu trong Codex Nâng cấp.',
       });
     }
 

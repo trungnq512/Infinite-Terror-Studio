@@ -13,6 +13,7 @@ import { TooltipDirective } from '../../../../core/directives/tooltip.directive'
 export class ActionComposerComponent {
   actionText = input<string>('');
   isSubmitting = input<boolean>(false);
+  isLocked = input<boolean>(false);
   campaignStatus = input<string | undefined>('active');
 
   actionTextChange = output<string>();

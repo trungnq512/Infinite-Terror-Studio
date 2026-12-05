@@ -38,8 +38,57 @@ export const PERSONALITY_TRAIT_KEYS: (keyof PersonalityTraits)[] = [
   'forgiveness',
 ];
 
+export type OceanDimensionKey = 'O' | 'C' | 'E' | 'A' | 'N';
+
+export interface OceanTraitDefinition {
+  key: OceanDimensionKey;
+  code: 'Openness' | 'Conscientiousness' | 'Extraversion' | 'Agreeableness' | 'Neuroticism';
+  labelVi: string;
+  shortDescVi: string;
+  narrativeGuidance: string;
+}
+
+export const OCEAN_TRAIT_MAP: Record<OceanDimensionKey, OceanTraitDefinition> = {
+  O: {
+    key: 'O',
+    code: 'Openness',
+    labelVi: 'Cởi Mở & Hiếu Kỳ (Openness)',
+    shortDescVi: 'Thích khám phá, tò mò về bối cảnh, dễ tiếp thu tri thức siêu nhiên.',
+    narrativeGuidance: 'Chủ động khám phá bí ẩn, tìm hiểu cơ chế môi trường, linh hoạt thử nghiệm phương pháp mới.',
+  },
+  C: {
+    key: 'C',
+    code: 'Conscientiousness',
+    labelVi: 'Tận Tụy & Kỷ Luật (Conscientiousness)',
+    shortDescVi: 'Tuân thủ kế hoạch, nguyên tắc dã chiến, cẩn trọng trong từng bước di chuyển.',
+    narrativeGuidance: 'Hành động có tính toán, tuân thủ kỷ luật đội hình, kiểm tra đạn dược/vật tư kỹ lưỡng.',
+  },
+  E: {
+    key: 'E',
+    code: 'Extraversion',
+    labelVi: 'Hướng Ngoại & Quả Cảm (Extraversion)',
+    shortDescVi: 'Xung phong dẫn đầu, bộc phát cảm xúc rõ nét, chủ động giao tiếp cổ vũ tinh thần.',
+    narrativeGuidance: 'Tiên phong dấn thân, lên tiếng trấn an hoặc lãnh đạo, giao tiếp thẳng thắn bộc trực.',
+  },
+  A: {
+    key: 'A',
+    code: 'Agreeableness',
+    labelVi: 'Thấu Hiểu & Dễ Gần (Agreeableness)',
+    shortDescVi: 'Đặt tinh thần đồng đội lên trên, sẵn sàng nhường nhịn và hỗ trợ người khác.',
+    narrativeGuidance: 'Chia sẻ nhu yếu phẩm, sẵn lòng lắng nghe, ưu tiên hòa giải xung đột và bọc lót đồng đội.',
+  },
+  N: {
+    key: 'N',
+    code: 'Neuroticism',
+    labelVi: 'Nhạy Cảm & Bất An (Neuroticism)',
+    shortDescVi: 'Dễ bị hoảng loạn, phản ứng dữ dội trước sát khí và hiểm họa bóng tối.',
+    narrativeGuidance: 'Đề phòng cực độ, phản ứng giật mình trước biến cố, nghi ngờ dấu hiệu nguy hiểm xung quanh.',
+  },
+};
+
 export interface PersonalityProfile {
   traits: PersonalityTraits;
+  oceanTrait?: OceanDimensionKey;
   values?: string[];
   motivations?: string[];
   fears?: string[];

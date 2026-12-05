@@ -3,12 +3,13 @@
   class="popup-modal animate-fade-in"
   id="play-popup-notification-modal"
 >
-  <div class="popup-modal__card">
-    <div class="popup-modal__header">
-      <h3 class="popup-modal__title">
+  <div class="popup-modal__card" id="play-popup-notification-card">
+    <div class="popup-modal__header" id="play-popup-notification-header">
+      <h3 class="popup-modal__title" id="play-popup-notification-title">
         🔔 Thông báo từ Chủ Thần
       </h3>
       <button
+        id="play-popup-notification-close-btn"
         (click)="closePopup.emit()"
         class="popup-modal__close-btn"
         type="button"
@@ -17,10 +18,10 @@
         &times;
       </button>
     </div>
-    <div class="popup-modal__body custom-scrollbar">
+    <div class="popup-modal__body custom-scrollbar" id="play-popup-notification-body">
       {{ popupMessage() }}
     </div>
-    <div class="popup-modal__footer">
+    <div class="popup-modal__footer" id="play-popup-notification-footer">
       <button
         type="button"
         (click)="closePopup.emit()"

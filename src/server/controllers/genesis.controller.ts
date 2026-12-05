@@ -16,6 +16,11 @@ import {
 import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
 import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
 import { loadInitializedDocsData } from '../docs-loader.js';
+import { createSafeSidePlotDetails } from '../../app/core/models/game-entities.model.js';
+import { ConfirmedMovieWorld } from '../../types.js';
+import { RagChunk } from '../../app/core/models/rag.models.js';
+import { MovieWorldRagService } from '../services/movie-world-rag.service.js';
+import { MissionUtil } from '../../app/core/models/mission.js';
 
 export class GenesisController {
   /**
@@ -52,32 +57,61 @@ export class GenesisController {
       }
     }
 
+    const confirmedMovieWorld: ConfirmedMovieWorld | null =
+      character?.selectedMovieWorld && typeof character.selectedMovieWorld === 'object' && String(character.selectedMovieWorld.title || '').trim()
+        ? (character.selectedMovieWorld as ConfirmedMovieWorld)
+        : null;
+
+    const customWorldId = confirmedMovieWorld
+      ? MovieWorldRagService.slugifyWorldId(confirmedMovieWorld.title, confirmedMovieWorld.releaseYear)
+      : '';
+
     const simulationPrompt = PromptBuilderService.buildWorldGenesisSimulationPrompt(
       character,
       isHellMode,
       writingStyle,
       Date.now() % 1000000,
-      ragSimulationPromptBlock
+      ragSimulationPromptBlock,
+      confirmedMovieWorld
     );
 
     let parsedSimData: any = null;
+    let worldRagChunks: RagChunk[] = [];
 
-    try {
-      const simResponse = await callAIProvider({
-        providerId,
-        modelId,
-        apiKey,
-        systemInstruction: WORLD_GENESIS_SIMULATION_SYSTEM_PROMPT,
-        prompt: simulationPrompt,
-        isJsonMode: true,
-        temperature: 0.7,
-        maxOutputTokens: 8192,
-      });
+    const simCallPromise = (async () => {
+      try {
+        const simResponse = await callAIProvider({
+          providerId,
+          modelId,
+          apiKey,
+          systemInstruction: WORLD_GENESIS_SIMULATION_SYSTEM_PROMPT,
+          prompt: simulationPrompt,
+          isJsonMode: true,
+          temperature: 0.7,
+          maxOutputTokens: 8192,
+        });
 
-      parsedSimData = CommonJsonParser.parse(simResponse, { contextName: 'Genesis Simulation AI' });
-    } catch (err) {
-      console.warn('[GenesisController] AI Genesis simulation generation warning, attempting fallback recovery:', err);
-    }
+        parsedSimData = CommonJsonParser.parse(simResponse, { contextName: 'Genesis Simulation AI' });
+      } catch (err) {
+        console.warn('[GenesisController] AI Genesis simulation generation warning, attempting fallback recovery:', err);
+      }
+    })();
+
+    const worldRagPromise = confirmedMovieWorld
+      ? MovieWorldRagService.extractWorldDossierToRagChunks({
+          world: confirmedMovieWorld,
+          worldId: customWorldId,
+          providerId,
+          modelId,
+          apiKey,
+        }).catch((ragErr) => {
+          console.warn('[GenesisController] World dossier extraction fallback:', ragErr);
+          return [] as RagChunk[];
+        })
+      : Promise.resolve([] as RagChunk[]);
+
+    const [, extractedRagChunks] = await Promise.all([simCallPromise, worldRagPromise]);
+    worldRagChunks = extractedRagChunks;
 
     // Unwrap common JSON envelope structures (array, simulation, data, result)
     let simDataObj: any = parsedSimData;
@@ -104,6 +138,7 @@ export class GenesisController {
     }
 
     let worldName = String(
+      (confirmedMovieWorld ? confirmedMovieWorld.title : '') ||
       scenarioObj.worldName ||
       scenarioObj.name ||
       scenarioObj.movieName ||
@@ -116,10 +151,11 @@ export class GenesisController {
       ''
     ).trim();
 
-    const releaseYear = Number(scenarioObj.releaseYear) || 0;
-    const entryLocation = scenarioObj.entryLocation || '';
-    const timelinePosition = scenarioObj.timelinePosition || '';
+    const releaseYear = Number(confirmedMovieWorld?.releaseYear || scenarioObj.releaseYear) || 0;
+    const entryLocation = scenarioObj.entryLocation || confirmedMovieWorld?.entryLocation || '';
+    const timelinePosition = scenarioObj.timelinePosition || confirmedMovieWorld?.timelinePosition || '';
     const teamRole = scenarioObj.teamRole || '';
+    const resolvedWorldId = customWorldId || MovieWorldRagService.slugifyWorldId(worldName, releaseYear);
 
     const starterItems: any[] = [];
     if (character.basicItems) {
@@ -307,25 +343,46 @@ export class GenesisController {
       ? simDataObj.missions
       : (Array.isArray(scenarioObj?.missions) ? scenarioObj.missions : []);
 
-    const normalizedMissions = rawMissions.map((m: any, idx: number) => ({
-      id: m.id || `mission_main_${idx + 1}`,
-      title: m.title || '',
-      description: m.description || '',
-      goal: m.goal || '',
-      reward: m.reward || '',
-      failurePenalty: m.failurePenalty || m.penalty || '',
-      type: m.isMainMission !== false ? 'main' : 'side',
-      status: m.status || 'in_progress',
-      isMainMission: m.isMainMission !== false,
-      progress: Number(m.progress) || 0,
-      discoveredAtEventSeq: 1,
-    }));
+    const normalizedMissions = MissionUtil.reconcileMissions(
+      rawMissions.map((m: any, idx: number) => {
+        const isMain = m.isMain === true || m.isMainMission === true || (idx === 0 && m.isMainMission !== false && m.isMain !== false);
+        const goalText = String(m.goal || m.description || 'Sinh tồn và hoàn thành chỉ thị Chủ Thần.').trim();
+        return {
+          id: m.id || (isMain ? 'mission_main_1' : `mission_side_${idx + 1}`),
+          title: m.title || (isMain ? `Nhiệm vụ chính: Sinh tồn tại ${worldName || 'Thế giới phim'}` : `Nhiệm vụ phụ ${idx + 1}`),
+          description: m.description || '',
+          goal: goalText,
+          reward: m.reward || (isMain ? '1.000 điểm thưởng' : '500 điểm thưởng'),
+          failurePenalty: m.failurePenalty || m.penalty || '',
+          type: isMain ? 'main' : 'side',
+          status: (m.status === 'completed' || m.status === 'failed' || m.status === 'hidden') ? m.status : 'active',
+          isMainMission: isMain,
+          isMain,
+          worldName: worldName || undefined,
+          progressPercentage: Number(m.progressPercentage ?? m.progress ?? 0) || 0,
+          discoveredAtEventSeq: 1,
+          history: [
+            {
+              turnSeq: 1,
+              actionSummary: 'Chủ Thần kích hoạt nhiệm vụ',
+              impactDescription: `Khởi tạo mục tiêu: "${goalText}"`,
+              impactType: 'neutral' as const,
+              progressPercentage: Number(m.progressPercentage ?? m.progress ?? 0) || 0,
+              status: 'active' as const,
+            }
+          ],
+          latestProgressSummary: `Khởi tạo mục tiêu: "${goalText}"`,
+        };
+      }),
+      worldName || undefined
+    );
 
+    const primaryMainMission = normalizedMissions.find((m) => m.isMainMission || m.isMain) || normalizedMissions[0];
     let openingAnnouncement = GodSystemNotificationService.formatOpeningNotice(
       worldName,
       teamRole,
       totalSquadCount,
-      normalizedMissions[0]?.goal || ''
+      primaryMainMission?.goal || ''
     );
 
     let openingNarrative = '';
@@ -462,21 +519,35 @@ YÊU CẦU: Hãy viết tiếp phần còn lại từ ngay sau cụm từ bị n
 LƯU Ý QUAN TRỌNG:
 - Bắt đầu viết tiếp ngay lập tức, KHÔNG lặp lại phần đã viết ở trên.
 - Đảm bảo câu văn kết thúc trọn vẹn với dấu câu (. hoặc ! hoặc ?).
-- Chỉ trả về văn xuôi thuần túy tiếng Việt, không chèn markdown, không bọc JSON.`;
+- Trả về DUY NHẤT JSON hợp lệ theo định dạng: { "continuationProse": "Đoạn văn viết tiếp thuần túy tiếng Việt..." }`;
 
           const continuationResponse = await callAIProvider({
             providerId,
             modelId,
             apiKey,
             prompt: continuationPrompt,
-            systemInstruction: 'Bạn là nhà văn tiểu thuyết tiếp tục viết đoạn văn đang dở. Chỉ trả về văn xuôi tiếng Việt thuần túy tiếp theo, kết thúc bằng dấu câu hoàn chỉnh.',
+            systemInstruction: 'Bạn là nhà văn tiểu thuyết tiếp tục viết đoạn văn đang dở. Trả về DUY NHẤT JSON { "continuationProse": "..." } bằng tiếng Việt thuần túy kết thúc bằng dấu câu hoàn chỉnh.',
             temperature: 0.7,
-            isJsonMode: false,
+            isJsonMode: true,
             maxOutputTokens: 1024,
           });
 
-          if (continuationResponse && typeof continuationResponse === 'string' && continuationResponse.trim().length > 10) {
-            const cleanContinuation = NarrativeSanitizerUtil.sanitizeProse(continuationResponse.trim());
+          let extractedContinuation = '';
+          try {
+            const parsedContinuation = CommonJsonParser.parse<any>(continuationResponse, { contextName: 'Genesis Continuation Writer' });
+            extractedContinuation = String(
+              parsedContinuation?.continuationProse ||
+              parsedContinuation?.narrative ||
+              parsedContinuation?.text ||
+              parsedContinuation?.content ||
+              ''
+            ).trim();
+          } catch {
+            extractedContinuation = String(continuationResponse || '').trim();
+          }
+
+          if (extractedContinuation.length > 10) {
+            const cleanContinuation = NarrativeSanitizerUtil.sanitizeProse(extractedContinuation);
             extractedProse = trimmedRawProse + ' ' + cleanContinuation;
           }
         } catch (contErr) {
@@ -565,10 +636,13 @@ LƯU Ý QUAN TRỌNG:
     return {
       id: campaignId,
       name: worldName || 'Chiến dịch sinh tồn',
+      worldId: resolvedWorldId,
       status: 'active',
       eventSeq: 1,
       isHellMode: !!isHellMode,
       writingStyle: writingStyle || 'creative_free',
+      ...(confirmedMovieWorld ? { selectedMovieWorld: confirmedMovieWorld } : {}),
+      ...(worldRagChunks.length > 0 ? { worldRagChunks } : {}),
       movieWorldPacingBudget: {
         worldName,
         currentTurns: 1,
@@ -606,7 +680,7 @@ LƯU Ý QUAN TRỌNG:
         },
         assets: {
           rewardPoints: 0,
-          sidePlotDetails: {},
+          sidePlotDetails: createSafeSidePlotDetails(),
           lastUpdatedEventSeq: 1,
         },
         skillsSummary: { knownCount: starterSkills.length, lastRefreshedEventSeq: 1 },
@@ -834,7 +908,7 @@ LƯU Ý QUAN TRỌNG:
           immunity: { base: 20, current: 20 },
           conditioning: { base: 1.0, current: 1.0 }
         },
-        assets: { rewardPoints: Number(rewardPoints) || 0, sidePlotDetails: sidePlots || {}, lastUpdatedEventSeq: 1 },
+        assets: { rewardPoints: Number(rewardPoints) || 0, sidePlotDetails: createSafeSidePlotDetails(sidePlots), lastUpdatedEventSeq: 1 },
         skillsSummary: { knownCount: starterSkills.length, lastRefreshedEventSeq: 1 },
         statusSummary: { mentalState: { label: 'Tỉnh táo' }, bodyState: { label: 'Khỏe mạnh' }, activeIssueCount: 0 },
         inventorySummary: { carriedCount: starterItems.length, lastUpdatedEventSeq: 1 },

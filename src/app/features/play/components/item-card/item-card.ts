@@ -14,4 +14,15 @@ export class ItemCardComponent {
   categoryLabel = input<string>('Khác');
 
   cardClick = output<any>();
+
+  formatDurability(durability: any): string {
+    if (durability === undefined || durability === null) return '';
+    if (typeof durability === 'number') return `${durability}%`;
+    if (typeof durability === 'object') {
+      const cur = durability.current ?? 100;
+      const max = durability.max ?? 100;
+      return `${cur}/${max}`;
+    }
+    return String(durability);
+  }
 }

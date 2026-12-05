@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, effect } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -7,6 +7,8 @@ import { StoryMemoryService } from '../../core/services/story-memory.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { HostApiService } from '../../core/services/host-api.service';
 import { ContextEngineService } from '../../core/ai/context-engine.service';
+import { RagRetrievalService } from '../../core/ai/rag-retrieval.service';
+import { LocalVectorMemoryIndexService } from '../../core/ai/local-vector-memory-index.service';
 import { EntityRecognitionLinkingService } from '../../core/services/entity-recognition-linking.service';
 import { ValidationEngineService } from '../../core/ai/validation-engine.service';
 import { EntityRegistryService } from '../../core/services/entity-registry.service';
@@ -18,10 +20,9 @@ import { VoiceNarrationService } from '../../core/services/voice-narration.servi
 import { StaminaEngineService } from '../../core/fatigue-engine/fatigue-engine.service';
 import { ConditionEvaluatorStrategy } from '../../core/fatigue-engine/strategies/condition-evaluator.strategy';
 import { StaminaState } from '../../core/fatigue-engine/models/fatigue-engine.models';
-import { TacticalMapService } from '../../core/services/tactical-map.service';
-import { TacticalMapData } from '../../core/models/tactical-map';
 import { NarrativeCacheUtil } from '../../core/utils/narrative-cache.util';
 import { SkillStatusHierarchyUtil } from '../../core/utils/skill-status-hierarchy.util';
+import { MissionUtil } from '../../core/models/mission';
 
 import { CodexDictionaryService } from '../../core/services/codex-dictionary.service';
 
@@ -32,9 +33,10 @@ import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { PopupNotificationModalComponent } from './components/popup-notification-modal/popup-notification-modal.component';
 import { RewindModalComponent } from './components/rewind-modal/rewind-modal.component';
 import { DialogModalsComponent } from './components/dialog-modals/dialog-modals.component';
+import { SelfCreatedSkillModalComponent } from './components/self-created-skill-modal/self-created-skill-modal.component';
 import { SkeletonLoaderComponent } from '../../components/skeleton-loader/skeleton-loader';
 
-type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina' | 'map';
+type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'missions' | 'npcs' | 'save_exit' | 'context_inspector' | 'stamina' | 'surge_details';
 
 @Component({
   selector: 'app-play',
@@ -49,24 +51,26 @@ type ActiveDialog = 'none' | 'skills' | 'status' | 'inventory' | 'codex' | 'miss
     PopupNotificationModalComponent,
     RewindModalComponent,
     DialogModalsComponent,
+    SelfCreatedSkillModalComponent,
     SkeletonLoaderComponent
   ],
   templateUrl: './play.component.html',
   styleUrl: './play.component.scss'
 })
-export class PlayComponent implements OnInit {
+export class PlayComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private storyMemory = inject(StoryMemoryService);
   readonly prefs = inject(HostPreferencesService);
   private api = inject(HostApiService);
   readonly contextEngine = inject(ContextEngineService);
+  private ragRetrieval = inject(RagRetrievalService);
+  private vectorMemoryIndex = inject(LocalVectorMemoryIndexService);
   private entityLinking = inject(EntityRecognitionLinkingService);
   private validationEngine = inject(ValidationEngineService);
   private entityRegistry = inject(EntityRegistryService);
   private sanitizer = inject(DomSanitizer);
   readonly voiceService = inject(VoiceNarrationService);
-  private tacticalMapService = inject(TacticalMapService);
   private codexDictionary = inject(CodexDictionaryService);
 
   readonly campaign = signal<CampaignSnapshot | null>(null);
@@ -75,57 +79,9 @@ export class PlayComponent implements OnInit {
   readonly availableCampaigns = computed(() => this.storyMemory.campaigns());
   readonly Math = Math;
 
-  readonly aiTacticalMapData = signal<TacticalMapData | null>(null);
-  readonly isMapGenerating = signal<boolean>(false);
-  readonly mapGenerationError = signal<string | null>(null);
-
   readonly isRestructuring = signal<boolean>(false);
   readonly isRestructuringSkills = signal<boolean>(false);
   readonly isRestructuringStatuses = signal<boolean>(false);
-
-  readonly tacticalMapData = computed<TacticalMapData | null>(() => {
-    if (this.aiTacticalMapData()) {
-      return this.aiTacticalMapData();
-    }
-    const camp = this.campaign();
-    if (camp?.tacticalMap && Array.isArray(camp.tacticalMap.sectors) && camp.tacticalMap.sectors.length > 0) {
-      return camp.tacticalMap;
-    }
-    return null;
-  });
-
-  async generateTacticalMapWithAI(userPrompt?: string) {
-    const camp = this.campaign();
-    if (!camp || this.isMapGenerating()) return;
-
-    this.isMapGenerating.set(true);
-    this.mapGenerationError.set(null);
-
-    const profile = this.prefs.getActiveProfile();
-
-    try {
-      const generated = await this.tacticalMapService.fetchAIGeneratedMap(camp, userPrompt, profile);
-      this.aiTacticalMapData.set(generated);
-
-      const updatedCamp: CampaignSnapshot = {
-        ...camp,
-        tacticalMap: generated,
-      };
-      this.storyMemory.saveCampaign(updatedCamp);
-      this.campaign.set(updatedCamp);
-    } catch (err: any) {
-      console.error('Lỗi khi tạo bản đồ chiến thuật bằng AI:', err);
-      let errorMsg = 'Không thể kết nối trinh sát vệ tinh Chủ Thần.';
-      if (err.error?.error) {
-        errorMsg = err.error.error;
-      } else if (err.message) {
-        errorMsg = err.message;
-      }
-      this.mapGenerationError.set(errorMsg);
-    } finally {
-      this.isMapGenerating.set(false);
-    }
-  }
 
   onSelectActionPrompt(prompt: string) {
     if (prompt) {
@@ -142,6 +98,31 @@ export class PlayComponent implements OnInit {
       this.closeDialog();
     }
   }
+
+  openSurgeDetailsModal(): void {
+    this.openDialog('surge_details');
+  }
+
+  closeSurgeDetailsModal(): void {
+    if (this.activeDialog() === 'surge_details') {
+      this.closeDialog();
+    }
+  }
+
+  readonly adrenalineGeneState = computed<any>(() => {
+    const camp = this.campaign();
+    const state = camp?.sidebar?.character?.adrenalineGeneState;
+    if (state && typeof state === 'object') {
+      return state;
+    }
+    return {
+      isSurgeActive: false,
+      geneUnlockTier: camp?.sidebar?.character?.geneLockTier || 0,
+      geneUnlockProgressPercentage: 0,
+      totalIncidentsCount: 0,
+      incidentHistory: []
+    };
+  });
 
   readonly staminaState = computed<StaminaState>(() => {
     const camp = this.campaign();
@@ -367,10 +348,9 @@ export class PlayComponent implements OnInit {
     // Convert newlines to breaks for safe html string rendering
     html = html.replace(/\n/g, '<br>');
 
-    // Structured Catalog / Inquiry field formatting:
-    // (Title, Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Interaction)
-    html = html.replace(/(?:<br>|^)(?:•|\-|\*)\s*(Tên|Nguồn|Phân loại|Rank|Rank Floor|Giá|Mô tả|Progression|Energy Requirement|Interaction|Mục tiêu|Thời hạn|Phần thưởng|Phạt thất bại|ID|Thưởng|Phạt):\s*(.*?)(?=(?:<br>|$))/gi,
-      '<div class="catalog-inquiry-row pl-2 py-0.5 my-0.5 flex items-start gap-1.5 font-mono text-xs"><span class="text-emerald-400 font-bold select-none">▪</span><span class="text-emerald-300 font-semibold min-w-[90px]">$1:</span><span class="text-zinc-200 flex-1">$2</span></div>'
+    // Structured Catalog / Inquiry field formatting (Full Canon v6 Schema):
+    html = html.replace(/(?:<br>|^)(?:•|\-|\*)\s*(Tên|Nguồn \/ Continuity|Nguồn|Phân loại|Rank Floor|Rank|Giá|Phụ tuyến yêu cầu|Đánh giá đa dụng|Progression \/ Tiền đề|Progression|Tố chất tác động|Chức năng công khai|Nguồn năng lượng &amp; Điều kiện vận hành|Energy Requirement|Tương tác \/ Giới hạn|Interaction|System-derived \/ Derivation Ledger|Mô tả|ID nhiệm vụ|Thế giới phim|Thân phận gán ghép|Số lượng thành viên tiểu đội|Mục tiêu|Thời hạn|Phần thưởng|Phạt thất bại|ID|Thưởng|Phạt):\s*(.*?)(?=(?:<br>|$))/gi,
+      '<div class="catalog-inquiry-row text-left pl-2 py-0.5 my-0.5 flex items-start gap-1.5 font-mono text-xs"><span class="text-emerald-400 font-bold select-none">▪</span><span class="text-emerald-300 font-semibold min-w-[120px]">$1:</span><span class="text-zinc-200 flex-1">$2</span></div>'
     );
 
     return this.sanitizer.bypassSecurityTrustHtml(html);
@@ -415,6 +395,12 @@ export class PlayComponent implements OnInit {
   readonly activeDialog = signal<ActiveDialog>('none');
   readonly inspectedContext = signal<AssembledContext | null>(null);
   readonly copyStatus = signal<string | null>(null);
+
+  readonly confirmedSelfCreatedSkillKeys = signal<Set<string>>(new Set());
+  readonly pendingSelfCreatedSkills = signal<any[]>([]);
+  readonly skillDiscoveryCountdown = signal<number>(5);
+  readonly skillDiscoveryModalOpen = computed(() => this.pendingSelfCreatedSkills().length > 0);
+  private skillDiscoveryTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly mainMissionDeadline = computed<string | null>(() => {
     const missions = this.activeMissions();
@@ -610,7 +596,7 @@ export class PlayComponent implements OnInit {
 
   // Codex & Entity Graph State
   readonly codexViewMode = signal<'list' | 'graph'>('list');
-  readonly codexCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status' | 'foundation'>('all');
+  readonly codexCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status' | 'foundation' | 'upgrade' | string>('all');
   readonly sidebarCodexViewMode = signal<'list' | 'graph'>('list');
   readonly sidebarCodexCollapsed = signal<boolean>(false);
   readonly sidebarCategoryFilter = signal<'all' | 'lore' | 'npc' | 'item' | 'quest'>('all');
@@ -746,18 +732,60 @@ export class PlayComponent implements OnInit {
     return Array.from({ length: count }).map((_, i) => i);
   });
   
+  private getSkillIdentityKeys(skill: any): string[] {
+    if (!skill) return [];
+    const keys: string[] = [];
+    const idKey = String(skill.id || '').toLowerCase().trim();
+    const nameKey = String(skill.name || '').toLowerCase().trim();
+    const titleKey = String(skill.title || '').toLowerCase().trim();
+    if (idKey) keys.push(idKey);
+    if (nameKey && !keys.includes(nameKey)) keys.push(nameKey);
+    if (titleKey && !keys.includes(titleKey)) keys.push(titleKey);
+    return keys;
+  }
+
+  private isSelfCreatedSkillEntry(skill: any): boolean {
+    if (!skill || skill.kind !== 'skill' || this.isNpcOwned(skill)) return false;
+    const tags = Array.isArray(skill.tags) ? skill.tags.map((t: any) => String(t || '').toLowerCase()) : [];
+    return Boolean(
+      skill.originType === 'self_created' ||
+      skill.isSelfCreated === true ||
+      tags.some((t: string) => ['self_created', 'self-created', 'tự-sáng-tạo', 'tự sáng tạo'].includes(t))
+    );
+  }
+
   readonly actualSkills = computed(() => {
     const camp = this.campaign();
     if (!camp) return [];
-    const explicitSkills = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'skill' && !this.isNpcOwned(e)) : [];
-    
+    const pendingKeys = new Set<string>();
+    for (const ps of this.pendingSelfCreatedSkills()) {
+      for (const k of this.getSkillIdentityKeys(ps)) {
+        pendingKeys.add(k);
+      }
+    }
+
+    const explicitSkills = camp.codexEntries
+      ? camp.codexEntries.filter((e: any) => {
+          if (e.kind !== 'skill' || this.isNpcOwned(e)) return false;
+          if (pendingKeys.size > 0 && this.getSkillIdentityKeys(e).some(k => pendingKeys.has(k))) {
+            return false;
+          }
+          return true;
+        })
+      : [];
+
     return SkillStatusHierarchyUtil.processSkills(explicitSkills);
   });
 
   readonly actualFoundations = computed(() => {
     const camp = this.campaign();
     if (!camp) return [];
-    return camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'foundation' && !this.isNpcOwned(e)) : [];
+    const entries = camp.codexEntries ? camp.codexEntries.filter((e: any) => e.kind === 'foundation' && !this.isNpcOwned(e)) : [];
+    return entries.filter((e: any) => {
+      const text = `${e.name || ''} ${e.title || ''} ${e.description || ''}`.toLowerCase();
+      const isGeneLock = text.includes('cơ nhân tỏa') || text.includes('gene lock') || text.includes('tầng tế bào');
+      return !isGeneLock;
+    });
   });
 
   readonly skillPlaceholders = computed(() => {
@@ -1019,8 +1047,13 @@ export class PlayComponent implements OnInit {
   }
 
   readonly activeMissions = computed(() => {
-    const missions = this.campaign()?.missions || [];
-    return missions.filter(m => m.status !== 'hidden');
+    const camp = this.campaign();
+    const missions = camp?.missions || [];
+    const worldName = camp?.movieWorldBudget?.worldName || camp?.selectedMovieWorld?.title;
+    return MissionUtil.reconcileMissions(
+      missions.filter(m => m.status !== 'hidden'),
+      worldName
+    );
   });
 
   // NPC Signals & Computed State
@@ -1270,7 +1303,7 @@ export class PlayComponent implements OnInit {
     this.sidebarCategoryFilter.set(category);
   }
 
-  setCodexCategory(category: 'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status') {
+  setCodexCategory(category: 'all' | 'lore' | 'npc' | 'item' | 'quest' | 'skill' | 'status' | 'foundation' | 'upgrade' | string) {
     this.codexCategoryFilter.set(category);
   }
 
@@ -1309,17 +1342,86 @@ export class PlayComponent implements OnInit {
           }
         }
         if (found) {
+          if (Array.isArray(found.worldRagChunks) && found.worldRagChunks.length > 0) {
+            this.ragRetrieval.registerCampaignChunks(found.worldRagChunks);
+          }
+          void this.vectorMemoryIndex.preloadCampaignVectors(found.id).then((cachedVectors) => {
+            if (!cachedVectors || cachedVectors.length === 0) {
+              return this.vectorMemoryIndex.indexCampaignNarrative(found!);
+            }
+            return 0;
+          });
           this.campaignNotFound.set(false);
           this.campaign.set(found);
+          this.seedConfirmedSelfCreatedSkills(found);
           setTimeout(() => this.currentPage.set(this.totalPages()), 10);
           void this.reconcileSceneNpcsFromNarrative(found);
         } else {
+          this.seedConfirmedSelfCreatedSkills(null);
           this.campaignNotFound.set(true);
         }
       } else {
+        this.seedConfirmedSelfCreatedSkills(null);
         this.campaignNotFound.set(true);
       }
     });
+  }
+
+  ngOnDestroy() {
+    this.clearSkillDiscoveryTimer();
+  }
+
+  private clearSkillDiscoveryTimer() {
+    if (this.skillDiscoveryTimer !== null) {
+      clearInterval(this.skillDiscoveryTimer);
+      this.skillDiscoveryTimer = null;
+    }
+  }
+
+  private seedConfirmedSelfCreatedSkills(camp: CampaignSnapshot | null) {
+    this.clearSkillDiscoveryTimer();
+    this.pendingSelfCreatedSkills.set([]);
+    this.skillDiscoveryCountdown.set(5);
+    const seeded = new Set<string>();
+    for (const entry of camp?.codexEntries || []) {
+      if (this.isSelfCreatedSkillEntry(entry)) {
+        for (const k of this.getSkillIdentityKeys(entry)) {
+          seeded.add(k);
+        }
+      }
+    }
+    this.confirmedSelfCreatedSkillKeys.set(seeded);
+  }
+
+  private openSelfCreatedSkillDiscovery(newSkills: any[]) {
+    if (!newSkills || newSkills.length === 0) return;
+    this.clearSkillDiscoveryTimer();
+    this.pendingSelfCreatedSkills.set(newSkills);
+    this.skillDiscoveryCountdown.set(5);
+    this.skillDiscoveryTimer = setInterval(() => {
+      const next = this.skillDiscoveryCountdown() - 1;
+      if (next <= 0) {
+        this.confirmSelfCreatedSkills();
+      } else {
+        this.skillDiscoveryCountdown.set(next);
+      }
+    }, 1000);
+  }
+
+  confirmSelfCreatedSkills() {
+    this.clearSkillDiscoveryTimer();
+    const pending = this.pendingSelfCreatedSkills();
+    if (pending.length > 0) {
+      const nextConfirmed = new Set(this.confirmedSelfCreatedSkillKeys());
+      for (const s of pending) {
+        for (const k of this.getSkillIdentityKeys(s)) {
+          nextConfirmed.add(k);
+        }
+      }
+      this.confirmedSelfCreatedSkillKeys.set(nextConfirmed);
+      this.pendingSelfCreatedSkills.set([]);
+    }
+    this.skillDiscoveryCountdown.set(5);
   }
 
   private async reconcileSceneNpcsFromNarrative(camp: CampaignSnapshot) {
@@ -1363,7 +1465,7 @@ export class PlayComponent implements OnInit {
   async sendAction() {
     const act = this.actionText.trim();
     const camp = this.campaign();
-    if (!act || !camp || this.isSubmitting()) return;
+    if (!act || !camp || this.isSubmitting() || this.skillDiscoveryModalOpen()) return;
 
     if (camp.status === 'dead') {
       this.showPopup('💀 Nhân vật đã kiệt sức hoặc tử vong. Bạn không thể thực hiện thêm hành động trong chiến dịch này.');
@@ -1375,6 +1477,15 @@ export class PlayComponent implements OnInit {
     if (validation.severity === 'REJECTED' || validation.severity === 'FATAL') {
       this.showPopup(`🚫 [XÁC NHẬN HÀNH ĐỘNG THẤT BẠI - Severity: ${validation.severity}]\n\n${validation.userFacingMessage || 'Hành động không hợp lệ hoặc bị hệ thống từ chối.'}`);
       return;
+    }
+
+    const preTurnSelfCreatedKeys = new Set<string>(this.confirmedSelfCreatedSkillKeys());
+    for (const e of camp.codexEntries || []) {
+      if (this.isSelfCreatedSkillEntry(e)) {
+        for (const k of this.getSkillIdentityKeys(e)) {
+          preTurnSelfCreatedKeys.add(k);
+        }
+      }
     }
 
     this.isSubmitting.set(true);
@@ -1406,6 +1517,16 @@ export class PlayComponent implements OnInit {
         this.statusMessage.set(null);
         setTimeout(() => this.currentPage.set(this.totalPages()), 10);
 
+        const newlyDiscoveredRaw = (res.campaign.codexEntries || []).filter((e: any) => {
+          if (!this.isSelfCreatedSkillEntry(e)) return false;
+          const keys = this.getSkillIdentityKeys(e);
+          return keys.length > 0 && !keys.some(k => preTurnSelfCreatedKeys.has(k));
+        });
+        if (newlyDiscoveredRaw.length > 0) {
+          const formattedNewSkills = SkillStatusHierarchyUtil.processSkills(newlyDiscoveredRaw);
+          this.openSelfCreatedSkillDiscovery(formattedNewSkills);
+        }
+
         // Background memory summarization if threshold met
         if (this.storyMemory.shouldSummarize(res.campaign)) {
           this.storyMemory.summarizeTurnsLocally(res.campaign);
@@ -1417,7 +1538,14 @@ export class PlayComponent implements OnInit {
       
       let errorMsg = 'Lỗi không xác định.';
       if (err.error) {
-        if (err.error.kind === 'invalid') {
+        if (typeof err.error === 'string') {
+          try {
+            const parsed = JSON.parse(err.error);
+            errorMsg = parsed.publicMessage || parsed.error || err.error;
+          } catch {
+            errorMsg = err.error;
+          }
+        } else if (err.error.kind === 'invalid') {
           errorMsg = `${err.error.reason || ''}\n${err.error.correction ? 'Cách sửa: ' + err.error.correction : ''}`.trim();
         } else if (err.error.publicMessage) {
           errorMsg = err.error.publicMessage;
@@ -1425,7 +1553,7 @@ export class PlayComponent implements OnInit {
           errorMsg = err.error.error;
         }
       } else if (err.message) {
-        errorMsg = 'Lỗi kết nối máy chủ hoặc API, vui lòng xem log trong DevTools Console.';
+        errorMsg = err.message;
       }
 
       this.showPopup(`❌ Lỗi thực thi lượt:\n\n${errorMsg}`);
@@ -1508,6 +1636,7 @@ export class PlayComponent implements OnInit {
     if (prevSnapshot) {
       this.entityLinking.clearExtractionHistory(camp.id);
       this.campaign.set(prevSnapshot);
+      this.seedConfirmedSelfCreatedSkills(prevSnapshot);
       this.statusMessage.set(null);
       this.showPopup(`⏪ [THU HỒI LƯỢT CHƠI THÀNH CÔNG]\n\nĐã thu hồi lượt chơi vừa rồi. Trạng thái chiến dịch đã được quay về Lượt #${prevSnapshot.eventSeq}.`);
     } else {
@@ -1524,6 +1653,7 @@ export class PlayComponent implements OnInit {
     if (snapshot1) {
       this.entityLinking.clearExtractionHistory(camp.id);
       this.campaign.set(snapshot1);
+      this.seedConfirmedSelfCreatedSkills(snapshot1);
       this.statusMessage.set(null);
       this.showPopup(`🔄 [RESET STATE THÀNH CÔNG]\n\nĐã reset toàn bộ trạng thái chiến dịch về Lượt 1 (Trạng thái khởi tạo ban đầu).`);
     } else {
@@ -1557,9 +1687,7 @@ export class PlayComponent implements OnInit {
 
   openDialog(d: ActiveDialog) {
     this.activeDialog.set(d);
-    if (d === 'map') {
-      // If there is no scan or info of the tactical map -> show empty (no auto-forcing scan)
-    } else if (d === 'codex') {
+    if (d === 'codex') {
       this.searchCodexText.set('');
       this.selectedCodexEntry.set(null);
     } else if (d === 'missions') {

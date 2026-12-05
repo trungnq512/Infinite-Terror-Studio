@@ -33,6 +33,10 @@ import { CharacterConstantPoolService } from './services/character-constant-pool
 import { NpcRegistryService } from './services/npc-registry.service.js';
 import { RelationshipManagerService, ImpactfulNarrativeEvent, ProposedRelationshipDeltas } from './services/relationship-manager.service.js';
 import { BoundedLruCache } from './utils/lru-cache.util.js';
+import { createSafeAdrenalineGeneState, AdrenalineGeneState } from '../app/core/models/game-entities.model.js';
+import { MovieWorldRagService } from './services/movie-world-rag.service.js';
+import { CanonCatalogExtractorService } from './services/canon-catalog-extractor.service.js';
+import { GodSystemShopPipelineService, GOD_SYSTEM_SHOP_CREATION_PROMPT_DIRECTIVE } from './services/god-system-shop-pipeline.service.js';
 
 function formatStandardGameTime(totalMinutes: number): string {
   return TimeFormatterUtil.formatStandardGameTime(totalMinutes);
@@ -72,6 +76,10 @@ const contextSelector = new ContextSelectorService();
 const narrativeValidator = new NarrativeValidatorService();
 const stateDeltaExtractor = new StateDeltaExtractorService();
 export const serverCampaignCache = new BoundedLruCache<string, any>(50);
+
+app.get('/api/health', (_req, res) => {
+  return res.status(200).json({ status: 'ok', port: 3000 });
+});
 
 app.get('/api/settings/providers/catalog', async (_req, res) => {
   const payload = await getProviderCatalogResponse();
@@ -424,6 +432,25 @@ app.post('/api/validate-talent-ai', async (req, res) => {
   return res.status(200).json({ valid: true });
 });
 
+// Validate initial Movie World against /docs canon §3.0-3.1
+app.post('/api/validate-movie-world', async (req, res) => {
+  try {
+    const { movieName, providerId, modelId, apiKey } = req.body || {};
+    const result = await MovieWorldRagService.validateMovieWorld({
+      movieName: String(movieName || ''),
+      providerId,
+      modelId,
+      apiKey,
+    });
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({
+      valid: false,
+      reason: err?.message || 'Lỗi máy chủ khi kiểm tra thế giới phim.',
+    });
+  }
+});
+
 app.post('/api/initialize-campaign', async (req, res) => {
   try {
     const { character, providerId, modelId, apiKey, writingStyle, isHellMode, ragStrategy, clientRagResult } = req.body;
@@ -677,15 +704,22 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (Không Markdown, Không Lời Dẫn
       return true;
     });
 
-    const rawNewCodexEntries = (turnResult.codexDelta?.add || []).map((entry, i) => ({
-      id: `codex-audit-${Date.now()}-${i}`,
+    const rawNewCodexEntries = (turnResult.codexDelta?.add || []).map((entry: any, i: number) => ({
+      id: entry.id || `codex-audit-${Date.now()}-${i}`,
       name: entry.name,
       shortName: entry.shortName,
       title: entry.title,
       description: entry.description,
       kind: entry.kind || 'lore',
       quantity: entry.quantity !== undefined ? Number(entry.quantity) : (entry.kind === 'item' ? 1 : undefined),
-      tags: ['extracted-simulation'],
+      tags: Array.isArray(entry.tags) && entry.tags.length > 0 ? entry.tags : ['extracted-simulation'],
+      originType: entry.originType || (entry.isSelfCreated ? 'self_created' : undefined),
+      isSelfCreated: Boolean(entry.isSelfCreated || entry.originType === 'self_created'),
+      ...(entry.derivedFromAbility ? { derivedFromAbility: entry.derivedFromAbility } : {}),
+      ...(entry.activationType ? { activationType: entry.activationType } : {}),
+      ...(entry.rarity ? { rarity: entry.rarity } : {}),
+      ...(entry.level !== undefined ? { level: entry.level } : {}),
+      ...(entry.stage !== undefined ? { stage: entry.stage } : {}),
       sourceEventSeq: campaign.eventSeq
     }));
 
@@ -726,30 +760,40 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (Không Markdown, Không Lời Dẫn
       });
     });
 
-    const updatedMissions = [...(campaign.missions || [])].map((m) => {
-      const update = (turnResult.missionDelta?.update || []).find((u) => u.id === m.id);
+    const rawUpdatedMissions = [...(campaign.missions || [])].map((m: any) => {
+      const update = (turnResult.missionDelta?.update || []).find((u: any) => u.id === m.id);
       if (update) {
         return MissionUtil.createMission({
           ...m,
           status: update.status || m.status,
+          progressPercentage: typeof update.progressPercentage === 'number' ? update.progressPercentage : m.progressPercentage,
           rewardClaimed: update.rewardClaimed !== undefined ? update.rewardClaimed : m.rewardClaimed
         });
       }
       return MissionUtil.createMission(m);
     });
     
-    (turnResult.missionDelta?.add || []).forEach((newM, idx) => {
-        updatedMissions.push(MissionUtil.createSideMission({
-          id: newM.id || `mission-audit-side-${Date.now()}-${idx + 1}`,
-          title: newM.title,
-          description: newM.description || 'Nhiệm vụ phụ.',
-          goal: newM.goal,
-          reward: newM.reward,
-          penalty: newM.failurePenalty || newM.penalty,
-          deadline: newM.deadline,
-          status: newM.status || 'active',
-        }));
+    (turnResult.missionDelta?.add || []).forEach((newM: any, idx: number) => {
+      const isMain = newM.isMain === true || newM.isMainMission === true;
+      if (isMain && rawUpdatedMissions.some((m: any) => (m.isMain || m.isMainMission) && m.status === 'active')) {
+        return;
+      }
+      rawUpdatedMissions.push(MissionUtil.createSideMission({
+        id: newM.id || `mission-audit-side-${Date.now()}-${idx + 1}`,
+        title: newM.title,
+        description: newM.description || 'Nhiệm vụ phụ.',
+        goal: newM.goal,
+        reward: newM.reward,
+        penalty: newM.failurePenalty || newM.penalty,
+        deadline: newM.deadline,
+        status: newM.status || 'active',
+      }));
     });
+
+    const updatedMissions = MissionUtil.reconcileMissions(
+      rawUpdatedMissions,
+      campaign.movieWorldBudget?.worldName || campaign.selectedMovieWorld?.title
+    );
     
     const updatedNpcs = NpcRegistryService.registerAndTickSceneCharacters({
       existingNpcs: campaign.npcs || [],
@@ -860,7 +904,7 @@ app.post('/api/submit-turn', async (req, res) => {
 
     const currentMissions = campaign.missions || [];
     const missionsListStr = currentMissions.length > 0
-      ? currentMissions.map((m: any) => `[ID: "${m.id}"] - ${m.title} (Trạng thái: ${m.status}): ${m.goal} (Thưởng: ${m.reward})`).join('\n')
+      ? currentMissions.map((m: any) => `* [ID: "${m.id}"] ${m.isMainMission !== false ? '⭐ [NHIỆM VỤ CHÍNH - BẮT BUỘC SỐNG SÓT ĐỂ VƯỢT THẾ GIỚI]' : '🔹 [NHIỆM VỤ PHỤ TUYẾN]'} "${m.title}" (Trạng thái: ${m.status} | Tiến độ hoàn thành: ${m.progressPercentage || 0}% | Thời hạn đếm ngược: ${m.deadline || 'Không có'} | Độ khó: ${m.difficulty || 'Chuẩn'}):\n  - Mục tiêu sống còn: "${m.goal || m.description}"\n  - Phần thưởng Chủ Thần: ${m.reward}\n  - Trừng phạt thất bại: ${m.failurePenalty || 'Khấu trừ điểm thưởng / Xóa sổ'}`).join('\n\n')
       : '(Chưa có nhiệm vụ)';
 
     const prevSidebar = campaign.sidebar || {};
@@ -973,11 +1017,12 @@ QUY TẮC TÚI ĐỒ VÀ VẬT PHẨM (AI STORY PARSER PROTOCOL FOR ITEMS):
 - Nếu vật phẩm có số lượng (ví dụ tiêu hao đạn dược, thuốc men) và chỉ bị giảm một phần: KHÔNG dùng removedItems, mà HÃY thêm vào codexDelta.add với kind: "item" cùng tên vật phẩm đó và "quantity" là số ÂM (ví dụ: -1, -5) để trừ đi số lượng tương ứng.
 
 QUY TẮC KỸ NĂNG (AI STORY PARSER PROTOCOL FOR SKILLS):
-- HỆ THỐNG KỸ NĂNG CỐ ĐỊNH: Tuyệt đối KHÔNG tự động thêm kỹ năng mới (kind: 'skill') cho người chơi trong suốt quá trình chơi game thông qua phân tích hành động (tài lẻ, năng khiếu đời thường chỉ được phân tích duy nhất một lần tại màn hình khởi tạo - Genesis).
-- CÁCH THÊM KỸ NĂNG DUY NHẤT: Kỹ năng mới CHỈ được thêm vào codexDelta.add khi:
-  1. Người chơi THỰC HIỆN GIAO DỊCH MUA SẮM (Purchase) thành công tại Cửa hàng Chủ Thần (Shop catalog) bằng Điểm thưởng và Chi tiết cốt truyện phụ.
-  2. Người chơi đạt được bước ngoặt cực lớn (Ví dụ: Khai mở Khóa Gen / Genetic Lock) do diễn biến truyện đặc biệt quan trọng quyết định.
-- QUY TẮC MÔ TẢ KỸ NĂNG: Khi thêm kỹ năng mới, bạn BẮT BUỘC phải xác định rõ đó là "Chủ động" (Active) hay "Bị động" (Passive) bằng cách thêm tiền tố vào đầu description (Ví dụ: "[Chủ động] Bắn súng chuẩn xác" hoặc "[Bị động] Sức chịu đựng phi thường"). "name" và cấp độ danh xưng BẮT BUỘC dựa vào trình độ thực tế (Sơ cấp, Trung cấp, Bậc thầy). Thuộc tính activationType: 'active' | 'passive'.
+- KHÔNG TẠO KỸ NĂNG ĐỜI THƯỜNG RÁC: Tuyệt đối KHÔNG tự động thêm kỹ năng mới (kind: 'skill') cho những hành động đời thường (như chạy bộ, quan sát, nói chuyện).
+- CÁCH THÊM KỸ NĂNG HỢP LỆ (3 CON ĐƯỜNG DUY NHẤT):
+  1. MUA SẮM / CƯỜNG HÓA CHỦ THẦN: Người chơi THỰC HIỆN GIAO DỊCH MUA SẮM (Purchase) thành công tại Cửa hàng Chủ Thần ("originType": "shop_purchase", "isExplicitlyUnlocked": true).
+  2. TỰ HỌC / SÁNG TẠO / BIẾN CHIÊU TỪ NĂNG LỰC ĐÃ CÓ ("originType": "self_created", "isSelfCreated": true): Khi người chơi chủ động rèn luyện, ứng dụng, kết hợp hoặc sáng tạo ra chiêu thức/kỹ thuật mới dựa trên một năng lực/huyết thống/công pháp đã mua hoặc thiên phú sẵn có -> BẮT BUỘC thêm vào codexDelta.add với kind: "skill", "originType": "self_created", "isSelfCreated": true, và ghi rõ "derivedFromAbilityId" / "derivedFromAbilityName" trỏ về năng lực gốc đã giúp người chơi sáng tạo ra kỹ năng này! Kỹ năng tự sáng tạo này hiển thị thành THẺ KỸ NĂNG ĐỘC LẬP (không ẩn làm chiêu phụ).
+  3. KHAI MỞ CƠ NHÂN TỎA / ĐỘT PHÁ ĐẶC BIỆT: Do bước ngoặt sinh tử quan trọng ("originType": "gene_lock", "isExplicitlyUnlocked": true).
+- QUY TẮC MÔ TẢ KỸ NĂNG: Khi thêm kỹ năng mới, bạn BẮT BUỘC phải xác định rõ đó là "Chủ động" (Active) hay "Bị động" (Passive) bằng cách thêm tiền tố vào đầu description (Ví dụ: "[Chủ động] Huyết Tiễn — cô đọng huyết khí từ Huyết Thống Ma Cà Rồng" hoặc "[Bị động] Sức chịu đựng phi thường"). "name" và cấp độ danh xưng BẮT BUỘC dựa vào trình độ thực tế (Sơ cấp, Trung cấp, Bậc thầy). Thuộc tính activationType: 'active' | 'passive'.
 - LƯU Ý PHÂN BIỆT: Kỹ năng là năng lực thuộc về bản thân. Đừng nhầm với Buff/Debuff (newStatuses) là các trạng thái tạm thời tác động lên cơ thể/tinh thần (trúng độc, chảy máu, adrenaline...). Nâng cấp nền tảng (Huyết thống, Nghề nghiệp) dùng kind: 'foundation'.
 
 QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / SHOP LOOKUP TURN):
@@ -985,9 +1030,11 @@ QUY TẮC PHÂN BIỆT TURN CHƠI (GAMEPLAY TURN) VÀ TURN TRA CỨU (INQUIRY / 
   + Kích hoạt khi người chơi yêu cầu tra cứu thông tin (như "tra cứu huyết thống Vampire", "tra cứu giá súng bắn tỉa", "xem catalog công pháp", "tra cứu bộ phim tiếp theo", "tra cứu thông tin Codex").
   + Tra cứu hợp lệ: Cửa hàng Chủ Thần (Shop catalog), Bộ phim tiếp theo (Next movie - dành cho Đội trưởng), Từ điển Codex & Nhật ký.
   + Phạm vi cấm tra cứu: Không được dùng tra cứu để đọc trước kịch bản phim, dò hỏi bí mật phim, vị trí sinh vật đột biến/thực thể đầu mục, bí mật nhiệm vụ hay cách giải đố. Nếu người chơi tra cứu ngoài phạm vi, Chủ Thần trả về: "[Thông báo Chủ Thần: Nội dung không thuộc phạm vi tra cứu.]". Shop không tư vấn build, không cảnh báo xung đột cường hóa miễn phí.
-  + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Nếu có ghi nhận thông tin catalog vào codexDelta.add, BẮT BUỘC dùng kind: 'lore'. StaminaChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
-  + Output Catalog chuẩn Chủ Thần: Hiển thị lạnh lùng, công khai, đủ cấu trúc (Tên, Nguồn, Phân loại, Rank, Rank Floor, Giá, Mô tả, Progression, Energy Requirement, Stability/Overload, Interaction). Phân biệt Canon vs System-derived.
-  + Narrative ngắn gọn: Chỉ mô tả cảnh người chơi đứng trước Quả cầu Chủ Thần truyền tư niệm tra cứu (hoặc mở Codex), không kéo dài dông dài.
+  + Tài sản, Thuộc tính & Kỹ năng: Tra cứu là MIỄN PHÍ và KHÔNG PHẢI GIAO DỊCH (rewardPointsChange = 0, sidePlotChange = {}). TUYỆT ĐỐI KHÔNG cấp attributeChanges, không cấp newStatuses, không cấp skills mới (kind: 'skill') hay items mới (kind: 'item') cho người chơi trong lượt tra cứu. Toàn bộ thông tin mặt hàng Shop (khi tra cứu lẫn mua nâng cấp) PHẢI ghi vào "catalogEntries[]" để hệ thống lưu vào Từ điển Codex với kind: 'upgrade' (tuyệt đối KHÔNG phân loại mặt hàng Shop là 'lore'). StaminaChange = 0, thời gian không trôi vô lý, không bị sinh quái đột kích hay combat vô căn cứ.
+  + Output Catalog chuẩn FULL CANON v6 (BẮT BUỘC CẢ KHI TRA CỨU LẪN KHI MUA/NÂNG CẤP): Phải điền đầy đủ mảng JSON "catalogEntries" với toàn bộ 13 trường chuẩn Canon v6 (name, sourceContinuity, category, rank, rankFloor, rewardPointsCost, sidePlotRequirement, utilityRating [0-100], progressionPath, affectedAttributes, publicFunction, energyAndOperationRequirements, interactionNotes) và thêm "isSystemDerived": true + "derivationLedger": { source, keptCanon, omittedCanon, convergenceTier, incompatibilities } nếu là năng lực phân giải/tổng hợp của Chủ Thần.
+  + Narrative ngắn gọn: Chỉ mô tả cảnh người chơi đứng trước Quả cầu Chủ Thần truyền tư niệm tra cứu (hoặc tiếp nhận luồng sáng nâng cấp), TUYỆT ĐỐI KHÔNG chép bảng giá hay thông số Canon v6 vào narrative.
+
+${GOD_SYSTEM_SHOP_CREATION_PROMPT_DIRECTIVE}
 - TURN CHƠI (Gameplay Action / Progression):
   + Kích hoạt khi người chơi thực hiện các hành động di chuyển, chiến đấu, do thám, dùng kỹ năng, tương tác NPC, mua sắm chính thức, kích hoạt chữa trị...
   + Thúc đẩy thời gian, tính toán staminaChange, bodyState/mentalState, nguy cơ biến cố.
@@ -1094,12 +1141,13 @@ QUY TẮC NHIỆM VỤ & BỔ SUNG TÂN BINH MỚI (MISSION & NEWBIE RECRUITMENT
 - QUY TẮC ĐỊNH DANH ID CỦA NPC (NPC ID FORMAT):
   + ID của NPC thuộc tiểu đội (Squad Teammates): LUÔN LUÔN LÀ 'squad_[x]' với [x] là số index (ví dụ: 'squad_1', 'squad_2', 'squad_3'...).
   + ID của NPC bản địa (Native World NPCs): LUÔN LUÔN LÀ 'world_[x]_[y]' với [x] là số index của thế giới phim hiện tại và [y] là số index của NPC trong thế giới đó (ví dụ: 'world_1_1', 'world_1_2', 'world_2_1'...).
-- LIÊN KẾT HÀNH ĐỘNG VÀ CẬP NHẬT TIẾN ĐỘ NHIỆM VỤ CHI TIẾT (STRICT MISSION LINKING & PROGRESS UPDATE):
+- LIÊN KẾT HÀNH ĐỘNG VÀ CẬP NHẬT TIẾN ĐỘ NHIỆM VỤ CHI TIẾT (STRICT MISSION LINKING & DETAILED PROGRESSION LOG):
   + Game Master phải liên tục đối chiếu hành động của người chơi với danh sách các nhiệm vụ đang có (active).
-  + Khi người chơi thực hiện hành động đóng góp hoặc cản trở tiến độ nhiệm vụ (ví dụ: tìm thấy một tài liệu mật, kích hoạt thành công bảng điều khiển, tiêu diệt một quái vật mục tiêu, đi sâu vào phòng thí nghiệm), Game Master BẮT BUỘC phải tăng/giảm tiến độ của nhiệm vụ đó một cách hợp lý và chính xác.
-  + Cập nhật tiến độ nhiệm vụ cũ thông qua mảng 'missionDelta.update'. Định dạng: 'missionDelta.update = [{ "id": "id-nhiem-vu-can-cap-nhat", "status": "active"|"completed"|"failed", "progressPercentage": [giá trị từ 0 đến 100] }]'.
+  + Khi người chơi thực hiện hành động đóng góp, cản trở hoặc tạo bước ngoặt ảnh hưởng tới nhiệm vụ (ví dụ: tìm thấy tài liệu mật, mở cửa thoát hiểm, cứu NPC then chốt, kích hoạt hệ thống), Game Master BẮT BUỘC phải cập nhật 'progressPercentage' hợp lý VÀ giải thích rõ ràng sự kiện nào đã tác động trực tiếp đến tiến độ đó.
+  + Cập nhật tiến độ nhiệm vụ cũ thông qua mảng 'missionDelta.update'. Định dạng BẮT BUỘC:
+    { "id": "id-nhiem-vu-can-cap-nhat", "status": "active"|"completed"|"failed", "progressPercentage": 0-100, "progressChange": 15, "actionSummary": "Tóm tắt ngắn hành động/diễn biến vừa diễn ra", "impactDescription": "Mô tả chi tiết việc gì đã xảy ra trong lượt này và vì sao nó làm tiến độ nhiệm vụ tăng/giảm/thay đổi", "impactType": "positive"|"negative"|"neutral" }
   + Phải nhận diện chính xác ID hoặc tiêu đề (title) của nhiệm vụ để cập nhật, TUYỆT ĐỐI không tạo mới trùng lặp hoặc phớt lờ tiến độ của nhiệm vụ đã giao.
-- TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH.
+- TUYỆT ĐỐI KHÔNG TẠO LẠI NHIỆM VỤ CHÍNH (Mỗi thế giới chỉ duy nhất 1 Nhiệm vụ chính đang active).
 - KHI HOÀN THÀNH NHIỆM VỤ CHÍNH HOẶC KẾT THÚC THỜI HẠN: Toàn bộ thành viên sống sót của tiểu đội sẽ bị cột sáng kéo về Không Gian Chủ Thần. Cập nhật 'sceneContext.place' thành "Không Gian Chủ Thần" và 'sceneContext.deadline' thành "Không có". NGAY TRONG LƯỢT NÀY, BẮT BUỘC TỔNG KẾT VÀ TRAO THƯỞNG: Cập nhật missionDelta.update cho Nhiệm vụ chính và tất cả nhiệm vụ phụ chưa hoàn thành; ĐỒNG THỜI BẮT BUỘC phải cộng toàn bộ điểm thưởng và chi tiết phụ tuyến tương ứng vào sidebarDelta.rewardPointsChange và sidebarDelta.sidePlotChange ngay lập tức (Không được chờ lượt sau).
 - Tùy tình hình kịch bản có thể có hoặc không có nhiệm vụ phụ tuyến (Side Mission).
 - Phần thưởng (reward) của Nhiệm vụ phụ chỉ gồm Điểm thưởng và Chi tiết phụ tuyến ngẫu nhiên từ Rank F -> Rank S (vd: "500 điểm thưởng; 1 Chi tiết phụ tuyến cấp D"). TUYỆT ĐỐI CẤM dùng các thuật ngữ sai lệch như "Mảnh vỡ ký ức", "Mảnh ghép gen", "Mảnh vỡ", "Mảnh ghép", "thẻ biến số", "bia biến số". Nếu không có nhiệm vụ mới, missionDelta.add BẮT BUỘC LÀ [].
@@ -1256,12 +1304,16 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
     "hardDeathReason": null
   },
   "codexDelta": {
-    "add": [ // { "name": "...", "description": "...", "kind": "item" | "skill" | "foundation", "quantity": 1, "replacesName": "Tên bản cũ (nếu có)" }
+    "add": [ // { "name": "...", "description": "...", "kind": "item" | "skill" | "foundation" | "lore", "quantity": 1, "activationType": "active"|"passive", "originType": "shop_purchase"|"self_created"|"talent"|"gene_lock", "isSelfCreated": false, "isExplicitlyUnlocked": false, "derivedFromAbilityId": "id-nang-luc-goc (neu tu sang tao)", "derivedFromAbilityName": "Ten nang luc goc (neu tu sang tao)", "replacesName": "Tên bản cũ (nếu có)" }
     ],
     "remove": [] // Mảng tên các vật phẩm/kỹ năng cần xóa bỏ (ví dụ: ["Vampire Sơ cấp"])
   },
+  "catalogEntries": [ // BẮT BUỘC điền đầy đủ khi tra cứu Shop/Catalog HOẶC khi thực hiện mua sắm/cường hóa/nâng cấp. Mỗi phần tử gồm đủ 13 trường Full Canon v6:
+    // { "name": "...", "sourceContinuity": "...", "category": "...", "rank": "D", "rankFloor": "...", "rewardPointsCost": 1000, "sidePlotRequirement": "1 Chi tiết phụ tuyến cấp D", "utilityRating": 65, "progressionPath": "...", "affectedAttributes": "Tố chất tác động (+...)", "publicFunction": "...", "energyAndOperationRequirements": "...", "interactionNotes": "...", "isSystemDerived": false, "derivationLedger": null, "inquiryType": "shop_lookup"|"shop_purchase"|"upgrade" }
+  ],
   "missionDelta": {
-    "update": [],
+    "update": [ // { "id": "id-nhiem-vu-hien-tai", "status": "active"|"completed"|"failed", "progressPercentage": 25, "progressChange": 15, "actionSummary": "Hành động vừa làm", "impactDescription": "Mô tả chi tiết điều gì vừa xảy ra tác động lên tiến độ nhiệm vụ", "impactType": "positive"|"negative"|"neutral" }
+    ],
     "add": []
   },
   "sidebarDelta": {
@@ -1336,14 +1388,62 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
         ? `Cấp độ đe dọa phim: ${campaign.threatEvaluation.threatLevel} (Điểm đánh giá: ${campaign.threatEvaluation.totalScore}/110)`
         : 'Chưa đánh giá';
 
+      const currentWorldName = campaign.movieWorldBudget?.worldName 
+        || campaign.movieWorldPacingBudget?.worldName 
+        || campaign.sidebar?.sceneContext?.locationLabel 
+        || campaign.name 
+        || 'Bối cảnh phim';
+
+      const isGodSpaceLocation = (
+        currentWorldName.toLowerCase().includes('không gian chủ thần') ||
+        currentWorldName.toLowerCase().includes('god space') ||
+        currentWorldName.toLowerCase().includes('quảng trường chủ thần') ||
+        String(campaign.sidebar?.sceneContext?.locationLabel || '').toLowerCase().includes('không gian chủ thần') ||
+        String(campaign.sidebar?.sceneContext?.locationLabel || '').toLowerCase().includes('god space') ||
+        String(campaign.sidebar?.sceneContext?.locationLabel || '').toLowerCase().includes('quảng trường chủ thần')
+      );
+
+      const isWorldMatching = (npcWorld?: string | null, targetWorld?: string | null): boolean => {
+        if (!npcWorld || !targetWorld) return true;
+        const nw = npcWorld.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+        const tw = targetWorld.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+        return nw === tw || nw.includes(tw) || tw.includes(nw);
+      };
+
+      const doesActionMentionNpc = (actionText: string, n: any): boolean => {
+        if (!actionText || !n) return false;
+        const act = actionText.toLowerCase();
+        if (n.npcName && n.npcName.trim().length >= 2 && act.includes(n.npcName.trim().toLowerCase())) return true;
+        if (n.npcId && act.includes(String(n.npcId).toLowerCase())) return true;
+        if (n.archetype && n.archetype.length >= 4 && act.includes(n.archetype.toLowerCase())) return true;
+        return false;
+      };
+
       const livingSquadTeammates = (campaign.npcs || [])
         .filter((n: any) => (n.npcType === 'squad_teammate' || isSamsaraTeamNPC(n)) && !isNpcDeceased(n.status));
 
-      const activeNativeNpcs = (campaign.npcs || [])
-        .filter((n: any) => (n.npcType === 'native_npc' || isScenarioNPC(n)) && !isNpcDeceased(n.status) && n.status !== 'inactive');
+      const allNativeNpcs = (campaign.npcs || [])
+        .filter((n: any) => (n.npcType === 'native_npc' || isScenarioNPC(n)));
 
-      const inactivePastWorldNpcs = (campaign.npcs || [])
-        .filter((n: any) => (n.npcType === 'native_npc' || isScenarioNPC(n)) && n.status === 'inactive' && !isNpcDeceased(n.status));
+      // Active Native NPCs: ONLY NPCs whose world matches the current world AND is not deceased AND not archived AND not in God Space
+      const activeNativeNpcs = allNativeNpcs.filter((n: any) => {
+        if (isNpcDeceased(n.status)) return false;
+        if (isGodSpaceLocation) return false;
+        if (n.status === 'archived' || n.status === 'inactive') return false;
+        const origin = n.originWorld || n.worldName;
+        if (origin && !isWorldMatching(origin, currentWorldName)) return false;
+        return true;
+      });
+
+      // Archived Native NPCs: All native NPCs not in current world, or status archived/inactive, or in God Space
+      const archivedNativeNpcs = allNativeNpcs.filter((n: any) => {
+        if (isNpcDeceased(n.status)) return false;
+        return !activeNativeNpcs.includes(n);
+      });
+
+      // Check if player TALKED or REFERENCED any archived native NPC
+      const mentionedArchivedNpcs = archivedNativeNpcs.filter((n: any) => doesActionMentionNpc(trimmedAction, n));
+      const unmentionedArchivedNpcs = archivedNativeNpcs.filter((n: any) => !doesActionMentionNpc(trimmedAction, n));
 
       const deceasedNpcs = (campaign.npcs || [])
         .filter((n: any) => isNpcDeceased(n.status));
@@ -1366,17 +1466,27 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
             ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100 | Oán hận: ${Math.round(n.relationship.resentment)}/100`
             : ` | Thiện cảm: ${n.affection ?? 50}/100`;
           const skillsList = Array.isArray(n.skills) && n.skills.length > 0 ? n.skills.join(', ') : 'Không có';
-          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Kỹ năng: [${skillsList}] | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Thế giới: ${n.worldName || currentWorldName} | Kỹ năng: [${skillsList}] | Tâm lý: ${n.psychologicalState || 'Tỉnh táo'}${relInfo} | Trạng thái: ${n.status || 'active'} | Mô tả/Hành động gần nhất: ${n.lastActionSummary || n.description || 'Chưa có'}`;
         })
         .join('\n') || '- Chưa có NPC bản địa nào trực tiếp xuất hiện trong phân cảnh hiện tại.';
 
-      const inactiveNpcsList = inactivePastWorldNpcs
+      const mentionedArchivedNpcsList = mentionedArchivedNpcs
         .map((n: any) => {
           const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
           const relInfo = n.relationship 
-            ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100 | Tôn trọng: ${Math.round(n.relationship.respect)}/100`
+            ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100`
             : ` | Thiện cảm: ${n.affection ?? 50}/100`;
-          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''}${relInfo} | Trạng thái: INACTIVE (Ở lại thế giới phim trước; ký ức, tương tác và chỉ số quan hệ được bảo lưu vĩnh viễn)`;
+          return `- [ĐƯỢC NGƯỜI CHƠI NHẮC TỚI] [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Thế giới gốc: ${n.worldName || n.originWorld || 'Thế giới trước'}${relInfo} | Trạng thái: ARCHIVED (Người chơi đã chủ động nhắc tới trong hành động lượt này. AI được phép đề cập hồi tưởng/ký ức/lời thoại).`;
+        })
+        .join('\n');
+
+      const unmentionedArchivedNpcsList = unmentionedArchivedNpcs
+        .map((n: any) => {
+          const affectionStage = NPCUtil.getAffectionStage(n.relationship?.affection ?? n.affection ?? 50);
+          const relInfo = n.relationship 
+            ? ` | Thiện cảm: [${affectionStage.label}] ${Math.round(n.relationship.affection)}/100 | Tin cậy: ${Math.round(n.relationship.trust)}/100`
+            : ` | Thiện cảm: ${n.affection ?? 50}/100`;
+          return `- [ID: ${n.npcId}] ${n.npcName}${n.archetype ? ` (${n.archetype})` : ''} | Thế giới gốc: ${n.worldName || n.originWorld || 'Thế giới trước'}${relInfo} | Trạng thái: ARCHIVED (Đã lưu trữ - TUYỆT ĐỐI KHÔNG xuất hiện hoặc nhắc đến do người chơi KHÔNG đề cập).`;
         })
         .join('\n');
 
@@ -1416,31 +1526,34 @@ TRẢ VỀ DUY NHẤT MỘT JSON HỢP LỆ (không bọc markdown, không lời
 * ĐỊNH HƯỚNG SÁNG TẠO NHIỆM VỤ DYNAMIC: ${strategyArchetype}`;
 
       // 2. Smart NPC Autonomous Decision-making layer:
-      // Only invoke as a separate AI call when the player directly interacts with NPCs or during squad tactical coordination.
-      // For solitary turns, exploration, lookups, and inventory actions, NPC reactions are smoothly
-      // resolved in the single Turn Simulation Pass (saving 1 full API call and 2000+ tokens).
-      const activeSceneNpcs = (campaign.npcs || []).filter(
-        (n: any) => n.status !== 'deceased' && n.status !== 'inactive'
-      );
+      // Re-read memories and scene context to recognize if any NPCs are actually surrounding the player
+      // before deciding whether to invoke the separate NPC autonomous layer.
+      // If the player is alone in a room, solitary, or no NPCs are present, skip this layer entirely.
+      const presenceCheck = NpcAutonomousAgentService.detectSurroundingNpcs(campaign, trimmedAction);
+      
       const actionKeywordsForNpcInteraction = [
-        'nói với', 'hỏi', 'bảo', 'ra lệnh', 'yêu cầu', 'trao đổi', 'bàn với', 'hướng về',
-        'nhìn sang', 'gọi', 'cứu', 'sơ cứu', 'chỉ huy', 'tấn công cùng', 'phối hợp với',
-        'kêu gọi', 'bảo vệ', 'yểm trợ', 'chia sẻ', 'đưa cho', 'nói chuyện', 'chất vấn',
-        'hỏi thăm', 'bàn tính', 'phân công', 'thảo luận', 'quay sang', 'nhờ', 'khuyên',
-        'kêu', 'hét với', 'nhắc nhở', 'cảnh báo'
+        'nói với', 'hỏi thăm', 'hỏi ý', 'ra lệnh', 'yêu cầu', 'trao đổi', 'bàn với', 'hướng về',
+        'nhìn sang', 'gọi tên', 'sơ cứu', 'chỉ huy', 'tấn công cùng', 'phối hợp với',
+        'kêu gọi', 'yểm trợ', 'chia sẻ', 'đưa cho', 'nói chuyện', 'chất vấn',
+        'bàn tính', 'phân công', 'thảo luận', 'quay sang', 'nhờ vả', 'nhờ giúp', 'khuyên can',
+        'khuyên nhủ', 'hét với', 'nhắc nhở', 'cảnh báo'
       ];
+      // Standalone single-word verbs (prevent false positives on 'bảo bối', 'bảo hiểm', 'bảo vệ', etc.)
+      const standaloneActionRegex = /(?:^|\s)(?:hỏi|bảo|gọi|nhờ|kêu)(?:\s|$|[!?,.])/i;
       const isExplicitNpcInteraction = actionKeywordsForNpcInteraction.some(kw => actionLower.includes(kw)) ||
-        activeSceneNpcs.some((n: any) => n.npcName && actionLower.includes(String(n.npcName).toLowerCase()));
+        standaloneActionRegex.test(actionLower) ||
+        presenceCheck.surroundingNpcs.some((n: any) => n.npcName && actionLower.includes(String(n.npcName).toLowerCase()));
 
       let npcDecisions: any[] = [];
-      if (activeSceneNpcs.length > 0 && isExplicitNpcInteraction) {
+      if (!presenceCheck.isPlayerAlone && presenceCheck.surroundingNpcs.length > 0 && isExplicitNpcInteraction) {
         try {
           npcDecisions = await NpcAutonomousAgentService.executeDecisions(
             campaign,
             trimmedAction,
             providerId,
             modelId,
-            cleanKey
+            cleanKey,
+            presenceCheck.surroundingNpcs
           );
         } catch (err) {
           console.warn('[NpcAutonomousAgentService] Autonomous simulation failed, skipping layer:', err);
@@ -1494,17 +1607,22 @@ DANH SÁCH ĐỒNG ĐỘI TIỂU ĐỘI CÒN SỐNG (LIVING SQUAD TEAMMATES):
 ${squadTeammatesList}
 * LƯU Ý BẮT BUỘC VỀ ĐIỂM THƯỞNG: Cứu giúp, hỗ trợ đồng đội tiểu đội luân hồi là nghĩa vụ sinh tồn nội bộ. TUYỆT ĐỐI KHÔNG NHẬN ĐIỂM THƯỞNG HOẶC CHI TIẾT PHỤ TUYẾN TỪ CHỦ THẦN! Chỉ tác động thiện cảm/tin cậy nội bộ.
 
-DANH SÁCH NPC BẢN ĐỊA THẾ GIỚI PHIM ĐANG HOẠT ĐỘNG (ACTIVE NATIVE NPCS):
+DANH SÁCH NPC BẢN ĐỊA THẾ GIỚI PHIM ĐANG HOẠT ĐỘNG (ACTIVE NATIVE NPCS - THẾ GIỚI: ${currentWorldName}):
 ${nativeNpcsList}
-* NGUYÊN TẮC QUẢN LÝ VÒNG ĐỜI NPC BẢN ĐỊA:
-  1. Tiếp xúc trực tiếp -> BẮT BUỘC mô phỏng hành vi/lời thoại trong narrative và cập nhật vào sidebarDelta.npcUpdates.
-  2. Được nhắc tới kèm trạng thái hiện tại (qua bộ đàm, tiếng súng, camera, tài liệu...) -> BẮT BUỘC hiển thị và đưa vào sidebarDelta.npcUpdates với hành động và trạng thái chi tiết.
-  3. Tuân thủ thân phận do Chủ Thần an bài: Mặc định chấp nhận vỏ bọc/thân phận của người chơi; chỉ có thể nghi ngờ nếu hành vi thực tế có dấu hiệu vụng về, đáng ngờ hoặc phản bội.
-  4. Nguồn độc quyền nhận Điểm thưởng & Chi tiết phụ tuyến: Can thiệp kịch bản cứu NPC canon hoặc giúp họ hoàn thành mục tiêu phim là nguồn duy nhất nhận thưởng điểm từ Chủ Thần!
+* NGUYÊN TẮC QUẢN LÝ VÒNG ĐỜI NPC BẢN ĐỊA THẾ GIỚI HIỆN TẠI:
+  1. Chỉ các NPC bản địa thuộc cùng thế giới "${currentWorldName}" mới được phép hiện diện, tương tác, hoặc đưa vào danh sách hành động.
+  2. Tiếp xúc trực tiếp -> BẮT BUỘC mô phỏng hành vi/lời thoại trong narrative và cập nhật vào sidebarDelta.npcUpdates.
+  3. Được nhắc tới kèm trạng thái hiện tại (qua bộ đàm, tiếng súng, camera, tài liệu...) -> BẮT BUỘC hiển thị và đưa vào sidebarDelta.npcUpdates với hành động và trạng thái chi tiết.
+  4. Tuân thủ thân phận do Chủ Thần an bài: Mặc định chấp nhận vỏ bọc/thân phận của người chơi; chỉ có thể nghi ngờ nếu hành vi thực tế có dấu hiệu vụng về, đáng ngờ hoặc phản bội.
+  5. Nguồn độc quyền nhận Điểm thưởng & Chi tiết phụ tuyến: Can thiệp kịch bản cứu NPC canon hoặc giúp họ hoàn thành mục tiêu phim là nguồn duy nhất nhận thưởng điểm từ Chủ Thần!
 * QUY TẮC CỐT LÕI VỀ PHỐI HỢP & KHÔNG XEM NGƯỜI CHƠI LÀ TRUNG TÂM:
   - Người chơi KHÔNG PHẢI trung tâm vũ trụ: NPC tương tác, bảo vệ, hỗ trợ lẫn nhau độc lập. Kẻ địch tấn công mục tiêu gần/dễ tổn thương nhất.
   - Phối hợp dựa nghiêm ngặt trên Thiện cảm (Affection) & Tin cậy (Trust): <50 = 100% tự bảo toàn mạng mình, không liều mình cứu người chơi, không nhường súng/thuốc; >=70 = mới sẵn sàng kề vai sinh tử. Tuyệt đối không để NPC tốt bụng vô cớ hay răm rắp nghe lời!
-${inactivePastWorldNpcs.length > 0 ? `\nDANH SÁCH NPC BẢN ĐỊA CÁC THẾ GIỚI TRƯỚC (INACTIVE PAST WORLDS - BẢO LƯU NGUYÊN VẸN DỮ LIỆU):\n${inactiveNpcsList}\n* CHỈ THỊ THẾ GIỚI TRƯỚC: Toàn bộ thiện cảm, độ tin cậy và ký ức của các NPC này được hệ thống bảo lưu vĩnh viễn, nhưng họ ở lại thế giới cũ và không xuất hiện vật lý trong thế giới hiện tại.\n` : ''}
+${mentionedArchivedNpcsList ? `\nDANH SÁCH NPC THẾ GIỚI CŨ ĐƯỢC NGƯỜI CHƠI NHẮC ĐẾN TRONG LƯỢT NÀY (REFERENCED ARCHIVED NPCS):\n${mentionedArchivedNpcsList}\n* QUY TẮC PHẢN HỒI (TALK / REFERENCE): Người chơi chủ động trò chuyện, nhắc đến hoặc hồi tưởng về các NPC này. AI ĐƯỢC PHÉP phản hồi trong lời tự sự/đối thoại dưới dạng ký ức, tâm trạng hoặc hồi ức của đồng đội. TUYỆT ĐỐI KHÔNG để NPC này xuất hiện thể xác tại thế giới mới!\n` : ''}
+${unmentionedArchivedNpcsList ? `\nDANH SÁCH NPC BẢN ĐỊA THẾ GIỚI KHÁC / ĐÃ RỜI ĐI ĐÃ LƯU TRỮ (ARCHIVED NATIVE NPCS - TUYỆT ĐỐI KHÔNG NHẮC ĐẾN):\n${unmentionedArchivedNpcsList}\n* NGUYÊN TẮC LƯU TRỮ (STRICT ARCHIVE PROTOCOL):
+  - Người chơi HIỆN KHÔNG CÙNG THẾ GIỚI với các NPC bản địa này (thuộc thế giới phim trước hoặc người chơi đang ở Không gian Chủ Thần).
+  - TẤT CẢ các NPC này ở trạng thái 'archived'. TUYỆT ĐỐI KHÔNG xuất hiện vật lý, KHÔNG hành động, và TUYỆT ĐỐI KHÔNG ĐƯỢC AI TỰ Ý NHẮC ĐẾN trong diễn biến kịch bản hiện tại (trừ khi người chơi trực tiếp nói/nhắc đến họ trong hành động).
+  - Toàn bộ quan hệ, thiện cảm, tin cậy của họ được bảo lưu vĩnh viễn trong cơ sở dữ liệu.\n` : ''}
 DANH SÁCH NHÂN VẬT ĐÃ TỬ VONG / HY SINH (DECEASED - TUYỆT ĐỐI CẤM HỒI SINH HOẶC HÀNH ĐỘNG):
 ${deceasedNpcsList}
 * CHỈ THỊ BẢO TOÀN CỐT TRUYỆN: Các nhân vật trên ĐÃ CHẾT ở các lượt trước. TUYỆT ĐỐI CẤM để nhân vật đã chết cử động, nói chuyện, xuất hiện hay đột ngột sống lại. Mọi hành động của họ ở lượt này là lỗi logic nghiêm trọng!
@@ -1525,7 +1643,21 @@ NHIỆM VỤ HIỆN TẠI:
 ${missionsListStr}
 
 LỊCH SỬ GẦN ĐÂY:
-${historyContext}${req.body?.assembledContext?.supplementaryVectorContext ? `\n\n${req.body.assembledContext.supplementaryVectorContext}` : ''}
+${historyContext}${req.body?.assembledContext?.supplementaryVectorContext ? `\n\n${req.body.assembledContext.supplementaryVectorContext}` : ''}${(() => {
+  const relevantWorldChunks = MovieWorldRagService.selectRelevantWorldRagChunks(
+    campaign.worldRagChunks,
+    trimmedAction,
+    campaign.sidebar?.sceneContext?.locationLabel,
+    6
+  );
+  const worldBlock = MovieWorldRagService.formatWorldRagPromptBlock(relevantWorldChunks);
+  const clientLore = typeof req.body?.assembledContext?.retrievedLoreText === 'string' &&
+    req.body.assembledContext.retrievedLoreText.trim() &&
+    !req.body.assembledContext.retrievedLoreText.includes('Không có tri thức bổ sung')
+    ? `\n\n[TRI THỨC BỔ SUNG TỪ BỘ NHỚ RAG]:\n${req.body.assembledContext.retrievedLoreText.trim()}`
+    : '';
+  return `${worldBlock ? `\n\n${worldBlock}` : ''}${clientLore}`;
+})()}
 
 HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 "${trimmedAction}"`;
@@ -1558,20 +1690,120 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
       missionDelta = turnResult.missionDelta || { update: [], add: [] };
       sidebarDelta = turnResult.sidebarDelta || {};
 
+      // Resolve missionDelta.update IDs deterministically against campaign.missions BEFORE NarrativeValidator checks DV-UNKNOWN-MISSION
+      const existingMissionsList = Array.isArray(campaign.missions) ? campaign.missions : [];
+      if (missionDelta && Array.isArray(missionDelta.update)) {
+        const resolvedUpdates: any[] = [];
+        for (const u of missionDelta.update) {
+          if (!u) continue;
+          const uIdLower = String(u.id || '').toLowerCase().trim();
+          const uTitleLower = String(u.title || '').toLowerCase().trim();
+          let matched = existingMissionsList.find((m: any) =>
+            (u.id && m.id === u.id) ||
+            (uTitleLower && m.title && String(m.title).toLowerCase().trim() === uTitleLower)
+          );
+          if (!matched && (uIdLower.includes('main') || uIdLower === 'm-1' || uTitleLower.includes('nhiệm vụ chính'))) {
+            matched = existingMissionsList.find((m: any) => (m.isMain === true || m.isMainMission === true) && m.status === 'active')
+              || existingMissionsList.find((m: any) => m.isMain === true || m.isMainMission === true);
+          }
+          if (matched) {
+            resolvedUpdates.push({ ...u, id: matched.id, title: u.title || matched.title });
+          }
+        }
+        missionDelta.update = resolvedUpdates;
+        turnResult.missionDelta = missionDelta;
+      }
+
       // SANITIZATION PROTOCOL: Protect character profile against false upgrades during inquiry/lookup turns
       const isLookupKeywords = ['tra cứu', 'xem giá', 'xem catalog', 'hỏi về', 'hỏi giá', 'xem thuộc tính', 'tra cứu bộ phim', 'catalog', 'tra cứu codex', 'xem thông tin'];
       const isLookupAction = isLookupKeywords.some(kw => actionLower.includes(kw));
       const pointsChange = Number(sidebarDelta.rewardPointsChange || 0);
 
-      if (isLookupAction) {
-        // 1. Force attributeChanges to empty object during lookup so attributes are NOT modified without purchase
-        sidebarDelta.attributeChanges = {};
+      // Extract & enforce Full Canon v6 + Zero Intrinsic Weakness via dedicated GodSystemShopPipelineService
+      const rawCatalogEntries = (turnResult.catalogEntries && turnResult.catalogEntries.length > 0)
+        ? turnResult.catalogEntries
+        : CanonCatalogExtractorService.extractFromSimulationJson(parsedSimRaw, nextEventSeq);
+      const catalogMode: 'shop_lookup' | 'shop_purchase' | 'upgrade' =
+        isLookupAction ? 'shop_lookup' : (pointsChange < 0 ? 'shop_purchase' : 'upgrade');
+      const shopPipelineResult = GodSystemShopPipelineService.processShopCatalogTurn({
+        entries: rawCatalogEntries,
+        rawContradiction: turnResult.contradictionOutcome ?? parsedSimRaw?.contradictionOutcome,
+        ownedCodexEntries: campaign.codexEntries || [],
+        mode: catalogMode,
+        turnSeq: nextEventSeq,
+      });
+      const extractedCatalogEntries = shopPipelineResult.sanitizedEntries;
 
-        // 2. Convert any codexDelta.add entries with kind 'skill', 'item', or 'status' to kind 'lore'
+      if (shopPipelineResult.codexUpgradeEntries.length > 0) {
+        if (!codexDelta || typeof codexDelta !== 'object') {
+          codexDelta = { add: [] };
+        }
+        if (!Array.isArray(codexDelta.add)) {
+          codexDelta.add = [];
+        }
+
+        // Remove any AI-drafted raw duplicates of the same shop items (or misclassified lore) before adding authoritative upgrade entries
+        const upgradeNameSet = new Set(
+          shopPipelineResult.codexUpgradeEntries.map((u: any) => String(u.name || '').toLowerCase().trim())
+        );
+        codexDelta.add = codexDelta.add.filter((entry: any) => {
+          const eName = String(entry?.name || entry?.title || '').toLowerCase().trim();
+          return !(eName && upgradeNameSet.has(eName) && entry?.kind !== 'skill' && entry?.kind !== 'foundation' && entry?.kind !== 'item');
+        });
+        codexDelta.add.push(...shopPipelineResult.codexUpgradeEntries);
+
+        // If contradictory fusion produced a brand new hybrid force/upgrade, also materialize its foundation entry
+        if (shopPipelineResult.contradictionOutcome?.resolution === 'fusion' && shopPipelineResult.contradictionOutcome.fusedUpgrade) {
+          const fused = shopPipelineResult.contradictionOutcome.fusedUpgrade;
+          codexDelta.add.push({
+            id: `foundation_fused_${String(fused.name).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+            name: fused.name,
+            title: fused.name,
+            kind: 'foundation',
+            category: fused.category || 'Dung hợp',
+            description: CanonCatalogExtractorService.formatEntryAsCanonV6Text(fused),
+            tags: ['fused-upgrade', 'system-derived', 'shop_purchase'],
+            originType: 'shop_purchase',
+            isExplicitlyUnlocked: true,
+          });
+        }
+      }
+
+      // Reader announcement isolation: Emit concise pointer to Codex → Nâng cấp; NEVER dump verbose catalog specs into lordGodAnnouncement
+      if (shopPipelineResult.shortNotice) {
+        const hasVerboseCatalogDump = Boolean(
+          lordGodAnnouncement &&
+          (lordGodAnnouncement.includes('Đánh giá đa dụng') ||
+           lordGodAnnouncement.includes('Tố chất tác động') ||
+           lordGodAnnouncement.includes('Rank Floor') ||
+           lordGodAnnouncement.includes('Tra cứu Danh mục Hệ thống'))
+        );
+        if (!lordGodAnnouncement || hasVerboseCatalogDump) {
+          lordGodAnnouncement = shopPipelineResult.shortNotice;
+        } else {
+          lordGodAnnouncement = `${lordGodAnnouncement}\n\n${shopPipelineResult.shortNotice}`;
+        }
+      }
+
+      if (isLookupAction) {
+        // 1. Force attributeChanges & rewardPointsChange to neutral during free lookup
+        sidebarDelta.attributeChanges = {};
+        sidebarDelta.rewardPointsChange = 0;
+
+        // 2. Ensure looked-up Shop entries are ALWAYS marked as kind: 'upgrade' (NEVER 'lore' or active 'skill'/'item'/'status')
+        const isCodexInquiryOnly = actionLower.includes('tra cứu codex') && shopPipelineResult.codexUpgradeEntries.length === 0;
         if (codexDelta && Array.isArray(codexDelta.add)) {
           codexDelta.add = codexDelta.add.map((entry: any) => {
-            if (entry && (entry.kind === 'skill' || entry.kind === 'item' || entry.kind === 'status')) {
-              return { ...entry, kind: 'lore' };
+            if (!entry) return entry;
+            if (entry.kind === 'upgrade') return entry;
+            if (entry.kind === 'skill' || entry.kind === 'item' || entry.kind === 'status' || entry.kind === 'foundation' || (entry.kind === 'lore' && !isCodexInquiryOnly)) {
+              const catalogMatch = shopPipelineResult.codexUpgradeEntries.find(
+                (cu: any) => String(cu.name || '').toLowerCase().trim() === String(entry.name || entry.title || '').toLowerCase().trim()
+              );
+              if (catalogMatch) return catalogMatch;
+              return isCodexInquiryOnly
+                ? { ...entry, kind: 'lore' }
+                : { ...entry, kind: 'upgrade', category: 'Nâng cấp' };
             }
             return entry;
           });
@@ -1579,16 +1811,51 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 
         // 3. Prevent adding newStatuses for inquired shop items
         sidebarDelta.newStatuses = [];
-      } else if (pointsChange >= 0) {
-        // For general gameplay actions where no points were spent (pointsChange >= 0):
-        // Ensure inquired shop items/skills mentioned in text aren't mistakenly added as acquired skills unless explicitly unlocked by gameplay
+      } else {
+        // Normalize self-created skills REGARDLESS of pointsChange so practice/invention in any turn retains attribution
+        const ownedAbilitiesPool = (campaign.codexEntries || []).filter(
+          (e: any) => e && (e.kind === 'skill' || e.kind === 'foundation' || e.kind === 'upgrade') && !(e.tags || []).includes('npc_owned')
+        );
         if (codexDelta && Array.isArray(codexDelta.add)) {
           codexDelta.add = codexDelta.add.map((entry: any) => {
             if (entry && entry.kind === 'skill') {
-              const entryName = (entry.name || '').toLowerCase();
-              const isShopItemPattern = ['huyết thống', 'công pháp', 'nhãn lực', 'ma pháp', 'gene lock', 'vampire', 'súng bắn tỉa'].some(p => entryName.includes(p));
-              if (isShopItemPattern && !entry.isExplicitlyUnlocked) {
-                return { ...entry, kind: 'lore' };
+              const isSelfCreatedSkill = Boolean(
+                entry.originType === 'self_created' ||
+                entry.isSelfCreated === true ||
+                entry.derivedFromAbilityName ||
+                entry.derivedFromAbilityId
+              );
+              if (isSelfCreatedSkill) {
+                const sourceNameLower = String(entry.derivedFromAbilityName || '').toLowerCase().trim();
+                const sourceId = String(entry.derivedFromAbilityId || '').trim();
+                const matchedParent = ownedAbilitiesPool.find((oa: any) =>
+                  (sourceId && oa.id === sourceId) ||
+                  (sourceNameLower && ((oa.name || '').toLowerCase().includes(sourceNameLower) || sourceNameLower.includes((oa.name || '').toLowerCase())))
+                ) || ownedAbilitiesPool.find((oa: any) => oa.kind === 'foundation' || oa.originType === 'shop_purchase');
+                if (matchedParent) {
+                  return {
+                    ...entry,
+                    originType: 'self_created',
+                    isSelfCreated: true,
+                    isExplicitlyUnlocked: true,
+                    derivedFromAbilityId: matchedParent.id,
+                    derivedFromAbilityName: matchedParent.title || matchedParent.name,
+                  };
+                }
+                return {
+                  ...entry,
+                  originType: 'self_created',
+                  isSelfCreated: true,
+                  isExplicitlyUnlocked: true,
+                  ...(entry.derivedFromAbilityName ? { derivedFromAbilityName: entry.derivedFromAbilityName } : {}),
+                };
+              }
+              if (pointsChange >= 0) {
+                const entryName = (entry.name || '').toLowerCase();
+                const isShopItemPattern = ['huyết thống', 'công pháp', 'nhãn lực', 'ma pháp', 'gene lock', 'vampire', 'súng bắn tỉa'].some(p => entryName.includes(p));
+                if (isShopItemPattern && !entry.isExplicitlyUnlocked) {
+                  return { ...entry, kind: 'upgrade', category: 'Nâng cấp' };
+                }
               }
             }
             return entry;
@@ -1757,7 +2024,13 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
           discoveredCodex: codexDelta.add || [],
         },
         approvedGodSystemAnnouncement: lordGodAnnouncement,
-        relevantCodexEntries: (campaign.codexEntries || []).slice(0, 2).map((c: any) => ({
+        // Keep full catalog specs out of Narrative Writer packet so prose never dumps prices/Rank/spec bullets
+        approvedCatalogEntries: extractedCatalogEntries.map((ce: any) => ({
+          name: ce.name,
+          rank: ce.rank,
+          storedInCodexUpgradeTab: true,
+        })),
+        relevantCodexEntries: (campaign.codexEntries || []).filter((c: any) => c?.kind !== 'upgrade').slice(0, 2).map((c: any) => ({
           name: c.name || c.title,
           kind: c.kind,
           description: c.description,
@@ -1769,6 +2042,14 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
         characterConstantPool: campaignConstantPool,
         slidingWindowSection: slidingWindowResult.formattedPromptSection,
         supplementaryVectorMemoriesSection: req.body?.assembledContext?.supplementaryVectorContext || '',
+        worldLoreRagSection: MovieWorldRagService.formatWorldRagPromptBlock(
+          MovieWorldRagService.selectRelevantWorldRagChunks(
+            campaign.worldRagChunks,
+            trimmedAction,
+            campaign.sidebar?.sceneContext?.locationLabel,
+            5
+          )
+        ),
       };
 
       const narrativePrompt = PromptBuilderService.buildTurnWriterPrompt(packet);
@@ -1788,8 +2069,46 @@ HÀNH ĐỘNG CỦA NGƯỜI CHƠI:
 
       const writerResult = CommonJsonParser.parse(writerResponseText, { contextName: 'Turn Writer' });
       const parsedNarrativeModel = NarrativeModelParser.parse(writerResult);
+      const writerCatalogEntries = CanonCatalogExtractorService.extractFromSimulationJson(
+        { catalogEntries: parsedNarrativeModel.catalogEntries || [] },
+        nextEventSeq
+      ).map((entry: any) => GodSystemShopPipelineService.sanitizeUpgradeZeroWeakness(entry));
+      const finalTurnCatalogEntries = CanonCatalogExtractorService.mergeCatalogEntries(
+        extractedCatalogEntries,
+        writerCatalogEntries
+      );
       const prose = parsedNarrativeModel.narrative || '';
-      const announcement = GodSystemNotificationService.normalize(parsedNarrativeModel) || lordGodAnnouncement;
+      const writerAnnouncement = GodSystemNotificationService.normalize(parsedNarrativeModel);
+      const writerAnnouncementHasVerboseShopDump = Boolean(
+        writerAnnouncement &&
+        (writerAnnouncement.includes('Đánh giá đa dụng') ||
+         writerAnnouncement.includes('Tố chất tác động') ||
+         writerAnnouncement.includes('Rank Floor') ||
+         writerAnnouncement.includes('Tra cứu Danh mục Hệ thống') ||
+         writerAnnouncement.includes('Chức năng công khai') ||
+         writerAnnouncement.includes('Nguồn / Continuity'))
+      );
+      const rawAnnouncement = (shopPipelineResult.shortNotice && (!writerAnnouncement || writerAnnouncementHasVerboseShopDump))
+        ? lordGodAnnouncement
+        : (writerAnnouncement || lordGodAnnouncement);
+
+      // Deduplicate announcements using server notification IDs and store processed IDs on campaign state
+      const priorProcessedIds = new Set<string>(
+        Array.isArray((campaign as any).processedNotificationIds)
+          ? (campaign as any).processedNotificationIds
+          : (Array.isArray((campaign.sidebar?.assets as any)?.appliedAnnouncementIds) ? (campaign.sidebar?.assets as any).appliedAnnouncementIds : [])
+      );
+      const existingIdsSet = new Set<string>(priorProcessedIds);
+      const deduplicated = GodSystemNotificationService.deduplicateAnnouncements(rawAnnouncement, existingIdsSet);
+      (campaign as any).processedNotificationIds = Array.from(existingIdsSet);
+      const announcement = deduplicated.uniqueAnnouncement;
+
+      // If the announcement was already processed in a previous turn, prevent duplicate asset changes
+      const isDuplicateRewardAnnouncement = Boolean(rawAnnouncement && !deduplicated.uniqueAnnouncement);
+      if (isDuplicateRewardAnnouncement) {
+        sidebarDelta.rewardPointsChange = 0;
+        sidebarDelta.sidePlotChange = {};
+      }
 
       narrativeText = NarrativeSanitizerUtil.sanitizeProse(prose);
       if (!narrativeText) {
@@ -1861,17 +2180,62 @@ ${narrativeText}`;
       }
     });
 
-    const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => ({
-      id: `codex-${nextEventSeq}-${i}`,
-      name: entry.name,
-      shortName: entry.shortName,
-      title: entry.title,
-      description: entry.description,
-      kind: entry.kind || 'lore',
-      quantity: entry.quantity !== undefined ? Number(entry.quantity) : (entry.kind === 'item' ? 1 : undefined),
-      tags: ['extracted-simulation'],
-      sourceEventSeq: nextEventSeq
-    }));
+    const existingAbilityPool = (campaign.codexEntries || []).filter(
+      (e: any) => e && (e.kind === 'skill' || e.kind === 'foundation')
+    );
+
+    const rawNewCodexEntries = (codexDelta.add || []).map((entry: any, i: number) => {
+      const originType = entry.originType ||
+        (entry.isSelfCreated ? 'self_created' : (pointsChange < 0 ? 'shop_purchase' : undefined));
+      const isSelfCreated = Boolean(entry.isSelfCreated || originType === 'self_created');
+
+      let derivedFromAbility: { id: string; name: string } | undefined = undefined;
+      if (entry.derivedFromAbility && entry.derivedFromAbility.name) {
+        derivedFromAbility = {
+          id: String(entry.derivedFromAbility.id || ''),
+          name: String(entry.derivedFromAbility.name),
+        };
+      } else if (entry.derivedFromAbilityName || entry.derivedFromAbilityId) {
+        const matchParent = existingAbilityPool.find((oa: any) =>
+          (entry.derivedFromAbilityId && oa.id === entry.derivedFromAbilityId) ||
+          (entry.derivedFromAbilityName && (oa.name || '').toLowerCase() === String(entry.derivedFromAbilityName).toLowerCase())
+        );
+        derivedFromAbility = {
+          id: matchParent?.id || String(entry.derivedFromAbilityId || ''),
+          name: matchParent?.title || matchParent?.name || String(entry.derivedFromAbilityName || ''),
+        };
+      }
+
+      const baseTags = Array.isArray(entry.tags) && entry.tags.length > 0 ? [...entry.tags] : ['extracted-simulation'];
+      if (isSelfCreated && !baseTags.includes('self_created')) {
+        baseTags.push('self_created');
+      }
+
+      return {
+        id: entry.id || `codex-${nextEventSeq}-${i}`,
+        name: entry.name,
+        shortName: entry.shortName,
+        title: entry.title,
+        description: entry.description,
+        kind: entry.kind || 'lore',
+        quantity: entry.quantity !== undefined ? Number(entry.quantity) : (entry.kind === 'item' ? 1 : undefined),
+        tags: baseTags,
+        ...(originType ? { originType } : {}),
+        ...(isSelfCreated ? { isSelfCreated: true } : {}),
+        ...(derivedFromAbility && derivedFromAbility.name ? { derivedFromAbility } : {}),
+        ...(entry.isExplicitlyUnlocked !== undefined ? { isExplicitlyUnlocked: Boolean(entry.isExplicitlyUnlocked) } : {}),
+        ...(entry.parentSkillId && !isSelfCreated ? { parentSkillId: entry.parentSkillId } : {}),
+        ...(entry.upgradesFrom ? { upgradesFrom: entry.upgradesFrom } : {}),
+        ...(entry.level !== undefined ? { level: entry.level } : {}),
+        ...(entry.stage !== undefined ? { stage: entry.stage } : {}),
+        ...(entry.rarity ? { rarity: entry.rarity } : {}),
+        ...(entry.activationType ? { activationType: entry.activationType } : {}),
+        ...(entry.source ? { source: entry.source } : {}),
+        ...(entry.usageInstructions ? { usageInstructions: entry.usageInstructions } : {}),
+        ...(entry.condition ? { condition: entry.condition } : {}),
+        sourceEventSeq: nextEventSeq
+      };
+    });
 
     const nextNarrative = GodSystemNotificationService.attachToPayload({
       eventSeq: nextEventSeq,
@@ -1905,7 +2269,7 @@ ${narrativeText}`;
     const nextStaminaCurrent = Math.min(currentMaxStamina, Math.max(0, prevStamina.current + staminaDelta));
     
     let nextStatus = campaign.status || 'active';
-    if (nextStaminaCurrent <= 0 || isHardDeathTriggered) {
+    if (nextStaminaCurrent <= 0 || isHardDeathTriggered || shopPipelineResult.fatalOverloadTriggered) {
       nextStatus = 'dead';
     }
 
@@ -2070,11 +2434,35 @@ ${narrativeText}`;
       }
     });
 
-    // Merge other non-items (like lore)
-    updatedCodexEntries = [
-      ...updatedCodexEntries,
-      ...otherNewNonItems
-    ].filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
+    // Upsert & deduplicate other non-items (especially kind: 'upgrade' and 'lore') so repeated lookups update cleanly
+    otherNewNonItems.forEach((incoming: any) => {
+      if (!incoming || !incoming.name) return;
+      const incomingNameLower = String(incoming.name || incoming.title || '').toLowerCase().trim();
+      const matchIdx = updatedCodexEntries.findIndex((existing: any) => {
+        if (!existing) return false;
+        if (existing.kind === 'item' || existing.kind === 'skill' || existing.kind === 'status') return false;
+        const existingNameLower = String(existing.name || existing.title || '').toLowerCase().trim();
+        if (incoming.id && existing.id && existing.id === incoming.id) return true;
+        if (incoming.kind === 'upgrade' && (existing.kind === 'upgrade' || existing.kind === 'lore')) {
+          return Boolean(incomingNameLower && existingNameLower && existingNameLower === incomingNameLower);
+        }
+        return Boolean(existing.kind === incoming.kind && incomingNameLower && existingNameLower && existingNameLower === incomingNameLower);
+      });
+
+      if (matchIdx >= 0) {
+        const existing = updatedCodexEntries[matchIdx];
+        updatedCodexEntries[matchIdx] = {
+          ...existing,
+          ...incoming,
+          kind: incoming.kind === 'upgrade' ? 'upgrade' : (incoming.kind || existing.kind),
+          id: incoming.kind === 'upgrade' ? (incoming.id || existing.id) : (existing.id || incoming.id),
+        };
+      } else {
+        updatedCodexEntries.push(incoming);
+      }
+    });
+
+    updatedCodexEntries = updatedCodexEntries.filter((e: any) => !(e.kind === 'item' && isAssetOrCurrencyItem(e.name)));
 
     // Append resolution notifications to narrative if any
     const allStatusNotifications = [...statusTick.expiredNotifications, ...statusResolution.notifications];
@@ -2114,6 +2502,8 @@ ${narrativeText}`;
     const nextWorldName = nextMovieWorldBudget?.worldName;
     const isWorldChanged = !!(prevWorldName && nextWorldName && prevWorldName !== nextWorldName);
 
+    const currentWorldLabel = nextWorldName || prevWorldName || campaign.selectedMovieWorld?.title || '';
+
     let baseMissions = [...(campaign.missions || [])];
     if (isWorldChanged) {
       baseMissions = baseMissions.map((m: any) => {
@@ -2122,19 +2512,21 @@ ${narrativeText}`;
             ...m,
             status: 'completed',
             progressPercentage: 100,
-            rewardClaimed: true
+            rewardClaimed: true,
+            latestProgressSummary: `Hoàn tất và rời khỏi thế giới ${prevWorldName || ''}.`.trim(),
           };
         }
         return m;
       });
 
-      // Push a beautifully structured new Main Mission for the NEW world!
+      // Push a single canonical Main Mission for the NEW world
       const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails('1.000 điểm thưởng', true);
       const newWorldMainMission = MissionUtil.createMission({
         id: `mission-main-${nextEventSeq}-${Date.now()}`,
         title: `Nhiệm vụ chính: Sinh tồn tại ${nextWorldName}`,
         description: `Sống sót tại ${nextWorldName} cùng tiểu đội và hoàn tất mục tiêu sinh tồn theo quy định của Chủ Thần.`,
         goal: `Sinh tồn tại ${nextWorldName}`,
+        worldName: nextWorldName,
         isMain: true,
         isMainMission: true,
         rewardPoints,
@@ -2144,58 +2536,108 @@ ${narrativeText}`;
         deadline: '',
         status: 'active',
         progressPercentage: 0,
-        rewardClaimed: false
+        rewardClaimed: false,
+        latestProgressSummary: `Khởi tạo nhiệm vụ chính tại ${nextWorldName}.`,
+        history: [{
+          turnSeq: nextEventSeq,
+          actionSummary: `Nhập cảnh thế giới ${nextWorldName}`,
+          impactDescription: `Chủ Thần ban hành nhiệm vụ chính sinh tồn tại ${nextWorldName}.`,
+          impactType: 'neutral',
+          progressChange: 0,
+          progressPercentage: 0,
+          status: 'active',
+          timestamp: now,
+        }],
       });
       baseMissions.push(newWorldMainMission);
     }
 
-    // Process Missions with Deduplication and MissionUtil normalization
+    // Process Missions with Detailed AI Progression History and MissionUtil normalization
     const updatedMissions = baseMissions.map((m: any) => {
-      const update = (missionDelta.update || []).find((u: any) => 
-        (u.id && m.id && u.id === m.id) || 
+      const update = (missionDelta.update || []).find((u: any) =>
+        (u.id && m.id && u.id === m.id) ||
         (u.title && m.title && String(u.title).toLowerCase().trim() === String(m.title).toLowerCase().trim())
       );
       if (update) {
+        const prevProgress = typeof m.progressPercentage === 'number' ? m.progressPercentage : 0;
         const nextStatus = update.status || m.status;
         const isNowCompleted = nextStatus === 'completed';
         const isFailed = nextStatus === 'failed';
-        let nextProgress = typeof m.progressPercentage === 'number' ? m.progressPercentage : 0;
+        let nextProgress = prevProgress;
         if (typeof update.progressPercentage === 'number') {
           nextProgress = Math.max(0, Math.min(100, Math.round(update.progressPercentage)));
         } else if (typeof (update as any).progress === 'number') {
           nextProgress = Math.max(0, Math.min(100, Math.round((update as any).progress)));
+        } else if (typeof update.progressChange === 'number') {
+          nextProgress = Math.max(0, Math.min(100, Math.round(prevProgress + update.progressChange)));
         }
         if (isNowCompleted) nextProgress = 100;
         if (isFailed) nextProgress = 0;
 
+        const computedDelta = typeof update.progressChange === 'number'
+          ? Math.round(update.progressChange)
+          : (nextProgress - prevProgress);
+
+        const impactDescription = String(
+          update.impactDescription ||
+          actionConsequences ||
+          eventSummary ||
+          `Cập nhật tiến độ từ ${prevProgress}% thành ${nextProgress}%.`
+        ).trim();
+
+        const actionSummary = String(update.actionSummary || trimmedAction || `Lượt #${nextEventSeq}`).trim();
+        const impactType: 'positive' | 'negative' | 'neutral' =
+          update.impactType ||
+          (computedDelta > 0 || isNowCompleted ? 'positive' : (computedDelta < 0 || isFailed ? 'negative' : 'neutral'));
+
+        const priorHistory = Array.isArray(m.history) ? m.history : (Array.isArray(m.progressHistory) ? m.progressHistory : []);
+        const nextHistoryEntry = {
+          turnSeq: nextEventSeq,
+          actionSummary,
+          impactDescription,
+          impactType,
+          progressChange: computedDelta,
+          progressPercentage: nextProgress,
+          status: nextStatus,
+          timestamp: now,
+        };
+
         return MissionUtil.createMission({
           ...m,
+          worldName: m.worldName || currentWorldLabel || undefined,
           status: nextStatus,
           progressPercentage: nextProgress,
-          rewardClaimed: update.rewardClaimed !== undefined 
-            ? update.rewardClaimed 
+          latestProgressSummary: impactDescription,
+          history: [...priorHistory, nextHistoryEntry],
+          rewardClaimed: update.rewardClaimed !== undefined
+            ? update.rewardClaimed
             : (isNowCompleted ? true : m.rewardClaimed)
         });
       }
-      return MissionUtil.createMission(m);
+      return MissionUtil.createMission({
+        ...m,
+        worldName: m.worldName || currentWorldLabel || undefined,
+      });
     });
 
-    // Parse any newly returned lordGodAnnouncement to update missions
+    // Parse any newly returned lordGodAnnouncement to update existing missions or add side missions (never duplicate active Main Mission)
     if (lordGodAnnouncement) {
       const parsedMissions = extractMissionsFromAnnouncement(lordGodAnnouncement);
       parsedMissions.forEach((parsedM: any) => {
         if (parsedM.isMainMission) {
-          // Find the ACTIVE main mission of the current world
-          const activeMainM = updatedMissions.find(m => (m.isMain !== false || m.id === 'm-1') && m.status === 'active');
+          const activeMainM = updatedMissions.find((m: any) =>
+            (m.isMain === true || m.isMainMission === true) && m.status === 'active'
+          );
           if (activeMainM) {
-            activeMainM.title = parsedM.title || activeMainM.title;
+            if (parsedM.title && !activeMainM.title.includes(parsedM.title)) {
+              activeMainM.title = parsedM.title;
+            }
             activeMainM.goal = parsedM.goal || activeMainM.goal;
             if (parsedM.description) activeMainM.description = parsedM.description;
             if (parsedM.deadline) activeMainM.deadline = parsedM.deadline;
             if (parsedM.failurePenalty) activeMainM.penalty = parsedM.failurePenalty;
             if (parsedM.status) activeMainM.status = parsedM.status;
             if (parsedM.progressPercentage !== undefined) activeMainM.progressPercentage = parsedM.progressPercentage;
-            // Preserve dynamic Main Mission reward if specified in announcement
             if (parsedM.reward) {
               const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward, true);
               activeMainM.reward = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);
@@ -2203,13 +2645,13 @@ ${narrativeText}`;
               activeMainM.sidePlotDetails = sidePlotDetails;
             }
           } else {
-            // New main mission for the next/current world (does NOT overwrite completed missions from previous worlds)
             const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(parsedM.reward || '1.000 điểm thưởng', true);
             updatedMissions.push(MissionUtil.createMission({
               id: parsedM.id || `mission-main-${nextEventSeq}-${Date.now()}`,
               title: parsedM.title || 'Nhiệm vụ chính thế giới mới',
               description: parsedM.description || 'Nhiệm vụ chính từ Chủ Thần.',
               goal: parsedM.goal || 'Sống sót và hoàn thành chỉ thị.',
+              worldName: currentWorldLabel || undefined,
               isMain: true,
               isMainMission: true,
               rewardPoints,
@@ -2224,7 +2666,7 @@ ${narrativeText}`;
           }
         } else {
           const titleLower = (parsedM.title || '').toLowerCase().trim();
-          const existingM = updatedMissions.find(m => (m.title || '').toLowerCase().trim() === titleLower && m.status === 'active');
+          const existingM = updatedMissions.find((m: any) => (m.title || '').toLowerCase().trim() === titleLower && m.status === 'active');
           if (existingM) {
             existingM.goal = parsedM.goal || existingM.goal;
             if (parsedM.description) existingM.description = parsedM.description;
@@ -2244,6 +2686,7 @@ ${narrativeText}`;
               title: parsedM.title,
               description: parsedM.description || 'Nhiệm vụ phụ từ thông cáo Chủ Thần.',
               goal: parsedM.goal,
+              worldName: currentWorldLabel || undefined,
               reward: parsedM.reward,
               penalty: parsedM.failurePenalty || 'Trừ 500 điểm thưởng',
               deadline: parsedM.deadline,
@@ -2266,7 +2709,25 @@ ${narrativeText}`;
       const titleLower = String(newM.title || '').trim().toLowerCase();
       const isMain = newM.isMain === true || newM.isMainMission === true;
 
-      // Check if title or goal is virtually identical to an ACTIVE mission
+      if (isMain) {
+        const existingActiveMain = updatedMissions.find((em: any) =>
+          (em.isMain === true || em.isMainMission === true) && em.status === 'active'
+        );
+        if (existingActiveMain) {
+          // Guard: merge into the single canonical active Main Mission rather than creating a 2nd card
+          if (newM.goal && newM.goal.length > (existingActiveMain.goal || '').length) {
+            existingActiveMain.goal = newM.goal;
+          }
+          if (newM.description && newM.description.length > (existingActiveMain.description || '').length) {
+            existingActiveMain.description = newM.description;
+          }
+          if (newM.deadline && !existingActiveMain.deadline) {
+            existingActiveMain.deadline = newM.deadline;
+          }
+          return;
+        }
+      }
+
       const alreadyExistsActive = updatedMissions.some((em: any) => {
         if (em.status !== 'active') return false;
         const emTitle = String(em.title || '').trim().toLowerCase();
@@ -2284,6 +2745,7 @@ ${narrativeText}`;
             title: newM.title,
             description: newM.description || 'Nhiệm vụ chính từ Chủ Thần.',
             goal: newM.goal || 'Hoàn thành chỉ thị.',
+            worldName: currentWorldLabel || undefined,
             isMain: true,
             isMainMission: true,
             rewardPoints,
@@ -2301,6 +2763,7 @@ ${narrativeText}`;
             title: newM.title,
             description: newM.description || 'Nhiệm vụ phụ tuyến từ Chủ Thần.',
             goal: newM.goal || 'Hoàn thành chỉ thị.',
+            worldName: currentWorldLabel || undefined,
             reward: newM.reward,
             penalty: newM.failurePenalty || newM.penalty,
             deadline: newM.deadline || '',
@@ -2310,8 +2773,11 @@ ${narrativeText}`;
       }
     });
 
-    // Resolve opposing mission conflicts (e.g., if Branch A completed, fail Branch B)
-    const resolvedMissions = MovieMissionEngineService.resolveOpposingMissionConflicts(updatedMissions);
+    // Resolve opposing mission conflicts AND strictly reconcile so <= 1 active Main Mission exists per world
+    const resolvedMissions = MissionUtil.reconcileMissions(
+      MovieMissionEngineService.resolveOpposingMissionConflicts(updatedMissions),
+      currentWorldLabel || undefined
+    );
 
     // Update Sidebar
     const finalActiveStatuses = updatedCodexEntries.filter((e: any) => e.kind === 'status');
@@ -2991,34 +3457,171 @@ ${narrativeText}`;
       : (prevSidebar.sceneContext?.locationLabel || 'Bối cảnh Phim');
 
     // Handle Native NPCs transition: When in God Space or transitioning between movie worlds,
-    // mark Native NPCs from previous worlds as 'inactive' while preserving 100% of their relationship data,
+    // mark Native NPCs from previous worlds as 'archived' while preserving 100% of their relationship data,
     // memories, affection, trust, and interaction history.
-    const isGodSpaceLocation = (
-      locationLabel.toLowerCase().includes('không gian chủ thần') ||
-      locationLabel.toLowerCase().includes('god space') ||
-      locationLabel.toLowerCase().includes('quảng trường chủ thần')
+    const finalWorldName = (
+      campaign.movieWorldBudget?.worldName ||
+      campaign.movieWorldPacingBudget?.worldName ||
+      locationLabel ||
+      'Bối cảnh Phim'
     );
 
-    const activeSquadNpcs = (isGodSpaceLocation || isWorldChanged)
-      ? updatedNpcs.map(n => {
-          if (n.npcType === 'native_npc' || isScenarioNPC(n)) {
-            return {
-              ...n,
-              status: isNpcDeceased(n.status) ? 'deceased' : 'inactive',
-              psychologicalState: isNpcDeceased(n.status) ? 'Đã tử vong' : 'Ở lại thế giới phim trước (Inactive)',
-              lastActionSummary: isNpcDeceased(n.status)
-                ? (n.lastActionSummary || 'Đã tử vong ở thế giới phim.')
-                : (n.lastActionSummary || 'Ở lại thế giới phim trước. Toàn bộ tương tác và thiện cảm được bảo lưu.'),
-            };
-          }
-          return n;
-        })
-      : updatedNpcs;
+    const isCurrentWorldGodSpace = (
+      locationLabel.toLowerCase().includes('không gian chủ thần') ||
+      locationLabel.toLowerCase().includes('god space') ||
+      locationLabel.toLowerCase().includes('quảng trường chủ thần') ||
+      finalWorldName.toLowerCase().includes('không gian chủ thần') ||
+      finalWorldName.toLowerCase().includes('god space')
+    );
+
+    const activeSquadNpcs = updatedNpcs.map(n => {
+      if (n.npcType === 'native_npc' || isScenarioNPC(n)) {
+        if (isNpcDeceased(n.status)) {
+          return {
+            ...n,
+            status: 'deceased',
+            psychologicalState: 'Đã tử vong',
+            presentInScene: false,
+          };
+        }
+
+        // Check if origin world matches the current world
+        const origin = n.originWorld || n.worldName;
+        const matchesWorld = !isCurrentWorldGodSpace && !isWorldChanged && (!origin || isWorldMatching(origin, finalWorldName));
+
+        if (!matchesWorld) {
+          return {
+            ...n,
+            status: 'archived',
+            worldName: origin || finalWorldName,
+            originWorld: n.originWorld || origin || finalWorldName,
+            psychologicalState: 'Ở lại thế giới phim trước (Đã lưu trữ)',
+            lastActionSummary: n.lastActionSummary || 'Ở lại thế giới phim trước. Toàn bộ tương tác và thiện cảm được bảo lưu.',
+            presentInScene: false,
+          };
+        } else {
+          return {
+            ...n,
+            worldName: finalWorldName,
+            originWorld: n.originWorld || finalWorldName,
+            status: (n.status === 'archived' || n.status === 'inactive') ? 'active' : n.status,
+            presentInScene: n.presentInScene ?? true,
+          };
+        }
+      }
+      return n;
+    });
 
     let additionalRewardPoints = Number(sidebarDelta.rewardPointsChange || 0);
     if (isNaN(additionalRewardPoints)) additionalRewardPoints = 0;
 
     let effectiveSidePlotChange = sidebarDelta.sidePlotChange || {};
+
+    // Adrenaline Surge & Gene Unlock Progression Processing
+    const prevAdrenalineState = createSafeAdrenalineGeneState(
+      prevSidebar.character?.adrenalineGeneState || (campaign.character as any)?.adrenalineGeneState
+    );
+    const adrenalineIncident = sidebarDelta.adrenalineIncident;
+    const isSafeTurn = Boolean(sidebarDelta.isSafeTurn || (!adrenalineIncident && !dynamicEnvironment.isDangerZone));
+    
+    let currentTier = prevAdrenalineState.geneUnlockTier || 0;
+    let currentProgress = prevAdrenalineState.geneUnlockProgressPercentage || 0;
+    let totalIncidents = prevAdrenalineState.totalIncidentsCount || 0;
+    let isSurgeActive = false;
+    let lastSeverity: any = undefined;
+    let lastGain: number | undefined = undefined;
+    let lastNote: string | undefined = undefined;
+    let dangerStreak = prevAdrenalineState.dangerStreak || 0;
+    const newHistory = [...(prevAdrenalineState.incidentHistory || [])];
+
+    const currentStaminaVal = newStaminaState.currentStamina;
+    const maxStaminaVal = finalMaxStamina > 0 ? finalMaxStamina : 100;
+    const staminaPercentage = (currentStaminaVal / maxStaminaVal) * 100;
+
+    if (adrenalineIncident && adrenalineIncident.severity) {
+      dangerStreak += 1;
+      totalIncidents += 1;
+      isSurgeActive = Boolean(adrenalineIncident.isSurgeActive ?? true);
+      lastSeverity = adrenalineIncident.severity;
+
+      let baseGain = 0;
+      switch (adrenalineIncident.severity) {
+        case 'minor':
+          baseGain = Math.floor(Math.random() * 5) + 1; // 1% - 5%
+          break;
+        case 'major':
+          baseGain = Math.floor(Math.random() * 6) + 5; // 5% - 10%
+          break;
+        case 'critical':
+          baseGain = Math.floor(Math.random() * 11) + 10; // 10% - 20%
+          break;
+        case 'deathly-survival':
+          baseGain = Math.floor(Math.random() * 6) + 20; // 20% - 25%
+          break;
+        default:
+          baseGain = 3;
+      }
+
+      let staminaBonus = 0;
+      let totalGain = 0;
+      if (staminaPercentage > 75) {
+        baseGain = 0;
+        staminaBonus = 0;
+        totalGain = 0;
+        lastNote = 'Thể lực dồi dào (>75%), chưa đạt áp lực sinh tồn để bùng nổ (+0%)';
+      } else if (staminaPercentage <= 25) {
+        staminaBonus = 5;
+        totalGain = baseGain + staminaBonus;
+        lastNote = `Cơ thể kiệt sức (<=25%), bùng nổ sinh tử tăng cường (+${baseGain}% + 5% bonus thể lực = +${totalGain}%)`;
+      } else {
+        staminaBonus = 1;
+        totalGain = baseGain + staminaBonus;
+        lastNote = `Áp lực sinh tồn trung bình (+${baseGain}% + 1% bonus thể lực = +${totalGain}%)`;
+      }
+
+      lastGain = totalGain;
+      currentProgress += totalGain;
+
+      newHistory.unshift({
+        turnSeq: nextEventSeq,
+        severity: adrenalineIncident.severity,
+        baseGain,
+        staminaBonus,
+        totalGain,
+        context: adrenalineIncident.context || 'Bùng nổ tiềm năng trong tuyệt cảnh',
+        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+      });
+      if (newHistory.length > 15) newHistory.pop();
+
+    } else if (isSafeTurn) {
+      dangerStreak = 0;
+      isSurgeActive = false;
+      if (currentProgress > 0) {
+        const decayAmount = Math.min(currentProgress, 1.5);
+        currentProgress = Math.max(0, currentProgress - decayAmount);
+        lastNote = `Môi trường an toàn, tiến trình bùng nổ lắng dịu (-${decayAmount.toFixed(1)}%)`;
+      }
+    } else {
+      isSurgeActive = false;
+    }
+
+    if (currentProgress >= 100) {
+      currentTier = Math.min(5, currentTier + 1);
+      currentProgress = currentProgress - 100;
+      lastNote = `ĐỘT PHÁ VĨNH VIỄN: Khai mở Cơ Nhân Tỏa Tầng ${currentTier}!`;
+    }
+
+    const updatedAdrenalineGeneState: AdrenalineGeneState = {
+      isSurgeActive,
+      geneUnlockTier: currentTier,
+      geneUnlockProgressPercentage: Math.round(currentProgress * 10) / 10,
+      totalIncidentsCount: totalIncidents,
+      lastIncidentSeverity: lastSeverity,
+      lastIncidentGain: lastGain,
+      lastIncidentNote: lastNote,
+      dangerStreak,
+      incidentHistory: newHistory,
+    };
 
     const nextSidebar = {
       ...prevSidebar,
@@ -3035,6 +3638,8 @@ ${narrativeText}`;
         stamina: { current: newStaminaState.currentStamina, max: finalMaxStamina },
         staminaState: newStaminaState,
         badStatuses: effectiveBadStatuses,
+        adrenalineGeneState: updatedAdrenalineGeneState,
+        geneLockTier: updatedAdrenalineGeneState.geneUnlockTier,
       },
       attributes: nextAttributes,
       assets: {
@@ -3044,6 +3649,7 @@ ${narrativeText}`;
           prevSidebar.assets?.sidePlotDetails || { F: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0, SSS: 0 },
           effectiveSidePlotChange
         ),
+        appliedAnnouncementIds: Array.from(existingIdsSet),
         lastUpdatedEventSeq: nextEventSeq,
       },
       statusSummary: {
@@ -3081,6 +3687,10 @@ ${narrativeText}`;
       narratives: [...(campaign.narratives || []), nextNarrative],
       missions: resolvedMissions,
       codexEntries: updatedCodexEntries,
+      catalogEntries: CanonCatalogExtractorService.mergeCatalogEntries(
+        (campaign as any).catalogEntries,
+        finalTurnCatalogEntries
+      ),
       npcs: activeSquadNpcs,
     };
 
@@ -3149,10 +3759,11 @@ Nhiệm vụ của bạn: Rà soát, gom nhóm và tái cấu trúc danh sách k
 
 Quy tắc phân cấp kỹ năng:
 1. Chiêu thức/kỹ năng con thuộc cùng môn phái hoặc năng lực gốc: gán parentSkillId trỏ về ID của kỹ năng cha (kỹ năng gốc).
-2. Kỹ năng có tiến hóa/đột phá cấp bậc: gán upgradesFrom trỏ về ID của kỹ năng cấp trước đó.
-3. Đảm bảo đầy đủ các thuộc tính: id, name, category, level, stage, rarity, activationType ('active' | 'passive'), description, subSkills (mảng các chiêu thức con nếu có), parentSkillId (nếu có).
-4. Giữ nguyên ID của các kỹ năng gốc đã có.
-5. CHỈ trả về JSON object bọc danh sách kỹ năng theo định dạng:
+2. NGOẠI LỆ ĐỘC LẬP CHO KỸ NĂNG TỰ SÁNG TẠO (originType: 'self_created' hoặc isSelfCreated: true): KHÔNG lồng vào subSkills hay ẩn dưới parentSkillId! Giữ nguyên là thẻ kỹ năng độc lập ở cấp cao nhất và giữ nguyên originType: 'self_created', isSelfCreated: true, derivedFromAbility.
+3. Kỹ năng có tiến hóa/đột phá cấp bậc: gán upgradesFrom trỏ về ID của kỹ năng cấp trước đó.
+4. Đảm bảo đầy đủ các thuộc tính: id, name, category, level, stage, rarity, activationType ('active' | 'passive'), description, originType, isSelfCreated, derivedFromAbility, subSkills (mảng các chiêu thức con nếu có), parentSkillId (nếu có).
+5. Giữ nguyên ID của các kỹ năng gốc đã có.
+6. CHỈ trả về JSON object bọc danh sách kỹ năng theo định dạng:
 {
   "skills": [
     {
@@ -3164,6 +3775,9 @@ Quy tắc phân cấp kỹ năng:
       "rarity": "Thường",
       "activationType": "active",
       "description": "...",
+      "originType": "talent|shop_purchase|self_created|gene_lock",
+      "isSelfCreated": false,
+      "derivedFromAbility": { "id": "...", "name": "..." },
       "parentSkillId": "...",
       "subSkills": []
     }
@@ -3188,15 +3802,30 @@ ${JSON.stringify(skills, null, 2)}`;
 
     const existingEntries = Array.isArray(campaign.codexEntries) ? campaign.codexEntries : [];
     const nonSkills = existingEntries.filter((e: any) => e.kind !== 'skill');
+    const origSkillById = new Map<string, any>();
+    skills.forEach((orig: any) => {
+      if (orig?.id) origSkillById.set(String(orig.id), orig);
+      if (orig?.name) origSkillById.set(String(orig.name).toLowerCase().trim(), orig);
+    });
 
-    const formattedSkills = refinedSkills.map((s: any, idx: number) => ({
-      ...s,
-      kind: 'skill',
-      id: s.id || `skill-${s.name ? s.name.toLowerCase().replace(/\s+/g, '-') : idx}`,
-      name: s.name || s.title || `Kỹ năng ${idx + 1}`,
-      title: s.name || s.title || `Kỹ năng ${idx + 1}`,
-      description: s.description || '',
-    }));
+    const formattedSkills = refinedSkills.map((s: any, idx: number) => {
+      const orig = (s.id && origSkillById.get(String(s.id))) || origSkillById.get(String(s.name || '').toLowerCase().trim());
+      const originType = s.originType || orig?.originType;
+      const isSelfCreated = Boolean(s.isSelfCreated || originType === 'self_created' || orig?.isSelfCreated);
+      const derivedFromAbility = s.derivedFromAbility || orig?.derivedFromAbility;
+      return {
+        ...orig,
+        ...s,
+        kind: 'skill',
+        id: s.id || orig?.id || `skill-${s.name ? s.name.toLowerCase().replace(/\s+/g, '-') : idx}`,
+        name: s.name || s.title || `Kỹ năng ${idx + 1}`,
+        title: s.name || s.title || `Kỹ năng ${idx + 1}`,
+        description: s.description || '',
+        ...(originType ? { originType } : {}),
+        ...(isSelfCreated ? { isSelfCreated: true, originType: 'self_created', parentSkillId: undefined } : {}),
+        ...(derivedFromAbility ? { derivedFromAbility } : {}),
+      };
+    });
 
     const updatedCodexEntries = [...nonSkills, ...formattedSkills];
 
@@ -3363,18 +3992,56 @@ app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: 
 });
 
 export async function startServer() {
+  process.on('uncaughtException', (err) => {
+    console.error('[Global Uncaught Exception]:', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Global Unhandled Rejection]:', reason);
+  });
+
   const portArgIndex = process.argv.indexOf('--port');
   const portArg = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : undefined;
   const PORT = portArg || (process.env.NODE_ENV === 'production' && process.env.PORT ? Number(process.env.PORT) : 3000);
-  
-  // Vite middleware for development
-  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+
+  // Start Vite middleware initialization asynchronously so port 3000 binds immediately
+  // and passes pre-warming health checks without waiting ~30-45s for Angular/Vite cold init.
+  const isDevMiddlewareMode = process.env.NODE_ENV !== 'production' && !process.env.VERCEL;
+  let viteMiddlewares: ((req: express.Request, res: express.Response, next: express.NextFunction) => void) | null = null;
+  let viteInitError: unknown = null;
+
+  const viteReadyPromise = isDevMiddlewareMode
+    ? (async () => {
+        try {
+          const { createServer: createViteServer } = await import('vite');
+          const vite = await createViteServer({
+            server: { middlewareMode: true },
+            appType: 'spa',
+          });
+          viteMiddlewares = vite.middlewares as unknown as (
+            req: express.Request,
+            res: express.Response,
+            next: express.NextFunction
+          ) => void;
+        } catch (viteErr) {
+          viteInitError = viteErr;
+          console.error('[Vite Middleware Creation Warning]:', viteErr);
+        }
+      })()
+    : Promise.resolve();
+
+  if (isDevMiddlewareMode) {
+    app.use(async (req, res, next) => {
+      if (!viteMiddlewares) {
+        await viteReadyPromise;
+      }
+      if (viteMiddlewares) {
+        return viteMiddlewares(req, res, next);
+      }
+      if (viteInitError) {
+        return res.status(500).send('Vite development middleware failed to initialize.');
+      }
+      return next();
     });
-    app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
@@ -3385,6 +4052,14 @@ export async function startServer() {
 
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  server.on('error', (err: any) => {
+    if (err?.code === 'EADDRINUSE') {
+      console.warn(`[Server Port Conflict]: Cổng ${PORT} đã được sử dụng bởi tiến trình khác. Tiến trình hiện tại giữ nguyên handler.`);
+    } else {
+      console.error('[Server Listening Error]:', err);
+    }
   });
 
   // Ensure Node HTTP server doesn't terminate long-running AI requests prematurely

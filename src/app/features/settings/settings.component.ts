@@ -80,13 +80,9 @@ export class SettingsComponent implements OnInit {
 
   private readonly fallbackModelsByProvider: Record<ProviderId, string[]> = {
     google: [
-      'gemini-3.5-flash',
-      'gemini-3.6-flash',
       'gemini-3.8-flash',
       'gemini-3.1-flash-lite',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.5-pro',
+      'gemini-4-argon',
       'gemini-flash-latest',
     ],
     cerebras: ['llama-3.3-70b', 'llama3.3-70b', 'llama-3.1-70b', 'llama3.1-70b'],
@@ -94,8 +90,6 @@ export class SettingsComponent implements OnInit {
       'space-bunny/space-bunny-alpha',
       'meta-llama/llama-3.3-70b-instruct:free',
       'cerebras/llama-3.3-70b:free',
-      'google/gemini-2.5-flash',
-      'google/gemini-2.5-pro',
       'deepseek/deepseek-chat',
       'meta-llama/llama-3.3-70b-instruct',
       'anthropic/claude-3.5-sonnet',
@@ -160,8 +154,18 @@ export class SettingsComponent implements OnInit {
   selectModel(modelId: string) {
     const p = this.selectedProfile();
     if (p) {
-      p.modelId = modelId;
-      this.selectedProfile.set({ ...p });
+      const updated: ProviderProfile = { ...p, modelId };
+      this.selectedProfile.set(updated);
+
+      const hasStoredOrServerKey =
+        (Boolean((this.inputApiKey || updated.apiKey || '').trim()) && updated.credentialState !== 'missing' && updated.credentialState !== 'invalid') ||
+        (Boolean(this.envKeys()[updated.providerId]) && !this.inputApiKey.trim() && updated.credentialState !== 'invalid');
+
+      if (hasStoredOrServerKey) {
+        this.prefs.saveProfile(updated);
+        this.prefs.setActiveProfile(updated.profileId);
+        this.profiles.set(this.prefs.profiles());
+      }
     }
     this.isDropdownOpen.set(false);
   }
@@ -186,13 +190,14 @@ export class SettingsComponent implements OnInit {
     // Disabled if explicitly checked as invalid
     if (p.credentialState === 'invalid') return true;
 
-    // Disabled if key was deleted/missing or reset on typing
-    if (p.credentialState === 'missing') return true;
-
     const key = (this.inputApiKey || p.apiKey || '').trim();
-    if (!key) return true;
+    if (key) {
+      // Disabled if key was typed/modified without resetting state via save/test
+      return p.credentialState === 'missing';
+    }
 
-    return false;
+    // Permit saving model/profile changes when Server Key is configured and no pending unsaved custom key was typed
+    return !this.envKeys()[p.providerId];
   }
 
   onApiKeyChange() {
@@ -317,11 +322,17 @@ export class SettingsComponent implements OnInit {
       this.availableModels.set(nextModels);
 
       if (nextModels.length > 0) {
-        const nextModelId = profile.modelId && profile.modelId.trim().length > 0
-          ? profile.modelId
-          : (nextModels[0] || 'space-bunny/space-bunny-alpha');
-        const updatedProfile = { ...profile, modelId: nextModelId };
-        this.selectedProfile.set(updatedProfile);
+        const latest = this.selectedProfile();
+        if (latest && latest.profileId === profile.profileId) {
+          const nextModelId = latest.modelId && latest.modelId.trim().length > 0
+            ? latest.modelId
+            : (profile.modelId && profile.modelId.trim().length > 0
+              ? profile.modelId
+              : (nextModels[0] || 'space-bunny/space-bunny-alpha'));
+          if (nextModelId !== latest.modelId) {
+            this.selectedProfile.set({ ...latest, modelId: nextModelId });
+          }
+        }
       }
     } catch (err: any) {
       this.availableModels.set(fallbackModels);

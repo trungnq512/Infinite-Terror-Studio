@@ -9,7 +9,7 @@ export interface CodexEntryProgression {
 export interface CodexEntryModel {
   id: string;
   name: string;
-  kind: 'lore' | 'npc' | 'item' | 'quest' | 'location' | 'god_system' | 'skill' | 'status' | 'foundation' | string;
+  kind: 'lore' | 'npc' | 'item' | 'quest' | 'location' | 'god_system' | 'skill' | 'status' | 'foundation' | 'upgrade' | string;
   category?: string;
   description: string;
   updatedDescription?: string;
@@ -30,6 +30,7 @@ export interface DiscoveredStats {
   items: number;
   quests: number;
   questItems: number;
+  upgrade: number;
 }
 
 @Injectable({
@@ -49,7 +50,8 @@ export class CodexDictionaryService {
     npc: 0,
     items: 0,
     quests: 0,
-    questItems: 0
+    questItems: 0,
+    upgrade: 0
   });
 
   // Signal holding the active entry list version counter
@@ -190,6 +192,9 @@ export class CodexDictionaryService {
       if (category === 'foundation') {
         return e.kind === 'foundation';
       }
+      if (category === 'upgrade') {
+        return e.kind === 'upgrade' || e.kind?.startsWith('upgrade') || (e.tags || []).some(t => String(t).toLowerCase() === 'upgrade') || e.category === 'Upgrade';
+      }
       return e.kind === category;
     });
   }
@@ -220,7 +225,8 @@ export class CodexDictionaryService {
       npc: 0,
       items: 0,
       quests: 0,
-      questItems: 0
+      questItems: 0,
+      upgrade: 0,
     });
     this.indexVersion.update(v => v + 1);
   }
@@ -284,6 +290,7 @@ export class CodexDictionaryService {
     const items = all.filter(e => e.kind === 'item').length;
     const quests = all.filter(e => e.kind === 'quest').length;
     const questItems = all.filter(e => e.isQuestItem).length;
+    const upgrade = all.filter(e => e.kind === 'upgrade' || e.kind?.startsWith('upgrade') || (e.tags || []).some(t => String(t).toLowerCase() === 'upgrade') || e.category === 'Upgrade').length;
 
     this.cachedStats.set({
       total: all.length,
@@ -291,7 +298,8 @@ export class CodexDictionaryService {
       npc,
       items,
       quests,
-      questItems
+      questItems,
+      upgrade
     });
   }
 }

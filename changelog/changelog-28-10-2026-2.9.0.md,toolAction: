@@ -1,0 +1,20 @@
+# Nhật Ký Thay Đổi / Changelog v2.9.0 (28/10/2026)
+
+## 🌟 Tính Nâng Cấp & Tái Thiết Kế (Features & Enhancements)
+
+### 1. 📈 Bộ Theo Dõi Năng Lực & Thiên Phú 3 Phần (Visual Progression Tracker Redesign)
+- **Cấu Trúc 3 Phần Rõ Ràng**:
+  - **Mục 1: Thiên Phú Bẩm Sinh (Innate Talents)**: Hiển thị danh sách các thiên phú cốt lõi (tư duy sinh tồn, thể chất, giác quan đặc biệt), giai đoạn làm chủ, nguồn gốc bẩm sinh và trạng thái khai thác %.
+  - **Mục 2: Kỹ Năng & Năng Lực Đã Mua / Khai Mở (Purchased & Unlocked Abilities)**: Liệt kê các kỹ năng tác chiến, năng lực chuyên môn mở khóa qua Chủ Thần hoặc rèn luyện thực chiến.
+  - **Mục 3: Mức Độ Khai Mở Cơ Nhân Tỏa (Gene Unlock Status)**: Tích hợp chuẩn canon Infinite Terror (Tầng 0 đến Tầng 4+), hiển thị danh hiệu Tầng Tế Bào, mô tả Biểu hiện & Năng lực khai phá, cùng khung cảnh báo Tác Dụng Phụ / Phản Phệ Dã Chiến (Backlash).
+
+### 2. 🧬 Khai Mở Cơ Nhân Tỏa Canon (Gene Lock Canon System)
+- Tích hợp dữ liệu chuẩn Section 9.2 từ tài liệu vận hành kịch bản:
+  - **Tier 0**: Chưa Khai Mở - Thể chất sinh học bình thường, không tác dụng phụ.
+  - **Tier 1 (Cực Hạn Sinh Tồn)**: Bộc phát phản xạ & cơ bắp; Phản phệ: Xuất huyết vi mạch, kiệt quệ thể lực.
+  - **Tier 2 (Cường Hóa Cục Bộ)**: Cường hóa tim, phổi, thị giác; Phản phệ: Quá tải cơ quan nội tạng & rạn nứt xương nhẹ.
+  - **Tier 3 (Mô Phỏng Tư Duy)**: Khai mở não bộ & đọc vị đối thủ; Phản phệ: Nhiễu loạn giác quan, quá tải thần kinh.
+  - **Tier 4 (Khống Chế Vi Cấp & Ánh Sáng Tâm Linh)**: Khống chế tế bào & ngưng tụ Spiritual Light; Phản phệ: Mất ổn định cấu trúc gen nếu quá ngưỡng.
+
+### 3. 🔖 Cập Nhật Phiên Bản (System Release)
+- Nâng cấp phiên bản toàn hệ thống lên `v2.9.0`.

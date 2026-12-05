@@ -1,8 +1,9 @@
-<main class="flex-1 flex items-center justify-center p-6 text-center">
-  <div class="max-w-md w-full flex flex-col items-center">
+<main id="home-main-container" class="flex-1 flex items-center justify-center p-6 text-center">
+  <div id="home-content-card" class="max-w-md w-full flex flex-col items-center">
     <!-- Hero Fox Mark -->
-    <div class="mb-6 flex justify-center">
+    <div id="home-brand-logo-wrapper" class="mb-6 flex justify-center">
       <img
+        id="home-brand-logo-img"
         src="/assets/brand/infinity-terror-mark.svg"
         alt=""
         class="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl shadow-md border border-[var(--border)]"
@@ -10,16 +11,17 @@
     </div>
 
     <!-- Title -->
-    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-2 text-[var(--foreground)] font-serif">
+    <h1 id="home-title-text" class="text-3xl sm:text-4xl font-bold tracking-tight mb-2 text-[var(--foreground)] font-serif">
       Thế giới Chủ Thần
     </h1>
-    <p class="text-[var(--muted)] text-sm sm:text-base mb-10 max-w-sm">
+    <p id="home-subtitle-text" class="text-[var(--muted)] text-sm sm:text-base mb-10 max-w-sm">
       Không gian Luân Hồi · Mô phỏng sinh tồn khắc nghiệt · Tiểu thuyết nhập vai tương tác
     </p>
 
     <!-- 4 Primary Actions Grid -->
-    <div class="w-full grid grid-cols-1 gap-3">
+    <div id="home-actions-grid" class="w-full grid grid-cols-1 gap-3">
       <a
+        id="home-action-new-campaign-link"
         routerLink="/new-campaign"
         (click)="handleActionClick($event)"
         [attr.aria-disabled]="!canUseProviderActions()"
@@ -29,14 +31,15 @@
         [class.cursor-not-allowed]="!canUseProviderActions()"
         class="primary-button w-full px-5 py-3.5 rounded-xl font-semibold text-sm transition-all duration-150 cursor-pointer shadow-sm hover:shadow-md"
       >
-        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        <svg id="home-action-new-campaign-svg" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="home-action-new-campaign-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
         </svg>
-        <span>Khởi tạo thế giới</span>
+        <span id="home-action-new-campaign-text">Khởi tạo thế giới</span>
       </a>
 
       @if (devModeEnabled()) {
         <a
+          id="home-action-god-space-link"
           routerLink="/god-space"
           (click)="handleActionClick($event)"
           [attr.aria-disabled]="!canUseProviderActions()"
@@ -46,14 +49,15 @@
           [class.cursor-not-allowed]="!canUseProviderActions()"
           class="secondary-button w-full px-5 py-3.5 rounded-xl border-emerald-500/40 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40 hover:border-emerald-400 font-semibold text-sm transition-all duration-150 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.15)]"
         >
-          <svg class="w-5 h-5 text-emerald-400 animate-pulse shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          <svg id="home-action-god-space-svg" class="w-5 h-5 text-emerald-400 animate-pulse shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path id="home-action-god-space-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
           </svg>
-          <span>God Space</span>
+          <span id="home-action-god-space-text">God Space</span>
         </a>
       }
 
       <a
+        id="home-action-saved-games-link"
         routerLink="/saved-games"
         (click)="handleActionClick($event)"
         [attr.aria-disabled]="!canUseProviderActions()"
@@ -63,41 +67,44 @@
         [class.cursor-not-allowed]="!canUseProviderActions()"
         class="secondary-button w-full px-5 py-3.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer"
       >
-        <svg class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+        <svg id="home-action-saved-games-svg" class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="home-action-saved-games-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
         </svg>
-        <span>Trở về thế giới cũ (Saved Games)</span>
+        <span id="home-action-saved-games-text">Trở về thế giới cũ (Saved Games)</span>
       </a>
 
       <a
+        id="home-action-settings-link"
         routerLink="/settings"
         class="secondary-button w-full px-5 py-3.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer"
       >
-        <svg class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        <svg id="home-action-settings-svg" class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="home-action-settings-path-1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+          <path id="home-action-settings-path-2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
         </svg>
-        <span>Cài đặt chung</span>
+        <span id="home-action-settings-text">Cài đặt chung</span>
       </a>
 
       <a
+        id="home-action-general-info-link"
         routerLink="/general-info"
         class="secondary-button w-full px-5 py-3.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer"
       >
-        <svg class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        <svg id="home-action-general-info-svg" class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="home-action-general-info-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        <span>Thông tin chung</span>
+        <span id="home-action-general-info-text">Thông tin chung</span>
       </a>
 
       <a
+        id="home-action-user-guide-link"
         routerLink="/user-guide"
         class="secondary-button w-full px-5 py-3.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer"
       >
-        <svg class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+        <svg id="home-action-user-guide-svg" class="w-5 h-5 text-[var(--muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path id="home-action-user-guide-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
         </svg>
-        <span>Hướng dẫn sử dụng</span>
+        <span id="home-action-user-guide-text">Hướng dẫn sử dụng</span>
       </a>
     </div>
   </div>

@@ -19,12 +19,20 @@ export function normalizeNpcCategory(typeOrNpc?: string | { npcType?: string; ca
   return isSamsaraTeamNPC(typeOrNpc) ? 'SamsaraTeamNPC' : 'ScenarioNPC';
 }
 
-export type NpcStatus = 'active' | 'injured' | 'separated' | 'deceased' | 'inactive';
+export type NpcStatus = 'active' | 'injured' | 'separated' | 'deceased' | 'inactive' | 'archived';
 
 export function isNpcDeceased(status?: string | null): boolean {
   if (!status) return false;
   const s = String(status).toLowerCase().trim();
   return ['deceased', 'dead', 'tử vong', 'hy sinh', 'hi sinh', 'chết', 'killed', 'đã chết'].includes(s);
+}
+
+export function isNpcArchived(statusOrNpc?: string | { status?: string } | null): boolean {
+  if (!statusOrNpc) return false;
+  const s = typeof statusOrNpc === 'string'
+    ? statusOrNpc.toLowerCase().trim()
+    : String(statusOrNpc.status || '').toLowerCase().trim();
+  return ['archived', 'inactive', 'đã lưu trữ', 'lưu trữ', 'archive', 'quá khứ', 'bỏ lại', 'không hoạt động'].includes(s);
 }
 
 export function normalizeNpcStatus(rawStatus?: string | null): NpcStatus {
@@ -39,8 +47,8 @@ export function normalizeNpcStatus(rawStatus?: string | null): NpcStatus {
   if (['separated', 'thất lạc', 'ly khai'].includes(s)) {
     return 'separated';
   }
-  if (['inactive', 'không hoạt động', 'lưu trữ', 'quá khứ', 'bỏ lại'].includes(s)) {
-    return 'inactive';
+  if (['archived', 'inactive', 'đã lưu trữ', 'lưu trữ', 'archive', 'quá khứ', 'bỏ lại', 'không hoạt động'].includes(s)) {
+    return 'archived';
   }
   return 'active';
 }
@@ -179,6 +187,9 @@ export interface NPCModel {
   archetype?: string; // e.g. "Chuyên gia kỹ thuật", "Tân binh hoảng loạn", "Chỉ huy bản địa", "Bác sĩ chiến trường"
   psychologicalState?: string; // e.g. "Tỉnh táo", "Căng thẳng", "Cảnh giác", "Hoảng loạn", "Tin cậy"
   status: NpcStatus;
+  worldId?: string; // Canonical Movie World ID (e.g. "world_the_hive", "world_alien_1")
+  worldName?: string; // Human-readable Movie World Name (e.g. "The Hive - Resident Evil 1")
+  originWorld?: string; // Origin Movie World where this native NPC was encountered
   equipment?: string[]; // Gear carried
   role?: string; // Role or occupation
   age?: number;
@@ -188,6 +199,20 @@ export interface NPCModel {
   behaviorStateMachine?: NpcStateMachineSnapshot;
   shopSentimentAnalysis?: GodShopSentimentAnalysis;
   presentInScene?: boolean;
+  geneLockTier?: number; // 0 - 5 (Default 0)
+  geneLockDetails?: {
+    tier: number;
+    label: string;
+    manifestation: string;
+    backlash: string;
+  };
+  progressionAlignment?: {
+    humanMasteryScore: number;
+    inhumanBloodlineScore: number;
+    currentPathTitle: string;
+  };
+  livingMotivation?: string;
+  mentalStability?: number; // 0 - 100
   publicProfile?: {
     appearance?: string;
     status?: string;
@@ -198,6 +223,8 @@ export interface NPCModel {
     background?: string;
     talent?: string;
   };
+  attributes?: any;
+  powerSystem?: any;
 }
 
 export class NPCUtil {
@@ -496,6 +523,9 @@ export class NPCUtil {
       archetype: String(raw.archetype || raw.occupation || raw.privateProfile?.occupation || roleVal || '').trim(),
       psychologicalState: resolvedPsychState,
       status: normalizedStatus,
+      worldId: raw.worldId ? String(raw.worldId).trim() : undefined,
+      worldName: raw.worldName ? String(raw.worldName).trim() : undefined,
+      originWorld: raw.originWorld ? String(raw.originWorld).trim() : (raw.worldName ? String(raw.worldName).trim() : undefined),
       equipment: parsedEquipment,
       role: roleVal || undefined,
       age: typeof raw.age === 'number' ? raw.age : (typeof raw.privateProfile?.age === 'number' ? raw.privateProfile.age : undefined),
@@ -507,6 +537,8 @@ export class NPCUtil {
       presentInScene: stateMachine.presentInScene,
       publicProfile: raw.publicProfile,
       privateProfile: raw.privateProfile,
+      attributes: raw.attributes || raw.powerSystem?.attributes,
+      powerSystem: raw.powerSystem,
     };
   }
 
@@ -697,5 +729,485 @@ export class NPCUtil {
       if (val >= stage.range[0] && val <= stage.range[1]) return stage;
     }
     return this.RESENTMENT_STAGES[0];
+  }
+
+  /**
+   * Helper to derive talent archetype badge supporting both fantasy bloodlines/inhuman abilities and specialized human masteries.
+   */
+  public static getTalentArchetypeBadge(npc?: NPCModel | null): { label: string; icon: string; colorClass: string; description: string } {
+    if (!npc) {
+      return {
+        label: 'Năng Lực & Kỹ Thuật',
+        icon: '⚡',
+        colorClass: 'text-sky-300 border-sky-500/30 bg-sky-950/30',
+        description: 'Phát triển dựa trên huyết thống dị giới hoặc kỹ thuật sinh tồn.'
+      };
+    }
+
+    const arch = String(npc.archetype || npc.role || '').toLowerCase();
+    const skillsStr = (npc.skills || []).join(' ').toLowerCase();
+    const desc = String(npc.description || '').toLowerCase();
+    const combined = `${arch} ${skillsStr} ${desc}`;
+
+    // 1. Check for highly effective Human Masteries (Firearms, Martial Arts, Engineering, Mental Resilience)
+    if (combined.includes('bắn súng') || combined.includes('xạ thủ') || combined.includes('súng') || combined.includes('đặc nhiệm') || combined.includes('lính')) {
+      return {
+        label: 'Tác Chiến & Bắn Súng',
+        icon: '🎯',
+        colorClass: 'text-amber-300 border-amber-500/30 bg-amber-950/30',
+        description: 'Kỹ năng bắn súng tác chiến và hỏa lực thực chiến đạt hiệu quả vượt trội.'
+      };
+    }
+    if (combined.includes('võ') || combined.includes('cận chiến') || combined.includes('quyền') || combined.includes('đao') || combined.includes('kiếm')) {
+      return {
+        label: 'Võ Thuật & Cận Chiến',
+        icon: '🥋',
+        colorClass: 'text-emerald-300 border-emerald-500/30 bg-emerald-950/30',
+        description: 'Tinh thông võ thuật và phản xạ cận chiến nhân loại đột phá hiệu quả.'
+      };
+    }
+    if (combined.includes('kỹ thuật') || combined.includes('cơ khí') || combined.includes('bác sĩ') || combined.includes('y tế') || combined.includes('máy tính')) {
+      return {
+        label: 'Kỹ Thuật & Chuyên Môn',
+        icon: '🛠️',
+        colorClass: 'text-teal-300 border-teal-500/30 bg-teal-950/30',
+        description: 'Sở hữu tri thức chuyên môn, khả năng cơ khí và ứng biến công nghệ vượt trội.'
+      };
+    }
+    if (combined.includes('tinh thần') || combined.includes('ý thức') || combined.includes('suy luận') || combined.includes('trinh sát')) {
+      return {
+        label: 'Trinh Sát & Tinh Thần',
+        icon: '🧠',
+        colorClass: 'text-purple-300 border-purple-500/30 bg-purple-950/30',
+        description: 'Nhanh nhạy quan sát, nhẫn nại và có ý thức sinh tồn cực cao.'
+      };
+    }
+
+    // 2. Check for Fantasy / Inhuman Bloodlines or Supernatural Powers
+    if (combined.includes('huyết thống') || combined.includes('vampire') || combined.includes('ma pháp') || combined.includes('biến dị') || combined.includes('thiên thần') || combined.includes('ác quỷ') || combined.includes('siêu năng')) {
+      return {
+        label: 'Huyết Thống Dị Giới',
+        icon: '🧬',
+        colorClass: 'text-fuchsia-300 border-fuchsia-500/30 bg-fuchsia-950/30',
+        description: 'Ưu tiên cường hóa huyết thống dị giới và năng lực siêu nhiên từ Chủ Thần.'
+      };
+    }
+
+    // Default Fallback Value
+    return {
+      label: 'Huyết Thống & Kỹ Thuật',
+      icon: '⚡',
+      colorClass: 'text-sky-300 border-sky-500/30 bg-sky-950/30',
+      description: 'Kết hợp hài hòa giữa huyết thống dị giới và kỹ năng tác chiến thực tế.'
+    };
+  }
+
+  /**
+   * Helper to derive desperation and psychological survival status with default fallback.
+   */
+  public static getDesperationBadge(npc?: NPCModel | null): { label: string; icon: string; colorClass: string; isDesperate: boolean; description: string } {
+    if (!npc) {
+      return {
+        label: 'Tâm Lý Ổn Định',
+        icon: '🛡️',
+        colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-950/30',
+        isDesperate: false,
+        description: 'Tâm lý tỉnh táo, duy trì kỷ luật và phối hợp sinh tồn.'
+      };
+    }
+
+    const trust = npc.relationship?.trust ?? npc.trust ?? 50;
+    const resentment = npc.relationship?.resentment ?? 0;
+    const psych = String(npc.psychologicalState || '').toLowerCase();
+
+    const isPanicked = psych.includes('hoảng loạn') || psych.includes('tuyệt vọng') || psych.includes('kiệt quệ') || psych.includes('bất an');
+    const isLowTrustOrResentful = trust < 25 || resentment > 60;
+
+    if (isLowTrustOrResentful || isPanicked) {
+      return {
+        label: 'Tuyệt Vọng Sinh Tồn',
+        icon: '⚠️',
+        colorClass: 'text-rose-400 border-rose-500/40 bg-rose-950/40 shadow-[0_0_10px_rgba(244,63,94,0.15)]',
+        isDesperate: true,
+        description: 'Đang chịu áp lực sinh tồn tột độ hoặc hoài nghi đồng đội. Sẵn sàng ưu tiên bản thân hoặc cự tuyệt mạo hiểm.'
+      };
+    }
+
+    // Default Fallback Value
+    return {
+      label: 'Tâm Lý Ổn Định',
+      icon: '🛡️',
+      colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-950/30',
+      isDesperate: false,
+      description: 'Hành động theo logic sinh tồn, tự chủ quan sát và phối hợp tác chiến.'
+    };
+  }
+
+  /**
+   * Computes progression alignment scores between Human Tactical Mastery and Inhuman Bloodline path.
+   */
+  public static calculateProgressionAlignment(npc?: NPCModel | null): {
+    humanMasteryPercent: number;
+    inhumanBloodlinePercent: number;
+    currentPathTitle: string;
+    pathBadgeClass: string;
+    description: string;
+  } {
+    if (!npc) {
+      return {
+        humanMasteryPercent: 75,
+        inhumanBloodlinePercent: 25,
+        currentPathTitle: 'Human Tactical Expert',
+        pathBadgeClass: 'bg-sky-950/40 text-sky-300 border-sky-500/30',
+        description: 'Tập trung phát triển kỹ năng tác chiến, hỏa lực và võ thuật nhân loại.'
+      };
+    }
+
+    if (npc.progressionAlignment && typeof npc.progressionAlignment.humanMasteryScore === 'number') {
+      const h = Math.max(0, Math.min(100, npc.progressionAlignment.humanMasteryScore));
+      const i = Math.max(0, Math.min(100, npc.progressionAlignment.inhumanBloodlineScore ?? (100 - h)));
+      const total = Math.max(1, h + i);
+      const hPct = Math.round((h / total) * 100);
+      const iPct = 100 - hPct;
+      const title = npc.progressionAlignment.currentPathTitle || (hPct >= 65 ? 'Human Tactical Expert' : (iPct >= 65 ? 'Inhuman Bloodline Ascendant' : 'Balanced Survivalist'));
+      return {
+        humanMasteryPercent: hPct,
+        inhumanBloodlinePercent: iPct,
+        currentPathTitle: title,
+        pathBadgeClass: hPct >= 65 ? 'bg-sky-950/40 text-sky-300 border-sky-500/30' : (iPct >= 65 ? 'bg-fuchsia-950/40 text-fuchsia-300 border-fuchsia-500/30' : 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'),
+        description: hPct >= 65 ? 'Thiên hướng đột phá kỹ năng thực chiến, bắn súng và võ thuật con người.' : (iPct >= 65 ? 'Cường hóa cấu trúc gen, năng lực dị giới và thể chất siêu nhiên.' : 'Kết hợp song song giữa kỹ thuật tác chiến con người và cường hóa siêu nhiên.')
+      };
+    }
+
+    // Dynamic computation based on skills and equipment
+    const skillsList = (npc.skills || []).map(s => (typeof s === 'string' ? s : (s as any).name || '').toLowerCase());
+    const equipList = (npc.equipment || []).map(e => (typeof e === 'string' ? e : (e as any).name || '').toLowerCase());
+    const combined = [...skillsList, ...equipList, String(npc.archetype || '').toLowerCase(), String(npc.description || '').toLowerCase()].join(' ');
+
+    let humanScore = 50;
+    let inhumanScore = 20;
+
+    const humanKeywords = ['bắn súng', 'võ', 'cận chiến', 'kỹ thuật', 'y tế', 'bác sĩ', 'đặc nhiệm', 'súng', 'dao', 'giáp', 'cơ khí', 'trinh sát', 'tinh thần'];
+    const inhumanKeywords = ['huyết thống', 'vampire', 'ma pháp', 'biến dị', 'thiên thần', 'ác quỷ', 'siêu năng', 'gen', 'cải tạo', 'phép'];
+
+    humanKeywords.forEach(kw => { if (combined.includes(kw)) humanScore += 15; });
+    inhumanKeywords.forEach(kw => { if (combined.includes(kw)) inhumanScore += 20; });
+
+    const total = Math.max(1, humanScore + inhumanScore);
+    const hPct = Math.round((humanScore / total) * 100);
+    const iPct = 100 - hPct;
+
+    let pathTitle = 'Balanced Survivalist';
+    let badgeClass = 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30';
+    let desc = 'Kết hợp song song giữa kỹ thuật tác chiến con người và năng lực bổ trợ.';
+
+    if (hPct >= 65) {
+      pathTitle = 'Human Tactical Expert';
+      badgeClass = 'bg-sky-950/40 text-sky-300 border-sky-500/30';
+      desc = 'Ưu tiên làm chủ võ thuật, bắn súng tác chiến, tư duy chiến thuật và chuyên môn con người.';
+    } else if (iPct >= 65) {
+      pathTitle = 'Inhuman Bloodline Ascendant';
+      badgeClass = 'bg-fuchsia-950/40 text-fuchsia-300 border-fuchsia-500/30';
+      desc = 'Ưu tiên cường hóa huyết thống dị giới, biến đổi gen và năng lực siêu nhiên.';
+    }
+
+    return {
+      humanMasteryPercent: hPct,
+      inhumanBloodlinePercent: iPct,
+      currentPathTitle: pathTitle,
+      pathBadgeClass: badgeClass,
+      description: desc
+    };
+  }
+
+  /**
+   * Computes progression tracker details across 3 canonical sections:
+   * 1. Thiên Phú Bẩm Sinh (Innate Talents)
+   * 2. Kỹ Năng & Năng Lực Đã Mua / Khai Mở (Purchased & Unlocked Abilities)
+   * 3. Mức Độ Khai Mở Cơ Nhân Tỏa (Gene Lock Status - Tiers 0 to 4+)
+   */
+  public static getProgressionTrackerData(npc?: NPCModel | null): {
+    innateTalents: Array<{ name: string; stage: string; source: string; status: string; statusClass: string }>;
+    purchasedAbilities: Array<{ name: string; stage: string; source: string; status: string; statusClass: string }>;
+    geneLock: {
+      tier: number;
+      label: string;
+      badgeClass: string;
+      manifestation: string;
+      backlash: string;
+      isLocked: boolean;
+    };
+  } {
+    if (!npc) {
+      return {
+        innateTalents: [
+          {
+            name: 'Phản Xạ Sinh Tồn / Giác Quan Nhạy Bén',
+            stage: 'Thành Thục',
+            source: 'Bẩm Sinh (Innate)',
+            status: 'Khai Thác 75%',
+            statusClass: 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30'
+          }
+        ],
+        purchasedAbilities: [
+          {
+            name: 'Kỹ Thuật Tác Chiến Dã Chiến',
+            stage: 'Sơ Cấp',
+            source: 'Trao Đổi Chủ Thần',
+            status: 'Sẵn Sàng',
+            statusClass: 'text-sky-300 bg-sky-950/40 border-sky-500/30'
+          }
+        ],
+        geneLock: {
+          tier: 0,
+          label: 'Chưa Khai Mở (Tier 0)',
+          badgeClass: 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50',
+          manifestation: 'Cơ thể duy trì phản xạ sinh học bình thường, chưa bộc phát tiềm năng giải phóng tế bào.',
+          backlash: 'Không có tác dụng phụ.',
+          isLocked: true
+        }
+      };
+    }
+
+    // 1. Innate Talents
+    const innateList: Array<{ name: string; stage: string; source: string; status: string; statusClass: string }> = [];
+    if (npc.privateProfile?.talent) {
+      innateList.push({
+        name: String(npc.privateProfile.talent),
+        stage: 'Thiên Phú Cốt Lõi',
+        source: 'Bẩm Sinh (Innate Profile)',
+        status: 'Khai Thác 80%',
+        statusClass: 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30'
+      });
+    }
+
+    const skills = npc.skills || [];
+    skills.forEach((sk: any) => {
+      const name = typeof sk === 'string' ? sk : sk?.name || '';
+      const nameLower = name.toLowerCase();
+      if (
+        nameLower.includes('bẩm sinh') ||
+        nameLower.includes('thiên phú') ||
+        nameLower.includes('giác quan') ||
+        nameLower.includes('thể chất') ||
+        nameLower.includes('ý chí') ||
+        nameLower.includes('dòng máu')
+      ) {
+        innateList.push({
+          name: name,
+          stage: typeof sk === 'object' && sk.level ? `Cấp ${sk.level}` : 'Tự Nhiên',
+          source: 'Bẩm Sinh',
+          status: 'Hoàn Hoạt',
+          statusClass: 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30'
+        });
+      }
+    });
+
+    if (innateList.length === 0) {
+      const arch = npc.archetype || npc.role || 'Cư dân Luân Hồi';
+      innateList.push({
+        name: `Tư Duy & Thể Chất ${arch}`,
+        stage: 'Thành Thục',
+        source: 'Thiên Phú Bản Thân',
+        status: 'Khai Thác 65%',
+        statusClass: 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30'
+      });
+    }
+
+    // 2. Purchased & Unlocked Abilities
+    const purchasedList: Array<{ name: string; stage: string; source: string; status: string; statusClass: string }> = [];
+    skills.forEach((sk: any) => {
+      const name = typeof sk === 'string' ? sk : sk?.name || '';
+      const nameLower = name.toLowerCase();
+      if (
+        !nameLower.includes('bẩm sinh') &&
+        !nameLower.includes('thiên phú')
+      ) {
+        purchasedList.push({
+          name: name,
+          stage: typeof sk === 'object' && sk.level ? `Cấp ${sk.level}` : 'Thành Thục',
+          source: 'Chủ Thần / Rèn Luyện',
+          status: 'Khả Dụng',
+          statusClass: 'text-sky-300 bg-sky-950/40 border-sky-500/30'
+        });
+      }
+    });
+
+    if (purchasedList.length === 0) {
+      if (npc.equipment && npc.equipment.length > 0) {
+        const eqName = typeof npc.equipment[0] === 'string' ? npc.equipment[0] : (npc.equipment[0] as any)?.name || 'Trang bị dã chiến';
+        purchasedList.push({
+          name: `Kỹ Thuật Sử Dụng ${eqName}`,
+          stage: 'Sơ Cấp',
+          source: 'Trang Bị Thực Chiến',
+          status: 'Sẵn Sàng',
+          statusClass: 'text-sky-300 bg-sky-950/40 border-sky-500/30'
+        });
+      } else {
+        purchasedList.push({
+          name: 'Kỹ Thuật Sinh Tồn Dã Chiến Cơ Bản',
+          stage: 'Sơ Cấp',
+          source: 'Rèn Luyện Thực Chiến',
+          status: 'Sẵn Sàng',
+          statusClass: 'text-sky-300 bg-sky-950/40 border-sky-500/30'
+        });
+      }
+    }
+
+    // 3. Gene Lock (Cơ Nhân Tỏa)
+    let tier = typeof npc.geneLockTier === 'number' ? npc.geneLockTier : 0;
+    
+    if (npc.geneLockTier === undefined) {
+      const fullText = `${(npc.skills || []).join(' ')} ${npc.description || ''} ${npc.psychologicalState || ''}`.toLowerCase();
+      if (fullText.includes('cơ nhân tỏa 4') || fullText.includes('gene lock tier 4') || fullText.includes('ánh sáng tâm linh')) {
+        tier = 4;
+      } else if (fullText.includes('cơ nhân tỏa 3') || fullText.includes('gene lock tier 3') || fullText.includes('mô phỏng tư duy')) {
+        tier = 3;
+      } else if (fullText.includes('cơ nhân tỏa 2') || fullText.includes('gene lock tier 2') || fullText.includes('cường hóa cục bộ')) {
+        tier = 2;
+      } else if (fullText.includes('cơ nhân tỏa 1') || fullText.includes('gene lock tier 1') || fullText.includes('cực hạn sinh tồn') || fullText.includes('khai mở cơ nhân tỏa')) {
+        tier = 1;
+      }
+    }
+
+    const geneLockConfigs: Record<number, { label: string; badgeClass: string; manifestation: string; backlash: string }> = {
+      0: {
+        label: 'Chưa Khai Mở (Tier 0)',
+        badgeClass: 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50',
+        manifestation: 'Cơ thể duy trì phản xạ sinh học bình thường, chưa bộc phát tiềm năng giải phóng tế bào.',
+        backlash: 'Không có tác dụng phụ.',
+      },
+      1: {
+        label: 'Tầng 1: Cực Hạn Sinh Tồn (Tier 1)',
+        badgeClass: 'bg-emerald-950/60 text-emerald-300 border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.2)]',
+        manifestation: 'Giải phóng tiềm năng sinh tồn bản năng; tối ưu hóa phản xạ, sức mạnh cơ bắp và tốc độ thần kinh tức thì.',
+        backlash: 'Tổn thương vi mô mô cơ, xuất huyết vi mạch nội tạng và kiệt quệ thể lực sau khi kết thúc bộc phát.',
+      },
+      2: {
+        label: 'Tầng 2: Cường Hóa Cục Bộ (Tier 2)',
+        badgeClass: 'bg-sky-950/60 text-sky-300 border-sky-500/50 shadow-[0_0_10px_rgba(14,165,233,0.2)]',
+        manifestation: 'Khống chế và tăng cường sinh lực cục bộ cho tim, phổi, hệ thống tuần hoàn và thị giác tác chiến.',
+        backlash: 'Gây áp lực quá tải lớn lên tim phổi, cơ quan nội tạng và nguy cơ rạn nứt xương nhẹ.',
+      },
+      3: {
+        label: 'Tầng 3: Mô Phỏng Tư Duy (Tier 3)',
+        badgeClass: 'bg-purple-950/60 text-purple-300 border-purple-500/50 shadow-[0_0_10px_rgba(168,85,247,0.2)]',
+        manifestation: 'Khai mở vùng não bộ; mô phỏng tư duy, phán đoán chiến thuật và đọc vị kỹ năng đối thủ trong khoảnh khắc.',
+        backlash: 'Gây nhiễu loạn giác quan, đau đầu dữ dội và nguy cơ quá tải hệ thần kinh trung ương.',
+      },
+      4: {
+        label: 'Tầng 4: Khống Chế Vi Cấp & Ánh Sáng Tâm Linh (Tier 4)',
+        badgeClass: 'bg-fuchsia-950/60 text-fuchsia-300 border-fuchsia-500/50 shadow-[0_0_12px_rgba(217,70,239,0.25)]',
+        manifestation: 'Khống chế vi mô cấp độ gen/tế bào và ngưng tụ Ánh Sáng Tâm Linh (Spiritual Light) bảo hộ sinh mệnh.',
+        backlash: 'Mất ổn định cấu trúc gen và năng lực sinh mệnh nếu cưỡng ép duy trì trạng thái quá ngưỡng.',
+      },
+      5: {
+        label: 'Tầng 5: Tái Thiết Quy Luật (Tier 5)',
+        badgeClass: 'bg-amber-950/60 text-amber-300 border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.3)]',
+        manifestation: 'Thánh Vị / Thần Cấp; làm chủ quy luật linh hồn và cấu trúc sinh vật quy mô vĩ mô.',
+        backlash: 'Đòi hỏi sự đồng hóa với quy luật vũ trụ.',
+      }
+    };
+
+    const cfg = geneLockConfigs[tier] || geneLockConfigs[0];
+
+    return {
+      innateTalents: innateList,
+      purchasedAbilities: purchasedList,
+      geneLock: {
+        tier,
+        label: cfg.label,
+        badgeClass: cfg.badgeClass,
+        manifestation: cfg.manifestation,
+        backlash: cfg.backlash,
+        isLocked: tier === 0
+      }
+    };
+  }
+
+  /**
+   * Computes Mental Stability status, gauge color, stage label, and personality behavioral trigger warnings.
+   */
+  public static getMentalStabilityStatus(npc?: NPCModel | null): {
+    val: number; // 0 - 100
+    label: string;
+    colorClass: string;
+    barClass: string;
+    livingMotivation: string;
+    behavioralTriggerNote: string;
+    isCritical: boolean;
+  } {
+    if (!npc) {
+      return {
+        val: 80,
+        label: 'Tỉnh Táo & Kiên Định',
+        colorClass: 'text-emerald-400',
+        barClass: 'bg-emerald-500',
+        livingMotivation: 'Sống sót qua thế giới phim và tích lũy điểm thưởng trở về thực tại.',
+        behavioralTriggerNote: 'Tâm lý ổn định: Tuân thủ kỷ luật dã chiến và duy trì quan sát tĩnh.',
+        isCritical: false
+      };
+    }
+
+    const rawStability = typeof npc.mentalStability === 'number'
+      ? npc.mentalStability
+      : (npc.psychologicalState?.toLowerCase().includes('hoảng loạn') ? 20
+        : (npc.psychologicalState?.toLowerCase().includes('căng thẳng') ? 45 : 80));
+
+    const val = Math.max(0, Math.min(100, rawStability));
+    const motivation = npc.livingMotivation || (npc.privateProfile?.background
+      ? `Động lực: ${npc.privateProfile.background.slice(0, 80)}...`
+      : 'Động lực: Khát khao sống sót, tìm lại gia đình hoặc tích đủ điểm thưởng trở về thực tại.');
+
+    // Personality analysis for behavioral trigger note
+    const p = npc.personality || {
+      kindness: 50, suspicion: 40, pride: 50, empathy: 50, honesty: 50, forgiveness: 50, trustfulness: 50, patience: 50, sociability: 50, romanticism: 20, jealousy: 20, independence: 50, generosity: 50
+    };
+
+    const isRuthlessNature = p.kindness < 30 || p.suspicion > 70 || (npc.relationship?.resentment ?? 0) > 50;
+    const isColdBloodedType = p.empathy < 25 && p.suspicion > 60;
+
+    let label = 'Tỉnh Táo & Kiên Định';
+    let colorClass = 'text-emerald-400';
+    let barClass = 'bg-emerald-500';
+    let triggerNote = 'Tâm lý ổn định: Duy trì kỷ luật dã chiến, tự chủ tác chiến và hỗ trợ đồng đội.';
+    let isCritical = false;
+
+    if (val < 30) {
+      label = 'Sụp Đổ & Hoảng Loạn';
+      colorClass = 'text-rose-400 font-bold animate-pulse';
+      barClass = 'bg-rose-600';
+      isCritical = true;
+
+      if (isColdBloodedType || isRuthlessNature) {
+        triggerNote = '⚠️ CẢNH BÁO MÁU LẠNH: Tâm lý tụt xuống mức nguy cấp! Bản tính hoài nghi/tàn nhẫn trỗi dậy: Có nguy cơ chủ động bỏ rơi, hy sinh đồng đội làm mồi nhử hoặc ra tay triệt hạ để mở đường sống.';
+      } else {
+        triggerNote = '⚠️ CẢNH BÁO HOẢNG LOẠN: Tinh thần sụp đổ! Dễ mất kiểm soát hành vi, tháo chạy hỗn loạn hoặc cự tuyệt mệnh lệnh mạo hiểm.';
+      }
+    } else if (val < 60) {
+      label = 'Căng Thẳng Dao Động';
+      colorClass = 'text-amber-400 font-semibold';
+      barClass = 'bg-amber-500';
+
+      if (isRuthlessNature) {
+        triggerNote = '⚡ Dao động tâm lý: Tính toán thiệt hơn khắt khe, đề phòng cao độ và ưu tiên tuyệt đối sự an toàn cá nhân.';
+      } else {
+        triggerNote = '⚡ Căng thẳng dâng cao: Phản xạ chậm lại, cần khoảng nghỉ ngơi hoặc lời động viên để lấy lại bình tĩnh.';
+      }
+    } else {
+      if (isColdBloodedType) {
+        triggerNote = '🛡️ Tỉnh táo thực dụng: Hành xử lạnh lùng, luôn tính toán tỉ lệ sống sót rạch ròi trước mọi quyết định tác chiến.';
+      }
+    }
+
+    return {
+      val,
+      label,
+      colorClass,
+      barClass,
+      livingMotivation: motivation,
+      behavioralTriggerNote: triggerNote,
+      isCritical
+    };
   }
 }

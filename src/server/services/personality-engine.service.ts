@@ -11,6 +11,8 @@ import {
   InterNpcReactionResult,
   PersonalityShiftEvent,
   PersonalityShiftResult,
+  OceanDimensionKey,
+  OCEAN_TRAIT_MAP,
 } from '../models/personality.models.js';
 
 export interface EvaluateReactionOptions {
@@ -376,6 +378,66 @@ export class PersonalityEngineService {
   /**
    * Builds concise, high-density narrative guidance string for the Narrative Writer.
    */
+  /**
+   * Resolves the single dominant Big Five (OCEAN) core dimension for an NPC.
+   * If not explicitly set, derives it from their primary personality traits.
+   */
+  public static resolveOceanTrait(profile: PersonalityProfile): OceanDimensionKey {
+    if (profile.oceanTrait) {
+      return profile.oceanTrait;
+    }
+
+    const { traits } = profile;
+    if (!traits) return 'C';
+
+    const oScore = ((traits.suspicion ?? 50) * 0.4) + ((traits.independence ?? 50) * 0.6);
+    const cScore = ((traits.patience ?? 50) * 0.5) + ((traits.honesty ?? 50) * 0.5);
+    const eScore = ((traits.sociability ?? 50) * 0.5) + ((traits.pride ?? 50) * 0.5);
+    const aScore = ((traits.kindness ?? 50) * 0.4) + ((traits.empathy ?? 50) * 0.3) + ((traits.generosity ?? 50) * 0.3);
+    const nScore = ((traits.jealousy ?? 50) * 0.5) + ((100 - (traits.patience ?? 50)) * 0.5);
+
+    const scores: { key: OceanDimensionKey; score: number }[] = [
+      { key: 'O', score: oScore },
+      { key: 'C', score: cScore },
+      { key: 'E', score: eScore },
+      { key: 'A', score: aScore },
+      { key: 'N', score: nScore },
+    ];
+
+    scores.sort((a, b) => b.score - a.score);
+    return scores[0].key;
+  }
+
+  /**
+   * Silently mutates an NPC's dominant OCEAN trait following an extreme event.
+   * Occurs without triggering any popup alerts or announcements.
+   */
+  public static evaluateOceanMutation(
+    currentKey: OceanDimensionKey,
+    event: PersonalityShiftEvent
+  ): OceanDimensionKey {
+    if (event.severity === 'minor') return currentKey;
+
+    switch (event.eventType) {
+      case 'horror_sanity_break':
+      case 'loss_of_comrade':
+        return 'N';
+      case 'near_death_experience':
+        return 'C';
+      case 'betrayal':
+        return 'O';
+      case 'heroic_salvation':
+        return 'A';
+      case 'moral_compromise':
+        return 'C';
+      default:
+        return currentKey;
+    }
+  }
+
+  /**
+   * Builds concise, high-density narrative guidance string for the Narrative Writer.
+   */
   public static buildNarrativeGuidance(
     profile: PersonalityProfile,
     context: PersonalityContext,
@@ -383,8 +445,13 @@ export class PersonalityEngineService {
     options?: EvaluateReactionOptions
   ): string {
     const name = options?.npcName || 'NPC';
+    const oceanKey = this.resolveOceanTrait(profile);
+    const oceanDef = OCEAN_TRAIT_MAP[oceanKey];
+
     const lines: string[] = [
-      `[CHỈ DẪN TÂM LÝ & PHẢN ỨNG CỦA ${name.toUpperCase()} (PERSONALITY GUIDANCE V1)]:`,
+      `[CHỈ DẪN TÂM LÝ & PHẢN ỨNG CỦA ${name.toUpperCase()} (PERSONALITY GUIDANCE V2 & OCEAN ENGINE)]:`,
+      `- Nét tính cách cốt lõi Big Five (OCEAN): ${oceanDef.labelVi} — ${oceanDef.shortDescVi}`,
+      `- Chỉ thị hành vi OCEAN: ${oceanDef.narrativeGuidance}`,
       `- Khuynh hướng hành vi: ${result.behavioralTendencies.join('; ')}`,
     ];
 

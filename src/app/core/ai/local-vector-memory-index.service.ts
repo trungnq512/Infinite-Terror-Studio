@@ -139,6 +139,27 @@ export class LocalVectorMemoryIndexService {
         });
       }
 
+      // 4. Chunk persisted Movie World RAG lore (native NPCs, native items, full plot timeline)
+      const worldRagChunks = Array.isArray(campaign.worldRagChunks) ? campaign.worldRagChunks : [];
+      for (const wChunk of worldRagChunks) {
+        if (!wChunk || !wChunk.id || !wChunk.text) continue;
+        const chunkId = `nvc_${campaignId}_world_${wChunk.id}`;
+        candidateChunks.push({
+          id: chunkId,
+          campaignId,
+          eventSeq: 0,
+          type: 'world_lore_rag',
+          title: wChunk.title || 'World Lore',
+          text: wChunk.text,
+          entities: Array.isArray(wChunk.entities) ? wChunk.entities : [],
+          worldId: wChunk.worldId || campaign.worldId || campaignId,
+          location: campaign.sidebar?.sceneContext?.locationLabel,
+          tokenEstimate: wChunk.tokenEstimate || this.tokenBudgetService.estimateTokens(wChunk.text),
+          createdAt: wChunk.updatedAt || now,
+          updatedAt: now,
+        });
+      }
+
       // Filter to only new or changed items
       const toEmbed: Omit<NarrativeVectorChunk, 'embedding'>[] = candidateChunks.filter((candidate) => {
         const cached = existingMap.get(candidate.id);

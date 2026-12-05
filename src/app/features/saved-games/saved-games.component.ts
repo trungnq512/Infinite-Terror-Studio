@@ -80,24 +80,7 @@ export class SavedGamesComponent implements OnInit {
         }
         const parsed = JSON.parse(content);
 
-        if (!parsed || parsed.format !== 'infinite-terror-save') {
-          this.statusMessage.set(null);
-          this.showPopup('❌ File JSON không đúng định dạng Saved Campaign.');
-          return;
-        }
-
-        const campaignId = parsed.campaign?.id || `cmp-${Math.random().toString(36).slice(2, 10)}`;
-        const restoredCampaign: CampaignSnapshot = {
-          id: campaignId,
-          name: parsed.campaign?.name || 'Chiến dịch phục hồi',
-          status: parsed.campaign?.status || 'active',
-          isHellMode: parsed.campaign?.isHellMode || false,
-          eventSeq: parsed.campaign?.eventSeq || 1,
-          sidebar: parsed.sidebarSnapshot || parsed.runtimeState,
-          narratives: parsed.narrativeEntries || [],
-          missions: parsed.missions || [],
-          codexEntries: parsed.codexEntries || [],
-        };
+        const restoredCampaign = this.storyMemory.importCampaignJson(parsed);
 
         this.storyMemory.saveCampaign(restoredCampaign);
         this.refresh();
@@ -106,7 +89,7 @@ export class SavedGamesComponent implements OnInit {
       } catch (err: any) {
         console.error('Lỗi đọc hoặc phân tích file JSON lưu game:', err);
         this.statusMessage.set(null);
-        this.showPopup('❌ Lỗi đọc hoặc phân tích file JSON.');
+        this.showPopup(`❌ Lỗi đọc hoặc phân tích file JSON: ${err?.message || err}`);
       }
     };
     reader.readAsText(file);

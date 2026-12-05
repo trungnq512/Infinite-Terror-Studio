@@ -77,10 +77,10 @@ export class NarrativeCacheUtil {
     // Convert newlines to breaks
     html = html.replace(/\n/g, '<br>');
 
-    // Structured Catalog / Inquiry field formatting:
+    // Structured Catalog / Inquiry field formatting (Full Canon v6 Schema):
     html = html.replace(
-      /(?:<br>|^)(?:•|\-|\*)\s*(Tên|Nguồn|Phân loại|Rank|Rank Floor|Giá|Mô tả|Progression|Energy Requirement|Interaction|Mục tiêu|Thời hạn|Phần thưởng|Phạt thất bại|ID|Thưởng|Phạt):\s*(.*?)(?=(?:<br>|$))/gi,
-      '<div class="catalog-inquiry-row pl-2 py-0.5 my-0.5 flex items-start gap-1.5 font-mono text-xs"><span class="text-emerald-400 font-bold select-none">▪</span><span class="text-emerald-300 font-semibold min-w-[90px]">$1:</span><span class="text-zinc-200 flex-1">$2</span></div>'
+      /(?:<br>|^)(?:•|\-|\*)\s*(Tên|Nguồn \/ Continuity|Nguồn|Phân loại|Rank Floor|Rank|Giá|Phụ tuyến yêu cầu|Đánh giá đa dụng|Progression \/ Tiền đề|Progression|Tố chất tác động|Chức năng công khai|Nguồn năng lượng &amp; Điều kiện vận hành|Energy Requirement|Tương tác \/ Giới hạn|Interaction|System-derived \/ Derivation Ledger|Mô tả|ID nhiệm vụ|Thế giới phim|Thân phận gán ghép|Số lượng thành viên tiểu đội|Mục tiêu|Thời hạn|Phần thưởng|Phạt thất bại|ID|Thưởng|Phạt):\s*(.*?)(?=(?:<br>|$))/gi,
+      '<div class="catalog-inquiry-row text-left pl-2 py-0.5 my-0.5 flex items-start gap-1.5 font-mono text-xs"><span class="text-emerald-400 font-bold select-none">▪</span><span class="text-emerald-300 font-semibold min-w-[120px]">$1:</span><span class="text-zinc-200 flex-1">$2</span></div>'
     );
 
     return html;

@@ -1,9 +1,11 @@
 <div 
+  id="codex-graph-container"
   class="relative w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col transition-all"
   [style.height.px]="height"
 >
   <!-- Toolbar / Legend -->
   <div 
+    id="codex-graph-legend"
     class="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5 bg-[var(--surface-hover)]/95 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-[var(--border)]"
     [ngClass]="compact ? 'text-[10px]' : 'text-xs'"
   >
@@ -17,8 +19,9 @@
   </div>
 
   <!-- Controls -->
-  <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+  <div id="codex-graph-controls" class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
     <button 
+      id="codex-graph-reset-btn"
       (click)="resetZoom()"
       type="button"
       class="px-2 py-1 bg-[var(--surface)] border border-[var(--border)] rounded-md text-[10px] sm:text-xs hover:bg-[var(--surface-hover)] text-[var(--foreground)] cursor-pointer shadow-sm transition-colors flex items-center gap-1"
@@ -30,13 +33,13 @@
   </div>
 
   <!-- SVG Container -->
-  <div #svgContainer class="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-0">
-    <svg #svgEl class="w-full h-full block"></svg>
+  <div id="codex-graph-svg-wrapper" #svgContainer class="flex-1 w-full h-full cursor-grab active:cursor-grabbing min-h-0">
+    <svg id="codex-graph-svg-canvas" #svgEl class="w-full h-full block"></svg>
   </div>
 
   <!-- Hover Tooltip / Detail overlay -->
   @if (hoveredNode()) {
-    <div class="absolute bottom-2 left-2 right-2 z-20 bg-[var(--surface-hover)]/95 border border-[var(--border)] p-2.5 rounded-xl shadow-lg backdrop-blur-md pointer-events-none animate-fade-in text-xs">
+    <div id="codex-graph-tooltip" class="absolute bottom-2 left-2 right-2 z-20 bg-[var(--surface-hover)]/95 border border-[var(--border)] p-2.5 rounded-xl shadow-lg backdrop-blur-md pointer-events-none animate-fade-in text-xs">
       <div class="flex items-center gap-2 mb-0.5">
         <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--background)] text-[var(--accent)] border border-[var(--accent)]">
           {{ hoveredNode().kind }}

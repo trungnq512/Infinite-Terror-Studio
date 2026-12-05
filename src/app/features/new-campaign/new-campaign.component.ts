@@ -7,7 +7,7 @@ import { CharacterSetupFormComponent } from '../../components/character-setup-fo
 import { HostApiService } from '../../core/services/host-api.service';
 import { HostPreferencesService } from '../../core/services/host-preferences.service';
 import { StoryMemoryService } from '../../core/services/story-memory.service';
-import { CharacterSetupFormValue } from '../../../types';
+import { CharacterSetupFormValue, ConfirmedMovieWorld } from '../../../types';
 import { RagRetrievalService } from '../../core/ai/rag-retrieval.service';
 import { validateOccupation, validateHumanTalents } from '../../core/utils/character-validation.util';
 
@@ -30,6 +30,10 @@ export class NewCampaignComponent implements OnInit {
   readonly isSubmitting = signal(false);
   readonly statusMessage = signal<string | null>(null);
   readonly popupMessage = signal<string | null>(null);
+  readonly isValidatingWorld = signal(false);
+  readonly confirmedMovieWorld = signal<ConfirmedMovieWorld | null>(null);
+  readonly pendingWorldConfirmation = signal<ConfirmedMovieWorld | null>(null);
+  readonly worldValidationError = signal<string | null>(null);
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
@@ -99,6 +103,8 @@ export class NewCampaignComponent implements OnInit {
     }],
     adultConfirmed: [false],
     isHellMode: [false],
+    customWorldEnabled: [false],
+    customWorldName: [''],
     writingStyle: ['creative_free', Validators.required],
   });
 
@@ -125,6 +131,14 @@ export class NewCampaignComponent implements OnInit {
       const personality = this.form.get('bgPersonality')?.value || '';
       if (!origin && !personality) {
         this.parseBackground(val || '');
+      }
+    });
+
+    // Clear stale confirmedMovieWorld if the user edits the movie name after confirmation
+    this.form.get('customWorldName')?.valueChanges.subscribe(val => {
+      const confirmed = this.confirmedMovieWorld();
+      if (confirmed && String(val || '').trim() !== confirmed.query) {
+        this.confirmedMovieWorld.set(null);
       }
     });
   }
@@ -181,6 +195,75 @@ export class NewCampaignComponent implements OnInit {
 
   closePopup() {
     this.popupMessage.set(null);
+  }
+
+  async validateCustomWorld() {
+    const rawName = String(this.form.get('customWorldName')?.value || '').trim();
+    if (!rawName || rawName.length < 2) {
+      this.worldValidationError.set('Vui lòng nhập tên thế giới phim hoặc tác phẩm trước khi kiểm tra (tối thiểu 2 ký tự).');
+      return;
+    }
+    if (this.isValidatingWorld()) return;
+
+    this.isValidatingWorld.set(true);
+    this.worldValidationError.set(null);
+    this.pendingWorldConfirmation.set(null);
+
+    try {
+      const profile = this.prefs.getActiveProfile();
+      const res = await this.api.validateMovieWorldAI(rawName, profile);
+
+      if (!res || !res.valid || !res.title) {
+        this.confirmedMovieWorld.set(null);
+        this.worldValidationError.set(
+          res?.reason ||
+          `"${rawName}" không phải là thế giới phim hợp lệ theo chuẩn tài liệu /docs.`
+        );
+        return;
+      }
+
+      const candidate: ConfirmedMovieWorld = {
+        query: rawName,
+        title: res.title,
+        vietnameseTitle: res.vietnameseTitle,
+        releaseYear: Number(res.releaseYear) || new Date().getFullYear(),
+        genre: res.genre || 'Sinh tồn kịch tính',
+        description: res.description || `Thế giới của tác phẩm ${res.title}.`,
+        continuityNote: res.continuityNote,
+        entryLocation: res.entryLocation,
+        timelinePosition: res.timelinePosition,
+        coreHazard: res.coreHazard,
+        threatTier: res.threatTier,
+        confirmedAt: new Date().toISOString(),
+      };
+
+      this.pendingWorldConfirmation.set(candidate);
+    } catch (err: any) {
+      this.confirmedMovieWorld.set(null);
+      this.worldValidationError.set(err?.message || 'Lỗi kết nối khi kiểm tra thế giới phim. Vui lòng thử lại.');
+    } finally {
+      this.isValidatingWorld.set(false);
+    }
+  }
+
+  confirmSelectedWorld() {
+    const pending = this.pendingWorldConfirmation();
+    if (!pending) return;
+    this.confirmedMovieWorld.set(pending);
+    this.form.get('customWorldName')?.setValue(pending.query, { emitEvent: false });
+    this.pendingWorldConfirmation.set(null);
+  }
+
+  cancelPendingWorldConfirmation() {
+    this.pendingWorldConfirmation.set(null);
+  }
+
+  closeWorldValidationError() {
+    this.worldValidationError.set(null);
+  }
+
+  clearConfirmedMovieWorld() {
+    this.confirmedMovieWorld.set(null);
   }
 
   async generateByAi() {
@@ -253,8 +336,15 @@ export class NewCampaignComponent implements OnInit {
           basicItems: char.basicItems || '',
           adultConfirmed: pref.contentMode === 'mature_subject_to_policy',
           isHellMode: pref.isHellMode || false,
+          customWorldEnabled: Boolean(pref.customWorldEnabled && pref.selectedMovieWorld?.title),
+          customWorldName: pref.selectedMovieWorld?.query || pref.selectedMovieWorld?.title || '',
           writingStyle: pref.writingStyle || 'creative_free',
         });
+        if (pref.customWorldEnabled && pref.selectedMovieWorld?.title) {
+          this.confirmedMovieWorld.set(pref.selectedMovieWorld);
+        } else {
+          this.confirmedMovieWorld.set(null);
+        }
       } catch (err: any) {
         console.error('Lỗi khi phân tích cú pháp Character Setup JSON:', err);
         this.showPopup('❌ Không thể đọc file JSON.');
@@ -266,6 +356,7 @@ export class NewCampaignComponent implements OnInit {
 
   exportSetupJson() {
     const raw = this.form.value;
+    const confirmedWorld = raw.customWorldEnabled ? this.confirmedMovieWorld() : null;
     const setupData = {
       format: 'infinite-terror-character-setup',
       schemaVersion: 1,
@@ -284,6 +375,8 @@ export class NewCampaignComponent implements OnInit {
         writingStyle: raw.writingStyle || 'creative_free',
         adultConfirmed: raw.adultConfirmed,
         isHellMode: raw.isHellMode || false,
+        customWorldEnabled: Boolean(raw.customWorldEnabled && confirmedWorld),
+        selectedMovieWorld: confirmedWorld || undefined,
       },
     };
 
@@ -318,10 +411,25 @@ export class NewCampaignComponent implements OnInit {
       return;
     }
 
+    const isCustomWorld = Boolean(this.form.get('customWorldEnabled')?.value);
+    const selectedWorld = isCustomWorld ? this.confirmedMovieWorld() : null;
+    if (isCustomWorld && !selectedWorld) {
+      this.worldValidationError.set('Bạn đã bật tùy chọn tự chọn thế giới phim khởi đầu. Vui lòng nhập tên thế giới, nhấn "Kiểm tra" và xác nhận trước khi bắt đầu chiến dịch.');
+      return;
+    }
+
     this.isSubmitting.set(true);
-    const formValue = this.form.getRawValue() as CharacterSetupFormValue;
+    const rawFormValue = this.form.getRawValue();
+    const formValue: CharacterSetupFormValue = {
+      ...(rawFormValue as unknown as CharacterSetupFormValue),
+      selectedMovieWorld: selectedWorld,
+    };
     this.form.disable();
-    this.statusMessage.set('⏳ Đang khởi tạo thế giới Chủ Thần...');
+    this.statusMessage.set(
+      selectedWorld
+        ? `⏳ Đang nạp tri thức thế giới "${selectedWorld.title} (${selectedWorld.releaseYear})" vào bộ nhớ RAG & khởi tạo Chủ Thần...`
+        : '⏳ Đang khởi tạo thế giới Chủ Thần...'
+    );
 
     const profile = this.prefs.getActiveProfile();
 
@@ -357,6 +465,9 @@ export class NewCampaignComponent implements OnInit {
       }
 
       if (result.kind === 'success' && result.campaign) {
+        if (Array.isArray(result.campaign.worldRagChunks) && result.campaign.worldRagChunks.length > 0) {
+          this.ragService.registerCampaignChunks(result.campaign.worldRagChunks);
+        }
         this.statusMessage.set(null);
         this.storyMemory.saveCampaign(result.campaign);
         this.router.navigate(['/play', result.campaign.id]);

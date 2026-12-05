@@ -1,38 +1,39 @@
-<div class="stats-box">
-  <div class="stats-box__header">
-    <div>
-      <h2 class="stats-box__name">
+<div id="sidebar-stats-box-container" class="stats-box">
+  <div id="sidebar-stats-box-header" class="stats-box__header">
+    <div id="sidebar-stats-box-character-meta">
+      <h2 id="sidebar-stats-box-character-name" class="stats-box__name">
         {{ characterName() }}
       </h2>
-      <span class="stats-box__identity">
+      <span id="sidebar-stats-box-public-identity" class="stats-box__identity">
         {{ publicIdentity() }}
       </span>
     </div>
   </div>
 
   <!-- Stamina Bar & Details Trigger -->
-  <div class="stats-box__fatigue">
-    <div class="stats-box__fatigue-header">
-      <span class="stats-box__fatigue-title">
-        <span>⚡ Thể lực (Stamina)</span>
+  <div id="sidebar-stats-box-fatigue-group" class="stats-box__fatigue">
+    <div id="sidebar-stats-box-fatigue-header" class="stats-box__fatigue-header">
+      <span id="sidebar-stats-box-fatigue-title" class="stats-box__fatigue-title">
+        <span id="sidebar-stats-box-fatigue-label">⚡ Thể lực (Stamina)</span>
         <button
+          id="btn-stamina-details"
           type="button"
           (click)="openStaminaDetailsModal.emit()"
           class="text-[var(--muted)] hover:text-cyan-400 transition-colors"
           appTooltip="Xem phân rã tải lượng mệt mỏi và cơ chế phục hồi thể lực"
-          id="btn-stamina-details"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+          <svg id="sidebar-stats-box-stamina-info-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
         </button>
       </span>
-      <div class="stats-box__fatigue-controls">
-        <span [class.text-red-400]="staminaState().currentStamina <= 30" [class.text-amber-400]="staminaState().currentStamina > 30 && staminaState().currentStamina <= 60" [class.text-emerald-400]="staminaState().currentStamina > 60">
+      <div id="sidebar-stats-box-fatigue-controls" class="stats-box__fatigue-controls">
+        <span id="sidebar-stats-box-stamina-value" [class.text-red-400]="staminaState().currentStamina <= 30" [class.text-amber-400]="staminaState().currentStamina > 30 && staminaState().currentStamina <= 60" [class.text-emerald-400]="staminaState().currentStamina > 60">
           {{ staminaState().currentStamina | number:'1.0-0' }} / {{ staminaState().maxCapacity || 100 }}
         </span>
       </div>
     </div>
-    <div class="stats-box__fatigue-bar">
+    <div id="sidebar-stats-box-fatigue-bar-track" class="stats-box__fatigue-bar">
       <div 
+        id="sidebar-stats-box-fatigue-bar-fill"
         class="stats-box__fatigue-bar-fill" 
         [style.width.%]="Math.max(0, Math.min(100, (staminaState().currentStamina / (staminaState().maxCapacity || 100)) * 100))"
         [ngClass]="{
@@ -44,30 +45,74 @@
     </div>
   </div>
 
-  <div class="stats-box__attributes-grid">
-    <div class="stats-box__attributes-grid-item">
-      <span>Trí lực</span>
-      <strong>{{ attributes()?.intelligence?.current || 25 }}</strong>
+  <!-- Adrenaline Surge & Gene Unlock Section (Right Under Stamina Bar) -->
+  <div id="sidebar-stats-box-surge-group" class="stats-box__fatigue mt-2.5 pt-2 border-t border-[var(--border)]/60">
+    <div id="sidebar-stats-box-surge-header" class="stats-box__fatigue-header">
+      <span id="sidebar-stats-box-surge-title" class="stats-box__fatigue-title flex items-center gap-1.5">
+        <span class="text-amber-400 text-xs">🔥</span>
+        <span id="sidebar-stats-box-surge-label" class="text-xs font-semibold text-[var(--foreground)]">Cơ Nhân Tỏa &amp; Surge</span>
+        <button
+          id="btn-surge-details"
+          type="button"
+          (click)="openSurgeDetailsModal.emit()"
+          class="text-[var(--muted)] hover:text-amber-400 transition-colors cursor-pointer"
+          appTooltip="Xem trạng thái Adrenaline Surge và tiến trình khai mở Cơ Nhân Tỏa"
+        >
+          <svg id="sidebar-stats-box-surge-info-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+        </button>
+      </span>
+      <div id="sidebar-stats-box-surge-controls" class="stats-box__fatigue-controls flex items-center gap-1.5">
+        @if (adrenalineGeneState().isSurgeActive) {
+          <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse font-bold tracking-wider">
+            SURGE
+          </span>
+        } @else {
+          <span class="text-[9px] font-mono text-[var(--muted)]">
+            Tầng {{ adrenalineGeneState().geneUnlockTier || 0 }}
+          </span>
+        }
+        <span id="sidebar-stats-box-surge-value" class="text-amber-400 font-mono font-bold text-xs">
+          {{ adrenalineGeneState().geneUnlockProgressPercentage || 0 | number:'1.0-0' }}%
+        </span>
+      </div>
     </div>
-    <div class="stats-box__attributes-grid-item">
-      <span>Tinh thần lực</span>
-      <strong>{{ attributes()?.mentalForce?.current || 25 }}</strong>
+    <div id="sidebar-stats-box-surge-bar-track" class="stats-box__fatigue-bar mt-1">
+      <div 
+        id="sidebar-stats-box-surge-bar-fill"
+        class="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.3)]" 
+        [style.width.%]="Math.max(0, Math.min(100, adrenalineGeneState().geneUnlockProgressPercentage || 0))"
+      ></div>
     </div>
-    <div class="stats-box__attributes-grid-item">
-      <span>Phản xạ thần kinh</span>
-      <strong>{{ attributes()?.neuralReflex?.current || 25 }}</strong>
+    <div class="flex items-center justify-between text-[9px] font-mono text-[var(--muted)] mt-1 px-0.5">
+      <span>Đột phá Tầng {{ (adrenalineGeneState().geneUnlockTier || 0) + 1 }}</span>
+      <span>{{ adrenalineGeneState().totalIncidentsCount || 0 }} lần bùng nổ</span>
     </div>
-    <div class="stats-box__attributes-grid-item">
-      <span>Sức mạnh cơ bắp</span>
-      <strong>{{ attributes()?.muscleStrength?.current || 25 }}</strong>
+  </div>
+
+  <div id="sidebar-stats-box-attributes-grid" class="stats-box__attributes-grid">
+    <div id="sidebar-stats-box-attr-intel" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-intel-label">Trí lực</span>
+      <strong id="sidebar-stats-box-attr-intel-value">{{ attributes()?.intelligence?.current || 25 }}</strong>
     </div>
-    <div class="stats-box__attributes-grid-item">
-      <span>Tế bào hoạt lực</span>
-      <strong>{{ attributes()?.cellVitality?.current || 25 }}</strong>
+    <div id="sidebar-stats-box-attr-mental" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-mental-label">Tinh thần lực</span>
+      <strong id="sidebar-stats-box-attr-mental-value">{{ attributes()?.mentalForce?.current || 25 }}</strong>
     </div>
-    <div class="stats-box__attributes-grid-item">
-      <span>Miễn dịch lực</span>
-      <strong>{{ attributes()?.immunity?.current || 25 }}</strong>
+    <div id="sidebar-stats-box-attr-reflex" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-reflex-label">Phản xạ thần kinh</span>
+      <strong id="sidebar-stats-box-attr-reflex-value">{{ attributes()?.neuralReflex?.current || 25 }}</strong>
+    </div>
+    <div id="sidebar-stats-box-attr-strength" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-strength-label">Sức mạnh cơ bắp</span>
+      <strong id="sidebar-stats-box-attr-strength-value">{{ attributes()?.muscleStrength?.current || 25 }}</strong>
+    </div>
+    <div id="sidebar-stats-box-attr-vitality" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-vitality-label">Tế bào hoạt lực</span>
+      <strong id="sidebar-stats-box-attr-vitality-value">{{ attributes()?.cellVitality?.current || 25 }}</strong>
+    </div>
+    <div id="sidebar-stats-box-attr-immunity" class="stats-box__attributes-grid-item">
+      <span id="sidebar-stats-box-attr-immunity-label">Miễn dịch lực</span>
+      <strong id="sidebar-stats-box-attr-immunity-value">{{ attributes()?.immunity?.current || 25 }}</strong>
     </div>
   </div>
 </div>

@@ -1,4 +1,5 @@
 import { SidePlotConsolidatorUtil } from '../utils/side-plot-consolidator.util.js';
+import { MissionProgressEntry } from '../../../types.js';
 
 export interface MissionModel {
   id?: string;
@@ -18,6 +19,10 @@ export interface MissionModel {
   rewardClaimed?: boolean;
   opposingMissionId?: string;
   opposingTitle?: string;
+  worldName?: string;
+  latestProgressSummary?: string;
+  history?: MissionProgressEntry[];
+  progressHistory?: MissionProgressEntry[];
 }
 
 export class MissionUtil {
@@ -87,6 +92,46 @@ export class MissionUtil {
     return { rewardPoints, sidePlotDetails };
   }
 
+  private static normalizeHistoryList(rawHistory: any): MissionProgressEntry[] {
+    if (!Array.isArray(rawHistory)) return [];
+    const seenKeys = new Set<string>();
+    const normalized: MissionProgressEntry[] = [];
+
+    for (const h of rawHistory) {
+      if (!h || typeof h !== 'object') continue;
+      const turnSeq = Number(h.turnSeq || h.eventSeq || h.turn || 1);
+      const actionSummary = String(h.actionSummary || h.title || `Cột mốc lượt #${turnSeq}`).trim();
+      const impactDescription = String(h.impactDescription || h.impact || h.description || '').trim();
+      const progressPercentage = typeof h.progressPercentage === 'number'
+        ? Math.max(0, Math.min(100, Math.round(h.progressPercentage)))
+        : 0;
+      const status: MissionProgressEntry['status'] =
+        h.status === 'completed' || h.status === 'failed' || h.status === 'hidden' ? h.status : 'active';
+      const impactType: MissionProgressEntry['impactType'] =
+        h.impactType === 'positive' || h.impactType === 'negative' || h.impactType === 'neutral'
+          ? h.impactType
+          : undefined;
+
+      const dedupeKey = `${turnSeq}::${actionSummary.toLowerCase()}::${progressPercentage}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+
+      normalized.push({
+        turnSeq,
+        ...(h.title ? { title: String(h.title).trim() } : {}),
+        actionSummary,
+        impactDescription: impactDescription || `${actionSummary} (${progressPercentage}%)`,
+        ...(impactType ? { impactType } : {}),
+        ...(typeof h.progressChange === 'number' ? { progressChange: Math.round(h.progressChange) } : {}),
+        progressPercentage,
+        status,
+        ...(h.timestamp ? { timestamp: String(h.timestamp) } : {}),
+      });
+    }
+
+    return normalized.sort((a, b) => a.turnSeq - b.turnSeq);
+  }
+
   /**
    * Creates or normalizes a MissionModel object from raw input.
    */
@@ -97,15 +142,29 @@ export class MissionUtil {
       });
     }
 
-    const titleLower = String(raw.title || '').toLowerCase();
-    const isMain = raw.isMain === true || raw.isMainMission === true || titleLower.includes('chính') || (!titleLower.includes('phụ') && !String(raw.id || '').includes('side'));
-    
+    const titleLower = String(raw.title || '').toLowerCase().trim();
+    const idLower = String(raw.id || '').toLowerCase().trim();
+    const typeLower = String(raw.type || '').toLowerCase().trim();
+
+    let isMain = false;
+    if (raw.isMain === false || raw.isMainMission === false || typeLower === 'side') {
+      isMain = false;
+    } else if (
+      raw.isMain === true ||
+      raw.isMainMission === true ||
+      typeLower === 'main' ||
+      titleLower.includes('nhiệm vụ chính') ||
+      /^m[-_]?1$|^main[-_]|^mission[-_]?main/i.test(idLower)
+    ) {
+      isMain = true;
+    }
+
     const { rewardPoints, sidePlotDetails } = MissionUtil.parseRewardDetails(raw.reward || raw, isMain);
     const rewardFormatted = MissionUtil.formatRewardString(rewardPoints, sidePlotDetails);
 
     const titleStr = String(raw.title || (isMain ? 'Nhiệm vụ chính: Sinh tồn trong thế giới phim' : 'Nhiệm vụ phụ')).trim();
     const goalStr = String(raw.goal || raw.description || 'Sống sót và hoàn thành chỉ thị.').trim();
-    
+
     let penaltyStr = raw.penalty || raw.failurePenalty;
     if (!penaltyStr) {
       penaltyStr = isMain
@@ -117,13 +176,28 @@ export class MissionUtil {
 
     const deadline = raw.deadline ? String(raw.deadline).trim() : undefined;
 
-    let status: 'active' | 'completed' | 'failed' | 'hidden' = raw.status || 'active';
-    const stStr = String(raw.status || '').toLowerCase();
-    if (stStr.includes('done') || stStr.includes('complete') || stStr.includes('thành')) {
+    let status: 'active' | 'completed' | 'failed' | 'hidden' = 'active';
+    const stStr = String(raw.status || '').toLowerCase().trim();
+    if (stStr === 'completed' || stStr.includes('done') || stStr.includes('complete') || stStr.includes('thành')) {
       status = 'completed';
-    } else if (stStr.includes('fail') || stStr.includes('bại')) {
+    } else if (stStr === 'failed' || stStr.includes('fail') || stStr.includes('bại')) {
       status = 'failed';
+    } else if (stStr === 'hidden') {
+      status = 'hidden';
+    } else {
+      status = 'active';
     }
+
+    const progressVal = typeof raw.progressPercentage === 'number'
+      ? Math.max(0, Math.min(100, Math.round(raw.progressPercentage)))
+      : (typeof raw.progress === 'number'
+        ? Math.max(0, Math.min(100, Math.round(raw.progress)))
+        : (status === 'completed' ? 100 : 0));
+
+    const history = MissionUtil.normalizeHistoryList(raw.history || raw.progressHistory);
+    const latestProgressSummary = raw.latestProgressSummary
+      ? String(raw.latestProgressSummary).trim()
+      : (history.length > 0 ? history[history.length - 1].impactDescription : undefined);
 
     return {
       id: raw.id || (isMain ? 'main-1' : `side-${Date.now()}`),
@@ -139,9 +213,134 @@ export class MissionUtil {
       failurePenalty: penaltyStr,
       deadline,
       status,
-      progressPercentage: typeof raw.progressPercentage === 'number' ? raw.progressPercentage : undefined,
-      rewardClaimed: raw.rewardClaimed === true
+      progressPercentage: progressVal,
+      rewardClaimed: raw.rewardClaimed === true,
+      ...(raw.worldName ? { worldName: String(raw.worldName).trim() } : {}),
+      ...(latestProgressSummary ? { latestProgressSummary } : {}),
+      ...(history.length > 0 ? { history, progressHistory: history } : {}),
     };
+  }
+
+  /**
+   * Reconciles missions list to guarantee:
+   * - No duplicate IDs or identical active missions
+   * - Strictly at most 1 Main Mission per world / at most 1 active Main Mission overall
+   * - Merged progression history and highest progress when duplicate Main Missions are consolidated
+   */
+  public static reconcileMissions(rawMissions: any[], defaultWorldName?: string): MissionModel[] {
+    if (!Array.isArray(rawMissions) || rawMissions.length === 0) {
+      return [];
+    }
+
+    const normalized = rawMissions
+      .filter((m) => Boolean(m && typeof m === 'object'))
+      .map((m) => MissionUtil.createMission(m));
+
+    const result: MissionModel[] = [];
+    const seenSideKeys = new Map<string, number>();
+
+    const activeMainCandidates: MissionModel[] = [];
+    const historicalMainByWorld = new Map<string, MissionModel>();
+    const otherMissions: MissionModel[] = [];
+
+    const mergeTwoMissions = (primary: MissionModel, duplicate: MissionModel): MissionModel => {
+      const mergedHistory = MissionUtil.normalizeHistoryList([
+        ...(primary.history || []),
+        ...(duplicate.history || []),
+      ]);
+      const primaryProgress = typeof primary.progressPercentage === 'number' ? primary.progressPercentage : 0;
+      const dupProgress = typeof duplicate.progressPercentage === 'number' ? duplicate.progressPercentage : 0;
+      const mergedProgress = primary.status === 'completed' || duplicate.status === 'completed'
+        ? 100
+        : Math.max(primaryProgress, dupProgress);
+
+      const mergedStatus: MissionModel['status'] =
+        primary.status === 'completed' || duplicate.status === 'completed'
+          ? 'completed'
+          : (primary.status === 'failed' && duplicate.status === 'failed'
+            ? 'failed'
+            : (primary.status === 'active' || duplicate.status === 'active' ? 'active' : primary.status));
+
+      const bestRewardPoints = Math.max(primary.rewardPoints || 0, duplicate.rewardPoints || 0);
+      const mergedPlots = { ...(duplicate.sidePlotDetails || {}), ...(primary.sidePlotDetails || {}) };
+
+      return {
+        ...duplicate,
+        ...primary,
+        title: primary.title && !primary.title.endsWith('thế giới phim') ? primary.title : (duplicate.title || primary.title),
+        description: (primary.description && primary.description.length >= (duplicate.description || '').length)
+          ? primary.description
+          : (duplicate.description || primary.description),
+        goal: (primary.goal && primary.goal.length >= (duplicate.goal || '').length)
+          ? primary.goal
+          : (duplicate.goal || primary.goal),
+        deadline: primary.deadline || duplicate.deadline,
+        worldName: primary.worldName || duplicate.worldName || defaultWorldName,
+        status: mergedStatus,
+        progressPercentage: mergedProgress,
+        rewardClaimed: Boolean(primary.rewardClaimed || duplicate.rewardClaimed),
+        rewardPoints: bestRewardPoints,
+        sidePlotDetails: mergedPlots,
+        reward: MissionUtil.formatRewardString(bestRewardPoints, mergedPlots),
+        latestProgressSummary: (mergedHistory.length > 0 ? mergedHistory[mergedHistory.length - 1]?.impactDescription : undefined) || duplicate.latestProgressSummary || primary.latestProgressSummary,
+        ...(mergedHistory.length > 0 ? { history: mergedHistory, progressHistory: mergedHistory } : {}),
+      };
+    };
+
+    for (const m of normalized) {
+      if (m.isMain || m.isMainMission) {
+        if (m.status === 'active') {
+          activeMainCandidates.push(m);
+        } else {
+          const worldKey = (m.worldName || defaultWorldName || '__default_world__').toLowerCase().trim();
+          if (historicalMainByWorld.has(worldKey)) {
+            historicalMainByWorld.set(worldKey, mergeTwoMissions(historicalMainByWorld.get(worldKey)!, m));
+          } else {
+            historicalMainByWorld.set(worldKey, m);
+          }
+        }
+      } else {
+        otherMissions.push(m);
+      }
+    }
+
+    // Strictly 1 active Main Mission across the current active world
+    if (activeMainCandidates.length > 0) {
+      let canonicalMain = activeMainCandidates[0];
+      for (let i = 1; i < activeMainCandidates.length; i++) {
+        canonicalMain = mergeTwoMissions(canonicalMain, activeMainCandidates[i]);
+      }
+      const canonicalWorldKey = (canonicalMain.worldName || defaultWorldName || '__default_world__').toLowerCase().trim();
+      // If a historical Main Mission shares the same world with activeMain and isn't already completed in a past arc, collapse into canonicalMain
+      if (historicalMainByWorld.has(canonicalWorldKey) && historicalMainByWorld.get(canonicalWorldKey)!.status !== 'completed') {
+        canonicalMain = mergeTwoMissions(canonicalMain, historicalMainByWorld.get(canonicalWorldKey)!);
+        historicalMainByWorld.delete(canonicalWorldKey);
+      }
+      result.push(canonicalMain);
+    }
+
+    for (const histMain of historicalMainByWorld.values()) {
+      result.push(histMain);
+    }
+
+    for (const side of otherMissions) {
+      const idKey = side.id ? `id::${side.id.toLowerCase().trim()}` : '';
+      const titleKey = `title::${side.title.toLowerCase().replace(/^nhiệm vụ phụ:\s*/i, '').trim()}::${side.status}`;
+      const matchIdx = (idKey && seenSideKeys.has(idKey))
+        ? seenSideKeys.get(idKey)!
+        : (seenSideKeys.has(titleKey) ? seenSideKeys.get(titleKey)! : -1);
+
+      if (matchIdx !== -1) {
+        result[matchIdx] = mergeTwoMissions(result[matchIdx], side);
+      } else {
+        const nextIdx = result.length;
+        result.push(side);
+        if (idKey) seenSideKeys.set(idKey, nextIdx);
+        seenSideKeys.set(titleKey, nextIdx);
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -154,6 +353,7 @@ export class MissionUtil {
     goal: string;
     deadline?: string;
     penalty?: string;
+    worldName?: string;
   }): MissionModel {
     return MissionUtil.createMission({
       id: params.id || 'main-1',
@@ -162,7 +362,8 @@ export class MissionUtil {
       goal: params.goal,
       isMain: true,
       deadline: params.deadline,
-      penalty: params.penalty || 'Trừ 1.000 điểm thưởng (Số điểm âm sẽ bị XÓA SỔ)'
+      penalty: params.penalty || 'Trừ 1.000 điểm thưởng (Số điểm âm sẽ bị XÓA SỔ)',
+      worldName: params.worldName,
     });
   }
 
@@ -181,6 +382,7 @@ export class MissionUtil {
     penalty?: string;
     status?: 'active' | 'completed' | 'failed' | 'hidden';
     progressPercentage?: number;
+    worldName?: string;
   }): MissionModel {
     return MissionUtil.createMission({
       id: params.id || `side-${Date.now()}`,
@@ -194,7 +396,8 @@ export class MissionUtil {
       deadline: params.deadline,
       penalty: params.penalty || 'Trừ 500 điểm thưởng',
       status: params.status,
-      progressPercentage: params.progressPercentage
+      progressPercentage: params.progressPercentage,
+      worldName: params.worldName,
     });
   }
 

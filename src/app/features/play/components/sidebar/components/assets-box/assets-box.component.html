@@ -1,19 +1,19 @@
-<div class="assets-box">
-  <div class="assets-box__header">
-    <strong class="assets-box__title">Tài sản</strong>
-    <span class="assets-box__points">
+<div id="sidebar-assets-box-container" class="assets-box">
+  <div id="sidebar-assets-box-header" class="assets-box__header">
+    <strong id="sidebar-assets-box-title" class="assets-box__title">Tài sản</strong>
+    <span id="sidebar-assets-box-points-value" class="assets-box__points">
       {{ rewardPoints() || 0 }} Điểm
     </span>
   </div>
 
-  <div class="assets-box__plots-grid">
-    <div class="assets-box__plot-item"><span>F</span><strong>{{ sidePlotDetails()?.F || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>D</span><strong>{{ sidePlotDetails()?.D || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>C</span><strong>{{ sidePlotDetails()?.C || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>B</span><strong>{{ sidePlotDetails()?.B || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>A</span><strong>{{ sidePlotDetails()?.A || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>S</span><strong>{{ sidePlotDetails()?.S || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>SS</span><strong>{{ sidePlotDetails()?.SS || 0 }}</strong></div>
-    <div class="assets-box__plot-item"><span>SSS</span><strong>{{ sidePlotDetails()?.SSS || 0 }}</strong></div>
+  <div id="sidebar-assets-box-plots-grid" class="assets-box__plots-grid">
+    <div id="sidebar-assets-plot-f" class="assets-box__plot-item"><span id="sidebar-assets-plot-f-label">F</span><strong id="sidebar-assets-plot-f-val">{{ sidePlotDetails()?.F || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-d" class="assets-box__plot-item"><span id="sidebar-assets-plot-d-label">D</span><strong id="sidebar-assets-plot-d-val">{{ sidePlotDetails()?.D || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-c" class="assets-box__plot-item"><span id="sidebar-assets-plot-c-label">C</span><strong id="sidebar-assets-plot-c-val">{{ sidePlotDetails()?.C || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-b" class="assets-box__plot-item"><span id="sidebar-assets-plot-b-label">B</span><strong id="sidebar-assets-plot-b-val">{{ sidePlotDetails()?.B || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-a" class="assets-box__plot-item"><span id="sidebar-assets-plot-a-label">A</span><strong id="sidebar-assets-plot-a-val">{{ sidePlotDetails()?.A || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-s" class="assets-box__plot-item"><span id="sidebar-assets-plot-s-label">S</span><strong id="sidebar-assets-plot-s-val">{{ sidePlotDetails()?.S || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-ss" class="assets-box__plot-item"><span id="sidebar-assets-plot-ss-label">SS</span><strong id="sidebar-assets-plot-ss-val">{{ sidePlotDetails()?.SS || 0 }}</strong></div>
+    <div id="sidebar-assets-plot-sss" class="assets-box__plot-item"><span id="sidebar-assets-plot-sss-label">SSS</span><strong id="sidebar-assets-plot-sss-val">{{ sidePlotDetails()?.SSS || 0 }}</strong></div>
   </div>
 </div>

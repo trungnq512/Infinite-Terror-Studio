@@ -1,5 +1,6 @@
 import { ActionRelationshipInterpretation, CharacterPersonality } from './relationship.models.js';
 import { ScenarioJsonProcessorService } from '../services/scenario-json-processor.service.js';
+import { CanonContradictionOutcome, CanonV6CatalogEntry, SkillOriginType } from '../../types.js';
 
 export interface SimulationNpcUpdateModel {
   npcId?: string;
@@ -30,6 +31,10 @@ export interface SimulationMissionDeltaModel {
     title?: string;
     status?: 'active' | 'completed' | 'failed';
     progressPercentage?: number;
+    progressChange?: number;
+    actionSummary?: string;
+    impactDescription?: string;
+    impactType?: 'positive' | 'negative' | 'neutral';
     rewardClaimed?: boolean;
   }>;
   add: Array<{
@@ -58,12 +63,28 @@ export interface SimulationCodexDeltaModel {
     quantity?: number;
     tags?: string[];
     severity?: string;
+    originType?: SkillOriginType;
+    derivedFromAbilityId?: string;
+    derivedFromAbilityName?: string;
+    isSelfCreated?: boolean;
+    isExplicitlyUnlocked?: boolean;
+    parentSkillId?: string;
+    upgradesFrom?: string;
+    replacesName?: string;
+    level?: number | string;
+    stage?: number | string;
+    rarity?: string;
+    activationType?: 'active' | 'passive';
+    source?: string;
+    usageInstructions?: string;
+    condition?: string;
   }>;
   remove?: string[];
 }
 
 export interface SimulationSidebarDeltaModel {
   fatigueChange?: number;
+  staminaChange?: number;
   rewardPointsChange?: number;
   sidePlotChange?: Record<string, number>;
   mentalState?: { label: string; description?: string };
@@ -86,6 +107,7 @@ export interface SimulationSidebarDeltaModel {
   time?: string;
   place?: string;
   deadline?: string;
+  geneLockTier?: number;
 }
 
 export interface SimulationActionClassificationModel {
@@ -126,6 +148,8 @@ export interface SimulationTurnResultModel {
   sidebarDelta: SimulationSidebarDeltaModel;
   missionDelta: SimulationMissionDeltaModel;
   codexDelta: SimulationCodexDeltaModel;
+  catalogEntries?: CanonV6CatalogEntry[];
+  contradictionOutcome?: CanonContradictionOutcome | null;
   relationshipInterpretations?: ActionRelationshipInterpretation[];
   actionClassification?: SimulationActionClassificationModel;
   turnBudgetDelta?: SimulationTurnBudgetDeltaModel;

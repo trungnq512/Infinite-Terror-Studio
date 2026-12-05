@@ -15,6 +15,9 @@ export interface ModelTokenBudgetConfig {
 })
 export class TokenBudgetService {
   private readonly defaultBudgetMap: Record<string, ModelTokenBudgetConfig> = {
+    'gemini-3.8-flash': { maxInputBudget: 6000, maxOutputTokens: 1500, systemFixedTokens: 450 },
+    'gemini-3.1-flash-lite': { maxInputBudget: 6000, maxOutputTokens: 1500, systemFixedTokens: 450 },
+    'gemini-4-argon': { maxInputBudget: 8000, maxOutputTokens: 2000, systemFixedTokens: 500 },
     'gemini-2.5-flash': { maxInputBudget: 6000, maxOutputTokens: 1500, systemFixedTokens: 450 },
     'gemini-2.0-flash': { maxInputBudget: 6000, maxOutputTokens: 1500, systemFixedTokens: 450 },
     'gemini-1.5-flash': { maxInputBudget: 5000, maxOutputTokens: 1200, systemFixedTokens: 450 },

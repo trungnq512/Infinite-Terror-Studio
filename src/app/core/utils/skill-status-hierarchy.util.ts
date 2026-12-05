@@ -28,6 +28,9 @@ export interface ConsolidatedSkill {
   stage?: string | number;
   stackCount?: number;
   isUpgraded?: boolean;
+  originType?: 'talent' | 'shop_purchase' | 'self_created' | 'gene_lock';
+  isSelfCreated?: boolean;
+  derivedFromAbility?: { id: string; name: string };
   parentSkillId?: string;
   children: ConsolidatedSkill[];
   progressionHistory: SkillProgressionStep[];
@@ -73,6 +76,18 @@ export class SkillStatusHierarchyUtil {
       const activationType: 'active' | 'passive' = 
         s.activationType || 
         (s.description?.toLowerCase().includes('bị động') || s.description?.toLowerCase().includes('nội tại') || s.category === 'passive' ? 'passive' : 'active');
+      const tags = Array.isArray(s.tags) ? [...s.tags] : [];
+      const isSelfCreated = Boolean(
+        s.isSelfCreated === true ||
+        s.originType === 'self_created' ||
+        tags.some((t: string) => ['self_created', 'self-created', 'tự-sáng-tạo', 'tự sáng tạo'].includes(String(t || '').toLowerCase()))
+      );
+      const originType: ConsolidatedSkill['originType'] = s.originType || (isSelfCreated ? 'self_created' : undefined);
+      const derivedFromAbility = (s.derivedFromAbility && s.derivedFromAbility.name)
+        ? { id: String(s.derivedFromAbility.id || ''), name: String(s.derivedFromAbility.name) }
+        : ((s.derivedFromAbilityName || s.derivedFromAbilityId)
+          ? { id: String(s.derivedFromAbilityId || ''), name: String(s.derivedFromAbilityName || '') }
+          : undefined);
 
       return {
         ...s,
@@ -81,11 +96,14 @@ export class SkillStatusHierarchyUtil {
         title: s.title || s.name || 'Kỹ năng',
         description: s.description || 'Kỹ năng đặc biệt.',
         kind: 'skill',
-        tags: Array.isArray(s.tags) ? [...s.tags] : [],
+        tags,
         activationType,
         level: rawLevel,
         stage: rawStage,
         stackCount: s.stackCount || s.stacks || 1,
+        ...(originType ? { originType } : {}),
+        ...(isSelfCreated ? { isSelfCreated: true } : {}),
+        ...(derivedFromAbility ? { derivedFromAbility } : {}),
         children: [],
         progressionHistory: []
       };
@@ -146,21 +164,30 @@ export class SkillStatusHierarchyUtil {
 
         consolidatedList.push(highestSkill);
       } else {
-        // Not tiers, but related sub-skills; designate the first or primary as parent
-        const parentCandidate = group.find(s => !s.parentSkillId && !s.parentId) || group[0];
-        const children = group.filter(s => s !== parentCandidate);
-        parentCandidate.children.push(...children);
-        for (const child of children) {
-          replacedSkillIds.add(child.id);
+        // Not tiers, but related sub-skills: self-created skills ALWAYS remain independent top-level cards!
+        const selfCreatedGroup = group.filter(s => s.isSelfCreated || s.originType === 'self_created');
+        const regularGroup = group.filter(s => !s.isSelfCreated && s.originType !== 'self_created');
+
+        if (regularGroup.length > 0) {
+          const parentCandidate = regularGroup.find(s => !s.parentSkillId && !s.parentId) || regularGroup[0];
+          const children = regularGroup.filter(s => s !== parentCandidate);
+          parentCandidate.children.push(...children);
+          for (const child of children) {
+            replacedSkillIds.add(child.id);
+          }
+          consolidatedList.push(parentCandidate);
         }
-        consolidatedList.push(parentCandidate);
+
+        for (const sc of selfCreatedGroup) {
+          consolidatedList.push(sc);
+        }
       }
     }
 
     // Filter out replaced items
     const remaining = consolidatedList.filter(s => !replacedSkillIds.has(s.id));
 
-    // Step 3: Handle explicit parentSkillId hierarchy
+    // Step 3: Handle explicit parentSkillId hierarchy (never fold self-created skills into children)
     const finalSkills: ConsolidatedSkill[] = [];
     const skillLookup = new Map<string, ConsolidatedSkill>();
     for (const skill of remaining) {
@@ -169,6 +196,16 @@ export class SkillStatusHierarchyUtil {
 
     for (const skill of remaining) {
       const parentId = skill.parentSkillId || skill.parentId;
+      const isSelfCreated = Boolean(skill.isSelfCreated || skill.originType === 'self_created');
+      if (isSelfCreated) {
+        if (!skill.derivedFromAbility && parentId && skillLookup.has(parentId)) {
+          const parent = skillLookup.get(parentId)!;
+          skill.derivedFromAbility = { id: parent.id, name: parent.title || parent.name };
+        }
+        finalSkills.push(skill);
+        continue;
+      }
+
       if (parentId && skillLookup.has(parentId) && parentId !== skill.id) {
         const parent = skillLookup.get(parentId)!;
         if (!parent.children.some(c => c.id === skill.id)) {

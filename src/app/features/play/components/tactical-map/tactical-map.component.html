@@ -1,22 +1,22 @@
-<div class="tactical-map-container flex flex-col h-full text-slate-200">
+<div class="tactical-map-container flex flex-col h-full text-slate-200" id="tactical-map-container">
   <!-- TOP TACTICAL HEADER & FILTER BAR -->
-  <div class="p-3 bg-slate-900/95 border-b border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
+  <div class="p-3 bg-slate-900/95 border-b border-emerald-500/20 flex flex-wrap items-center justify-between gap-3" id="tactical-map-header-bar">
+    <div class="flex items-center gap-2.5" id="tactical-map-title-wrapper">
       <div class="w-8 h-8 rounded-lg bg-emerald-950/80 border border-emerald-500/50 flex items-center justify-center text-emerald-400 font-mono shadow-[0_0_10px_rgba(16,185,129,0.2)]">
         🗺️
       </div>
       <div>
         <div class="flex items-center gap-2">
-          <h2 class="font-bold text-sm text-emerald-300 font-mono tracking-wide uppercase">
+          <h2 class="font-bold text-sm text-emerald-300 font-mono tracking-wide uppercase" id="tactical-map-facility-title">
             {{ mapData()?.facilityName || 'Bản Đồ Chiến Thuật' }}
           </h2>
           @if (mapData()?.currentFloor) {
-            <span class="px-2 py-0.5 text-[10px] font-mono rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-400">
+            <span class="px-2 py-0.5 text-[10px] font-mono rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-400" id="tactical-map-floor-badge">
               {{ mapData()!.currentFloor }}
             </span>
           }
         </div>
-        <p class="text-[11px] text-slate-400">
+        <p class="text-[11px] text-slate-400" id="tactical-map-world-meta">
           {{ mapData()?.worldTitle || 'Chưa Có Dữ Liệu Quét' }}
           @if (mapData()?.securityLevel) {
             · {{ mapData()!.securityLevel }}
@@ -26,10 +26,11 @@
     </div>
 
     <!-- FILTER & ZOOM BUTTONS ROW -->
-    <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+    <div class="flex flex-wrap items-center gap-2 font-mono text-xs" id="tactical-map-toolbar-row">
       <!-- FILTER BUTTONS -->
-      <div class="flex items-center gap-1 bg-slate-950/60 p-1 rounded-lg border border-slate-800">
+      <div class="flex items-center gap-1 bg-slate-950/60 p-1 rounded-lg border border-slate-800" id="tactical-map-filters-group">
         <button
+          id="tactical-map-filter-all-btn"
           type="button"
           (click)="activeFilter.set('all')"
           class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"
@@ -38,6 +39,7 @@
           👁️ Tất Cả
         </button>
         <button
+          id="tactical-map-filter-player-btn"
           type="button"
           (click)="activeFilter.set('player')"
           class="px-2.5 py-1 rounded border transition-colors cursor-pointer text-xs"

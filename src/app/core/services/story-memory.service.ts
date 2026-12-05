@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { CampaignSnapshot } from '../../../types';
+import { CampaignSnapshot, MissionCard } from '../../../types';
+import { NPCModel, isSamsaraTeamNPC, isNpcDeceased, NpcStatus, normalizeNpcStatus } from '../models/NPC';
 import {
   CampaignMemoryStore,
   MemoryQuery,
@@ -481,9 +482,9 @@ export class StoryMemoryService {
 
     const savePayload = {
       format: 'infinite-terror-save',
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
-      appVersion: '2.0.0',
+      appVersion: '2.6.0',
       campaignSeed: {
         name: campaign.name,
         createdAt: campaign.narratives?.[0]?.createdAt || new Date().toISOString(),
@@ -493,11 +494,26 @@ export class StoryMemoryService {
         name: campaign.name,
         status: campaign.status,
         eventSeq: campaign.eventSeq,
+        isHellMode: campaign.isHellMode,
+        ragStrategy: campaign.ragStrategy,
       },
-      runtimeState: campaign.sidebar,
-      narrativeEntries: campaign.narratives || [],
+      npcs: campaign.npcs || [],
+      missions: campaign.missions || [],
+      skills: (campaign as any).skills || [],
       codexEntries: campaign.codexEntries || [],
+      narratives: campaign.narratives || [],
+      narrativeEntries: campaign.narratives || [],
       sidebarSnapshot: campaign.sidebar,
+      runtimeState: campaign.sidebar,
+      threatEvaluation: campaign.threatEvaluation,
+      movieWorldBudget: campaign.movieWorldBudget,
+      episodicSummaries: campaign.episodicSummaries || [],
+      tacticalMap: campaign.tacticalMap,
+      narrativeBeatsHistory: campaign.narrativeBeatsHistory || [],
+      characterSetup: (campaign as any).characterSetup,
+      worldId: campaign.worldId,
+      selectedMovieWorld: campaign.selectedMovieWorld,
+      worldRagChunks: campaign.worldRagChunks || [],
       memoryStore: memoryStore,
     };
 
@@ -512,6 +528,266 @@ export class StoryMemoryService {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Imports and reconstructs a CampaignSnapshot from JSON, providing backward compatibility
+   * for Schema v1/v2, recovering missing NPCs, restoring relationship meters, and preventing
+   * DV-UNKNOWN-MISSION validation errors.
+   */
+  importCampaignJson(parsed: any): CampaignSnapshot {
+    if (!parsed || (parsed.format !== 'infinite-terror-save' && !parsed.campaign && !parsed.sidebarSnapshot)) {
+      throw new Error('File JSON không đúng định dạng Saved Campaign.');
+    }
+
+    const campaignId = parsed.campaign?.id || parsed.id || `cmp-${Math.random().toString(36).slice(2, 10)}`;
+    const eventSeq = Number(parsed.campaign?.eventSeq || parsed.eventSeq || parsed.sidebarSnapshot?.eventSeq || parsed.runtimeState?.eventSeq || 1);
+
+    // 1. Recover Missions
+    let restoredMissions: MissionCard[] = [];
+    if (Array.isArray(parsed.missions) && parsed.missions.length > 0) {
+      restoredMissions = parsed.missions;
+    } else if (Array.isArray(parsed.campaign?.missions) && parsed.campaign.missions.length > 0) {
+      restoredMissions = parsed.campaign.missions;
+    } else if (Array.isArray(parsed.memoryStore?.missionHistory) && parsed.memoryStore.missionHistory.length > 0) {
+      restoredMissions = parsed.memoryStore.missionHistory.map((m: any, idx: number) => ({
+        id: m.missionId || `mission_recovered_${idx + 1}`,
+        title: m.title || 'Nhiệm vụ phục hồi',
+        description: m.description || m.outcome || 'Nhiệm vụ được phục hồi từ nhật ký ký ức.',
+        goal: m.goal || m.description || 'Hoàn thành mục tiêu kịch bản.',
+        reward: m.reward || '1.000 điểm thưởng',
+        status: m.status || 'active',
+        isMainMission: idx === 0,
+        progressPercentage: m.progressPercentage ?? (m.status === 'completed' ? 100 : 30),
+      }));
+    }
+
+    // CRITICAL FALLBACK AGAINST "DV-UNKNOWN-MISSION":
+    // If missions array is completely empty, inspect narratives and sceneContext to auto-reconstruct
+    // the canonical active mission so the player is never blocked by DV-UNKNOWN-MISSION!
+    if (restoredMissions.length === 0) {
+      const scenePlace = String(parsed.sidebarSnapshot?.sceneContext?.place || parsed.runtimeState?.sceneContext?.place || '').toLowerCase();
+      const sceneLocation = String(parsed.sidebarSnapshot?.sceneContext?.locationLabel || parsed.runtimeState?.sceneContext?.locationLabel || '').toLowerCase();
+      const narrativeSnippets = (Array.isArray(parsed.narratives || parsed.narrativeEntries) ? (parsed.narratives || parsed.narrativeEntries) : [])
+        .map((n: any) => n?.narrative || '')
+        .join(' ')
+        .toLowerCase();
+
+      if (scenePlace.includes('hive') || sceneLocation.includes('hive') || narrativeSnippets.includes('the hive') || narrativeSnippets.includes('red queen')) {
+        restoredMissions.push({
+          id: 'mission_sinh_ton_the_hive',
+          title: 'Sống sót qua thảm họa The Hive',
+          description: 'Cùng tiểu đội lính đánh thuê Umbrella vượt qua hệ thống phòng ngự ngầm, bầy zombie và đàn Licker để thoát ra ngoài trước khi cơ sở bị phong tỏa vĩnh viễn.',
+          goal: 'Sống sót và đến được toa tàu điện ngầm trước khi hết thời gian đếm ngược.',
+          reward: '1.000 điểm thưởng',
+          failurePenalty: 'Xóa sổ / Tử vong',
+          isMainMission: true,
+          status: 'active',
+          deadline: '03:00:00',
+          difficulty: 'Cấp B',
+          progressPercentage: Math.min(90, Math.max(10, eventSeq * 10)),
+        });
+      } else {
+        restoredMissions.push({
+          id: `mission_main_world_${eventSeq}`,
+          title: 'Nhiệm vụ sinh tồn thế giới phim',
+          description: 'Hoàn thành yêu cầu của Chủ Thần và sống sót đến thời điểm rút lui.',
+          goal: 'Sống sót và hoàn thành mục tiêu kịch bản chính.',
+          reward: '1.000 điểm thưởng',
+          failurePenalty: 'Khấu trừ 1.000 điểm thưởng',
+          isMainMission: true,
+          status: 'active',
+          progressPercentage: 10,
+        });
+      }
+    }
+
+    // 2. Recover NPCs
+    let restoredNpcs: NPCModel[] = [];
+    if (Array.isArray(parsed.npcs) && parsed.npcs.length > 0) {
+      restoredNpcs = parsed.npcs;
+    } else if (Array.isArray(parsed.campaign?.npcs) && parsed.campaign.npcs.length > 0) {
+      restoredNpcs = parsed.campaign.npcs;
+    } else if (Array.isArray(parsed.runtimeState?.npcs) && parsed.runtimeState.npcs.length > 0) {
+      restoredNpcs = parsed.runtimeState.npcs;
+    }
+
+    // Detect current world context for native NPC world integrity
+    const currentWorld = String(
+      parsed.movieWorldBudget?.worldName ||
+      parsed.sidebarSnapshot?.sceneContext?.locationLabel ||
+      parsed.campaign?.movieWorldBudget?.worldName ||
+      parsed.name ||
+      ''
+    ).trim();
+
+    const isGodSpace = (
+      currentWorld.toLowerCase().includes('không gian chủ thần') ||
+      currentWorld.toLowerCase().includes('god space') ||
+      currentWorld.toLowerCase().includes('quảng trường chủ thần')
+    );
+
+    // Normalize each NPC to preserve ID, status, and relationship
+    restoredNpcs = restoredNpcs.map((npc: any, index: number) => {
+      const isSquad = isSamsaraTeamNPC(npc) || (npc.npcId && String(npc.npcId).startsWith('squad_'));
+      const fallbackId = isSquad ? `squad_${index + 1}` : `world_1_${index + 1}`;
+      const npcId = npc.npcId || npc.id || fallbackId;
+      const rawStatus = String(npc.status || '').toLowerCase().trim();
+      const isDeceased = isNpcDeceased(rawStatus);
+      const originWorld = npc.originWorld || npc.worldName || (isSquad ? undefined : (currentWorld || 'The Hive - Resident Evil 1'));
+
+      let finalStatus: NpcStatus = 'active';
+      if (isDeceased) {
+        finalStatus = 'deceased';
+      } else if (!isSquad) {
+        // Native NPC: check if player already left that world or is in God Space, or status was already archived/inactive
+        const isPastOrDifferentWorld = isGodSpace || (currentWorld && originWorld && !currentWorld.toLowerCase().includes(originWorld.toLowerCase()) && !originWorld.toLowerCase().includes(currentWorld.toLowerCase()));
+        if (isPastOrDifferentWorld || rawStatus === 'archived' || rawStatus === 'inactive') {
+          finalStatus = 'archived';
+        } else if (rawStatus === 'injured') {
+          finalStatus = 'injured';
+        } else if (rawStatus === 'separated') {
+          finalStatus = 'separated';
+        } else {
+          finalStatus = 'active';
+        }
+      } else {
+        finalStatus = normalizeNpcStatus(rawStatus);
+      }
+
+      const affection = Number(npc.relationship?.affection ?? npc.affection ?? 50);
+      const trust = Number(npc.relationship?.trust ?? npc.trust ?? 50);
+      const respect = Number(npc.relationship?.respect ?? npc.respect ?? 50);
+      const familiarity = Number(npc.relationship?.familiarity ?? npc.familiarity ?? 40);
+      const resentment = Number(npc.relationship?.resentment ?? npc.resentment ?? 0);
+      const attraction = Number(npc.relationship?.attraction ?? npc.attraction ?? 30);
+
+      return {
+        ...npc,
+        id: npcId,
+        npcId: npcId,
+        npcName: npc.npcName || `Nhân vật ${index + 1}`,
+        npcType: npc.npcType || (isSquad ? 'squad_teammate' : 'native_npc'),
+        category: npc.category || (isSquad ? 'SamsaraTeamNPC' : 'ScenarioNPC'),
+        status: finalStatus,
+        worldName: originWorld,
+        originWorld: originWorld,
+        skills: Array.isArray(npc.skills) ? npc.skills : [],
+        description: npc.description || npc.lastActionSummary || 'Nhân vật được phục hồi.',
+        psychologicalState: finalStatus === 'archived'
+          ? 'Ở lại thế giới phim trước (Đã lưu trữ)'
+          : (npc.psychologicalState || (isDeceased ? 'Đã tử vong' : 'Tỉnh táo')),
+        lastActionSummary: finalStatus === 'archived'
+          ? (npc.lastActionSummary || 'Ở lại thế giới phim trước. Toàn bộ tương tác và thiện cảm được bảo lưu.')
+          : npc.lastActionSummary,
+        trust: trust,
+        affection: affection,
+        relationship: {
+          affection,
+          trust,
+          respect,
+          familiarity,
+          resentment,
+          attraction,
+          ...(npc.relationship || {}),
+        },
+        behaviorState: npc.behaviorState || 'IDLE_OBSERVING',
+        presentInScene: finalStatus === 'archived' || isDeceased ? false : (npc.presentInScene ?? true),
+      };
+    });
+
+    // If still empty, reconstruct canonical starter squad NPCs from memoryStore relationships or defaults
+    if (restoredNpcs.length === 0) {
+      const rels = parsed.memoryStore?.characterRelationships;
+      if (Array.isArray(rels) && rels.length > 0) {
+        restoredNpcs = rels.map((r: any, idx: number) => ({
+          id: `squad_${idx + 1}`,
+          npcId: `squad_${idx + 1}`,
+          npcName: r.characterName || `Đồng đội ${idx + 1}`,
+          npcType: 'squad_teammate',
+          category: 'SamsaraTeamNPC',
+          status: 'active',
+          description: r.lastInteractionContext || 'Đồng đội luân hồi phục hồi từ ký ức.',
+          skills: ['Chiến đấu sinh tồn'],
+          trust: Number(r.trustLevel || 50),
+          affection: Number(r.affectionLevel || 50),
+          relationship: {
+            affection: Number(r.affectionLevel || 50),
+            trust: Number(r.trustLevel || 50),
+            respect: 50,
+            familiarity: 50,
+            resentment: 0,
+            attraction: 30,
+          },
+          behaviorState: 'IDLE_OBSERVING',
+          presentInScene: true,
+        }));
+      } else {
+        // Canonical beginner squad teammates for Samsara Team
+        restoredNpcs = [
+          {
+            id: 'squad_1',
+            npcId: 'squad_1',
+            npcName: 'Trương Kiệt',
+            npcType: 'squad_teammate',
+            category: 'SamsaraTeamNPC',
+            archetype: 'Cựu binh luân hồi',
+            status: 'active',
+            description: 'Cựu binh dày dạn kinh nghiệm, sở hữu khẩu Desert Eagle vô hạn đạn.',
+            skills: ['Xạ kích chuẩn xác', 'Tâm lý chiến'],
+            trust: 60,
+            affection: 50,
+            relationship: { affection: 50, trust: 60, respect: 65, familiarity: 55, resentment: 0, attraction: 20 },
+            behaviorState: 'IDLE_OBSERVING',
+            presentInScene: true,
+          },
+          {
+            id: 'squad_2',
+            npcId: 'squad_2',
+            npcName: 'Chiêm Lam',
+            npcType: 'squad_teammate',
+            category: 'SamsaraTeamNPC',
+            archetype: 'Tác chiến hỗ trợ & Tinh thần',
+            status: 'active',
+            description: 'Cô gái thông minh, nhạy bén, khả năng phân tích tâm lý tốt.',
+            skills: ['Phân tích tâm lý', 'Sơ cứu dã chiến'],
+            trust: 55,
+            affection: 60,
+            relationship: { affection: 60, trust: 55, respect: 50, familiarity: 60, resentment: 0, attraction: 40 },
+            behaviorState: 'IDLE_OBSERVING',
+            presentInScene: true,
+          },
+        ];
+      }
+    }
+
+    // 3. Assemble and return full CampaignSnapshot
+    const restoredCampaign: CampaignSnapshot = {
+      id: campaignId,
+      name: parsed.campaign?.name || parsed.name || 'Chiến dịch phục hồi',
+      worldId: parsed.worldId || parsed.campaign?.worldId,
+      status: parsed.campaign?.status || parsed.status || 'active',
+      isHellMode: parsed.campaign?.isHellMode || parsed.isHellMode || false,
+      threatEvaluation: parsed.threatEvaluation,
+      movieWorldBudget: parsed.movieWorldBudget,
+      selectedMovieWorld: parsed.selectedMovieWorld || parsed.campaign?.selectedMovieWorld,
+      worldRagChunks: Array.isArray(parsed.worldRagChunks) ? parsed.worldRagChunks : (Array.isArray(parsed.campaign?.worldRagChunks) ? parsed.campaign.worldRagChunks : undefined),
+      eventSeq: eventSeq,
+      sidebar: parsed.sidebarSnapshot || parsed.runtimeState,
+      narratives: parsed.narratives || parsed.narrativeEntries || [],
+      missions: restoredMissions,
+      codexEntries: parsed.codexEntries || [],
+      npcs: restoredNpcs,
+      episodicSummaries: parsed.episodicSummaries || [],
+      tacticalMap: parsed.tacticalMap,
+      narrativeBeatsHistory: parsed.narrativeBeatsHistory || [],
+    };
+
+    if (parsed.memoryStore) {
+      this.saveMemoryStore(parsed.memoryStore);
+    }
+
+    return restoredCampaign;
   }
 
   // --- STRUCTURED STORY MEMORY SYSTEM ---

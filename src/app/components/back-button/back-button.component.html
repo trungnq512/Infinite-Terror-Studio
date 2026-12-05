@@ -1,10 +1,11 @@
 <a
+  id="back-button-link"
   [routerLink]="resolvedTo"
   class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-hover)] hover:border-[var(--accent)] hover:-translate-y-0.5 active:scale-95 transition-all duration-150 text-xs sm:text-sm font-medium cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
   [attr.aria-label]="resolvedLabel"
 >
-  <svg class="w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+  <svg id="back-button-icon-svg" class="w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path id="back-button-icon-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
   </svg>
-  <span>{{ resolvedLabel }}</span>
+  <span id="back-button-label-text">{{ resolvedLabel }}</span>
 </a>

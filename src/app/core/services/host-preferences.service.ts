@@ -60,7 +60,7 @@ export class HostPreferencesService {
         profileId: 'google-default',
         label: 'Google Gemini',
         providerId: 'google',
-        modelId: 'gemini-2.5-flash',
+        modelId: 'gemini-3.8-flash',
         latencyMode: 'low_latency',
         intelligenceMode: 'auto',
         credentialState: 'missing',
@@ -100,18 +100,33 @@ export class HostPreferencesService {
         const migrated = cleaned.map((p) => {
           if (p.providerId === 'google') {
             p.label = 'Google Gemini';
+            const m = (p.modelId || '').toLowerCase().trim();
+            const isDeprecatedOrEmpty =
+              !m ||
+              m.startsWith('gemini-1.5-') ||
+              m.startsWith('gemini-2.0-') ||
+              m === 'gemini-pro' ||
+              m === 'gemini-flash' ||
+              m === 'gemini-flash-lite';
+            if (isDeprecatedOrEmpty) {
+              p.modelId = 'gemini-3.8-flash';
+            }
           } else if (p.providerId === 'cerebras' || p.providerId === 'agnes-ai') {
             p.providerId = 'cerebras';
             p.label = 'Cerebras AI (Free Llama 3.3 70B)';
             p.profileId = 'cerebras-default';
-            p.modelId = 'llama-3.3-70b';
-            p.apiKey = 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk';
-            p.credentialState = 'stored';
+            if (!p.modelId || !String(p.modelId).trim()) {
+              p.modelId = 'llama-3.3-70b';
+            }
+            if (!p.apiKey || !String(p.apiKey).trim()) {
+              p.apiKey = 'csk-rxcwdd8pe24nvmmfdk6p8erej6dftnd3xhpkpjdnw3k4hdfk';
+              p.credentialState = 'stored';
+            }
           } else if (p.providerId === 'openrouter') {
             p.label = 'OpenRouter';
             p.profileId = 'openrouter-default';
             if (!p.modelId) {
-              p.modelId = 'google/gemini-2.5-flash';
+              p.modelId = 'space-bunny/space-bunny-alpha';
             }
           }
           return p;

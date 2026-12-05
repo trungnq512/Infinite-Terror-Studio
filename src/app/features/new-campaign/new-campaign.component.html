@@ -1,66 +1,71 @@
-<div class="max-w-3xl mx-auto p-4 sm:p-6 font-sans text-base">
-  <div class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
-    <app-back-button to="/" label="Về trang chủ"></app-back-button>
-    <h1 class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
+<div id="new-campaign-page-container" class="max-w-3xl mx-auto p-4 sm:p-6 font-sans text-base">
+  <div id="new-campaign-header-row" class="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
+    <app-back-button id="new-campaign-back-btn" to="/" label="Về trang chủ"></app-back-button>
+    <h1 id="new-campaign-title-text" class="text-xl sm:text-2xl font-bold font-serif text-[var(--foreground)]">
       Khởi tạo thế giới Chủ Thần
     </h1>
   </div>
 
   <!-- Top Action Toolbar -->
-  <div class="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+  <div id="new-campaign-toolbar" class="flex flex-wrap items-center justify-center gap-2.5 mb-6">
     <button
+      id="new-campaign-gen-ai-btn"
       type="button"
       (click)="generateByAi()"
       [disabled]="isGenerating() || isSubmitting()"
       class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
     >
-      <span *ngIf="!isGenerating()">✨ Khởi tạo bằng AI</span>
-      <span *ngIf="isGenerating()">⏳ Đang tạo...</span>
+      <span id="new-campaign-gen-ai-ready-text" *ngIf="!isGenerating()">✨ Khởi tạo bằng AI</span>
+      <span id="new-campaign-gen-ai-loading-text" *ngIf="isGenerating()">⏳ Đang tạo...</span>
     </button>
 
     <label
+      id="new-campaign-import-json-label"
       class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
       [class.pointer-events-none]="isGenerating() || isSubmitting()"
       [class.opacity-50]="isGenerating() || isSubmitting()"
     >
-      <span>📥 Nhập JSON</span>
-      <input type="file" accept=".json" (change)="onImportJson($event)" [disabled]="isGenerating() || isSubmitting()" class="hidden" />
+      <span id="new-campaign-import-json-text">📥 Nhập JSON</span>
+      <input id="new-campaign-import-json-input" type="file" accept=".json" (change)="onImportJson($event)" [disabled]="isGenerating() || isSubmitting()" class="hidden" />
     </label>
 
     <button
+      id="new-campaign-export-json-btn"
       type="button"
       (click)="exportSetupJson()"
       [disabled]="isGenerating() || isSubmitting()"
       class="secondary-button px-3.5 py-2 text-xs sm:text-sm cursor-pointer shadow-xs"
     >
-      <span>📤 Xuất JSON</span>
+      <span id="new-campaign-export-json-text">📤 Xuất JSON</span>
     </button>
   </div>
 
   <!-- Loading Progress Banner -->
   <div
+    id="new-campaign-status-banner"
     *ngIf="statusMessage()"
     class="mb-6 p-4 rounded-xl text-sm font-mono whitespace-pre-line border border-[var(--border)] bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center gap-3 animate-pulse"
   >
-    <svg class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+    <svg id="new-campaign-status-spinner-svg" class="animate-spin h-5 w-5 text-[var(--accent)] shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle id="new-campaign-status-spinner-circle" class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path id="new-campaign-status-spinner-path" class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
     </svg>
-    <span>{{ statusMessage() }}</span>
+    <span id="new-campaign-status-text">{{ statusMessage() }}</span>
   </div>
 
   <!-- Floating Popup Notification -->
   <div
+    id="new-campaign-popup-overlay"
     *ngIf="popupMessage()"
     class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm transition-all"
-    id="popup-notification-modal"
   >
-    <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4 animate-fade-in">
-      <div class="flex items-start justify-between">
-        <h3 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+    <div id="new-campaign-popup-card" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4 animate-fade-in">
+      <div id="new-campaign-popup-header" class="flex items-start justify-between">
+        <h3 id="new-campaign-popup-title" class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
           🔔 Thông báo từ Chủ Thần
         </h3>
         <button
+          id="new-campaign-popup-close-x-btn"
           (click)="closePopup()"
           class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
           type="button"
@@ -69,15 +74,15 @@
           &times;
         </button>
       </div>
-      <div class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
+      <div id="new-campaign-popup-body-text" class="text-sm font-mono whitespace-pre-line text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[300px]">
         {{ popupMessage() }}
       </div>
-      <div class="flex justify-end pt-2 border-t border-[var(--border)]">
+      <div id="new-campaign-popup-footer" class="flex justify-end pt-2 border-t border-[var(--border)]">
         <button
+          id="btn-close-popup"
           type="button"
           (click)="closePopup()"
-          class="primary-button px-5 py-2 text-sm shadow-sm"
-          id="btn-close-popup"
+          class="primary-button px-5 py-2 text-sm shadow-sm whitespace-nowrap shrink-0"
         >
           Ok
         </button>
@@ -85,10 +90,114 @@
     </div>
   </div>
 
+  <!-- Invalid Movie World Blocking Modal -->
+  <div
+    id="new-campaign-world-error-overlay"
+    *ngIf="worldValidationError()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm transition-all"
+  >
+    <div id="new-campaign-world-error-card" class="bg-[var(--surface)] border border-red-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4 animate-fade-in">
+      <div class="flex items-start justify-between gap-3">
+        <h3 class="text-base font-bold text-red-400 flex items-center gap-2 font-serif">
+          Thế giới phim không hợp lệ
+        </h3>
+        <button
+          id="new-campaign-world-error-close-x"
+          type="button"
+          (click)="closeWorldValidationError()"
+          class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
+          aria-label="Đóng"
+        >
+          &times;
+        </button>
+      </div>
+      <div id="new-campaign-world-error-body" class="text-sm text-[var(--foreground)] leading-relaxed bg-red-950/20 p-4 rounded-xl border border-red-900/40 overflow-y-auto max-h-[240px]">
+        {{ worldValidationError() }}
+      </div>
+      <p class="text-xs font-mono text-[var(--muted)]">
+        Chỉ chấp nhận phim điện ảnh, series, anime, tác phẩm hư cấu hoặc thần thoại có thật và mạch nguồn rõ ràng theo quy định /docs.
+      </p>
+      <div class="flex justify-end pt-2 border-t border-[var(--border)]">
+        <button
+          id="new-campaign-world-error-ok-btn"
+          type="button"
+          (click)="closeWorldValidationError()"
+          class="primary-button px-5 py-2 text-sm shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Đóng &amp; Sửa lại
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Valid Movie World Confirmation Modal -->
+  <div
+    id="new-campaign-world-confirm-overlay"
+    *ngIf="pendingWorldConfirmation() as world"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm transition-all"
+  >
+    <div id="new-campaign-world-confirm-card" class="bg-[var(--surface)] border border-emerald-500/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl flex flex-col gap-4 animate-fade-in">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 mb-1">
+            Xác nhận thế giới khởi đầu
+          </p>
+          <h3 id="new-campaign-world-confirm-title" class="text-xl font-bold font-serif text-[var(--foreground)] leading-snug">
+            {{ world.title }} ({{ world.releaseYear }})
+          </h3>
+          <p *ngIf="world.vietnameseTitle && world.vietnameseTitle.toLowerCase() !== world.title.toLowerCase()" class="text-sm text-[var(--muted)] mt-0.5">
+            {{ world.vietnameseTitle }}
+          </p>
+        </div>
+        <button
+          id="new-campaign-world-confirm-close-x"
+          type="button"
+          (click)="cancelPendingWorldConfirmation()"
+          class="text-[var(--muted)] hover:text-[var(--foreground)] text-lg leading-none p-1 cursor-pointer transition-colors"
+          aria-label="Đóng"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="text-xs font-mono text-[var(--muted)]">
+        {{ world.genre }}<ng-container *ngIf="world.continuityNote"> · {{ world.continuityNote }}</ng-container>
+      </div>
+
+      <div id="new-campaign-world-confirm-desc" class="text-sm text-[var(--foreground)] leading-relaxed bg-[var(--background)] p-4 rounded-xl border border-[var(--border)] overflow-y-auto max-h-[240px] whitespace-pre-line">
+        {{ world.description }}
+      </div>
+
+      <p class="text-xs font-mono text-[var(--muted)]">
+        Lưu ý: Hệ thống sẽ giữ nguyên toàn bộ cơ chế nhập cảnh, màng bảo hộ 1 phút và nhân vật không có sẵn tri thức cốt truyện.
+      </p>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
+        <button
+          id="new-campaign-world-confirm-cancel-btn"
+          type="button"
+          (click)="cancelPendingWorldConfirmation()"
+          class="secondary-button px-4 py-2 text-sm whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Hủy / Chọn lại
+        </button>
+        <button
+          id="new-campaign-world-confirm-accept-btn"
+          type="button"
+          (click)="confirmSelectedWorld()"
+          class="primary-button px-5 py-2 text-sm shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Xác nhận thế giới
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Form Container -->
-  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8">
-    <fieldset [disabled]="isSubmitting() || isGenerating()" class="space-y-6 border-0 p-0 m-0 min-w-0 disabled:opacity-80">
+  <form id="new-campaign-form" [formGroup]="form" (ngSubmit)="onSubmit()" class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8">
+    <fieldset id="new-campaign-fieldset" [disabled]="isSubmitting() || isGenerating()" class="space-y-6 border-0 p-0 m-0 min-w-0 disabled:opacity-80">
     <app-character-setup-form
+      id="new-campaign-character-setup-form"
       [form]="form"
       [isGenerating]="isGenerating()"
       [isSubmitting]="isSubmitting()"
@@ -97,78 +206,157 @@
     ></app-character-setup-form>
 
     <!-- 18+ Switch Control -->
-    <div class="flex flex-col gap-4">
-      <div class="flex items-center justify-between p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
-        <div>
-          <label for="adultConfirmed" class="font-medium text-sm text-[var(--foreground)] block cursor-pointer">
+    <div id="new-campaign-switches-group" class="flex flex-col gap-4">
+      <div id="new-campaign-adult-switch-row" class="flex items-center justify-between p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl">
+        <div id="new-campaign-adult-switch-meta">
+          <label id="new-campaign-adult-switch-label" for="adultConfirmed" class="font-medium text-sm text-[var(--foreground)] block cursor-pointer">
             Có yếu tố 18+
           </label>
-          <span class="text-xs text-[var(--muted)]">
+          <span id="new-campaign-adult-switch-hint" class="text-xs text-[var(--muted)]">
             Cho phép miêu tả máu me và nội dung trưởng thành theo chính sách model.
           </span>
         </div>
-        <label class="switch-control" for="adultConfirmed">
+        <label id="new-campaign-adult-switch-control" class="switch-control" for="adultConfirmed">
           <input id="adultConfirmed" type="checkbox" formControlName="adultConfirmed" />
-          <span class="switch-slider"></span>
+          <span id="new-campaign-adult-switch-slider" class="switch-slider"></span>
         </label>
       </div>
 
       <!-- Hell Mode Switch Control -->
-      <div class="flex items-center justify-between p-4 bg-red-950/20 border border-red-900/30 rounded-xl">
-        <div>
-          <label for="isHellMode" class="font-medium text-sm text-red-200 block cursor-pointer">
+      <div id="new-campaign-hellmode-switch-row" class="flex items-center justify-between p-4 bg-red-950/20 border border-red-900/30 rounded-xl">
+        <div id="new-campaign-hellmode-switch-meta">
+          <label id="new-campaign-hellmode-switch-label" for="isHellMode" class="font-medium text-sm text-red-200 block cursor-pointer">
             Chế độ Địa ngục (Hell Mode)
           </label>
-          <span class="text-xs text-red-400/80">
+          <span id="new-campaign-hellmode-switch-hint" class="text-xs text-red-400/80">
             Kẻ địch thông minh hơn, mạnh hơn, nhanh hơn và nguy hiểm hơn gấp bội.
           </span>
         </div>
-        <label class="switch-control" for="isHellMode">
+        <label id="new-campaign-hellmode-switch-control" class="switch-control" for="isHellMode">
           <input id="isHellMode" type="checkbox" formControlName="isHellMode" />
-          <span class="switch-slider bg-red-900"></span>
+          <span id="new-campaign-hellmode-switch-slider" class="switch-slider bg-red-900"></span>
         </label>
+      </div>
+
+      <!-- Custom Initial Movie World Yes/No Switch + Input -->
+      <div id="new-campaign-custom-world-block" class="p-4 bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl space-y-3">
+        <div id="new-campaign-custom-world-switch-row" class="flex items-center justify-between gap-4">
+          <div id="new-campaign-custom-world-meta">
+            <label id="new-campaign-custom-world-label" for="customWorldEnabled" class="font-medium text-sm text-[var(--foreground)] block cursor-pointer">
+              Chọn thế giới phim khởi đầu
+              <span class="ml-2 text-xs font-mono text-[var(--muted)]">
+                ({{ form.get('customWorldEnabled')?.value ? 'Có' : 'Không — Ngẫu nhiên' }})
+              </span>
+            </label>
+            <span id="new-campaign-custom-world-hint" class="text-xs text-[var(--muted)]">
+              Bật để tự chọn bộ phim / series / anime khởi đầu thay vì rút thăm ngẫu nhiên. Toàn bộ quy tắc nhập cảnh giữ nguyên.
+            </span>
+          </div>
+          <label id="new-campaign-custom-world-switch-control" class="switch-control shrink-0" for="customWorldEnabled">
+            <input id="customWorldEnabled" type="checkbox" formControlName="customWorldEnabled" />
+            <span id="new-campaign-custom-world-switch-slider" class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div id="new-campaign-custom-world-input-panel" *ngIf="form.get('customWorldEnabled')?.value" class="pt-3 border-t border-[var(--border)] space-y-3 animate-fade-in">
+          <label id="new-campaign-custom-world-name-label" for="customWorldName" class="block text-xs font-medium text-[var(--foreground)]">
+            Tên thế giới phim / tác phẩm <span class="text-red-400">*</span>
+          </label>
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input
+              id="customWorldName"
+              type="text"
+              formControlName="customWorldName"
+              (keydown.enter)="$event.preventDefault(); validateCustomWorld()"
+              [readonly]="isValidatingWorld()"
+              placeholder="Ví dụ: Resident Evil, Alien, Train to Busan, Attack on Titan..."
+              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            />
+            <button
+              id="new-campaign-validate-world-btn"
+              type="button"
+              (click)="validateCustomWorld()"
+              [disabled]="isValidatingWorld() || !form.get('customWorldName')?.value?.trim()"
+              class="primary-button px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span *ngIf="!isValidatingWorld()">Kiểm tra</span>
+              <span *ngIf="isValidatingWorld()">⏳ Đang kiểm tra...</span>
+            </button>
+          </div>
+
+          <div
+            id="new-campaign-confirmed-world-card"
+            *ngIf="confirmedMovieWorld() as locked; else pendingWorldHint"
+            class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-start justify-between gap-3"
+          >
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-emerald-300 font-serif">
+                Đã xác nhận: {{ locked.title }} ({{ locked.releaseYear }})
+              </div>
+              <div class="text-xs font-mono text-[var(--muted)] mt-0.5">
+                {{ locked.genre }}<ng-container *ngIf="locked.continuityNote"> · {{ locked.continuityNote }}</ng-container>
+              </div>
+            </div>
+            <button
+              id="new-campaign-change-world-btn"
+              type="button"
+              (click)="clearConfirmedMovieWorld()"
+              class="secondary-button px-2.5 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Đổi phim
+            </button>
+          </div>
+          <ng-template #pendingWorldHint>
+            <p id="new-campaign-custom-world-pending-hint" class="text-xs font-mono text-amber-300/90">
+              Nhập tên tác phẩm và nhấn "Kiểm tra" để xác thực thế giới phim trước khi khởi tạo chiến dịch.
+            </p>
+          </ng-template>
+        </div>
       </div>
     </div>
 
     <!-- Văn phong -->
-    <div>
-      <label class="block text-sm font-medium mb-2 text-[var(--foreground)]">
-        Văn phong kể chuyện <span class="text-red-400">*</span>
+    <div id="new-campaign-writing-style-group">
+      <label id="new-campaign-writing-style-label" class="block text-sm font-medium mb-2 text-[var(--foreground)]">
+        Văn phong kể chuyện <span id="new-campaign-writing-style-required" class="text-red-400">*</span>
       </label>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div id="new-campaign-writing-style-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label
+          id="new-campaign-writing-style-free-option"
           class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm"
           [ngClass]="{'border-[var(--accent)] ring-1 ring-[var(--accent)]': form.get('writingStyle')?.value === 'creative_free'}"
         >
-          <input type="radio" value="creative_free" formControlName="writingStyle" class="text-[var(--accent)]" />
-          <div>
-            <strong class="block text-[var(--foreground)]">Sáng tạo tự do</strong>
-            <span class="text-xs text-[var(--muted)]">Văn phong linh hoạt, giàu cảm xúc</span>
+          <input id="new-campaign-writing-style-free-radio" type="radio" value="creative_free" formControlName="writingStyle" class="text-[var(--accent)]" />
+          <div id="new-campaign-writing-style-free-meta">
+            <strong id="new-campaign-writing-style-free-title" class="block text-[var(--foreground)]">Sáng tạo tự do</strong>
+            <span id="new-campaign-writing-style-free-desc" class="text-xs text-[var(--muted)]">Văn phong linh hoạt, giàu cảm xúc</span>
           </div>
         </label>
 
         <label
+          id="new-campaign-writing-style-canon-option"
           class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm"
           [ngClass]="{'border-[var(--accent)] ring-1 ring-[var(--accent)]': form.get('writingStyle')?.value === 'canon_strict'}"
         >
-          <input type="radio" value="canon_strict" formControlName="writingStyle" class="text-[var(--accent)]" />
-          <div>
-            <strong class="block text-[var(--foreground)]">Bám sát cốt truyện</strong>
-            <span class="text-xs text-[var(--muted)]">Nghiêm túc, bám sát canon phim</span>
+          <input id="new-campaign-writing-style-canon-radio" type="radio" value="canon_strict" formControlName="writingStyle" class="text-[var(--accent)]" />
+          <div id="new-campaign-writing-style-canon-meta">
+            <strong id="new-campaign-writing-style-canon-title" class="block text-[var(--foreground)]">Bám sát cốt truyện</strong>
+            <span id="new-campaign-writing-style-canon-desc" class="text-xs text-[var(--muted)]">Nghiêm túc, bám sát canon phim</span>
           </div>
         </label>
       </div>
     </div>
 
     <!-- Submit Button -->
-    <div class="pt-4 border-t border-[var(--border)] flex justify-end">
+    <div id="new-campaign-submit-wrapper" class="pt-4 border-t border-[var(--border)] flex justify-end">
       <button
+        id="new-campaign-submit-btn"
         type="submit"
-        [disabled]="form.invalid || isSubmitting()"
-        class="primary-button px-6 py-3 font-semibold text-sm shadow-md"
+        [disabled]="form.invalid || isSubmitting() || isValidatingWorld() || (form.get('customWorldEnabled')?.value && !confirmedMovieWorld())"
+        class="primary-button px-6 py-3 font-semibold text-sm shadow-md whitespace-nowrap shrink-0"
       >
-        <span *ngIf="!isSubmitting()">Khởi tạo thế giới ➜</span>
-        <span *ngIf="isSubmitting()">⏳ Đang kết nối Chủ Thần...</span>
+        <span id="new-campaign-submit-ready-text" *ngIf="!isSubmitting()">Khởi tạo thế giới ➜</span>
+        <span id="new-campaign-submit-loading-text" *ngIf="isSubmitting()">⏳ Đang kết nối Chủ Thần...</span>
       </button>
     </div>
     </fieldset>

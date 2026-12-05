@@ -8,7 +8,10 @@ export type RagChunkType =
   | 'flavor'
   | 'contract'
   | 'system_prompt'
-  | 'genesis_canon';
+  | 'genesis_canon'
+  | 'native_npc'
+  | 'native_item'
+  | 'plot_timeline';
 
 export interface RagGraphEdge {
   targetId: string;

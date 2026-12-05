@@ -1,75 +1,88 @@
 <!-- Floating Popup Notification (Global Root Level) -->
 <app-popup-notification-modal
+  id="play-popup-notification-modal"
   [popupMessage]="popupMessage()"
   (closePopup)="closePopup()"
 ></app-popup-notification-modal>
 
-<div *ngIf="!campaign()" class="min-h-[70vh] flex items-center justify-center p-4 sm:p-6 animate-fade-in">
-  <div class="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
-    <div class="w-16 h-16 mx-auto bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-3xl shadow-inner">
+<!-- Self-Created Skill Discovery Popup (5s Auto-Confirm + Scrollable List) -->
+<app-self-created-skill-modal
+  id="play-self-created-skill-modal"
+  [skills]="pendingSelfCreatedSkills()"
+  [countdown]="skillDiscoveryCountdown()"
+  (confirmSkills)="confirmSelfCreatedSkills()"
+></app-self-created-skill-modal>
+
+<div id="play-not-found-container" *ngIf="!campaign()" class="min-h-[70vh] flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+  <div id="play-not-found-card" class="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
+    <div id="play-not-found-icon-wrapper" class="w-16 h-16 mx-auto bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-3xl shadow-inner">
       {{ campaignNotFound() ? '🔍' : '⏳' }}
     </div>
 
-    <div>
-      <h2 class="text-lg font-bold text-[var(--foreground)] mb-2 font-serif">
+    <div id="play-not-found-text-group">
+      <h2 id="play-not-found-title" class="text-lg font-bold text-[var(--foreground)] mb-2 font-serif">
         {{ campaignNotFound() ? 'Không tìm thấy chiến dịch' : 'Đang tải chiến dịch...' }}
       </h2>
-      <p class="text-[var(--muted)] text-xs sm:text-sm leading-relaxed" *ngIf="campaignNotFound()">
-        Không tìm thấy dữ liệu của chiến dịch <code class="text-amber-400 bg-black/40 px-1.5 py-0.5 rounded text-xs">#{{ requestedCampaignId() }}</code> trong bộ nhớ trình duyệt này. Chiến dịch có thể đã bị xóa khỏi localStorage hoặc được tạo trên thiết bị khác.
+      <p id="play-not-found-desc" class="text-[var(--muted)] text-xs sm:text-sm leading-relaxed" *ngIf="campaignNotFound()">
+        Không tìm thấy dữ liệu của chiến dịch <code id="play-not-found-code" class="text-amber-400 bg-black/40 px-1.5 py-0.5 rounded text-xs">#{{ requestedCampaignId() }}</code> trong bộ nhớ trình duyệt này. Chiến dịch có thể đã bị xóa khỏi localStorage hoặc được tạo trên thiết bị khác.
       </p>
-      <p class="text-[var(--muted)] text-sm" *ngIf="!campaignNotFound()">
+      <p id="play-loading-desc" class="text-[var(--muted)] text-sm" *ngIf="!campaignNotFound()">
         Đang nạp dữ liệu thế giới và nhật ký tự sự...
       </p>
     </div>
 
     <!-- Quick action buttons -->
-    <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+    <div id="play-not-found-actions" class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
       <button 
+        id="play-new-campaign-btn"
         (click)="createNewCampaign()" 
         type="button"
         class="primary-button px-4 py-2 text-sm shadow-md"
       >
-        <span>⚔️</span> Tạo chiến dịch mới
+        <span id="play-new-campaign-icon">⚔️</span> Tạo chiến dịch mới
       </button>
       <button 
+        id="play-go-home-btn"
         (click)="goHome()" 
         type="button"
         class="secondary-button px-4 py-2 text-sm"
       >
-        <span>🏠</span> Về trang chủ
+        <span id="play-go-home-icon">🏠</span> Về trang chủ
       </button>
     </div>
 
     <!-- Available other campaigns list if any exist -->
-    <div *ngIf="availableCampaigns().length > 0" class="pt-4 border-t border-[var(--border)] text-left">
-      <p class="text-[11px] text-[var(--muted)] font-medium mb-3 uppercase tracking-wider">
+    <div id="play-available-campaigns-section" *ngIf="availableCampaigns().length > 0" class="pt-4 border-t border-[var(--border)] text-left">
+      <p id="play-available-campaigns-title" class="text-[11px] text-[var(--muted)] font-medium mb-3 uppercase tracking-wider">
         Các chiến dịch có sẵn trên máy này:
       </p>
-      <div class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+      <div id="play-available-campaigns-list" class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
         <button 
+          id="play-load-campaign-btn-{{ c.id }}"
           *ngFor="let c of availableCampaigns()"
           (click)="loadCampaignById(c.id)"
           type="button"
           class="w-full text-left p-2.5 bg-[var(--surface-hover)]/60 hover:bg-[var(--surface-hover)] border border-[var(--border)]/70 hover:border-emerald-500/40 rounded-xl text-xs transition-all flex items-center justify-between group cursor-pointer"
         >
-          <div class="truncate mr-2">
-            <span class="font-semibold text-[var(--foreground)] block truncate">{{ c.movieWorldBudget?.worldName || c.movieWorldPacingBudget?.worldName || c.name || 'Chiến dịch' }}</span>
-            <span class="text-[var(--muted)] text-[11px]">Lượt #{{ c.eventSeq || 1 }} &bull; {{ c.sidebar?.character?.name || 'Nhân vật' }}</span>
+          <div id="play-campaign-meta-{{ c.id }}" class="truncate mr-2">
+            <span id="play-campaign-name-{{ c.id }}" class="font-semibold text-[var(--foreground)] block truncate">{{ c.movieWorldBudget?.worldName || c.movieWorldPacingBudget?.worldName || c.name || 'Chiến dịch' }}</span>
+            <span id="play-campaign-seq-{{ c.id }}" class="text-[var(--muted)] text-[11px]">Lượt #{{ c.eventSeq || 1 }} &bull; {{ c.sidebar?.character?.name || 'Nhân vật' }}</span>
           </div>
-          <span class="text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity font-bold">Vào &rarr;</span>
+          <span id="play-campaign-arrow-{{ c.id }}" class="text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity font-bold">Vào &rarr;</span>
         </button>
       </div>
     </div>
   </div>
 </div>
 
-<div *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative font-sans text-base">
+<div id="play-active-workspace" *ngIf="campaign()" class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative font-sans text-base">
   <!-- LEFT COLUMN: Narrative Reader & Action Composer -->
-  <main class="lg:col-span-8 flex flex-col space-y-3 relative">
-    <div class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
+  <main id="play-main-narrative-column" class="lg:col-span-8 flex flex-col space-y-3 relative">
+    <div id="play-narrative-column-wrapper" class="lg:absolute lg:inset-0 flex flex-col h-[60vh] lg:h-full w-full space-y-3">
       <!-- Top bar -->
     <app-play-top-bar
-      [campaignName]="campaign()?.movieWorldBudget?.worldName || campaign()?.movieWorldPacingBudget?.worldName || campaign()?.name || ''"
+      id="play-top-bar-component"
+      [campaignName]="''"
       [characterName]="campaign()?.sidebar?.character?.name || ''"
       [eventSeq]="campaign()?.eventSeq || 1"
       [isHellMode]="campaign()?.isHellMode || false"
@@ -81,6 +94,7 @@
 
     <!-- Dev Mode Rewind & Reset State Modal -->
     <app-rewind-modal
+      id="play-rewind-modal-component"
       [rewindModalOpen]="rewindModalOpen()"
       [eventSeq]="campaign()?.eventSeq || 1"
       (closeRewindModal)="closeRewindModal()"
@@ -90,6 +104,7 @@
 
     <!-- Narrative Reader Timeline -->
     <app-narrative-reader
+      id="play-narrative-reader-component"
       class="flex-1 min-h-0 flex flex-col"
       [parsedNarratives]="pagedNarratives()"
       [currentPage]="currentPage()"
@@ -119,12 +134,14 @@
 
     <!-- Fixed Narrative Pagination Ribbon (Outside narrative scroll viewport) -->
     <div
+      id="play-narrative-pagination-ribbon"
       *ngIf="totalPages() > 1"
       class="shrink-0 mb-2 px-3 py-1.5 bg-[var(--surface)]/95 backdrop-blur-md border border-emerald-500/20 rounded-xl flex items-center justify-between gap-2 shadow-sm"
     >
       <!-- Left Controls -->
-      <div class="flex items-center gap-1">
+      <div id="play-pagination-left-controls" class="flex items-center gap-1">
         <button
+          id="play-pagination-first-page-btn"
           type="button"
           (click)="onNarrativePageChange(1)"
           [disabled]="currentPage() <= 1"
@@ -134,6 +151,7 @@
           ⏮
         </button>
         <button
+          id="play-pagination-prev-page-btn"
           type="button"
           (click)="onNarrativePageChange(currentPage() - 1)"
           [disabled]="currentPage() <= 1"
@@ -145,15 +163,16 @@
       </div>
 
       <!-- Center Info -->
-      <div class="flex items-center gap-2 font-mono text-xs text-center">
-        <span class="px-2.5 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 font-bold">
+      <div id="play-pagination-center-info" class="flex items-center gap-2 font-mono text-xs text-center">
+        <span id="play-pagination-page-indicator" class="px-2.5 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 font-bold">
           Trang {{ currentPage() }} / {{ totalPages() }}
         </span>
       </div>
 
       <!-- Right Controls -->
-      <div class="flex items-center gap-1">
+      <div id="play-pagination-right-controls" class="flex items-center gap-1">
         <button
+          id="play-pagination-next-page-btn"
           type="button"
           (click)="onNarrativePageChange(currentPage() + 1)"
           [disabled]="currentPage() >= totalPages()"
@@ -163,6 +182,7 @@
           ▶
         </button>
         <button
+          id="play-pagination-last-page-btn"
           type="button"
           (click)="onNarrativePageChange(totalPages())"
           [disabled]="currentPage() >= totalPages()"
@@ -175,28 +195,30 @@
     </div>
 
     <!-- Processing Progress Bar -->
-    <div *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] shrink-0">
-      <div class="h-full bg-[var(--accent)] animate-[progress_2s_ease-in-out_infinite]"></div>
+    <div id="play-submitting-progress-bar" *ngIf="isSubmitting()" class="w-full bg-[var(--surface-hover)] h-1 rounded-full overflow-hidden border border-[var(--border)] shrink-0">
+      <div id="play-submitting-progress-fill" class="h-full bg-[var(--accent)] animate-[progress_2s_ease-in-out_infinite]"></div>
     </div>
 
     <!-- Action Composer -->
     <app-action-composer
+      id="play-action-composer-component"
       [actionText]="actionText"
       (actionTextChange)="actionText = $event"
       [isSubmitting]="isSubmitting()"
+      [isLocked]="skillDiscoveryModalOpen()"
       [campaignStatus]="campaign()?.status"
       (sendAction)="sendAction()"
       (onKeyDown)="onKeyDown($event)"
     ></app-action-composer>
 
     <!-- Game Over Overlay -->
-    <div *ngIf="campaign()?.status === 'dead'" class="bg-red-950/40 border border-red-900/50 rounded-2xl p-8 flex flex-col items-center justify-center gap-4 text-center backdrop-blur-sm shrink-0">
-      <div class="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center text-3xl">💀</div>
-      <div>
-        <h3 class="text-xl font-bold text-red-100 font-serif mb-1">TRÒ CHƠI KẾT THÚC</h3>
-        <p class="text-red-300/80 text-sm max-w-md">Nhân vật của bạn đã không thể vượt qua những thử thách khắc nghiệt của Vô Hạn Khủng Bố. Thể lực đã cạn kiệt, và sự tồn tại của bạn đã bị xóa sổ khỏi không gian này.</p>
+    <div id="play-game-over-overlay" *ngIf="campaign()?.status === 'dead'" class="bg-red-950/40 border border-red-900/50 rounded-2xl p-8 flex flex-col items-center justify-center gap-4 text-center backdrop-blur-sm shrink-0">
+      <div id="play-game-over-icon" class="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center text-3xl">💀</div>
+      <div id="play-game-over-text-group">
+        <h3 id="play-game-over-title" class="text-xl font-bold text-red-100 font-serif mb-1">TRÒ CHƠI KẾT THÚC</h3>
+        <p id="play-game-over-desc" class="text-red-300/80 text-sm max-w-md">Nhân vật của bạn đã không thể vượt qua những thử thách khắc nghiệt của Vô Hạn Khủng Bố. Thể lực đã cạn kiệt, và sự tồn tại của bạn đã bị xóa sổ khỏi không gian này.</p>
       </div>
-      <button (click)="openDialog('save_exit')" class="danger-button px-6 py-2.5 text-sm font-semibold">
+      <button id="play-game-over-exit-btn" (click)="openDialog('save_exit')" class="danger-button px-6 py-2.5 text-sm font-semibold">
         Quay lại sảnh chờ
       </button>
     </div>
@@ -205,6 +227,7 @@
 
   <!-- RIGHT COLUMN: Sidebar Snapshot & Panel Drawer Triggers -->
   <app-sidebar
+    id="play-sidebar-component"
     class="lg:col-span-4 flex flex-col space-y-3 pr-1"
     [campaign]="campaign()"
     [mainMissionDeadline]="mainMissionDeadline() || undefined"
@@ -213,15 +236,19 @@
     [squadNpcCount]="squadTeammates().length"
     [nativeNpcCount]="nativeNpcs().length"
     [isSubmitting]="isSubmitting()"
+    [adrenalineGeneState]="adrenalineGeneState()"
     (openStaminaDetailsModal)="openStaminaDetailsModal()"
+    (openSurgeDetailsModal)="openSurgeDetailsModal()"
     (openDialog)="openDialog($any($event))"
   ></app-sidebar>
 </div>
 
 <!-- DIALOG MODALS -->
 <app-dialog-modals
+  id="play-dialog-modals-component"
   [activeDialog]="activeDialog()"
   [campaignName]="campaign()?.name || ''"
+  [currentTurnSeq]="campaign()?.eventSeq || 1"
   [activeMissions]="activeMissions()"
   [selectedMission]="selectedMission()"
   [getMissionProgress]="getMissionProgress.bind(this)"
@@ -274,10 +301,7 @@
   (justExit)="justExit()"
   [staminaState]="staminaState()"
   (closeStaminaDetailsModal)="closeStaminaDetailsModal()"
-  [tacticalMapData]="tacticalMapData()"
-  [isMapGenerating]="isMapGenerating()"
-  [mapGenerationError]="mapGenerationError()"
-  (rescanMap)="generateTacticalMapWithAI($event)"
-  (selectActionPrompt)="onSelectActionPrompt($event)"
+  [adrenalineGeneState]="adrenalineGeneState()"
+  (closeSurgeDetailsModal)="closeSurgeDetailsModal()"
   (closeDialog)="closeDialog()"
 ></app-dialog-modals>

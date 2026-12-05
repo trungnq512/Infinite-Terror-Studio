@@ -1,27 +1,17 @@
-<div class="time-place-box">
-  <div class="time-place-box__header">
-    <div class="flex items-center gap-1.5">
-      <strong class="time-place-box__title">Thời gian &amp; Địa điểm</strong>
-      <button
-        type="button"
-        (click)="openMap.emit()"
-        class="text-[var(--muted)] hover:text-cyan-400 transition-colors flex items-center justify-center p-0.5 rounded cursor-pointer"
-        appTooltip="Mở Bản đồ chiến thuật và hệ thống thông tin thực địa vệ tinh"
-        id="btn-open-tactical-map"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" x1="9" y1="3" y2="18"></line><line x1="15" x2="15" y1="6" y2="21"></line></svg>
-      </button>
+<div id="sidebar-timeplace-box-container" class="time-place-box">
+  <div id="sidebar-timeplace-box-header" class="time-place-box__header">
+    <div id="sidebar-timeplace-box-title-group" class="flex items-center gap-1.5">
+      <strong id="sidebar-timeplace-box-title" class="time-place-box__title">Thời gian &amp; Địa điểm</strong>
     </div>
-    <span class="time-place-box__dot"></span>
+    <span id="sidebar-timeplace-box-dot" class="time-place-box__dot"></span>
   </div>
-  <div class="time-place-box__location">
+  <div id="sidebar-timeplace-box-location-text" class="time-place-box__location">
     📍 {{ locationLabel() || 'The Hive' }}
   </div>
-  <div class="time-place-box__time">
-    <div>⏳ {{ timeLabel() || '20:00' }}</div>
-    <div *ngIf="mainMissionDeadline()" class="time-place-box__deadline animate-pulse" title="Thời hạn Nhiệm vụ chính">
+  <div id="sidebar-timeplace-box-time-text" class="time-place-box__time">
+    <div id="sidebar-timeplace-box-time-value">⏳ {{ timeLabel() || '20:00' }}</div>
+    <div id="sidebar-timeplace-box-deadline-value" *ngIf="mainMissionDeadline()" class="time-place-box__deadline animate-pulse" title="Thời hạn Nhiệm vụ chính">
       ⏱️ Deadline: {{ mainMissionDeadline() }}
     </div>
   </div>
 </div>
-

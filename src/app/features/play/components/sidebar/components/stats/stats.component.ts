@@ -21,6 +21,14 @@ export class StatsComponent {
     activity: { intensityLabel: 'Bình thường' }
   });
   attributes = input<any>({});
+  adrenalineGeneState = input<any>({
+    isSurgeActive: false,
+    geneUnlockTier: 0,
+    geneUnlockProgressPercentage: 0,
+    totalIncidentsCount: 0,
+    incidentHistory: []
+  });
 
   openStaminaDetailsModal = output<void>();
+  openSurgeDetailsModal = output<void>();
 }

@@ -191,3 +191,14 @@
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
   }
 }
+
+.story-narrative-text {
+  text-align: justify;
+  text-justify: inter-word;
+
+  .god-system-notification,
+  .catalog-inquiry-row {
+    text-align: left;
+  }
+}
+

@@ -197,9 +197,34 @@ export class GodSystemNotificationService {
 
   /**
    * Strips outer system brackets or tags from announcement text and ensures bullet formatting.
-   */
   /**
-   * Cleans raw notice text, strips forbidden meta-references like "Hell Mode / Chế độ địa ngục", and normalizes bullet points.
+   * Extracts server deduplication ID from a notification block if present.
+   * Example: [ID: notif_turn5_1] or • ID: notif_turn5_1
+   */
+  public static extractNotificationId(text: string): string | null {
+    if (!text || typeof text !== 'string') return null;
+    const match = text.match(/(?:•|\*|-)?\s*ID(?:\s+thông\s+báo)?:\s*([^\s\n\r\]]+)/i) ||
+                  text.match(/\[ID:\s*([^\]\n]+)\]/i) ||
+                  text.match(/"id"\s*:\s*"([^"]+)"/i);
+    return match ? match[1].trim() : null;
+  }
+
+  /**
+   * Strips server notification IDs from notification text so they are NEVER shown on screen.
+   */
+  public static stripNotificationId(text: string): string {
+    if (!text || typeof text !== 'string') return '';
+    return text
+      .split('\n')
+      .filter(line => !/^\s*(?:•|\*|-)?\s*ID(?:\s+thông\s+báo|\s+notification)?:\s*[^\n\r]+/i.test(line) && !/^\s*\[ID:\s*[^\]]+\]\s*$/i.test(line))
+      .join('\n')
+      .replace(/\[ID:\s*[^\]]+\]/gi, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  /**
+   * Cleans raw notice text, strips server ID (preventing screen display), strips forbidden meta-references, and normalizes bullet points.
    */
   public static cleanNoticeText(text: string): string {
     if (!text || typeof text !== 'string') return '';
@@ -214,6 +239,10 @@ export class GodSystemNotificationService {
     } else if (cleaned.startsWith('[') && cleaned.endsWith(']') && !cleaned.includes('\n') && !cleaned.includes('] [')) {
       cleaned = cleaned.slice(1, -1).trim();
     }
+
+    // STRIP SERVER DEDUPLICATION ID (DO NOT SHOW ID ON SCREEN)
+    cleaned = this.stripNotificationId(cleaned);
+
     return this.formatAsBulletedAnnouncement(cleaned.trim());
   }
 
@@ -242,6 +271,47 @@ export class GodSystemNotificationService {
   }
 
   /**
+   * Deduplicates announcement blocks using server notification IDs and content hashes.
+   */
+  public static deduplicateAnnouncements(
+    announcementInput: any,
+    processedIdsSet: Set<string> = new Set()
+  ): { uniqueAnnouncement: string | null; newIds: string[] } {
+    const raw = this.normalize(announcementInput);
+    if (!raw) return { uniqueAnnouncement: null, newIds: [] };
+
+    const blocks = raw.split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
+    const uniqueBlocks: string[] = [];
+    const newIds: string[] = [];
+
+    for (const block of blocks) {
+      const notifId = this.extractNotificationId(block);
+      const norm = this.normalizeForComparison(block);
+
+      let isDup = false;
+      if (notifId && processedIdsSet.has(notifId)) {
+        isDup = true;
+      } else if (norm && processedIdsSet.has(norm)) {
+        isDup = true;
+      }
+
+      if (!isDup) {
+        if (notifId) {
+          processedIdsSet.add(notifId);
+          newIds.push(notifId);
+        }
+        if (norm) {
+          processedIdsSet.add(norm);
+        }
+        uniqueBlocks.push(block);
+      }
+    }
+
+    const uniqueAnnouncement = uniqueBlocks.length > 0 ? uniqueBlocks.join('\n\n') : null;
+    return { uniqueAnnouncement, newIds };
+  }
+
+  /**
    * Parses raw announcement data into structured rendering items for UI consumption.
    */
   public static extractRenderableParts(
@@ -255,15 +325,17 @@ export class GodSystemNotificationService {
     const resultsNormalized = new Set<string>();
 
     const addPart = (content: string) => {
+      const notifId = this.extractNotificationId(content);
       const clean = this.cleanNoticeText(content);
       if (!clean) return;
       const norm = this.normalizeForComparison(clean);
       if (!norm) return;
 
       const alreadyInExisting = existingNormalized.some(e => e === norm || (norm.length > 20 && e.includes(norm)) || (e.length > 20 && norm.includes(e)));
-      const alreadyInResults = resultsNormalized.has(norm);
+      const alreadyInResults = resultsNormalized.has(norm) || (notifId ? resultsNormalized.has(notifId) : false);
 
       if (!alreadyInExisting && !alreadyInResults) {
+        if (notifId) resultsNormalized.add(notifId);
         resultsNormalized.add(norm);
         results.push({ type: 'lord-god-announcement', content: clean });
       }

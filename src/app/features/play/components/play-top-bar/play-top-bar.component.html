@@ -1,30 +1,32 @@
-<div class="play-top-bar">
-  <div class="flex items-center gap-3">
-    <h1 class="play-top-bar__title">
+<div id="play-topbar-wrapper" class="play-top-bar">
+  <div id="play-topbar-left-container" class="flex items-center gap-3">
+    <h1 id="play-topbar-title-text" class="play-top-bar__title">
       {{ displayTitle() }}
     </h1>
   </div>
-  <div class="play-top-bar__controls">
+  <div id="play-topbar-controls-container" class="play-top-bar__controls">
     <button
+      id="play-topbar-audit-btn"
       *ngIf="isDevMode() && !isSubmitting()"
       (click)="triggerStateAudit.emit()"
       class="play-top-bar__audit-btn shadow-sm"
       appTooltip="Đồng bộ hóa lại Túi đồ và Nhiệm vụ dựa trên nội dung cốt truyện bằng AI"
     >
-      <span class="text-sm leading-none">🔄</span> AI Audit State
+      <span id="play-topbar-audit-btn-icon" class="text-sm leading-none">🔄</span> AI Audit State
     </button>
     <button
+      id="play-topbar-rewind-btn"
       *ngIf="isDevMode() && !isSubmitting()"
       (click)="openRewindModal.emit()"
       class="play-top-bar__rewind-btn shadow-sm"
       appTooltip="Thu hồi lượt chơi trước đó hoặc khôi phục về trạng thái khởi tạo"
     >
-      <span class="text-sm leading-none">⏪</span> Thu hồi lượt
+      <span id="play-topbar-rewind-btn-icon" class="text-sm leading-none">⏪</span> Thu hồi lượt
     </button>
-    <span *ngIf="isHellMode()" class="play-top-bar__hell-mode animate-pulse">
+    <span id="play-topbar-hellmode-badge" *ngIf="isHellMode()" class="play-top-bar__hell-mode animate-pulse">
       HELL MODE
     </span>
-    <span class="play-top-bar__seq-badge">
+    <span id="play-topbar-seq-badge" class="play-top-bar__seq-badge">
       Lượt #{{ eventSeq() || 1 }}
     </span>
   </div>

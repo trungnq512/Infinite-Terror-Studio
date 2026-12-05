@@ -25,6 +25,9 @@
         <span class="text-[9px] font-mono uppercase px-1 py-0.2 rounded bg-[var(--background)] border border-[var(--border)] text-emerald-400/90 font-medium leading-none whitespace-nowrap">
           {{ categoryLabel() }}
         </span>
+        <span *ngIf="item()?.durability !== undefined" class="text-[9px] font-mono px-1 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 font-semibold leading-none whitespace-nowrap" [title]="'Độ bền: ' + formatDurability(item()?.durability)">
+          🛡️ {{ formatDurability(item()?.durability) }}
+        </span>
       </div>
     </div>
   </div>

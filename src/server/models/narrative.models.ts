@@ -33,7 +33,14 @@ export interface ApprovedStatePatchModel {
   newStatuses: Array<{ name: string; label?: string; description?: string; severity?: string }>;
   removedStatusNames: string[];
   removedItems: string[];
-  missionUpdates: Array<{ id: string; status: 'active' | 'completed' | 'failed' }>;
+  missionUpdates: Array<{
+    id: string;
+    status: 'active' | 'completed' | 'failed';
+    progressPercentage?: number;
+    actionSummary?: string;
+    impactDescription?: string;
+    impactType?: 'positive' | 'negative' | 'neutral';
+  }>;
   newMissions: Array<any>;
   discoveredCodex: Array<any>;
 }
@@ -60,16 +67,20 @@ export interface ResolvedTurnPacketModel {
   targetWordRange: { min: number; max: number };
   approvedStatePatch: ApprovedStatePatchModel;
   approvedGodSystemAnnouncement?: string | null;
+  approvedCatalogEntries?: CanonV6CatalogEntry[];
   relevantCodexEntries?: RelevantCodexEntryModel[];
 }
 
 import { NarrativeSanitizerUtil } from '../../app/core/utils/narrative-sanitizer.util.js';
 import { GodSystemNotificationService } from '../../app/core/services/god-system-notification.service.js';
+import { CanonCatalogExtractorService } from '../services/canon-catalog-extractor.service.js';
+import { CanonV6CatalogEntry } from '../../types.js';
 
 export interface NarrativeWriterResponseModel {
   narrative: string;
   godSystemAnnouncement?: string | null;
   lordGodAnnouncement?: string | null;
+  catalogEntries?: CanonV6CatalogEntry[];
 }
 
 export class NarrativeModelParser {
@@ -98,12 +109,14 @@ export class NarrativeModelParser {
       }
       return GodSystemNotificationService.attachToPayload({
         narrative: this.sanitizeProse(trimmed),
+        catalogEntries: [],
       }, null);
     }
 
     if (!raw || typeof raw !== 'object') {
       return GodSystemNotificationService.attachToPayload({
         narrative: this.sanitizeProse(String(raw || '')),
+        catalogEntries: [],
       }, null);
     }
 
@@ -112,9 +125,11 @@ export class NarrativeModelParser {
       rawNarrative = rawNarrative.narrative || rawNarrative.story || rawNarrative.prose || JSON.stringify(rawNarrative);
     }
     const cleanAnnouncement = GodSystemNotificationService.normalize(raw);
+    const catalogEntries = CanonCatalogExtractorService.extractFromSimulationJson(raw);
 
     return GodSystemNotificationService.attachToPayload({
       narrative: this.sanitizeProse(String(rawNarrative)),
+      catalogEntries,
     }, cleanAnnouncement);
   }
 }

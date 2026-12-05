@@ -1,5 +1,6 @@
 import { NPCModel } from './app/core/models/NPC.js';
 import { TacticalMapData } from './app/core/models/tactical-map.js';
+import { RagChunk } from './app/core/models/rag.models.js';
 
 export type WritingStyle = 'creative_free' | 'canon_strict';
 export type RagStrategy = 'hybrid' | 'agentic' | 'graph' | 'standard';
@@ -7,6 +8,36 @@ export type ContentMode = 'safe' | 'mature_subject_to_policy';
 export type ThemePreference = 'dark' | 'light';
 export type ProviderId = 'google' | 'cerebras' | 'openrouter';
 export type ProviderCredentialState = 'missing' | 'stored' | 'valid' | 'invalid' | 'unavailable';
+
+export interface ConfirmedMovieWorld {
+  query: string;
+  title: string;
+  vietnameseTitle?: string;
+  releaseYear: number;
+  genre: string;
+  description: string;
+  continuityNote?: string;
+  entryLocation?: string;
+  timelinePosition?: string;
+  coreHazard?: string;
+  threatTier?: string;
+  confirmedAt: string;
+}
+
+export interface MovieWorldValidationResponse {
+  valid: boolean;
+  reason?: string;
+  title?: string;
+  vietnameseTitle?: string;
+  releaseYear?: number;
+  genre?: string;
+  description?: string;
+  continuityNote?: string;
+  entryLocation?: string;
+  timelinePosition?: string;
+  coreHazard?: string;
+  threatTier?: string;
+}
 
 export interface CharacterSetupFormValue {
   name: string;
@@ -23,6 +54,7 @@ export interface CharacterSetupFormValue {
   writingStyle: WritingStyle;
   isHellMode?: boolean;
   ragStrategy?: RagStrategy;
+  selectedMovieWorld?: ConfirmedMovieWorld | null;
 }
 
 export interface SceneContextSnapshot {
@@ -55,6 +87,8 @@ export interface SidebarSnapshot {
     stamina?: { current: number; max: number };
     staminaState?: any;
     badStatuses?: string[];
+    adrenalineGeneState?: any;
+    geneLockTier?: number;
   };
   attributes: {
     intelligence: AttributePresentation;
@@ -108,19 +142,77 @@ export interface ProviderProfile {
   updatedAt: string;
 }
 
+export interface MissionProgressEntry {
+  turnSeq: number;
+  title?: string;
+  actionSummary: string;
+  impactDescription: string;
+  impactType?: 'positive' | 'negative' | 'neutral';
+  progressChange?: number;
+  progressPercentage: number;
+  status: 'active' | 'completed' | 'failed' | 'hidden';
+  timestamp?: string;
+}
+
+export interface CanonV6DerivationLedger {
+  source: string;
+  keptCanon: string;
+  omittedCanon: string;
+  convergenceTier: string;
+  incompatibilities: string;
+}
+
+export interface CanonV6CatalogEntry {
+  id?: string;
+  name: string;
+  sourceContinuity: string;
+  category: string;
+  rank: string;
+  rankFloor: string;
+  rewardPointsCost: number | string;
+  sidePlotRequirement: string;
+  utilityRating: number;
+  progressionPath: string;
+  affectedAttributes: string;
+  publicFunction: string;
+  energyAndOperationRequirements: string;
+  interactionNotes: string;
+  isSystemDerived?: boolean;
+  derivationLedger?: CanonV6DerivationLedger | null;
+  inquiryType?: 'shop_lookup' | 'shop_purchase' | 'upgrade';
+  worldName?: string;
+  turnSeq?: number;
+}
+
+export interface CanonContradictionOutcome {
+  detected: boolean;
+  conflictingWith: string[];
+  resolution: 'fusion' | 'fatal_overload' | 'conflict' | 'none';
+  reason: string;
+  fusedUpgrade?: CanonV6CatalogEntry | null;
+}
+
 export interface MissionCard {
   id: string;
   title: string;
   description: string;
   goal: string;
   reward: string;
+  rewardPoints?: number;
+  sidePlotDetails?: Record<'F' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS', number>;
   failurePenalty?: string;
   isMainMission?: boolean;
   status: 'active' | 'completed' | 'failed' | 'hidden';
   deadline?: string;
   difficulty?: string;
   progressPercentage?: number;
+  worldName?: string;
+  latestProgressSummary?: string;
+  history?: MissionProgressEntry[];
+  progressHistory?: MissionProgressEntry[];
 }
+
+export type SkillOriginType = 'talent' | 'shop_purchase' | 'self_created' | 'gene_lock';
 
 export type CodexEntry = {
   id: string;
@@ -136,6 +228,23 @@ export type CodexEntry = {
   isQuestItem?: boolean;
   status?: string;
   activationType?: 'active' | 'passive';
+  durability?: { current: number; max: number } | number;
+  maxDurability?: number;
+  quantity?: number;
+  originType?: SkillOriginType;
+  derivedFromAbility?: { id?: string; name: string };
+  isSelfCreated?: boolean;
+  isExplicitlyUnlocked?: boolean;
+  parentSkillId?: string;
+  upgradesFrom?: string;
+  level?: number | string;
+  stage?: number | string;
+  rarity?: string;
+  category?: string;
+  type?: string;
+  source?: string;
+  usageInstructions?: string;
+  condition?: string;
 };
 
 export interface MovieWorldPacingBudget {
@@ -168,16 +277,20 @@ export interface EpisodicSummaryChunk {
 export interface CampaignSnapshot {
   id: string;
   name: string;
+  worldId?: string;
   status: 'active' | 'paused' | 'resurrection_intermission' | 'dead' | 'won';
   isHellMode?: boolean;
   threatEvaluation?: any;
   ragStrategy?: RagStrategy;
   ragTelemetry?: any;
+  selectedMovieWorld?: ConfirmedMovieWorld;
+  worldRagChunks?: RagChunk[];
   eventSeq: number;
   sidebar: SidebarSnapshot;
   narratives: NarrativeEntry[];
   missions: MissionCard[];
   codexEntries: CodexEntry[];
+  catalogEntries?: CanonV6CatalogEntry[];
   npcs?: NPCModel[];
   narrativeBeatsHistory?: string[]; // Collection of all beats across the campaign
   episodicSummaries?: EpisodicSummaryChunk[]; // Chapter milestone summaries for Tier-2 memory

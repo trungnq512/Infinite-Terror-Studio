@@ -24,7 +24,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('v2.0');
+    expect(fixture.nativeElement.textContent).toContain('v2.8.0');
   });
 
   it('Renders the status indicator', () => {
